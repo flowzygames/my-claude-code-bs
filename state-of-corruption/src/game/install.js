@@ -1,0 +1,48 @@
+// Wires up the game layer: UI, audio, world markers, police, interiors, missions, story, economy and saves.
+import { G } from '../g.js';
+import { Hud } from '../ui/hud.js';
+import { Menus } from '../ui/menus.js';
+import { GameAudio } from '../engine/audio.js';
+import { Markers, Pickups } from './markers.js';
+import { Police } from '../entities/police.js';
+import { Interiors } from './interiors.js';
+import { Missions } from './missions.js';
+import { Story } from './story.js';
+import { Economy } from './economy.js';
+import { Activities } from './activities.js';
+import { Save } from './save.js';
+import { POI } from '../world/map.js';
+
+export function installGame() {
+  G.hud = new Hud();
+  G.menus = new Menus();
+  G.audio = new GameAudio();
+  G.markers = new Markers(G.scene);
+  G.pickups = new Pickups(G.scene);
+  G.police = new Police(G.scene);
+  G.missions = new Missions();
+  G.economy = new Economy();
+  G.interiors = new Interiors(G.scene);
+  G.story = new Story();
+  G.activities = new Activities();
+  G.save = new Save();
+  G.uiUpdate = (dt) => { G.hud.update(dt); G.menus.update(dt); };
+  G.onRespawn = () => { const ms = G.missions; if (ms.pendingRetry) { const def = ms.pendingRetry; ms.pendingRetry = null; setTimeout(() => G.menus.failed(def.title, ms.failReason || 'You went down.', () => ms._retry(def), () => { if (def.onFail) def.onFail(); }), 1200); } };
+  G.onReady = () => {
+    G.activities.placeLedgers();
+    G.menus.hideLoading();
+    const t = typeof window !== 'undefined' ? window.__TEST : null;
+    if (t === 'free' || t === true) { G.test.free(); return; }
+    G.story.startMenuScene();
+  };
+  // helpers for automated playtests and curious players (window.__G.test)
+  G.test = {
+    free(done = ['welcome'], money = 5000) { const S = G.story; S._resetWorld(); G.save.resetState(); for (const d of done) S.done.add(d); G.economy.owned.add('safe1'); G.economy.flags.gunshop = true; G.player.money = money; const p = POI.rosa; G.player.teleport(p.front.x + p.dir.x * 4, p.front.z + p.dir.z * 4, p.faceYaw); G.mode = 'play'; G.hud.setVisible(true); G.hud.fadeNow(0); G.sky.setTime(10); G.sky.setWeather('clear', true); },
+    car(type = 'brigand') { const P = G.player; const v = G.vehicles.spawn(type, P.x + Math.sin(P.yaw) * 5, P.z + Math.cos(P.yaw) * 5, P.yaw, { owner: 'player', persist: true }); P.enterVehicle(v, true); return v; },
+    tp(id, fwd = 4) { const p = POI[id]; G.player.teleport(p.front.x + p.dir.x * fwd, p.front.z + p.dir.z * fwd, p.faceYaw + Math.PI); },
+    arm() { for (const w of ['bat', 'pistol', 'smg', 'shotgun', 'rifle']) G.combat.give(w, 300); G.combat.give('grenade', 8); G.player.armor = 100; },
+    shot(x, y, z, tx, ty, tz, hour, weather) { G.cam.setCine({ x, y, z }, { x: tx, y: ty, z: tz }, 55); if (hour != null) G.sky.setTime(hour); if (weather) G.sky.setWeather(weather, true, true); },
+    endShot() { G.cam.endCine(); },
+    mission(id) { return G.missions.start(id); },
+  };
+}

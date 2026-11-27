@@ -1,0 +1,15 @@
+{
+  "name": "state-of-corruption",
+  "version": "1.0.0",
+  "private": true,
+  "description": "STATE OF CORRUPTION — an original 3D open-world crime action game set in Port Valencia",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "serve": "node tools/serve.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}
