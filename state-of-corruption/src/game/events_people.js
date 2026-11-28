@@ -27,7 +27,7 @@ const HITCH = [
 
 export const PEOPLE = [
   // ------------------------------------------------------------------ a hitchhiker at the kerb, thumb out
-  { id: 'hitch', name: 'Hitchhiker', w: 1.1, cd: 300, hours: [6, 23], dry: true,
+  { id: 'hitch', name: 'Hitchhiker', w: (c) => (c.car ? 1.5 : 0.5), cd: 300, hours: [6, 23], dry: true,
     stage: (o) => pave(o, {}),
     async run(e) {
       const sp = e.sp, P = e.P, V = pick(HITCH), w = sp.walk;
@@ -35,7 +35,7 @@ export const PEOPLE = [
       if (!(await e.arrive(80))) return e.end('missed');
       e.started = true;
       e.every(5, () => { if (!e.data.in && e.near < 30) e.say(h, 'hitchAsk'); });
-      e.prompt({ obj: h, r: 8, car: 'only', text: 'Give them a lift', when: () => !e.data.in && P.vehicle && P.vehicle.speed < 2.5 && P.vehicle.s.kind !== 'bike', use: () => { e.data.in = true; board(h); e.say(h, 'hitchIn', true); } });
+      e.prompt({ obj: h, r: 8, car: 'only', text: 'Give them a lift', when: () => !e.data.in && P.vehicle && P.vehicle.speed < 2.5 && P.vehicle.s.kind !== 'bike', use: () => { e.data.in = true; board(h); e.track = h; e.say(h, 'hitchIn', true); } });
       await e.until(() => e.data.in || (e.near > 75 && e.t > 15), 120);
       if (!e.data.in) { e.say(h, 'hitchDenied', true); return e.end('passed'); }
       let dst = nearestPoi(V.dest.filter((id) => M.POI[id] && dist2(M.POI[id].park.x, M.POI[id].park.z, P.x, P.z) > 320)); dst = dst ? { x: dst.park.x, z: dst.park.z, name: dst.name, door: dst.door } : (() => { const n = farPoint(P.x, P.z, 520); return { x: n.x, z: n.z, name: 'their stop' }; })();
@@ -55,7 +55,7 @@ export const PEOPLE = [
     auto(e) { const m = e.markers.find((q) => /lift/.test(q.prompt) && !e.data.in); if (m && e.started) { G.events.goto(m.x + 3, m.z + 3, true); G.player.vehicle.vx = G.player.vehicle.vz = 0; m.onUse(m); return true; } const g = e.markers.find((q) => q.style === 'pillar'); if (g) { G.events.goto(g.x, g.z, true); G.player.vehicle.vx = G.player.vehicle.vz = 0; } else if (!e.started && e.t > 1) G.events.goto(e.x + 6, e.z + 6, true); return true; } },
 
   // ------------------------------------------------------------------ a breakdown: hazards on, bonnet up, steam
-  { id: 'stranded', name: 'Broken down', w: 1, cd: 360,
+  { id: 'stranded', name: 'Broken down', w: (c) => (c.rain > 0.3 ? 1.6 : 1), cd: 360,
     stage: (o) => pave(o, { parkClear: 14 }),
     async run(e) {
       const sp = e.sp, P = e.P, po = M.PARK_OFFSET[sp.cls] || sp.hw - 1.4, cp = behind(sp, po, 0);
@@ -160,7 +160,7 @@ export const PEOPLE = [
       da.stand('talk', yawTo(da, db)); db.stand('phone', yawTo(db, da)); await e.wait(5);
       depart(e, A, [da]); depart(e, B, [db]); e.end(s ? 'sided ' + s : 'cop');
     },
-    auto(e) { const P = G.player; if (!e.started) return true; if (!e.data.side) { const m = e.markers.find((q) => q.when()); if (m) { G.events.goto(m.x, m.z); m.onUse(m); return true; } if (dist2(P.x, P.z, e.x, e.z) > 6) G.events.goto(e.x, e.z); } return true; } },
+    auto(e) { const P = G.player; if (!e.started) return true; if (!e.data.side) { const m = e.markers.find((q) => q.onUse && q.when()); if (m) { G.events.goto(m.x, m.z); m.onUse(m); return true; } if (dist2(P.x, P.z, e.x, e.z) > 6) G.events.goto(e.x, e.z); } return true; } },
 
   // ------------------------------------------------------------------ road rage in the middle of the street, and a bookie on the pavement
   { id: 'roadrage', name: 'Road rage', w: 0.9, cd: 420,
@@ -190,7 +190,7 @@ export const PEOPLE = [
       await e.wait(5); depart(e, win === fa ? A : B, [win]); await e.wait(4); lose.setState('stand'); depart(e, lose === fa ? A : B, [lose]);
       e.end(scared ? 'broken up' : bet ? (bet === win ? 'won bet' : 'lost bet') : 'fought');
     },
-    auto(e) { const m = e.markers.find((q) => q.when()); if (m) { G.events.goto(m.x, m.z); m.onUse(m); } return true; } },
+    auto(e) { const m = e.markers.find((q) => q.onUse && q.when()); if (m) { G.events.goto(m.x, m.z); m.onUse(m); } return true; } },
 
   // ------------------------------------------------------------------ a car rolling away with nobody in it
   { id: 'runaway', name: 'Runaway car', w: 0.8, cd: 600,
@@ -214,7 +214,7 @@ export const PEOPLE = [
     auto(e) { const P = G.player, c = e.track; if (c && !c.removed && P.vehicle !== c && e.t > 3) { if (P.inVehicle) P.leaveVehicle(true); P.teleport(c.x + 2, c.z + 2); P.enterVehicle(c, true); } return true; } },
 
   // ------------------------------------------------------------------ a patrolman collecting a "fee" from a street vendor
-  { id: 'shakedown', name: 'Shakedown', w: 0.9, cd: 600, dist: ['NARROWS', 'MIDTOWN', 'AZURE', 'IRONSIDE', 'EASTBROOK'], hours: [8, 22],
+  { id: 'shakedown', name: 'Shakedown', w: (c) => (c.has('bluewall') ? 1.4 : 0.9), cd: 600, when: (c) => c.has('threads'), dist: ['NARROWS', 'MIDTOWN', 'AZURE', 'IRONSIDE', 'EASTBROOK'], hours: [8, 22],
     stage: (o) => pave(o, { parkClear: 7, noSpecial: true }),
     async run(e) {
       const sp = e.sp, P = e.P, cart = sp.at(sp.hw + 2.6, 0);
@@ -242,7 +242,7 @@ export const PEOPLE = [
     auto(e) { const m = e.markers.find((q) => q.when() && /Film/.test(q.prompt)); if (m && !e.data.filmed) { const c = m.obj; G.events.goto(c.x + 6, c.z + 6); m.onUse(m); } return true; } },
 
   // ------------------------------------------------------------------ Meridian clearing a tenant out, her life stacked on the pavement
-  { id: 'eviction', name: 'Eviction', w: 0.9, cd: 900, dist: ['NARROWS', 'EASTBROOK', 'MIDTOWN', 'IRONSIDE'], hours: [8, 18],
+  { id: 'eviction', name: 'Eviction', w: (c) => (c.has('papertrail') ? 1.3 : 0.8), cd: 900, dist: ['NARROWS', 'EASTBROOK', 'MIDTOWN', 'IRONSIDE'], hours: [8, 18],
     stage: (o) => pave(o, { building: true, minH: 8, noSpecial: true, parkClear: 8 }),
     async run(e) {
       const sp = e.sp, P = e.P, n = sp.n, door = { x: sp.face.x + n.x * 0.7, z: sp.face.z + n.z * 0.7 }, pile = sp.at(sp.hw + 1.4, 5);

@@ -23,7 +23,7 @@ const VEST = (o = {}) => look('worker', { vest: 0xd8e020, hatStyle: undefined, h
 
 export const CITY = [
   // ------------------------------------------------------------------ a crash: two cars, two hurt, an ambulance on the way
-  { id: 'crash', name: 'Car crash', w: 1.2, cd: 360,
+  { id: 'crash', name: 'Car crash', w: (c) => (c.rain > 0.3 ? 2.6 : 1.2), cd: 360,
     stage: (o) => pave(o, { roadClear: 12 }),
     async run(e) {
       const sp = e.sp, ln = M.LANE_OFFSETS[sp.cls], ap = sp.at(ln[ln.length - 1], 0), P = e.P;
@@ -40,7 +40,7 @@ export const CITY = [
       if (!(await e.arrive(90))) return e.end('missed');
       e.started = true; e.svc.injured(va); e.svc.injured(vb); e.svc.scene(ap.x, ap.z, 9);
       e.prompt({ obj: va, r: 2, text: 'Check on the driver', when: () => va.injured && !e.data.checked, use: async () => { e.data.checked = true; if (await e.act(3, 'kneel', va.x, va.z)) { e.say(va, 'crashVictim', true); e.reward(0, 10); } } });
-      e.prompt({ obj: vb, r: 8, car: 'only', text: 'Drive her to the hospital', when: () => vb.injured && P.vehicle && P.vehicle.speed < 2.5, use: () => { vb.injured = false; vb._treated = true; vb.noFlee = true; vb.setState('stand'); board(vb); e.data.ride = true; } });
+      e.prompt({ obj: vb, r: 8, car: 'only', text: 'Drive her to the hospital', when: () => vb.injured && P.vehicle && P.vehicle.speed < 2.5, use: () => { vb.injured = false; vb._treated = true; vb.noFlee = true; vb.setState('stand'); board(vb); e.data.ride = true; e.track = vb; } });
       e.prompt({ x: A.x + Math.cos(A.yaw) * 1.9, z: A.z - Math.sin(A.yaw) * 1.9, r: 1.6, text: 'Search the glovebox', when: () => !e.data.searched, use: async () => { e.data.searched = true; if (await e.act(2.5, 'kneel', A.x, A.z)) { if (chance(0.25)) { G.combat.give('pistol', 18); G.hud.pickupText('P9 Pistol — under the seat'); } else G.economy.earn(randInt(40, 260), 'Glovebox'); if (G.police.copSees(P.x, P.z) || crowd.some((c) => !c.dead && dist2(c.x, c.z, P.x, P.z) < 14)) e.crime('theft'); } } });
       await e.until(() => e.data.ride || ((va._treated || va.removed) && (vb._treated || vb.removed)), 140);
       if (e.data.ride) {
@@ -81,10 +81,10 @@ export const CITY = [
       chatter(e, crowd, 'fireOutCrowd', 4, 60); await e.wait(10);
       e.news('fire_out'); e.end(e.data.rescued ? 'rescued' : 'out');
     },
-    auto(e) { const m = e.markers.find((q) => q.when()); if (m && e.t > 4) { G.events.goto(m.x, m.z); m.onUse(m); return true; } return true; } },
+    auto(e) { const m = e.markers.find((q) => q.onUse && q.when()); if (m && e.t > 4) { G.events.goto(m.x, m.z); m.onUse(m); return true; } return true; } },
 
   // ------------------------------------------------------------------ a car that starts smoking, then burning, then goes up
-  { id: 'carfire', name: 'Car on fire', w: 1, cd: 420,
+  { id: 'carfire', name: 'Car on fire', w: 1, cd: 420, dry: true,
     stage: (o) => pave(o, { parkClear: 7 }),
     async run(e) {
       const sp = e.sp, po = M.PARK_OFFSET[sp.cls] || sp.hw - 1.4, cp = behind(sp, po, 0), P = e.P;
@@ -103,10 +103,10 @@ export const CITY = [
       else { e.say(owner, 'carFireSaved', true); e.end('saved'); }
       await e.wait(12);
     },
-    auto(e) { const m = e.markers.find((q) => q.when()); if (m) { G.events.goto(m.x, m.z); m.onUse(m); } return true; } },
+    auto(e) { const m = e.markers.find((q) => q.onUse && q.when()); if (m) { G.events.goto(m.x, m.z); m.onUse(m); } return true; } },
 
   // ------------------------------------------------------------------ a drunk driver weaving down the road
-  { id: 'drunk', name: 'Drunk driver', w: 0.9, cd: 480, hours: [18, 5],
+  { id: 'drunk', name: 'Drunk driver', w: (c) => (c.hour >= 23 || c.hour < 4 ? 1.6 : 0.8), cd: 480, hours: [18, 5],
     stage: (o) => { const s = roadAhead(band2(o, { cls: [1, 2], min: 110, max: 210 }))[0]; return s ? sideOf(s, chance(0.6) ? -1 : 1) : null; },
     async run(e) {
       const sp = e.sp, P = e.P, lp = sp.lane;
@@ -187,7 +187,7 @@ export const CITY = [
     auto(e) { const q = e.track; if (q && !q.removed) { G.events.goto(q.x + 10, q.z + 10, true); G.player.vehicle.hornT = 0.25; } return true; } },
 
   // ------------------------------------------------------------------ a march against Meridian: signs, a megaphone, a line of officers
-  { id: 'protest', name: 'Protest march', big: true, w: 1, cd: 900, dist: ['CROWN', 'MIDTOWN', 'NARROWS', 'EASTBROOK'], hours: [9, 19], dry: true,
+  { id: 'protest', name: 'Protest march', big: true, w: (c) => (c.has('glasstower') ? 1.5 : 1), cd: 900, when: (c) => c.has('threads'), dist: ['CROWN', 'MIDTOWN', 'NARROWS', 'EASTBROOK'], hours: [9, 19], dry: true,
     stage(o) {
       if (!o.near) for (const id of ['cityhall', 'meridian']) { const p = M.POI[id], P = G.player, d = dist2(p.front.x, p.front.z, P.x, P.z); if (d > 70 && d < 260 && !G.events.crowded(p.front.x, p.front.z, 80)) { const s = nearSeg(p.front.x + p.dir.x * 8, p.front.z + p.dir.z * 8); if (s) { const a = sideOf(s, 1), b = sideOf(s, -1); return dist2(a.walk.x, a.walk.z, p.front.x, p.front.z) < dist2(b.walk.x, b.walk.z, p.front.x, p.front.z) ? a : b; } } }
       return pave(o, { noSpecial: false });
@@ -251,7 +251,7 @@ export const CITY = [
       e.say(crew.dir, ruined >= 3 ? 'directorQuit' : 'directorWrap', true); await e.wait(4);
       e.news('film'); e.end(e.data.paid ? 'extra' : ruined ? 'ruined' : 'wrapped');
     },
-    auto(e) { const m = e.markers.find((q) => q.when()); if (m) { G.events.goto(m.x + 1, m.z + 1); m.onUse(m); } return true; } },
+    auto(e) { const m = e.markers.find((q) => q.onUse && q.when()); if (m) { G.events.goto(m.x + 1, m.z + 1); m.onUse(m); } return true; } },
 
   // ------------------------------------------------------------------ a night market under strings of bulbs
   { id: 'market', name: 'Night market', w: 0.9, cd: 900, dist: ['NARROWS', 'AZURE', 'MIDTOWN', 'EASTBROOK', 'CROWN'], hours: [19, 2], dry: true,
@@ -270,7 +270,7 @@ export const CITY = [
       await e.until(() => e.near > 150, 260);
       e.end(e.data.ate ? 'ate' : 'browsed');
     },
-    auto(e) { const P = G.player; P.health = 40; const m = e.markers.find((q) => q.when()); if (m && !e.data.ate) { G.events.goto(m.x, m.z); m.onUse(m); } else if (e.data.ate) G.events.goto(e.x + 200, e.z + 200); return true; } },
+    auto(e) { const P = G.player; P.health = 40; const m = e.markers.find((q) => q.onUse && q.when()); if (m && !e.data.ate) { G.events.goto(m.x, m.z); m.onUse(m); } else if (e.data.ate) G.events.goto(e.x + 200, e.z + 200); return true; } },
 
   // ------------------------------------------------------------------ a fun run has the road closed
   { id: 'funrun', name: 'Fun run', big: true, w: 0.8, cd: 1200, dist: ['CROWN', 'AZURE', 'VISTA', 'MIDTOWN', 'EASTBROOK'], hours: [7, 12], dry: true,
@@ -299,7 +299,7 @@ export const CITY = [
       await e.wait(rand(120, 150)); e.data.over = true; await e.until(() => runners.every((q) => q.removed || q.dead), 30);
       e.end(e.data.finished ? 'finished' : 'watched');
     },
-    auto(e) { const m = e.markers.find((q) => q.when()); if (m && !e.data.goal) { G.events.goto(m.x, m.z); m.onUse(m); return true; } const g = e.data.goal; if (g && !e.data.finished) G.events.goto(g.x, g.z); return true; } },
+    auto(e) { const m = e.markers.find((q) => q.onUse && q.when()); if (m && !e.data.goal) { G.events.goto(m.x, m.z); m.onUse(m); return true; } const g = e.data.goal; if (g && !e.data.finished) G.events.goto(g.x, g.z); return true; } },
 
   // ------------------------------------------------------------------ a celebrity, a paparazzi swarm, and a way out
   { id: 'celeb', name: 'Paparazzi', w: 0.8, cd: 900, dist: ['AZURE', 'CROWN', 'VISTA', 'MIDTOWN'], hours: [10, 3],
@@ -316,7 +316,7 @@ export const CITY = [
       if (!(await e.arrive(75))) return e.end('missed');
       e.started = true; await e.wait(3); e.say(lux, 'luxHelp', true);
       let ride = false;
-      e.prompt({ obj: lux, r: 9, car: 'only', text: 'Get Lux Marlowe out of here', when: () => !ride, use: () => { ride = true; board(lux); e.say(lux, 'luxIn', true); } });
+      e.prompt({ obj: lux, r: 9, car: 'only', text: 'Get Lux Marlowe out of here', when: () => !ride, use: () => { ride = true; board(lux); e.track = lux; e.say(lux, 'luxIn', true); } });
       await e.until(() => ride, 14);
       // the bikes
       const bikes = [];
@@ -364,10 +364,10 @@ export const CITY = [
         if (u) { await e.until(() => u.here() || on, 50); u.drv.halt(9999); const w = u.ped; if (w.vehicle) w.leaveVehicle(1); if (!on) { w.goTo(box.x + sp.n.x * 0.9, box.z + sp.n.z * 0.9, false, (p) => p.stand('kneel', yawTo(p, box)), 0.8); e.say(w, 'utilityGuy', true); await e.until(() => on, 22); fix(); } e.after(8, () => depart(e, u.v, [w])); } else { await e.wait(20); fix(); } }
       await e.wait(12); e.news('outage'); e.end(e.data.fixed ? 'fixed' : 'restored');
     },
-    auto(e) { const m = e.markers.find((q) => q.when()); if (m && e.t > 3) { G.events.goto(m.x, m.z); m.onUse(m); } return true; } },
+    auto(e) { const m = e.markers.find((q) => q.onUse && q.when()); if (m && e.t > 3) { G.events.goto(m.x, m.z); m.onUse(m); } return true; } },
 
   // ------------------------------------------------------------------ a burst water main turns the street into a river
-  { id: 'watermain', name: 'Burst main', w: 0.8, cd: 900,
+  { id: 'watermain', name: 'Burst main', w: (c) => (c.hour > 10 && c.hour < 18 ? 1.1 : 0.6), cd: 900,
     stage: (o) => pave(o, { roadClear: 8 }),
     async run(e) {
       const sp = e.sp, P = e.P, gz = sp.at(sp.hw - 1.0, 0), gy = M.groundHeight(gz.x, gz.z);
@@ -388,7 +388,7 @@ export const CITY = [
         if (u) { await e.until(() => u.here() || !flowing, 45); u.drv.halt(9999); const w = u.ped; if (w.vehicle) w.leaveVehicle(1); if (flowing) { w.goTo(valve.x + sp.n.x * 0.9, valve.z + sp.n.z * 0.9, false, (p) => p.stand('kneel', yawTo(p, valve)), 0.8); e.say(w, 'waterCrew', true); await e.until(() => !flowing, 20); stop(); } e.after(8, () => depart(e, u.v, [w])); } else { await e.wait(15); stop(); } }
       await e.wait(14); e.end(e.data.shut ? 'shut' : 'fixed');
     },
-    auto(e) { const m = e.markers.find((q) => q.when()); if (m) { G.events.goto(m.x, m.z); m.onUse(m); } return true; } },
+    auto(e) { const m = e.markers.find((q) => q.onUse && q.when()); if (m) { G.events.goto(m.x, m.z); m.onUse(m); } return true; } },
 
   // ------------------------------------------------------------------ a block party: speakers, a grill, the whole street dancing
   { id: 'party', name: 'Block party', w: 0.9, cd: 900, dist: ['NARROWS', 'EASTBROOK', 'MIDTOWN', 'IRONSIDE', 'AZURE'], hours: [13, 24], dry: true,
@@ -415,7 +415,7 @@ export const CITY = [
       }
       await e.wait(rand(40, 60)); e.end(e.data.danced ? 'danced' : 'partied');
     },
-    auto(e) { const m = e.markers.find((q) => q.when()); if (m) { G.events.goto(m.x, m.z); m.onUse(m); } return true; } },
+    auto(e) { const m = e.markers.find((q) => q.onUse && q.when()); if (m) { G.events.goto(m.x, m.z); m.onUse(m); } return true; } },
 
   // ------------------------------------------------------------------ an ice-cream van by day, a taco truck by night, with a queue
   { id: 'foodtruck', name: 'Food truck', w: 1, cd: 420,
@@ -439,7 +439,7 @@ export const CITY = [
       await e.until(() => e.near > 140, 170);
       e.end(e.data.ate ? 'ate' : 'queued');
     },
-    auto(e) { G.player.health = 50; const m = e.markers.find((q) => q.when()); if (m && !e.data.ate) { G.events.goto(m.x, m.z); m.onUse(m); } else if (e.data.ate) G.events.goto(e.x + 200, e.z + 200); return true; } },
+    auto(e) { G.player.health = 50; const m = e.markers.find((q) => q.onUse && q.when()); if (m && !e.data.ate) { G.events.goto(m.x, m.z); m.onUse(m); } else if (e.data.ate) G.events.goto(e.x + 200, e.z + 200); return true; } },
 
   // ------------------------------------------------------------------ fireworks over Azure Beach
   { id: 'fireworks', name: 'Fireworks', w: 0.7, cd: 1200, dist: ['AZURE'], hours: [20, 1], dry: true,
@@ -461,7 +461,7 @@ export const CITY = [
       e.prompt({ obj: pyro, r: 2.4, text: 'Tip the pyro crew $50 for the finale', when: () => !finale && P.money >= 50, use: () => { finale = 1; G.economy.spend(50); e.say(pyro, 'pyroTip', true); e.reward(0, 6); for (let k = 0; k < 14; k++) e.after(k * 0.22, launch); e.after(1.5, () => e.say(pick(crowd), 'fireworksFinale', true)); } });
       e.data.stop = e.t + 100; await e.wait(105); e.end(finale ? 'finale' : 'watched');
     },
-    auto(e) { const m = e.markers.find((q) => q.when()); if (m && e.t > 3) { G.events.goto(m.x, m.z); m.onUse(m); } return true; } },
+    auto(e) { const m = e.markers.find((q) => q.onUse && q.when()); if (m && e.t > 3) { G.events.goto(m.x, m.z); m.onUse(m); } return true; } },
 ];
 // placards and stalls come from the shared parts table
 const PARTS_PLACARD = (c) => PARTS.placard(c), PARTS_STALL = (c) => PARTS.stall(c);

@@ -139,6 +139,7 @@ export class EvFx {
     const cam = G.camera.position, P = G.player, PS = G.particles, lq = this.lq;
     for (let i = this.fires.length - 1; i >= 0; i--) {
       const f = this.fires[i]; f.t += dt; if (f.hosed > 0) f.hosed -= dt;
+      if (f.owner && f.owner.dead && Math.hypot(f.x - cam.x, f.z - cam.z) > 260) { this.fires.splice(i, 1); continue; } // an ended event's fire nobody is watching
       if (f.follow) { if (f.follow.removed) { this.fires.splice(i, 1); continue; } f.x = f.follow.x; f.z = f.follow.z; f.y = f.follow.y + f.oy; }
       if (f.life && f.t > f.life && !f.out) { f.out = true; f.steam = 3; }
       if (f.out) { f.steam -= dt; if (PS && f.steam > 0) { f.emT -= dt; if (f.emT <= 0) { f.emT = 0.12; PS.spawn('smoke', f.x + rand(-0.4, 0.4), f.y + 0.4, f.z + rand(-0.4, 0.4), rand(-0.3, 0.3), rand(1.2, 2.2), rand(-0.3, 0.3), f.size * 1.2); } } if (f.steam <= 0) this.fires.splice(i, 1); continue; }

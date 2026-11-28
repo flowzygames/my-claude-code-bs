@@ -96,7 +96,7 @@ export class Services {
 
   update(dt) {
     for (const k in this.cool) if (this.cool[k] > 0) this.cool[k] -= dt;
-    for (let i = this.pending.length - 1; i >= 0; i--) { const q = this.pending[i]; q.t -= dt; if (q.t <= 0) { this.pending.splice(i, 1); if (!G.player.interior && dist2(q.x, q.z, G.player.x, G.player.z) < 300) this._spawn(q); } }
+    for (let i = this.pending.length - 1; i >= 0; i--) { const q = this.pending[i]; q.t -= dt; if (q.t <= 0) { this.pending.splice(i, 1); if (!G.player.interior && dist2(q.x, q.z, G.player.x, G.player.z) < 300 && !this._spawn(q) && (q.tries = (q.tries || 0) + 1) < 6) { q.t = 2.5; this.pending.push(q); } } } // no road out of sight yet: try again shortly
     this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 2.5; this._scan(); }
     const P = G.player;
     for (let i = this.units.length - 1; i >= 0; i--) {
@@ -123,7 +123,7 @@ export class Services {
       return;
     }
     if (u.state === 'leave') {
-      if (u.tape && u.t > 1) { this.fx.remove(u.tape); u.tape = null; for (const c of u.cones || []) this.fx.remove(c); u.cones = []; }
+      if (u.t > 1) { if (u.tape) { this.fx.remove(u.tape); u.tape = null; } for (const c of u.cones || []) this.fx.remove(c); u.cones = []; }
       let back = 0;
       for (const c of u.crew) {
         if (c.removed) { back++; continue; } if (c.dead) { back++; continue; }
@@ -170,11 +170,11 @@ export class Services {
     u.work = 0;
     u.crew.forEach((c, k) => {
       if (c.dead || c.removed || c.state === 'attack') return;
-      let f = c._fire; if (!f || f.out) { f = c._fire = burning[k % burning.length]; c._at = false;
+      let f = c._hoseF; if (!f || f.out) { f = c._hoseF = burning[k % burning.length]; c._hoseAt = false;
         let ux = f.nx, uz = f.nz; if (!ux && !uz) { ux = u.v.x - f.x; uz = u.v.z - f.z; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; }
         const side = (k - 1) * 2.6, sx = f.x + ux * (f.window ? 7 : 5.5) - uz * side, sz = f.z + uz * (f.window ? 7 : 5.5) + ux * side;
-        c.goTo(sx, sz, true, (p) => { p._at = true; p.stand('aim', Math.atan2(f.x - p.x, f.z - p.z)); }, 0.9); }
-      if (c._at) { c.yaw = Math.atan2(f.x - c.x, f.z - c.z); c.idleAnim = 'aim'; this.fx.spray(c, f, dt); if (chance(dt * 0.06)) say(c, 'fireCrew', false); }
+        c.goTo(sx, sz, true, (p) => { p._hoseAt = true; p.stand('aim', Math.atan2(f.x - p.x, f.z - p.z)); }, 0.9); }
+      if (c._hoseAt) { c.yaw = Math.atan2(f.x - c.x, f.z - c.z); c.idleAnim = 'aim'; this.fx.spray(c, f, dt); if (chance(dt * 0.06)) say(c, 'fireCrew', false); }
     });
     return false;
   }

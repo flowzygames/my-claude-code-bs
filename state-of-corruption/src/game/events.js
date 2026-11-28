@@ -52,7 +52,8 @@ export class Events {
     if (full) return false;
     const pool = this.defs.filter((d) => (!big || !d.big) && this._eligible(d, c, false));
     for (let tries = 0; tries < 4 && pool.length; tries++) {
-      let tot = 0; for (const d of pool) tot += d.w ?? 1; let r = Math.random() * tot, def = pool[0]; for (const d of pool) { r -= d.w ?? 1; if (r <= 0) { def = d; break; } }
+      const W = (d) => (typeof d.w === 'function' ? d.w(c) : d.w ?? 1); // weights can depend on weather, hour, district
+      let tot = 0; for (const d of pool) tot += W(d); let r = Math.random() * tot, def = pool[0]; for (const d of pool) { r -= W(d); if (r <= 0) { def = d; break; } }
       pool.splice(pool.indexOf(def), 1);
       if (this.start(def, {})) return true;
     }
@@ -89,7 +90,7 @@ export class Events {
     this.interiorT = 0;
     if (this.newsT > 0) this.newsT -= dt;
     // passengers of a car that has been removed are not released by the vehicle system: let ours go
-    this.sweepT = (this.sweepT || 0) - dt; if (this.sweepT <= 0) { this.sweepT = 2; for (const p of G.peds.list.slice()) if (p._ev && p.vehicle && p.vehicle.removed) G.peds.remove(p); }
+    this.sweepT = (this.sweepT || 0) - dt; if (this.sweepT <= 0) { this.sweepT = 2; for (const p of G.peds.list.slice()) if (p._ev && p.vehicle && p.vehicle.removed) G.peds.remove(p); for (const v of G.vehicles.list.slice()) if (v._ev && !v.persist && !v.isPlayer && v !== P.vehicle && !v.driver && dist2(v.x, v.z, P.x, P.z) > 200) G.vehicles.removeVehicle(v); } // and wrecks we left behind
     this.svc.update(dt);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i];
@@ -126,7 +127,7 @@ export class Events {
     const P = G.player;
     try { if (e.def.auto && e.def.auto(e) !== false) return; } catch (err) { if (!isAbort(err)) console.error(err); return; }
     if (!e.started) { if (e.near > 60) this.goto(e.x + 12, e.z + 12, false); return; }
-    const m = e.markers.find((q) => q.when());
+    const m = e.markers.find((q) => q.onUse && q.when());
     if (m) { this.goto(m.x, m.z, m.inVehicle === 'only'); try { m.onUse(m); } catch (err) { console.error(err); } return; }
     const v = e.alive().find((p) => !p.vehicle && (p.state === 'attack' || p.hostile || p.criminal)); if (v) { if (dist2(P.x, P.z, v.x, v.z) > 30) this.goto(v.x + 8, v.z + 8, false); v.damage(500, P, 'bullet'); }
   }

@@ -246,6 +246,7 @@ export class Ev {
       if (p.removed) continue; p.persist = false; p.onAlert = null; p.faceTarget = null;
       const far = dist2(p.x, p.z, P.x, P.z) > 70;
       if (p.dead) { if (far && !p._svcScene) G.peds.remove(p); continue; }
+      if (p.vehicle && p.vehicle === P.vehicle) { p.leaveVehicle(-1); p.block = null; p.setState('walk'); continue; } // a passenger of ours gets out
       if (p.vehicle) continue; // leaves with its car
       if (far && !p.followPlayer) { G.peds.remove(p); continue; }
       p.hostile = false; p.injured = false; p.noFlee = false;

@@ -70,7 +70,7 @@ export const CRIME = [
     } },
 
   // ------------------------------------------------------------------ a police chase tears past; the suspect throws a bag out of the window
-  { id: 'chase', name: 'Police chase', big: true, w: 1.1, cd: 420,
+  { id: 'chase', name: 'Police chase', big: true, w: (c) => (c.car ? 1.4 : 0.8), cd: 420,
     stage: (o) => { const s = roadAhead(band2(o, { min: 120, max: 200, dot: 0.55 }))[0]; return s ? sideOf(s, -1) : null; },
     async run(e) {
       const sp = e.sp, P = e.P, h = heading(), lp = sp.lane;
@@ -155,7 +155,7 @@ export const CRIME = [
     } },
 
   // ------------------------------------------------------------------ a bank job gone sideways: a hostage on the steps, a tactical team on the way
-  { id: 'bank', name: 'Hostage standoff', big: true, w: 0.9, cd: 900, dist: ['CROWN', 'MIDTOWN', 'EASTBROOK', 'AZURE'], hours: [9, 18],
+  { id: 'bank', name: 'Hostage standoff', big: true, w: 0.9, cd: 900, when: (c) => c.has('oldfriends'), dist: ['CROWN', 'MIDTOWN', 'EASTBROOK', 'AZURE'], hours: [9, 18],
     stage: (o) => pave(o, { building: true, minH: 10, noSpecial: true, parkClear: 9 }),
     async run(e) {
       const sp = e.sp, n = sp.n, door = { x: sp.face.x + n.x * 0.8, z: sp.face.z + n.z * 0.8 };
@@ -296,7 +296,7 @@ export const CRIME = [
     } },
 
   // ------------------------------------------------------------------ a deal in the shadows goes wrong
-  { id: 'deal', name: 'Deal gone wrong', big: true, w: 0.9, cd: 600, dist: ['NARROWS', 'DOCKS', 'IRONSIDE', 'AZURE'], hours: [19, 5],
+  { id: 'deal', name: 'Deal gone wrong', big: true, w: (c) => (c.has('dockside') ? 1.2 : 0.8), cd: 600, dist: ['NARROWS', 'DOCKS', 'IRONSIDE', 'AZURE'], hours: [19, 5],
     stage: (o) => pave(o, { parkClear: 14, noSpecial: true }),
     async run(e) {
       const sp = e.sp, po = M.PARK_OFFSET[sp.cls] || sp.hw - 1.4, ap = behind(sp, po, -4.2), bp = behind(sp, po, 4.2);
@@ -326,7 +326,7 @@ export const CRIME = [
     } },
 
   // ------------------------------------------------------------------ a tactical raid at night, the helicopter's light on the door
-  { id: 'raid', name: 'Police raid', big: true, w: 0.9, cd: 800, dist: ['NARROWS', 'IRONSIDE', 'DOCKS', 'MIDTOWN', 'EASTBROOK'], hours: [20, 5],
+  { id: 'raid', name: 'Police raid', big: true, w: 0.9, cd: 800, when: (c) => c.has('threads'), dist: ['NARROWS', 'IRONSIDE', 'DOCKS', 'MIDTOWN', 'EASTBROOK'], hours: [20, 5],
     stage: (o) => pave(o, { building: true, minH: 7, noSpecial: true, parkClear: 8 }),
     async run(e) {
       const sp = e.sp, n = sp.n, door = { x: sp.face.x + n.x * 0.6, z: sp.face.z + n.z * 0.6 }, cars = [];
@@ -366,7 +366,7 @@ export const CRIME = [
     auto(e) { const r = e.track; if (r && !r.dead && r.speed !== undefined && e.t > 1) { G.events.goto(r.x + 3, r.z + 3); r.damage(15, G.player, 'melee'); } return true; } },
 
   // ------------------------------------------------------------------ a prison transfer bus ambushed in the road
-  { id: 'prisonbus', name: 'Prison bus ambush', big: true, w: 0.8, cd: 900, dist: ['IRONSIDE', 'DOCKS', 'EASTBROOK', 'MIDTOWN', 'NARROWS'], hours: [7, 20],
+  { id: 'prisonbus', name: 'Prison bus ambush', big: true, w: 0.8, cd: 900, when: (c) => c.has('oldfriends'), dist: ['IRONSIDE', 'DOCKS', 'EASTBROOK', 'MIDTOWN', 'NARROWS'], hours: [7, 20],
     stage: (o) => roadSpot(o, { roadClear: 16, cls: [1, 2] }),
     async run(e) {
       const sp = e.sp, lane = sp.lane, bus = e.car('metro', lane.x, lane.z, sp.yaw, { color: 0xb8bcc2, hazard: true, health: 3000, maxHealth: 3000 });
@@ -440,7 +440,7 @@ export const CRIME = [
       e.news(e.data.returned ? 'atm_saved' : loose ? 'atm_dropped' : 'atm_gone'); e.end(e.data.cracked ? 'cracked' : e.data.returned ? 'returned' : loose ? 'stopped' : 'gone');
       e.svc.scene(ax, az, 7);
     },
-    auto(e) { if (e.markers.some((m) => m.when())) { const m = e.markers.find((q) => q.when() && /Call the bank/.test(q.prompt)) || e.markers.find((q) => q.when()); G.events.goto(m.x, m.z); m.onUse(m); return true; } const T = e.track; if (T && !T.removed && e.t > 2) { G.events.goto(T.x + 8, T.z + 8, true); T.damage(T.maxHealth * 0.6, 'player'); } return true; } },
+    auto(e) { if (e.markers.some((m) => m.when())) { const m = e.markers.find((q) => q.when() && /Call the bank/.test(q.prompt)) || e.markers.find((q) => q.onUse && q.when()); G.events.goto(m.x, m.z); m.onUse(m); return true; } const T = e.track; if (T && !T.removed && e.t > 2) { G.events.goto(T.x + 8, T.z + 8, true); T.damage(T.maxHealth * 0.6, 'player'); } return true; } },
 
   // ------------------------------------------------------------------ a carjacking at the kerb
   { id: 'carjack', name: 'Carjacking', big: false, w: 1, cd: 360,
@@ -467,7 +467,7 @@ export const CRIME = [
     auto(e) { const T = e.track; if (T && !T.removed && e.t > 1) { G.events.goto(T.x + 8, T.z + 8, true); T.damage(T.maxHealth * 0.6, 'player'); T.lastHitBy = 'player'; return true; } return false; } },
 
   // ------------------------------------------------------------------ a Meridian courier gets his briefcase snatched by a crew on a bike
-  { id: 'courier', name: 'Courier snatch', big: false, w: 0.9, cd: 480, dist: ['CROWN', 'MIDTOWN', 'EASTBROOK', 'AZURE', 'VISTA'], hours: [8, 20],
+  { id: 'courier', name: 'Courier snatch', big: false, w: (c) => (c.has('papertrail') ? 1.3 : 0.6), cd: 480, dist: ['CROWN', 'MIDTOWN', 'EASTBROOK', 'AZURE', 'VISTA'], hours: [8, 20],
     stage: (o) => pave(o, {}),
     async run(e) {
       const sp = e.sp, P = e.P, w = sp.walk;
@@ -502,7 +502,7 @@ export const CRIME = [
       else if (e.data.done === 'opened' || carrying) { G.economy.earn(randInt(1500, 2400), 'Courier cash'); e.sys.flags.meridianDocs = (e.sys.flags.meridianDocs || 0) + 1; G.hud.notify('BRIEFCASE', 'Cash, and a site plan for Mercy Avenue with half the buildings crossed out in red. The sticky note says "PHASE 2 — VACATE BY SPRING".', 'info', 9); e.news('courier_open'); e.end('opened'); }
       else e.end('dropped');
     },
-    auto(e) { if (e.data.ret && e.data.ret.when()) { const m = e.data.ret; G.events.goto(m.x + 1, m.z + 1); m.onUse(m); return true; } if (e.markers.some((m) => m.when())) return false; const T = e.track; if (T && !T.removed) { G.events.goto(T.x + 6, T.z + 6, true); T.damage(T.maxHealth * 0.6, 'player'); } return true; } },
+    auto(e) { if (e.data.ret && e.data.ret.when()) { const m = e.data.ret; G.events.goto(m.x + 1, m.z + 1); m.onUse(m); return true; } if (e.markers.some((m) => m.onUse && m.when())) return false; const T = e.track; if (T && !T.removed) { G.events.goto(T.x + 6, T.z + 6, true); T.damage(T.maxHealth * 0.6, 'player'); } return true; } },
 
   // ------------------------------------------------------------------ hit and run: a pedestrian struck, the driver keeps going
   { id: 'hitrun', name: 'Hit and run', big: false, w: 0.9, cd: 480,
@@ -546,16 +546,16 @@ export const CRIME = [
       e.mark(run, (p) => { if (p.dead) return; e.data.tackled = true; });
       e.on(() => run.downT > 0 || (e.data.tackled && run.state !== 'goto'), () => { e.data.done = 'tackled'; run.setState('stand'); run.idleAnim = 'handsup'; });
       // give him a lift instead
-      e.prompt({ obj: run, r: 6, car: 'only', text: 'Shout "Get in!"', when: () => !e.data.done, use: (m) => { e.unprompt(m); board(run); e.data.done = 'lift'; e.say(run, 'escapeeThanks', true); } });
+      e.prompt({ obj: run, r: 6, car: 'only', text: 'Shout "Get in!"', when: () => !e.data.done, use: (m) => { e.unprompt(m); board(run); e.data.done = 'lift'; e.track = run; e.say(run, 'escapeeThanks', true); } });
       await e.until(() => e.data.done || run.dead || dist2(run.x, run.z, target.x, target.z) < 4, 70);
-      e.track = null;
+      if (e.data.done !== 'lift') e.track = null;
       if (e.data.done === 'lift') {
         const dst = farPoint(P.x, P.z, 480); const g = e.goal(dst.x, dst.z, { name: 'Somewhere quiet' }); e.help('Drive him somewhere quiet, away from the police.', 5);
         e.every(1, () => { if (cops.some((c) => !c.dead && dist2(c.x, c.z, P.x, P.z) < 45)) G.police.setLevel(Math.max(G.police.level, 2)); });
         await e.until(() => stoppedNear(dst.x, dst.z, 9) && G.police.level === 0, 180);
         e.ungoal(g); alight(run); run.goTo(dst.x + 30, dst.z + 30, true, null, 2);
         const st = farPoint(dst.x, dst.z, 260), cash = G.pickups.drop('cash', st.x + 6, st.z + 6, randInt(1200, 2200), null, { persist: false });
-        void cash; e.addBlip({ x: st.x + 6, z: st.z + 6, type: 'side', glyph: '$', name: 'Stash', route: true });
+        void cash; e.track = { x: st.x + 6, z: st.z + 6 }; e.addBlip({ x: st.x + 6, z: st.z + 6, type: 'side', glyph: '$', name: 'Stash', route: true });
         e.say(run, 'escapeeTip', true); G.hud.help('He told you where he buried a bag before they picked him up. <b>Marked on your map.</b>', 6);
         await e.until(() => dist2(P.x, P.z, st.x + 6, st.z + 6) < 3, 120); e.end('freed');
       } else if (e.data.done === 'tackled') { const c = cops.find((q) => !q.dead); if (c) e.say(c, 'copThanksCatch', true); e.reward(400, 15, 'Corrections bounty'); e.end('tackled'); await e.wait(6); }
@@ -577,7 +577,7 @@ export const CRIME = [
       e.prompt({ obj: guy, r: 7, car: 'only', text: 'Be his getaway driver', use: (m) => { e.unprompt(m); took = true; board(guy); } });
       await e.until(() => took || e.near > 60, 40);
       if (!took) { guy.flee(P.x, P.z, 20); e.say(guy, 'getawayRefused', true); return e.end('refused'); }
-      e.say(guy, 'getawayGo', true); G.police.setLevel(Math.max(G.police.level, 2)); e.help('The alarm went off. <b>Lose the cops</b>, then drop him off.', 5);
+      e.track = guy; e.say(guy, 'getawayGo', true); G.police.setLevel(Math.max(G.police.level, 2)); e.help('The alarm went off. <b>Lose the cops</b>, then drop him off.', 5);
       const dst = farPoint(P.x, P.z, 700), g = e.goal(dst.x, dst.z, { name: 'Drop-off' });
       e.talk([[guy, 'getawayChat'], ['VINCENT', 'vinGetaway'], [guy, 'getawayChat']], { name: 'PASSENGER' }).catch(() => {});
       const pd = ['pd1', 'pd2', 'pd3', 'pd4'];
@@ -587,6 +587,6 @@ export const CRIME = [
       if (stoppedNear(dst.x, dst.z, 10)) { alight(guy); e.say(guy, 'getawayPay', true); e.reward(randInt(1500, 2600), 20, 'Your cut'); guy.goTo(dst.x + 25, dst.z + 25, false, null, 2); e.news('getaway'); e.end('paid'); }
       else { alight(guy); guy.flee(P.x, P.z, 15); e.say(guy, 'getawayBetrayed', true); G.police.clear(false); e.reward(500, 15, 'PVPD tip line reward'); e.end('turnedin'); }
     },
-    auto(e) { const P = G.player; if (e.markers.some((m) => m.when())) return false; const g = e.markers.find((m) => m.style === 'pillar'); if (g) { G.police.clear(false); G.events.goto(g.x, g.z, true); P.vehicle.vx = P.vehicle.vz = 0; } return true; } },
+    auto(e) { const P = G.player; if (e.markers.some((m) => m.onUse && m.when())) return false; const g = e.markers.find((m) => m.style === 'pillar'); if (g) { G.police.clear(false); G.events.goto(g.x, g.z, true); P.vehicle.vx = P.vehicle.vz = 0; } return true; } },
 ];
 void clamp; void lanePoint; void board;
