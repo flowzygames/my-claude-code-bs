@@ -92,6 +92,14 @@ python tools/voices/synth.py --model MODEL_DIR     # records what is missing, re
 
 Each speaker is a blend of the model's stock voices, set in `tools/voices/cast.json`. A line with no recording still plays as a subtitle.
 
+Each clip is also performed, not just read. `tools/voices/direction.json` gives a line a delivery (neutral, calm, warm, wry, urgent, angry, shout, whisper, scared, sad, pained, drunk, sarcastic) and an intensity; lines without an entry are directed by rules (bark category, `!` and `?!`, ALL-CAPS words, imperatives under fire, a few word cues, the speaker's default). `tools/voices/perform.py` renders the delivery: per-sentence speed and pauses, stressed words, breaths, pitch and contour by PSOLA, whispering by LPC noise resynthesis, vocal effort, compression and drive. Only clips whose direction changed re-record.
+
+```
+python tools/voices/direction.py list --who VINCENT                 # what each line will get, and why
+python tools/voices/direction.py set "VINCENT|Get in the car." angry 0.6
+python tools/voices/measure.py clip.mp3                             # pitch, tone, loudness and artefact checks
+```
+
 `window.__G.test` exposes a few helpers for poking at the game from the console (`free()`, `car('vireo')`, `arm()`, `tp('elysium')`).
 
 ## Notes
