@@ -1075,14 +1075,14 @@ export class Peds {
           const armedNear = byPlayer && dist2(P.x, P.z, x, z) < 16;
           if (armedNear || p.temper === 'timid') { p.flee(x, z); if (chance(0.35)) p.say('dead'); }
           else if (body && !body.helper && p.temper !== 'hothead' && chance(0.5)) { body.helper = p; p.gawk(x, z, rand(7, 12), 'kneel', 1.1); p.say('help', true); }
-          else if (p.temper === 'nosy') { p.gawk(x, z, rand(6, 12), 'phone', Math.max(4, d)); p.say(chance(0.5) ? 'record' : 'dead'); }
+          else if (p.temper === 'nosy') { if (G.life && chance(0.6)) { G.life._film(p, x, z, rand(6, 12)); p.say('record'); } else { p.gawk(x, z, rand(6, 12), 'phone', Math.max(4, d)); p.say('dead'); } } // phone up and recording, or phoning it in
           else if (chance(0.6)) { p.gawk(x, z, rand(4, 9), 'idle', 4.5); if (chance(0.5)) p.say(chance(0.5) ? 'dead' : 'gawk'); }
           continue;
         }
         if (byPlayer && p.weapon !== 'fists' && p.aggression > 0.6 && kind === 'gunfire' && d < 25) { p.attack(P); p.say('thug', true); continue; }
         if (d < 9 && (p.courage < 0.35 || p.temper === 'timid')) { p.cower(); p.say('cower'); }
         else if (p.temper === 'nosy' && d > 24 && kind === 'gunfire' && chance(0.55)) { // film it or phone it in from a safe distance
-          const call = chance(0.5); p.gawk(x, z, rand(4, 8), 'phone', d); if (call) p.callT = rand(2.5, 4); p.say(call ? 'callCops' : 'record');
+          const call = chance(0.5); if (call || !G.life) p.gawk(x, z, rand(4, 8), 'phone', d); else G.life._film(p, x, z, rand(4, 8)); if (call) p.callT = rand(2.5, 4); p.say(call ? 'callCops' : 'record');
         }
         else { p.flee(x, z); if (chance(0.35)) p.say('flee'); }
       } else if (p.guard && p.hostile && p.state === 'stand' && byPlayer && d < 55 && kind !== 'body' && kind !== 'crash') { p.attack(P); if (p.onAlert) { const f = p.onAlert; p.onAlert = null; f(p); } }
@@ -1254,7 +1254,7 @@ export class Peds {
         crime = true;
         if (p.weapon !== 'fists' && p.aggression > 0.6) { p.attack(P); p.say('thug', true); }
         else if (p.temper === 'timid' || d < 5) { p.cower(rand(3, 6)); p.say('cower', true); }
-        else if (p.temper === 'nosy' && d > 9) { p.gawk(P.x, P.z, rand(4, 7), 'phone', d); p.say('record'); }
+        else if (p.temper === 'nosy' && d > 9) { if (G.life) G.life._film(p, P.x, P.z, rand(4, 7)); else p.gawk(P.x, P.z, rand(4, 7), 'phone', d); p.say('record'); }
         else { p.flee(P.x, P.z, rand(6, 10)); p.say(chance(0.5) ? 'stare' : 'flee'); }
       } else if (p.temper === 'timid') { p.flee(P.x, P.z, rand(3, 5), true); p.say('stare'); }
       else if (p.temper === 'nosy') { p.gawk(P.x, P.z, rand(2.5, 4), 'idle', Math.max(5, d)); p.say('stare'); }

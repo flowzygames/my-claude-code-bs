@@ -211,6 +211,7 @@ export class PedLife {
   // spawn a scene member (an ordinary ambient pedestrian)
   _spawn(x, z, arch, o = {}) {
     const a = typeof arch === 'string' ? ARCH[arch] : arch;
+    if (G.col.pointBlocked(x, z, 0.35)) for (let k = 0; k < 8; k++) { const nx = x + rand(-1.8, 1.8), nz = z + rand(-1.8, 1.8); if (!G.col.pointBlocked(nx, nz, 0.35)) { x = nx; z = nz; break; } } // never inside a wall
     const p = G.peds.spawn({ x, z, arch: a, role: 'civ', state: 'idle', ...o }); p.idleTime = 999; return p;
   }
   _hidden(x, z, fill) { // spawn only where the player will not see people pop in
