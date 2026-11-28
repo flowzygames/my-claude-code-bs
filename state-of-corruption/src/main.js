@@ -89,6 +89,7 @@ function step(dt) {
   if (G.police) G.police.update(dt);
   G.vehicles.update(dt);
   if (G.activities) G.activities.update(dt);
+  if (G.events) G.events.update(dt); // random world events and emergency services (game/events.js)
   if (G.economy) G.economy.update(dt);
   if (G.interiors) G.interiors.update(dt);
   if (G.shops) G.shops.update(dt);

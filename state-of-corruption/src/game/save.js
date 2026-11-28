@@ -25,6 +25,7 @@ export class Save {
     for (const p of G.pickups.list.slice()) G.pickups.remove(p);
     A.placeLedgers(); this.lastSafe = 'safe1';
     if (G.shops) G.shops.reset();
+    if (G.events) G.events.reset(); // world events stand down, their stats reset (events.js)
   }
   save(auto = false) {
     const P = G.player, E = G.economy, A = G.activities, S = G.story, C = G.combat;
@@ -40,6 +41,7 @@ export class Save {
       story: { done: [...S.done], flags: S.flags, trust: S.trust },
       act: { ledger: [...A.ledger], stunts: [...A.stunts], contractI: A.contractI, raceWon: [...A.raceWon], stat: A.stat },
       shops: G.shops ? G.shops.serialize() : null,
+      events: G.events ? G.events.serialize() : null, // world events (events.js)
       police: G.police.stat, sky: { hour: G.sky.hour, day: G.sky.dayCount }, station: G.audio ? G.audio.station : 0,
     };
     store.set(KEY, JSON.stringify(d));
@@ -60,6 +62,7 @@ export class Save {
     G.police.stat = Object.assign(G.police.stat, d.police); G.sky.setTime(d.sky ? d.sky.hour : 9); G.sky.dayCount = d.sky ? d.sky.day : 1; if (G.audio) G.audio.station = d.station || 0;
     this.lastSafe = d.lastSafe || 'safe1';
     if (G.shops) G.shops.deserialize(d.shops); // older saves have none
+    if (G.events) G.events.deserialize(d.events); // world events (events.js); older saves have none
     // wake up outside the safehouse, with a car from the garage waiting
     const sp = POI[E.owns(this.lastSafe) ? this.lastSafe : 'rosa'];
     P.teleport(sp.front.x + sp.dir.x * 2.5, sp.front.z + sp.dir.z * 2.5, sp.faceYaw);

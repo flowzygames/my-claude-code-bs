@@ -14,6 +14,7 @@ import { Economy } from './economy.js';
 import { Activities } from './activities.js';
 import { Save } from './save.js';
 import { Shops } from './shops.js';
+import { Events } from './events.js'; // random world events + emergency services (events.js)
 import { POI } from '../world/map.js';
 
 export function installGame() {
@@ -52,4 +53,5 @@ export function installGame() {
     mission(id) { return G.missions.start(id); },
     shop(id, via = 'front') { const e = G.shops.byId.get(id) || G.shops.list.find((s) => s.kind === id); if (e) G.shops.enter(e, via); return e; },
   };
+  G.events = new Events(); // random world events (events.js); adds G.test.event(id, opts)
 }

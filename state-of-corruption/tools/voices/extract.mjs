@@ -72,6 +72,29 @@ for (const dj of radio.DJS) for (const t of dj.lines) add('line', dj.id, t, 'rad
 for (const ad of radio.ADS) for (const [w, t] of ad) add('line', w, t, 'radio');
 for (const n of radio.NEWS) for (const [w, t] of n.lines) add('line', w, t, 'radio');
 
+// random world events: EV_LINES = { category: { v, fx?, lines: ['...'] } } in src/game/eventdata.js. v names the voices that record a
+// category (below), or a story speaker id (VINCENT, DISPATCH) whose lines go in the 'events' pack. EV_NEWS holds radio bulletins.
+const EV_VOICES = { civ: ['m1', 'm2', 'f1', 'f2'], m: ['m1', 'm2'], f: ['f1', 'f2'], gang: ['g1', 'g2', 'g3'], cop: ['cop1', 'cop2', 'copf'], mega: ['cop1', 'cop2'] };
+let nev = 0;
+walk.simple(parse('src/game/eventdata.js'), { VariableDeclarator(n) {
+  if (n.id.name === 'EV_LINES' && n.init && n.init.type === 'ObjectExpression') for (const p of n.init.properties) {
+    const cat = p.key.name || p.key.value; if (p.value.type !== 'ObjectExpression') { warn.push(`eventdata ${cat}: not an object`); continue; }
+    const vp = prop(p.value, 'v'), fp = prop(p.value, 'fx'), lp = prop(p.value, 'lines'), v = vp && str(vp.value), fx = fp && str(fp.value);
+    if (!lp || lp.value.type !== 'ArrayExpression') { warn.push(`eventdata ${cat}: no lines array`); continue; }
+    if (!speakers.has(v) && !EV_VOICES[v]) warn.push(`eventdata ${cat}: unknown voice '${v}' (using civ)`);
+    for (const e of lp.value.elements) {
+      const t = str(e); if (!t) { warn.push(`eventdata ${cat}: a line is not a string literal and cannot be recorded`); continue; } nev++;
+      if (speakers.has(v)) add('line', v, t, 'events');
+      else for (const voice of EV_VOICES[v] || EV_VOICES.civ) add('bark', voice, t, 'bk_' + voice, fx ? { fx } : {});
+    }
+  }
+  if (n.id.name === 'EV_NEWS' && n.init && n.init.type === 'ArrayExpression') for (const o of n.init.elements) {
+    const lp = o && o.type === 'ObjectExpression' && prop(o, 'lines'); if (!lp || lp.value.type !== 'ArrayExpression') continue;
+    for (const pair of lp.value.elements) { const w = pair && pair.elements && str(pair.elements[0]), t = pair && pair.elements && str(pair.elements[1]); if (w && t) add('line', w, t, 'radio'); else warn.push('eventdata EV_NEWS: a bulletin line is not a pair of literals'); }
+  }
+} });
+console.log('event lines', nev);
+
 fs.writeFileSync(path.join(root, 'tools/voices/script.json'), JSON.stringify({ notes, items }, null, 1));
 const by = {}; for (const it of items) { const g = by[it.group] || (by[it.group] = { n: 0, c: 0 }); g.n++; g.c += it.text.length; }
 const whoN = {}; for (const it of items) if (it.kind === 'line') whoN[it.who] = (whoN[it.who] || 0) + 1;
