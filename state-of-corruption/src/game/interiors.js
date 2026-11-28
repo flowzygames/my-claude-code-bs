@@ -190,14 +190,15 @@ export class Interiors {
       const kind = p.kind, safe = kind === 'safehouse';
       G.markers.add({ x: p.front.x, z: p.front.z, r: 1.5, color: COL[kind] || 0xffffff, style: 'door', poi: p,
         when: () => !G.player.interior && G.mode === 'play',
-        prompt: () => safe && !G.economy.owns(id) ? `Buy ${G.economy.PROPS[id].name} — $${G.economy.PROPS[id].price.toLocaleString()}` : 'Enter ' + titleCase(p.name),
-        onUse: () => { if (safe && !G.economy.owns(id)) { G.economy.offerProperty(id); return; } if (G.police.level >= 2 && !safe) { G.hud.help('Not with the cops on your tail. <b>Lose the heat</b> first.', 3); return; } if (kind === 'gunshop' && !G.economy.flags.gunshop) { G.hud.help('"Members only, pal." Jax in Ironside might vouch for you.', 4); return; } this.enterFade(kind, p); },
+        prompt: () => safe && !G.economy.owns(id) ? `Buy ${G.economy.PROPS[id].name} — $${G.economy.PROPS[id].price.toLocaleString()}` : G.shops && G.shops.handles(id) ? G.shops.frontPrompt(id) : 'Enter ' + titleCase(p.name),
+        onUse: () => { if (G.shops && G.shops.handles(id)) { G.shops.useFront(G.shops.poiShop(id)); return; } if (safe && !G.economy.owns(id)) { G.economy.offerProperty(id); return; } if (G.police.level >= 2 && !safe) { G.hud.help('Not with the cops on your tail. <b>Lose the heat</b> first.', 3); return; } if (kind === 'gunshop' && !G.economy.flags.gunshop) { G.hud.help('"Members only, pal." Jax in Ironside might vouch for you.', 4); return; } this.enterFade(kind, p); },
         blip: TYPE[kind] ? { type: TYPE[kind], color: safe ? undefined : undefined } : null, safeId: safe ? id : null });
     }
   }
   enterFade(kind, poi) { const P = G.player; if (P.controlLocked) return; P.controlLocked = true; G.hud.fade(1, 0.3, () => { this.enter(kind, poi); P.controlLocked = false; G.hud.fade(0, 0.45); }); if (G.audio) G.audio.play('door', 0.6); }
   enter(kind, poi, silent = false) {
     const t = T[kind], P = G.player; if (!t) return null;
+    if (G.shops && G.shops.cur) G.shops.leave(true, true);
     if (this.cur) this.leave(true, true);
     if (P.inVehicle) P.leaveVehicle(true);
     const I = this.cur = { id: kind, poi, name: titleCase(poi.name), x0: t.x0, z0: t.z0, w: t.w, d: t.d, exitX: poi.front.x + poi.dir.x * 1.2, exitZ: poi.front.z + poi.dir.z * 1.2, exitYaw: poi.faceYaw, noWeapons: !!t.noWeapons, t, discoT: 0 };
@@ -223,7 +224,7 @@ export class Interiors {
   }
   leaveFade() { const P = G.player; if (P.controlLocked) return; P.controlLocked = true; G.hud.fade(1, 0.3, () => { this.leave(); P.controlLocked = false; G.hud.fade(0, 0.45); }); if (G.audio) G.audio.play('door', 0.6); }
   leave(force = false, keepPos = false) {
-    const I = this.cur, P = G.player; if (!I) return;
+    const I = this.cur, P = G.player; if (!I) { if (G.shops && G.shops.cur) G.shops.leave(force, keepPos); return; }
     for (const p of this.npcs) if (!p.removed) G.peds.remove(p); this.npcs.length = 0;
     for (const v of this.vehicles) if (!v.removed) G.vehicles.removeVehicle(v); this.vehicles.length = 0;
     G.markers.remove(I.exitM); for (const m of I.markers) G.markers.remove(m);

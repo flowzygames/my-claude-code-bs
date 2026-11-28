@@ -18,16 +18,19 @@ export class Cam {
   // unit forward of the view (for aiming)
   dir(out) { const cp = Math.cos(this.pitch); return out.set(Math.sin(this.yaw) * cp, -Math.sin(this.pitch), Math.cos(this.yaw) * cp); }
   snapBehind(yaw) { this.yaw = yaw; this.pitch = 0.2; this.first = true; }
-  // cinematic override. sway = handheld amount (0 locks the camera off; 1 is a nervous operator)
-  setCine(pos, look, fov = 50, roll = 0, sway = 0, key = 0) { this.cine = this.cine || { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50, roll: 0, sway: 0, key: 0 }; this.cine.pos.copy(pos); this.cine.look.copy(look); this.cine.fov = fov; this.cine.roll = roll; this.cine.sway = sway; this.cine.key = key; this.mode = 'cine'; }
-  endCine() { this.mode = 'follow'; this.first = true; }
+  // cinematic override. sway = handheld amount (0 locks the camera off; 1 is a nervous operator).
+  // key < 0 hands the key light to the cutscene light rig (missions.js); focus = metres to the subject for depth of field.
+  setCine(pos, look, fov = 50, roll = 0, sway = 0, key = 0, focus = 0) { this.cine = this.cine || { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50, roll: 0, sway: 0, key: 0, focus: 0 }; this.cine.pos.copy(pos); this.cine.look.copy(look); this.cine.fov = fov; this.cine.roll = roll; this.cine.sway = sway; this.cine.key = key; this.cine.focus = focus; this.mode = 'cine'; }
+  endCine() { this.mode = 'follow'; this.first = true; this.dofFocus = 0; if (this.cine) { this.cine.key = 0; this.cine.focus = 0; } }
 
   update(dt) {
     const cam = this.cam, P = G.player, inp = G.input;
     // key light: eases in for close character shots, out again for everything else
-    { const want = this.mode === 'cine' && this.cine ? (this.cine.key || 0) : 0; this.key.intensity = damp(this.key.intensity, want, 6, dt); if (this.key.intensity < 0.01) this.key.intensity = 0; }
+    const rig = this.mode === 'cine' && this.cine && this.cine.key < 0; // the cutscene rig drives the key light itself
+    if (!rig) { const want = this.mode === 'cine' && this.cine ? (this.cine.key || 0) : 0; this.key.intensity = damp(this.key.intensity, want, 6, dt); if (this.key.intensity < 0.01) this.key.intensity = 0; }
     if (this.mode === 'cine' && this.cine) {
       cam.position.copy(this.cine.pos); cam.lookAt(this.cine.look); if (this.cine.roll) cam.rotateZ(this.cine.roll);
+      this.dofFocus = this.cine.focus > 0 ? this.cine.focus : cam.position.distanceTo(this.cine.look); // read by the renderer's depth of field
       const sw = this.cine.sway;
       if (sw > 0) { // breathing, hand-held drift: slow sines that never repeat exactly
         this.swayT = (this.swayT || 0) + dt; const t = this.swayT, k = sw * (this.cine.fov / 40);
@@ -38,7 +41,7 @@ export class Cam {
       }
       if (Math.abs(cam.fov - this.cine.fov) > 0.01) { cam.fov = this.cine.fov; cam.updateProjectionMatrix(); }
       this._shake(dt, cam);
-      if (this.key.intensity > 0) { _v.set(0.9, 0.7, 0.2).applyQuaternion(cam.quaternion); this.key.position.copy(cam.position).add(_v); }
+      if (this.key.intensity > 0 && !rig) { _v.set(0.9, 0.7, 0.2).applyQuaternion(cam.quaternion); this.key.position.copy(cam.position).add(_v); }
       return;
     }
     if (!P) return;

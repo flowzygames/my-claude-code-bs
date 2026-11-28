@@ -124,6 +124,57 @@ export const BARKS = {
   heli: ['Air One has a visual.', 'Suspect is heading into traffic.', 'Stay on him.', 'We see you. Give it up.'],
   // ---- medic: arriving at a casualty
   medic: ['Give us room!', 'Coming through!', 'Step back, please.', 'We\'ve got a pulse.', 'Let\'s get him on the board.'],
+
+  // ---- clerk: a customer walks in
+  clerkGreet: ['Hey. Let me know if you need anything.', 'Morning.', 'Welcome in.', 'How you doing today?', 'Find everything okay?', 'Be right with you.'],
+  // ---- clerk: after a sale
+  clerkThanks: ['Thanks. Come again.', 'Have a good one.', 'Take care now.', 'Receipt\'s in the bag.', 'Appreciate it.'],
+  // ---- clerk: a gun in their face
+  clerkHoldup: ['Whoa, whoa! Okay! Okay!', 'Don\'t shoot! I\'ll do it!', 'Easy! I got a family!', 'Please, man, take it easy!', 'Alright, alright, just stay calm!', 'It\'s not my money! Take it!'],
+  // ---- clerk (nervous): fumbling the register
+  clerkStall: ['The drawer\'s stuck! I swear it\'s stuck!', 'I\'m going, I\'m going! My hands are shaking!', 'Hang on, it needs the manager key!', 'It won\'t open! Give me a second!'],
+  // ---- clerk: handing it over
+  clerkComply: ['Here! Take it! Take all of it!', 'That\'s everything in the drawer!', 'It\'s all there, I swear!', 'Take it and go. Please.', 'Okay! I\'m opening it!'],
+  // ---- clerk: gives up the safe or alarm code
+  clerkCodeKnow: ['Okay, okay! I know it. Don\'t hurt me.', 'Fine! I\'ll write it down for you!', 'The code? Yeah. Yeah, I know it.'],
+  // ---- clerk: only the manager knows the code
+  clerkCodeManager: ['I don\'t know the code! Only the manager has it!', 'They don\'t trust me with the safe, man!', 'Ask the manager! He\'s in the back!'],
+  // ---- clerk: the code is written down somewhere
+  clerkCodeNote: ['The manager keeps it on a sticky note. In the office!', 'There\'s a note in the office. I\'ve seen it!'],
+  // ---- clerk: nobody can open the safe
+  clerkCodeNone: ['Nobody here can open it! It\'s on a timer!', 'It\'s a time lock, man! Nobody can open it!'],
+  // ---- clerk (sly): after pressing the panic button
+  clerkPanic: ['They\'re already on their way, you know.', 'You hear that? That\'s your ride.', 'Cops\'ll be here any minute, pal.'],
+  // ---- clerk (hero): pulls a gun from under the counter
+  clerkHero: ['Not today!', 'Get out of my store!', 'You picked the wrong store, pal!', 'I\'ve been robbed four times. Not five!'],
+  // ---- clerk: someone wanders into the back during business hours
+  clerkTrespass: ['Hey! Staff only back there!', 'You can\'t go back there, sir.', 'Employees only! Out!', 'Hey! I\'m calling somebody!'],
+  // ---- clerk: the robber came back without a mask
+  clerkRecognise: ['It\'s him! He robbed us!', 'Oh no. Not you again.', 'I know that face! Somebody call the cops!'],
+  // ---- clerk: a masked man walks in
+  clerkMasked: ['Uh... can I help you?', 'Whoa. Nice mask. Real nice.', 'Please tell me that\'s for a costume party.'],
+  // ---- guard: the robbery starts
+  guardAlert: ['Security! Drop it!', 'Put the gun down! Now!', 'Don\'t even think about it!', 'Freeze! Hands up!'],
+  // ---- guard: surrenders at gunpoint
+  guardGiveUp: ['Okay! I\'m out! I\'m out!', 'I don\'t get paid enough for this!', 'Gun\'s down! Gun\'s down!'],
+  // ---- guard: keeping an eye on an armed customer
+  guardWatch: ['Keep your hands where I can see them.', 'Browsing\'s fine. Touching is not.', 'Have a nice day, sir.'],
+  // ---- customer: the hold-up starts
+  custScream: ['Oh my god!', 'He\'s got a gun!', 'Don\'t shoot!', 'Everybody down!', 'Get out, get out!'],
+  // ---- customer (nosy): filming the robbery
+  custFilm: ['I\'m filming this!', 'This is going online, buddy.', 'Say cheese.', 'You\'re gonna be famous, man.'],
+  // ---- customer: browsing the shelves
+  custBrowse: ['Do they have the big bag?', 'This used to be cheaper.', 'Where do they keep the batteries?', 'Huh. Pretty good price.', 'They moved everything again.'],
+  // ---- manager: when the hold-up reaches the office
+  mgrCode: ['Fine. Here\'s the combination. Just go.', 'You want the safe? Okay. Okay. I\'ll give you the code.'],
+  // ---- manager: won't give up the safe
+  mgrRefuse: ['Over my dead body.', 'You\'re not getting the code.', 'Insurance pays for the register. Not the safe.'],
+  // ---- cop: answering a shop alarm
+  copShop: ['PVPD! Come out with your hands up!', 'We got an alarm at this address!', 'Police! Nobody move!', 'Check the back! Check the back!'],
+  // ---- cop: recognises the player from the tape
+  copRecognise: ['Hey! That\'s the guy from the tape!', 'Suspect matches the description!', 'That\'s him! From the robbery!'],
+  // ---- vincent: shouting during a hold-up
+  robShout: ['Open the register! Now!', 'Hands where I can see them!', 'Nobody move!', 'Don\'t make me ask twice!', 'Everybody on the floor!', 'Move it! Now!'],
 };
 const KIND_BY_DISTRICT = { CROWN: ['suit', 'suit', 'civ', 'suit', 'civ'], MIDTOWN: ['civ', 'civ', 'suit', 'civ', 'poor'], AZURE: ['beach', 'club', 'civ', 'beach', 'club'], NARROWS: ['poor', 'poor', 'civ', 'poor', 'worker'], IRONSIDE: ['worker', 'worker', 'poor', 'civ'], DOCKS: ['worker', 'worker', 'worker'], VISTA: ['civ', 'suit', 'civ', 'beach'], EASTBROOK: ['civ', 'civ', 'poor', 'worker'], AIRPORT: ['civ', 'suit', 'civ'] };
 const HOLD = { pistol: 14, smg: 12, shotgun: 8, rifle: 22 }; // preferred fighting distance by weapon
