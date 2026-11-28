@@ -53,7 +53,8 @@ export function specOf(s) {
     bike, box, m, wx, zf, zr, cgH, comZ, wf, drive, freq, zeta, bump, droop, muLat, muLong: muLat * 1.08,
     apkF: bike ? 0.16 : 0.13, apkR: bike ? 0.15 : 0.115, slide: box || tall ? 0.8 : 0.84, loadSens: 0.11,
     gears, redline, P, cd, cl, rr: 0.012, lsd: sport || muscle || s.police ? 0.55 : 0, shiftT: sup ? 0.08 : sport ? 0.11 : bus || truck ? 0.32 : box ? 0.22 : 0.16,
-    brakeF: s.brake * m * 1.06, brakeBias: bike ? 0.62 : 0.64, ebrake: m * (bus || truck ? 1.0 : 0.75),
+    // brakes (a bike's are limited to what it can take without lifting the rear wheel)
+    brakeF: (bike ? Math.min(s.brake, 0.85 * GRAV * (comZ - zr) / cgH) : s.brake) * m * 1.06, brakeBias: bike ? 0.62 : 0.64, ebrake: m * (bus || truck ? 1.0 : 0.75),
     wr: s.wr, track: wx * 2, wb: zf - zr,
     // collision box (local, from the COM): from ground clearance to roof, full length and width
     hx: s.W / 2, hy: hgt / 2, hz: s.L / 2, oy: s.gc + hgt / 2 - cgH, oz: -comZ,
@@ -155,7 +156,7 @@ function gather(ph, h) {
   ph.thr = thr; ph.brake = brake;
   v.braking = brake > 0.1 || (ph.handbrake && ph.hasDriver);
   // a rider eases the front brake as the back wheel lifts (a stoppie, not a somersault)
-  if (S.bike) { const pitch = -Math.asin(clamp(ph.fy, -1, 1)); ph.stopK = pitch > 0.04 ? clamp(1 - (pitch - 0.04) * 4.5, 0.2, 1) : 1; }
+  if (S.bike) { const pitch = -Math.asin(clamp(ph.fy, -1, 1)); ph.stopK = pitch > 0.015 ? clamp(1 - (pitch - 0.015) * 14, 0.15, 1) : 1; }
 }
 // steering: speed-sensitive lock, a rate-limited rack, and extra lock with the tail out (so a slide can be caught)
 function steering(ph, h) {
@@ -194,6 +195,8 @@ function drivetrain(ph, h) {
     ph.x = thr > 0.05 ? Math.max(xe, x) : Math.max(x, 0.12);
   }
   if (!ph.engineOn || !ph.alive) { driveF = 0; ph.x = 0; }
+  // wheelie control: the rider (or the bike's electronics) eases off as the front comes up, unless they want it up
+  if (S.bike && driveF > 0) { const pitch = -Math.asin(clamp(ph.fy, -1, 1)), lim = ph.wheelieIn ? -0.5 : -0.05; if (pitch < lim) driveF *= clamp(1 + (pitch - lim) * 7, 0.08, 1); }
   ph.driveF = driveF;
 }
 // suspension: a wheel-profile shape cast per wheel, preloaded spring, bump / rebound damper, bump stop, anti-roll bars
@@ -247,7 +250,10 @@ function suspension(ph, h) {
     const excess = -sx - S.bump;
     let F = w.static + w.k * w.x + (xdot > 0 ? w.c : w.c * 1.45) * xdot;
     if (excess > 0) F += w.k * 4 * Math.min(excess, 0.15) + w.c * 1.5 * Math.max(0, xdot);
-    w.Fs = Math.min(F, w.static * 14);
+    // a tyre on the ground keeps some load through fast rebound (the unsprung mass follows the road), fading out as the
+    // wheel reaches full droop
+    const floor = w.static * 0.25 * clamp((w.x + S.droop) / S.droop, 0, 1);
+    w.Fs = clamp(F, floor, w.static * 14);
   }
   // anti-roll bars
   if (!bike) for (let a = 0; a < 2; a++) { const L = W[a * 2], R = W[a * 2 + 1], k = (a === 0 ? 1.0 : S.drive === 'f' ? 0.75 : 0.55) * L.k * (S.tall ? 0.75 : 1), d = (L.x - R.x) * k; if (L.contact) L.Fs += d; if (R.contact) R.Fs -= d; }
@@ -311,7 +317,7 @@ function tyres(ph, h) {
         if (afd > cap) fd = sfd * (cap + (afd - cap) * 0.15);
       }
       Fx = fd;
-      if (wantBrake > 0 && avl > 0.05) Fx -= sgl * Math.min(wantBrake, muX * 0.98);
+      if (wantBrake > 0 && avl > 0.05) Fx -= sgl * Math.min(wantBrake, muX * (w.front ? 0.98 : bike ? 0.55 : 0.72)); // ABS; the rear axle is held below locking (EBD) so it keeps its side grip
       if (hbDrag) Fx -= sgl * muX * (bike ? 0.5 : 0.42) * Math.min(1, avl * 0.5);
       if (thr === 0 && drv && avl > 0.3 && ph.engineOn && ph.alive) Fx -= sgl * S.ebrake / ph.nd * Math.min(1, avl / 3);
       { const ts = ph.ts ? ph.ts[i] || 0 : 0; Fx -= sgl * (ts ? (ts >= 2 ? 0.32 : 0.16) : S.rr) * N * Math.min(1, avl); } // a flat tyre or bare rim drags, so the car pulls to that side
@@ -352,7 +358,8 @@ function tyres(ph, h) {
 // chassis: aero drag and downforce, the stability assist, air control and rolling a car back onto its wheels
 function chassis(ph, h) {
   const v = ph.v, b = ph.body, S = ph.S, s = v.s, bike = S.bike, ai = ph.ai, hb = ph.hb, nG = ph.nGround;
-  const ux = ph.ux, uy = ph.uy, uz = ph.uz, fx = ph.fx, fy = ph.fy, fz = ph.fz, ex = ph.ex, ey = ph.ey, ez = ph.ez, vf = ph.vf, avf = Math.abs(vf), stun = ph.stun;
+  // yaw is about the body's up axis (for a leaning bike, the upright frame's: the lean is the rider's)
+  const ux = bike ? ph.Ux : ph.ux, uy = bike ? ph.Uy : ph.uy, uz = bike ? ph.Uz : ph.uz, fx = ph.fx, fy = ph.fy, fz = ph.fz, ex = ph.ex, ey = ph.ey, ez = ph.ez, vf = ph.vf, avf = Math.abs(vf), stun = ph.stun;
   const sp2 = b.vx * b.vx + b.vy * b.vy + b.vz * b.vz;
   if (sp2 > 1) { const d = S.cd * Math.sqrt(sp2) * (ph.inWater ? 0 : 1); b.fx -= b.vx * d; b.fy -= b.vy * d; b.fz -= b.vz * d; if (nG) { const dn = S.cl * vf * vf; b.fx -= ux * dn; b.fy -= uy * dn; b.fz -= uz * dn; } }
   const lowK = clamp(1 - (ph.spd - 1.2) / 2.5, 0, 1);
@@ -363,10 +370,12 @@ function chassis(ph, h) {
     // roll stability for AI in tall vehicles: never ask for more lateral g than the body can take
     if (ai && S.tall) { const lim = S.ssf * GRAV * 0.75 / Math.max(avf, 5); want = clamp(want, -lim, lim); }
     let assist;
-    if (!ai) assist = (hb && !bike ? 0 : ph.assistK * (Math.abs(ph.steerIn) < 0.1 ? 3.0 : 1.7) * (bike ? 2.6 : 1)) * (1 - stun);
+    if (!ai) assist = bike ? 36 * (1 - stun * 0.5) : (hb ? 0 : ph.assistK * (Math.abs(ph.steerIn) < 0.1 ? 3.0 : 1.7)) * (1 - stun); // a rider holds a bike's line
     else assist = 9 * (1 - stun) * (1 - stun) * (G.time - b.touchT < 0.6 ? 0.3 : 1); // a car being shoved cannot be held straight
     if (ph.driverless || !ph.alive) assist = 0; // nobody at the wheel: nothing holds the car straight
-    const lim = S.m * GRAV * S.muLat * S.wb * 0.3, tq = clamp((want - wyb) * assist * S.Iy, -lim, lim) * (1 - lowK * 0.5);
+    // a rider braking hard keeps the bike pointing straight (a light rear wheel has no grip to do it)
+    if (bike && ph.brake > 0.2) { const rl = ph.w[1].contact ? 1 : 3; assist += 4 * ph.brake * rl; }
+    const lim = S.m * GRAV * S.muLat * S.wb * (bike ? 1.0 : 0.3), tq = clamp((want - wyb) * assist * S.Iy, -lim, lim) * (1 - lowK * 0.5);
     b.tx += ux * tq; b.ty += uy * tq; b.tz += uz * tq;
     // at walking pace the car rolls where it points (no slip): follow the steering
     if (lowK > 0 && ph.hasDriver) { const dq = (yawK - wyb) * lowK * S.Iy * 10; b.tx += ux * dq; b.ty += uy * dq; b.tz += uz * dq; }
