@@ -277,7 +277,8 @@ async function theSwitch(m, pick, hot, near, o = {}) {
     m.frame('two', dr, P, { dur: 8 });
     await o.lines(dr);
   }, { stop: true });
-  if (proD) { dr.enterVehicle(cur, 0); autopilot(m, cur, { to: roadNear(cur.x + 600, cur.z + 600), speed: 24 }); G.police.setLevel(Math.min(G.police.level, 1)); m.later(9, () => { if (!cur.removed && !cur.dead) { G.combat.explosion(cur.x, cur.y + 1, cur.z, 4, 0, null); cur.health = 0; } }); }
+  // a good driver takes the hot car away with its lights on and the heat follows her; a cheap one, you burn it where it stands
+  if (proD) { dr.enterVehicle(cur, 0); autopilot(m, cur, { to: roadNear(cur.x + 600, cur.z + 600), speed: 24 }); G.police.setLevel(Math.min(G.police.level, 1)); m.later(30, () => { if (!cur.removed) G.vehicles.removeVehicle(cur); if (!dr.removed) G.peds.remove(dr); }); }
   else { G.combat.explosion(cur.x, cur.y + 1, cur.z, 4, 0, null); cur.health = 0; dr.enterVehicle(clean, 2); }
   P.enterVehicle(clean, true); let seat = 1; for (const a of o.crew || []) if (a && !a.dead && !a.removed) a.enterVehicle(clean, seat++ === 2 && !proD ? 3 : seat - 1);
   m.fails.length = 0; m.failIf(() => clean.dead || clean.exploded, 'The switch car was wrecked.');
