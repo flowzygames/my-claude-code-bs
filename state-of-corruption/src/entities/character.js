@@ -10,13 +10,16 @@ import { TEX } from '../world/textures.js';
 import { NB, BN, SK, FP, skel, bindPose, buildBody, mT, mRX, mRY, mRZ, mMul, mInvRigid, mCopy } from './charmesh.js';
 import { buildAttachments, ATT } from './charatt.js';
 import { charMaterial, charDepthMaterial, ROW, BONE_TEXELS } from './charshade.js';
+import { animate as animStep, resetPose, hitReact } from './charanim.js'; // [anim]
 
 const MAXC = 110;
 // pose indices (the first 20 keep their historic meaning)
 const HIP = 0, RPITCH = 1, RROLL = 2, SPITCH = 3, SYAW = 4, HYAW = 5, HPITCH = 6,
   LSP = 7, LSR = 8, LEL = 9, RSP = 10, RSR = 11, REL = 12,
   LHP = 13, LHR = 14, LKN = 15, RHP = 16, RHR = 17, RKN = 18, YOFF = 19,
-  PYAW = 20, PROLL = 21, SROLL = 22, HROLL = 23, LST = 24, RST = 25, LAN = 26, RAN = 27, LWR = 28, RWR = 29, NPOSE = 30;
+  PYAW = 20, PROLL = 21, SROLL = 22, HROLL = 23, LST = 24, RST = 25, LAN = 26, RAN = 27, LWR = 28, RWR = 29,
+  // [anim] channels added by the animation system (charanim.js): pelvis offset, leg twist, shoulder raise / protraction, finger curl
+  PX = 30, PZ = 31, LTW = 32, RTW = 33, LSH = 34, RSH = 35, LSF = 36, RSF = 37, LFC = 38, RFC = 39, NPOSE = 40;
 // skeleton (metres at height 1)
 const TL = 0.54, UARM = 0.30, FARM = 0.27, THIGH = 0.45, SHIN = 0.43, ANKLE = 0.065;
 
@@ -206,18 +209,7 @@ G.castLook = (id) => { const l = CAST[String(id).toLowerCase()]; return l ? { ..
 // =====================================================================================================
 // animation
 // =====================================================================================================
-// expression targets: [brow tilt (inner down +), brow raise, smile, lid]
-const EXPR = { neutral: [0, 0, 0.08, 1], angry: [0.42, -0.004, -0.55, 0.78], smile: [-0.06, 0.002, 1, 0.8], sad: [-0.36, 0.002, -0.6, 0.82], fear: [-0.25, 0.007, -0.3, 1.25] };
-const TALKY = { talk: 1, argue: 1, sitTalk: 1, phone: 1 };
-const NO_GEST = { aim: 1, strafe: 1, punch: 1, guard: 1, dead: 1, ragdoll: 1, swim: 1, tread: 1, drive: 1, ride: 1, cower: 1, handsup: 1, tied: 1, carry: 1, jump: 1, fall: 1, crouchAim: 1, sprint: 1 };
-// two-bone leg IK in the sagittal plane: ankle at (z forward, y up) relative to the hip joint
-function legIK(t, hp, kn, z, y) {
-  let d = Math.hypot(z, y); const mx = THIGH + SHIN - 0.004;
-  if (d > mx) { z *= mx / d; y *= mx / d; d = mx; } if (d < 0.3) d = 0.3;
-  t[hp] = Math.atan2(z, -y) + Math.acos(clamp((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d), -1, 1));
-  t[kn] = Math.PI - Math.acos(clamp((THIGH * THIGH + SHIN * SHIN - d * d) / (2 * THIGH * SHIN), -1, 1));
-}
-const _leg = [0, 0, 0, 0, 0, 0];
+// [anim] pose targets, gaits, gestures and the face are computed in charanim.js; the rig below turns the pose into bones
 // two-bone arm IK in world space: builds the upper-arm (mU), forearm (mF) and hand (mH) frames so the wrist reaches (tx,ty,tz).
 // mTorso columns carry the body scale h; (shx, shy) is the shoulder in torso space, sg the side (+1 left).
 function armIK(mTorso, shx, shy, sg, h, tx, ty, tz, mU, mF, mH) {
@@ -241,7 +233,6 @@ function armIK(mTorso, shx, shy, sg, h, tx, ty, tz, mU, mF, mH) {
   mT(mH, mF, 0, -FARM, 0);
 }
 const SUPPORT = { aim: 1, strafe: 1, crouchAim: 1, crouch: 1, walk: 1, run: 1, sprint: 1, idle: 1 }, AIMING = { aim: 1, strafe: 1, crouchAim: 1 };
-function B(t, w, i, val) { t[i] += (val - t[i]) * w; }
 
 export class Character {
   constructor(look) {
@@ -258,7 +249,7 @@ export class Character {
     this._mouth = 0; this._blinkT = 1 + Math.random() * 4; this._blink = 0; this._lid = 1; this._bt = 0; this._br = 0; this._smile = 0.08; this._gw = 0; this._gn = ''; this._eyeX = 0; this._eyeY = 0; this._ikw = 0;
     this._lidA = 0; this._jaw = 0; this._conv = 0; this._recline = 0; this._handIK = null; this._seat = null; this._seatF = -1; this._ikF = -1;
   }
-  setPoseInstant() { this.animate(0.016); this.pose.set(this.tgt); }
+  setPoseInstant() { this.animate(0.016); this.pose.set(this.tgt); resetPose(this); }
   // physics ragdoll from the current pose. o = { ix, iy, iz (m/s), px, py, pz (world hit point), kind: 'bullet' | 'explosion' |
   // 'car' | 'fall' | 'melee', bone? }. Returns false when this body cannot ragdoll (too far away): keep the 'dead' animation then.
   startRagdoll(o = {}) { return G.chars && G.chars.startRagdoll ? G.chars.startRagdoll(this, o) : false; }
@@ -283,236 +274,10 @@ export class Character {
     return this._headNode;
   }
 
-  // walk / run / sprint / shuffle: feet follow planted ground contacts, the legs are solved by IK
-  _gait(t, dt, mode) {
-    const lk = this.look, h = lk.height || 1, fem = !!lk.female;
-    let v = this.speed; if (!(v > 0.3)) v = mode === 0 ? 1.45 : mode === 1 ? 4.8 : mode === 2 ? 7 : 2.2;
-    v /= h;
-    let Ls, ds, zHS, lift, psiMax, Hcap, bob = 0, toeUp = 0.3;
-    if (mode === 0) { Ls = clamp(0.5 + 0.15 * v, 0.58, 0.86); ds = 0.62; zHS = 0.29 + 0.02 * v; lift = 0.065; psiMax = 0.7; Hcap = 0.918; }
-    else if (mode === 3) { Ls = 0.4; ds = 0.6; zHS = 0.15; lift = 0.07; psiMax = 0.3; Hcap = 0.885; toeUp = 0.1; }
-    else { Ls = 1.25 + 0.085 * v; ds = (0.84 + 0.02 * v) / (2 * Ls); zHS = 0.3; lift = mode === 2 ? 0.34 : 0.25; psiMax = 1.0; Hcap = mode === 2 ? 0.865 : 0.875; bob = mode === 2 ? 0.028 : 0.036; toeUp = 0.08; }
-    this.phase += dt * TAU * v / (2 * Ls);
-    if (this.phase > 1e4) this.phase -= TAU * 1000;
-    const uL = ((this.phase / TAU) % 1 + 1) % 1, D = ds * 2 * Ls;
-    const dzMax = 0.15 * (1 - Math.cos(psiMax)) + ANKLE * Math.sin(psiMax), yMax = ANKLE * Math.cos(psiMax) + 0.15 * Math.sin(psiMax);
-    let H = Hcap;
-    for (let i = 0; i < 2; i++) {
-      const u = i === 0 ? uL : (uL + 0.5) % 1; let z, y, psi;
-      if (u < ds) { // stance: heel strike, flat, then roll over the toe
-        const s = u / ds, rise = sm(0.5, 1, s), pp = psiMax * rise * rise;
-        z = zHS - D * s + 0.15 * (1 - Math.cos(pp)) + ANKLE * Math.sin(pp); y = ANKLE * Math.cos(pp) + 0.15 * Math.sin(pp);
-        psi = pp - toeUp * (1 - sm(0, 0.16, s));
-      } else { // swing
-        const w = (u - ds) / (1 - ds), e = w * w * (3 - 2 * w);
-        z = lerp(zHS - D + dzMax, zHS, bob ? sm(0.05, 0.95, w) : e); y = lerp(yMax, ANKLE, e) + lift * Math.pow(Math.sin(Math.PI * Math.pow(w, bob ? 0.75 : 1)), bob ? 1.2 : 1);
-        psi = bob ? lerp(psiMax, -toeUp, sm(0.35, 1, w)) : lerp(psiMax, -toeUp, sm(0, 0.8, w));
-      }
-      _leg[i * 3] = z; _leg[i * 3 + 1] = y; _leg[i * 3 + 2] = psi;
-      if (!bob) H = Math.min(H, y + Math.sqrt(Math.max(0.04, 0.872 * 0.872 - z * z)));
-    }
-    if (bob) H = Hcap - bob * Math.cos(2 * TAU * (uL - ds / 2));
-    t[HIP] = H + 0.005;
-    legIK(t, LHP, LKN, _leg[0], _leg[1] - H); legIK(t, RHP, RKN, _leg[3], _leg[4] - H);
-    t[LAN] = _leg[2]; t[RAN] = _leg[5];
-    const c = Math.cos(TAU * uL), ca = Math.cos(TAU * (uL - 0.04)), run = mode === 1 || mode === 2;
-    const ay = mode === 3 ? 0.03 : run ? 0.12 : fem ? 0.1 : 0.07, ash = run ? 0.16 : 0.06;
-    t[PYAW] = -ay * c; t[SYAW] = (ash + ay) * c; t[HYAW] = -ash * c * 0.9;
-    t[PROLL] = (run ? 0.03 : fem ? 0.07 : 0.045) * Math.cos(TAU * (uL - ds / 2)); t[SROLL] = -t[PROLL] * 0.85;
-    t[LHR] = t[RHR] = run ? -0.03 : fem ? -0.05 : -0.02;
-    if (mode === 3) return;
-    const As = mode === 0 ? 0.2 + 0.12 * v : mode === 1 ? 0.72 : 0.98, e0 = mode === 0 ? 0.16 : 1.38, e1 = mode === 0 ? 0.3 : 0.32;
-    t[LSP] = -As * ca + (run ? 0.1 : 0.03); t[RSP] = As * ca + (run ? 0.1 : 0.03);
-    t[LEL] = e0 + e1 * (0.5 - 0.5 * ca); t[REL] = e0 + e1 * (0.5 + 0.5 * ca);
-    t[LSR] = t[RSR] = run ? 0.12 : 0.08; t[LST] = t[RST] = run ? 0.45 : 0.25;
-    t[SPITCH] = mode === 0 ? 0.03 + 0.015 * v : mode === 1 ? 0.17 : 0.3; t[HPITCH] = -t[SPITCH] * 0.6;
-    t[RROLL] = -this.lean * (run ? 0.22 : 0.08);
-    if (this.weapon !== 'none' && WEAPON_SHAPES[this.weapon] && WEAPON_SHAPES[this.weapon].two) { const b = run ? 0.06 * c : 0.02 * c; t[RSP] = 0.12 + b; t[REL] = 1.2; t[RSR] = 0.05; t[RST] = 0.55; t[LSP] = 0.75 + b; t[LEL] = 1.0; t[LSR] = -0.55; t[LST] = 0; } // low ready across the body
-  }
-
-  // planted two-foot stance: hip joint at height H, feet zl / zr ahead of the hips
-  _stance(t, H, zl, zr) { t[HIP] = H + 0.005; legIK(t, LHP, LKN, zl, ANKLE - H); legIK(t, RHP, RKN, zr, ANKLE - H); }
-
-  // upper-body gesture blended over the base pose with weight w
-  _gesture(t, g, w, tm) {
-    const s1 = Math.sin(tm * 3.1), s2 = Math.sin(tm * 2.3 + 1), s3 = Math.sin(tm * 5.3 + 2);
-    switch (g) {
-      case 'talk': B(t, w, RSP, 0.42 + 0.12 * s1); B(t, w, RSR, 0.1 + 0.08 * s2); B(t, w, RST, 0.55 + 0.25 * s2); B(t, w, REL, 1.3 + 0.22 * s3); B(t, w, LSP, 0.22 + 0.08 * s2); B(t, w, LST, 0.5); B(t, w, LEL, 1.0 + 0.2 * s1); t[HPITCH] += 0.04 * s3 * w; t[HROLL] += 0.04 * s2 * w; break;
-      case 'point': B(t, w, RSP, 1.42 + 0.03 * s1); B(t, w, RSR, 0.02); B(t, w, RST, 0.1); B(t, w, REL, 0.12); t[SYAW] += -0.12 * w; t[SPITCH] += 0.05 * w; break;
-      case 'shrug': B(t, w, RSP, 0.25); B(t, w, RSR, 0.34); B(t, w, RST, -0.75); B(t, w, REL, 1.35); B(t, w, LSP, 0.25); B(t, w, LSR, 0.34); B(t, w, LST, -0.75); B(t, w, LEL, 1.35); t[HROLL] += 0.14 * w; t[HPITCH] += 0.04 * w; break;
-      case 'nod': t[HPITCH] += (0.1 + 0.14 * Math.sin(tm * 7)) * w; break;
-      case 'shake': t[HYAW] += 0.3 * Math.sin(tm * 8) * w; break;
-      case 'arms': B(t, w, LSP, 0.52); B(t, w, LSR, -0.1); B(t, w, LST, 1.22); B(t, w, LEL, 1.72); B(t, w, RSP, 0.44); B(t, w, RSR, -0.1); B(t, w, RST, 1.16); B(t, w, REL, 1.62); break;
-      case 'hips': B(t, w, LSP, -0.22); B(t, w, LSR, 0.5); B(t, w, LST, 1.25); B(t, w, LEL, 1.55); B(t, w, RSP, -0.22); B(t, w, RSR, 0.5); B(t, w, RST, 1.25); B(t, w, REL, 1.55); break;
-      case 'think': B(t, w, RSP, 0.8); B(t, w, RSR, -0.08); B(t, w, RST, 0.75); B(t, w, REL, 2.25); B(t, w, LSP, 0.4); B(t, w, LSR, -0.1); B(t, w, LST, 1.25); B(t, w, LEL, 1.55); t[HROLL] += -0.08 * w; t[HPITCH] += 0.08 * w; break;
-      case 'wave': B(t, w, RSP, 2.55); B(t, w, RSR, 0.35); B(t, w, RST, 0); B(t, w, REL, 0.55 + 0.4 * Math.sin(tm * 9)); break;
-      default: break;
-    }
-  }
-
-  // weight shifts from foot to foot, the free knee relaxes, the head wanders
-  _idle(t, tm, v) {
-    const w = Math.sin(tm * 0.33 + v * 6), ws = sm(-0.25, 0.25, w) * 2 - 1;
-    t[PROLL] = 0.04 * ws; t[SROLL] = -0.034 * ws; t[PYAW] = 0.03 * ws;
-    if (ws > 0) { t[RKN] = 0.03 + 0.2 * ws; t[RHP] = 0.09 * ws; t[RAN] = 0.1 * ws; } else { t[LKN] = 0.03 - 0.2 * ws; t[LHP] = -0.09 * ws; t[LAN] = -0.1 * ws; }
-    t[HIP] = 0.95 - 0.006 * Math.abs(ws);
-    t[HYAW] = Math.sin(tm * 0.45) * 0.3 * (v > 0.5 ? 1 : 0.35) + Math.sin(tm * 0.17 + 2) * 0.1; t[HPITCH] = 0.03 * Math.sin(tm * 0.27 + 1);
-    t[SYAW] = Math.sin(tm * 0.3) * 0.05;
-    const br = Math.sin(tm * 1.6) * 0.012; t[LSR] += br; t[RSR] += br;
-  }
-
-  animate(dt) {
-    const t = this.tgt, a = this.anim, v = this.variant, lk = this.look;
-    const tm = G.time + v * 10;
-    // defaults: relaxed standing
-    t[HIP] = 0.95; t[RPITCH] = 0; t[RROLL] = 0; t[SPITCH] = 0.02 + Math.sin(tm * 1.6) * 0.012; t[SYAW] = 0; t[HYAW] = 0; t[HPITCH] = 0;
-    t[LSP] = 0.03; t[LSR] = 0.085; t[LEL] = 0.2; t[RSP] = 0.03; t[RSR] = 0.085; t[REL] = 0.2;
-    t[LHP] = 0; t[LHR] = 0.035; t[LKN] = 0.03; t[RHP] = 0; t[RHR] = 0.035; t[RKN] = 0.03; t[YOFF] = 0;
-    t[PYAW] = 0; t[PROLL] = 0; t[SROLL] = 0; t[HROLL] = 0; t[LST] = 0.28; t[RST] = 0.28; t[LAN] = 0; t[RAN] = 0; t[LWR] = 0; t[RWR] = 0;
-    let snap = 16, mouth = 0;
-    this.actionT += dt;
-    switch (a) {
-      case 'idle': {
-        this._idle(t, tm, v);
-        const wd = this.weapon !== 'none' && WEAPON_SHAPES[this.weapon];
-        if (wd) { if (wd.two) { t[RSP] = 0.12; t[REL] = 1.15; t[RSR] = 0.05; t[RST] = 0.55; t[LSP] = 0.6; t[LEL] = 1.0; t[LSR] = -0.4; t[LST] = 0; } } // armed: low ready, no pockets
-        else if (v > 0.84) this._gesture(t, 'arms', 1, tm);
-        else if (v > 0.72) { t[LSP] = -0.2; t[LSR] = 0.5; t[LST] = 1.25; t[LEL] = 1.55; } // one hand on the hip
-        else if (v > 0.56) { t[LSP] = -0.1; t[LSR] = 0.14; t[LEL] = 0.55; t[LST] = 0.5; t[RSP] = -0.1; t[RSR] = 0.14; t[REL] = 0.55; t[RST] = 0.5; } // hands in pockets
-        break;
-      }
-      case 'walk': this._gait(t, dt, 0); snap = 30; break;
-      case 'run': this._gait(t, dt, 1); snap = 34; break;
-      case 'sprint': this._gait(t, dt, 2); snap = 36; break;
-      case 'strafe': { this._gait(t, dt, 3); this._aimArms(t); snap = 28; break; } // moving while aiming
-      case 'aim': { this._aimArms(t); this._stance(t, 0.912, 0.13, -0.14); t[LHR] = 0.09; t[RHR] = 0.09; snap = 22; break; }
-      case 'jump': case 'fall': {
-        t[LHP] = 0.75; t[LKN] = 1.1; t[RHP] = -0.2; t[RKN] = 0.55; t[LSP] = 1.0; t[RSP] = -0.5; t[LSR] = 0.5; t[RSR] = 0.5; t[LEL] = 0.6; t[REL] = 0.6; t[SPITCH] = 0.14; t[LAN] = 0.5; t[RAN] = 0.7; snap = 14; break;
-      }
-      case 'punch': {
-        const p = clamp(this.actionT / 0.32, 0, 1), k = Math.sin(p * Math.PI);
-        const R = this.punchSide > 0;
-        t[LSP] = t[RSP] = 0.9; t[LEL] = t[REL] = 2.0; t[LSR] = t[RSR] = -0.1; t[LST] = t[RST] = 0.3;
-        if (this.weapon === 'bat' || this.weapon === 'knife') { t[RSP] = 2.4 - k * 2.0; t[REL] = 1.2 - k * 1.0; t[RSR] = 0.2; t[SYAW] = -0.5 + k * 1.0; t[LSP] = 0.5; t[PYAW] = -0.15 + k * 0.3; }
-        else if (R) { t[RSP] = 0.9 + k * 0.65; t[REL] = 2.0 - k * 1.9; t[SYAW] = -k * 0.55; t[PYAW] = -k * 0.2; t[RST] = 0; }
-        else { t[LSP] = 0.9 + k * 0.65; t[LEL] = 2.0 - k * 1.9; t[SYAW] = k * 0.55; t[PYAW] = k * 0.2; t[LST] = 0; }
-        t[SPITCH] = 0.12 + k * 0.12; this._stance(t, 0.895 - k * 0.015, 0.17 + k * 0.05, -0.17); t[RAN] = 0.25 * k; t[LHR] = t[RHR] = 0.07; snap = 30; break;
-      }
-      case 'guard': { t[LSP] = 0.9; t[LEL] = 2.0; t[LSR] = -0.1; t[RSP] = 0.9; t[REL] = 2.0; t[RSR] = -0.1; this._stance(t, 0.9 + Math.sin(tm * 5) * 0.008, 0.16, -0.15); t[LHR] = t[RHR] = 0.07; t[SPITCH] = 0.12; t[SYAW] = -0.25; t[HYAW] = 0.25; break; }
-      case 'stagger': { const k = Math.sin(clamp(this.actionT / 0.45, 0, 1) * Math.PI); t[SPITCH] = -0.38 * k; t[HPITCH] = -0.3 * k; t[LSR] = 0.8 * k; t[RSR] = 0.8 * k; t[LSP] = -0.3 * k; t[RSP] = -0.3 * k; t[LHP] = -0.25 * k; t[RHP] = 0.28 * k; t[RKN] = 0.45 * k; t[LKN] = 0.12 * k; t[SROLL] = (v - 0.5) * 0.4 * k; t[SYAW] = (v - 0.5) * 0.6 * k; t[HIP] = 0.95 - 0.06 * k; snap = 24; break; }
-      case 'dead': {
-        const d = this.deathDir;
-        t[RPITCH] = d > 0 ? -Math.PI / 2 : Math.PI / 2; t[YOFF] = d > 0 ? 0.125 : 0.135; t[HIP] = 0.95;
-        t[LSR] = 1.1 + v * 0.4; t[RSR] = 0.7 + v * 0.6; t[LSP] = d > 0 ? -0.2 : 0.3; t[RSP] = d > 0 ? -0.3 : 0.2; t[LEL] = 0.5; t[REL] = 0.2 + v; t[LST] = 0.2; t[RST] = 0.8 * v;
-        t[LHR] = 0.2 + v * 0.2; t[RHR] = 0.25; t[LKN] = d > 0 ? 0.1 : 0.45 * v; t[RKN] = d > 0 ? 0.55 * v : 0.15; t[RHP] = d > 0 ? 0.35 * v : 0;
-        t[HYAW] = d > 0 ? (v - 0.5) * 1.4 : (v > 0.5 ? 1.2 : -1.2); t[SYAW] = (v - 0.5) * 0.2; t[LAN] = d > 0 ? 0.5 : 1.3; t[RAN] = d > 0 ? 0.6 : 1.3;
-        snap = 7.5; break;
-      }
-      case 'ragdoll': { // airborne tumble
-        t[RPITCH] = -1.2 + Math.sin(this.actionT * 9) * 0.6; t[RROLL] = Math.sin(this.actionT * 7) * 0.5; t[YOFF] = 0.3;
-        t[LSR] = 1.2; t[RSR] = 1.2; t[LSP] = Math.sin(this.actionT * 11) * 1.2; t[RSP] = Math.cos(this.actionT * 10) * 1.2; t[LHP] = Math.sin(this.actionT * 9) * 0.8; t[RHP] = Math.cos(this.actionT * 8) * 0.8; t[LKN] = 0.8; t[RKN] = 0.5; t[SYAW] = Math.sin(this.actionT * 6) * 0.3; t[HPITCH] = -0.3; snap = 18; break;
-      }
-      case 'handsup': { const q = Math.sin(tm * 9) * 0.012; t[LSP] = 0.12; t[RSP] = 0.12; t[LSR] = 1.38 + q; t[RSR] = 1.38 - q; t[LEL] = 1.5; t[REL] = 1.5; t[LST] = -1.5; t[RST] = -1.5; t[HPITCH] = 0.08; t[LKN] = 0.12; t[RKN] = 0.12; t[HIP] = 0.94; t[SPITCH] = 0.03 + q * 0.5; break; }
-      case 'cower': { t[HIP] = 0.5; t[LHP] = 1.75; t[RHP] = 1.75; t[LKN] = 2.3; t[RKN] = 2.3; t[SPITCH] = 0.75; t[LSP] = 2.5; t[RSP] = 2.5; t[LEL] = 2.2; t[REL] = 2.2; t[LSR] = 0.2; t[RSR] = 0.2; t[LST] = 0; t[RST] = 0; t[HPITCH] = 0.5; t[SPITCH] += Math.sin(tm * 20) * 0.015; t[LAN] = 0.45; t[RAN] = 0.45; break; }
-      case 'sit': case 'drive': case 'sitTalk': {
-        const dr = a === 'drive';
-        t[HIP] = dr ? 0.42 : 0.5; t[LHP] = 1.45; t[RHP] = 1.45; t[LKN] = dr ? 1.0 : 1.08; t[RKN] = dr ? 1.0 : 1.12; t[SPITCH] = dr ? -0.12 : 0.05; t[LHR] = 0.07; t[RHR] = 0.07;
-        if (dr) { t[LSP] = 1.05 + this.lean * 0.25; t[RSP] = 1.05 - this.lean * 0.25; t[LEL] = 0.6; t[REL] = 0.6; t[LSR] = -0.12; t[RSR] = -0.12; t[LST] = 0; t[RST] = 0; t[HYAW] = -this.lean * 0.2; }
-        else { t[LSP] = 0.42; t[RSP] = 0.42; t[LEL] = 1.05; t[REL] = 1.05; t[LST] = 0.5; t[RST] = 0.5; t[HYAW] = Math.sin(tm * 0.4) * 0.4; t[SPITCH] += Math.sin(tm * 1.5) * 0.01; }
-        if (a === 'sitTalk') { this._gesture(t, 'talk', 0.8, tm); t[SPITCH] = 0.14; t[HYAW] *= 0.3; mouth = 1; }
-        if (this._recline > 0) { t[SPITCH] -= this._recline; t[HPITCH] += this._recline * 0.75; t[HIP] -= this._recline * 0.06; }
-        break;
-      }
-      case 'ride': { // motorcycle
-        t[HIP] = 0.62; t[LHP] = 1.1; t[RHP] = 1.1; t[LKN] = 1.5; t[RKN] = 1.5; t[LHR] = 0.3; t[RHR] = 0.3; t[SPITCH] = 0.5; t[LSP] = 1.05; t[RSP] = 1.05; t[LEL] = 0.35; t[REL] = 0.35; t[LST] = 0; t[RST] = 0; t[HPITCH] = -0.4; t[RROLL] = 0; break;
-      }
-      case 'dance': {
-        const b = tm * (5.2 + v * 1.5), s = Math.sin(b), s2 = Math.sin(b * 0.5 + v * 5);
-        t[HIP] = 0.9 + Math.abs(s) * 0.05; t[LKN] = 0.3 + 0.25 * Math.max(0, s); t[RKN] = 0.3 + 0.25 * Math.max(0, -s); t[LHP] = 0.15 * s; t[RHP] = -0.15 * s; t[LHR] = 0.12; t[RHR] = 0.12;
-        t[SYAW] = 0.35 * s2; t[RROLL] = 0.06 * s; t[HYAW] = -0.3 * s2; t[PROLL] = 0.09 * s; t[SROLL] = -0.12 * s; t[PYAW] = -0.2 * s2; t[HROLL] = 0.08 * s;
-        if (v > 0.5) { t[LSP] = 1.6 + 0.9 * s2; t[RSP] = 1.6 - 0.9 * s2; t[LEL] = 1.0 + 0.4 * s; t[REL] = 1.0 - 0.4 * s; t[LSR] = 0.4; t[RSR] = 0.4; }
-        else { t[LSP] = 0.5 + 0.4 * s; t[RSP] = 0.5 - 0.4 * s; t[LEL] = 1.5; t[REL] = 1.5; t[LSR] = 0.2 + 0.2 * s2; t[RSR] = 0.2 - 0.2 * s2; t[LST] = 0.6; t[RST] = 0.6; }
-        snap = 14; break;
-      }
-      case 'talk': {
-        this._idle(t, tm, v); this._gesture(t, v > 0.6 ? 'talk' : 'talk', 0.85, tm + v * 3); t[HYAW] *= 0.3;
-        if (v > 0.75) { t[LSP] = -0.2; t[LSR] = 0.5; t[LST] = 1.25; t[LEL] = 1.55; }
-        mouth = 1; break;
-      }
-      case 'argue': {
-        this._idle(t, tm, v); const ph = Math.floor(tm * 0.45 + v * 4) % 3; this._gesture(t, ph === 0 ? 'point' : ph === 1 ? 'shrug' : 'talk', 0.9, tm * 1.3);
-        t[SPITCH] += 0.1 + 0.03 * Math.sin(tm * 4); t[HYAW] *= 0.2; t[HPITCH] += 0.05 * Math.sin(tm * 6); mouth = 1; break;
-      }
-      case 'phone': { this._idle(t, tm, v); t[RSP] = 0.6; t[REL] = 2.5; t[RSR] = 0.22; t[RST] = 0.25; t[HYAW] = -0.15; t[HROLL] = -0.1; t[HPITCH] = 0.08 + Math.sin(tm * 0.8) * 0.05; mouth = 1; break; }
-      case 'lean': { t[SPITCH] = -0.1; t[LHP] = 0.3; t[LKN] = 0.62; t[LAN] = 0.3; this._gesture(t, 'arms', 1, tm); t[HYAW] = Math.sin(tm * 0.35) * 0.5; t[PROLL] = -0.04; break; }
-      case 'smoke': { this._idle(t, tm, v); const k = (Math.sin(tm * 0.9) > 0.55) ? 1 : 0; t[RSP] = 0.3 + k * 0.5; t[REL] = 1.0 + k * 1.4; t[RSR] = 0.1; t[RST] = 0.4 + k * 0.4; t[LSP] = -0.1; t[LSR] = 0.14; t[LEL] = 0.55; t[LST] = 0.5; t[HYAW] = Math.sin(tm * 0.3) * 0.3; snap = 6; break; }
-      case 'swim': {
-        const b = tm * 4.2, s = Math.sin(b), c = Math.cos(b);
-        t[RPITCH] = 1.3; t[YOFF] = -0.08; t[LSP] = 2.6 + 0.5 * s; t[RSP] = 2.6 - 0.5 * s; t[LSR] = 0.4 + 0.3 * c; t[RSR] = 0.4 - 0.3 * c; t[LEL] = 0.4; t[REL] = 0.4; t[LST] = 0; t[RST] = 0; t[LHP] = 0.25 * s; t[RHP] = -0.25 * s; t[LKN] = 0.3 + 0.2 * c; t[RKN] = 0.3 - 0.2 * c; t[HPITCH] = -0.9; t[LAN] = 1.0; t[RAN] = 1.0; t[SROLL] = 0.12 * s; snap = 10; break;
-      }
-      case 'tread': { const b = tm * 3, s = Math.sin(b); t[YOFF] = -1.2; t[LSP] = 0.9 + 0.3 * s; t[RSP] = 0.9 - 0.3 * s; t[LSR] = 0.9; t[RSR] = 0.9; t[LST] = 0; t[RST] = 0; t[LHP] = 0.3 * s; t[RHP] = -0.3 * s; t[LKN] = 0.6; t[RKN] = 0.6; t[LAN] = 0.6; t[RAN] = 0.6; snap = 8; break; }
-      case 'carry': { t[LSP] = 0.9; t[RSP] = 0.9; t[LEL] = 1.1; t[REL] = 1.1; t[LSR] = -0.1; t[RSR] = -0.1; t[LST] = 0.3; t[RST] = 0.3; break; }
-      case 'wave': { this._idle(t, tm, v); this._gesture(t, 'wave', 1, tm); break; }
-      case 'kneel': { t[HIP] = 0.53; legIK(t, LHP, LKN, 0.3, ANKLE - 0.525); t[RHP] = 0.08; t[RKN] = 1.93; t[RAN] = 1.25; t[SPITCH] = 0.25; t[HPITCH] = 0.4; t[LSP] = 0.3; t[RSP] = 0.3; break; }
-      case 'crouch': case 'crouchAim': { // behind cover: one knee down, weapon ready
-        t[HIP] = 0.52; legIK(t, LHP, LKN, 0.3, ANKLE - 0.515); t[RHP] = 0.1; t[RKN] = 1.93; t[RAN] = 1.25; t[LHR] = 0.12; t[RHR] = 0.06; t[SPITCH] = 0.32; t[HPITCH] = -0.22; t[YOFF] = 0;
-        if (a === 'crouchAim') { this._aimArms(t); t[SPITCH] = 0.16; t[HPITCH] = -this.aimPitch * 0.5 - 0.06; }
-        else if (this.weapon !== 'none' && WEAPON_SHAPES[this.weapon] && WEAPON_SHAPES[this.weapon].two) { t[RSP] = 0.2; t[REL] = 1.5; t[RSR] = 0.05; t[RST] = 0.6; t[LSP] = 0.7; t[LEL] = 1.05; t[LSR] = -0.55; t[LST] = 0; }
-        else { t[RSP] = 0.5; t[REL] = 1.5; t[RST] = 0.3; t[LSP] = 0.5; t[LEL] = 1.3; t[LST] = 0.6; }
-        t[HYAW] = a === 'crouch' ? Math.sin(tm * 0.7) * 0.3 : t[HYAW]; snap = 18; break;
-      }
-      case 'tied': { t[HIP] = 0.5; t[LHP] = 1.45; t[RHP] = 1.45; t[LKN] = 1.1; t[RKN] = 1.1; t[LSP] = -0.5; t[RSP] = -0.5; t[LSR] = -0.2; t[RSR] = -0.2; t[LEL] = 0.6; t[REL] = 0.6; t[LST] = 0.6; t[RST] = 0.6; t[HPITCH] = 0.45 + Math.sin(tm) * 0.05; t[SPITCH] = 0.2; break; }
-      default: this._idle(t, tm, v); break;
-    }
-    // ---- overlays
-    const gestOk = !NO_GEST[a];
-    const g = gestOk ? (this.gest || '') : '';
-    if (g) { if (g !== this._gn && this._gw < 0.15) this._gn = g; if (this._gn === g) this._gw = Math.min(1, this._gw + dt * 4.5); else this._gw = Math.max(0, this._gw - dt * 6); } else this._gw = Math.max(0, this._gw - dt * 4.5);
-    if (this._gw > 0.01 && this._gn) { const w = this._gw * this._gw * (3 - 2 * this._gw); this._gesture(t, this._gn, w, tm); }
-    let eyeX = 0, eyeY = 0;
-    if (this.lookAt && a !== 'dead' && a !== 'ragdoll') {
-      const L = this.lookAt, dx = L.x - this.x, dz = L.z - this.z, d = Math.hypot(dx, dz);
-      if (d > 0.05) {
-        const rel = clamp(wrapAngle(Math.atan2(dx, dz) - this.yaw) - (t[PYAW] + t[SYAW]), -1.5, 1.5), hy = clamp(rel * 0.82, -1.15, 1.15);
-        t[HYAW] = hy; eyeX = clamp(rel - hy, -0.5, 0.5);
-        const dy = (L.y ?? this.y + 1.6) - (this.y + (t[HIP] + 0.74) * (lk.height || 1));
-        const want = -Math.atan2(dy, d); t[HPITCH] = clamp(want * 0.85, -0.55, 0.6) - t[SPITCH] * 0.7; eyeY = clamp(-(want - t[HPITCH] - t[SPITCH]) * 0.5, -0.25, 0.25);
-      }
-    }
-    if (!this.lookAt) { const sac = Math.sin(tm * 0.37 + v * 11) * Math.sin(tm * 0.21); eyeX = Math.abs(sac) > 0.6 ? Math.sign(sac) * 0.12 : 0; }
-    this._eyeX += (eyeX - this._eyeX) * (dt > 0 ? 1 - Math.exp(-14 * dt) : 1);
-    this._eyeY += (eyeY - this._eyeY) * (dt > 0 ? 1 - Math.exp(-14 * dt) : 1);
-    // hit flinch, recoil
-    if (this.hitT > 0) { this.hitT -= dt; const k = Math.max(0, this.hitT / 0.25); t[SPITCH] -= 0.3 * k; t[HPITCH] -= 0.2 * k; t[SYAW] += (v - 0.5) * 0.5 * k; t[HIP] -= 0.02 * k; }
-    if (this.recoil > 0) { this.recoil = Math.max(0, this.recoil - dt * 9); t[RSP] += this.recoil * 0.22; t[SPITCH] -= this.recoil * 0.05; t[HPITCH] += this.recoil * 0.03; }
-    // ---- face
-    const ex = EXPR[this.expr] || EXPR.neutral, kf = dt > 0 ? 1 - Math.exp(-9 * dt) : 1;
-    const dead = a === 'dead';
-    this._bt += (ex[0] - this._bt) * kf; this._br += (ex[1] - this._br) * kf; this._smile += (ex[2] - this._smile) * kf;
-    this._blinkT -= dt; if (this._blinkT <= 0) { this._blink = 0.13; this._blinkT = 2 + Math.random() * 4.5; } if (this._blink > 0) this._blink -= dt;
-    const lidT = dead ? 0.06 : this._blink > 0 ? 0.05 : ex[3];
-    this._lid += (lidT - this._lid) * (dt > 0 ? 1 - Math.exp(-40 * dt) : 1);
-    this._lidA = clamp((1 - this._lid) * 0.64, -0.2, 0.66);
-    let talk = this.talk || 0;
-    if (mouth || TALKY[a]) { // ambient chatter: phrases with pauses
-      const on = Math.sin(tm * 0.6 + v * 20) > -0.25 ? 1 : 0; talk = Math.max(talk, on * (0.25 + 0.75 * Math.abs(Math.sin(tm * 11.3) * Math.sin(tm * 4.1 + v * 7))));
-    }
-    if (this.expr === 'fear') talk = Math.max(talk, 0.3);
-    this._mouth += (clamp(talk, 0, 1) - this._mouth) * (dt > 0 ? 1 - Math.exp(-30 * dt) : 1);
-    if (this.talk > 0) this.talk = Math.max(0, this.talk - dt * 5); // the voice system refreshes this every frame while speaking
-    this._jaw = this._mouth * 0.17 + (this.expr === 'fear' ? 0.04 : 0) + (dead ? 0.1 : 0) + (this._smile > 0.5 ? 0.02 : 0);
-    if (this._mouth > 0.15 && !g && gestOk && !TALKY[a]) { t[HPITCH] += 0.025 * Math.sin(tm * 6.3); t[HROLL] += 0.02 * Math.sin(tm * 2.9); }
-    this.snap = snap;
-    const k = dt > 0 ? 1 - Math.exp(-snap * dt) : 1, p = this.pose;
-    for (let i = 0; i < NPOSE; i++) p[i] += (t[i] - p[i]) * k;
-  }
-  _aimArms(t) {
-    const ap = this.aimPitch, w = WEAPON_SHAPES[this.weapon];
-    if (w && w.two) { t[RSP] = 0.1 + ap; t[REL] = 1.9; t[RWR] = -0.43; t[RSR] = 0.14; t[LSP] = 1.05 + ap * 0.9; t[LEL] = 0.62; t[LSR] = -0.6; t[SYAW] += -0.35; t[HYAW] = 0.3; t[HROLL] = -0.1; } // stock in the shoulder; the support hand is placed by IK
-    else { t[RSP] = 1.5 + ap; t[REL] = 0.06; t[RSR] = -0.16; t[LSP] = 1.4 + ap; t[LEL] = 0.5; t[LSR] = -0.62; t[SYAW] += -0.12; t[HYAW] = 0.1; }
-    t[LST] = 0; t[RST] = 0; t[SPITCH] = 0.06; t[HPITCH] = -ap * 0.5;
-  }
-  // world position of the weapon muzzle / right hand (approximate)
+  // [anim] animation lives in charanim.js (state machine, blend trees, procedural layers; clip data in animclips.js)
+  animate(dt) { animStep(this, dt); }
+  // a directional hit: impulse direction (world x / z) and strength 0..1.5 (bullets ~0.6, melee ~1)
+  hitReact(dx, dz, strength) { hitReact(this, dx, dz, strength); }
   muzzle(out) {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), h = this.look.height;
     out.x = this.x + fx * 0.7 - fz * 0.18; out.z = this.z + fz * 0.7 + fx * 0.18; out.y = this.y + 1.42 * h + Math.sin(this.aimPitch) * 0.5;
@@ -711,7 +476,7 @@ export class CharBatch {
   _skeleton(c, root, D) {
     const p = c.pose, h = c.look.height || 1, sk = D.sk;
     const pel = Wb(BN.pelvis), sp = Wb(BN.spine), ch = Wb(BN.chest), tor = _t2;
-    mT(pel, root, 0, p[HIP] + 0.025, 0); mRY(pel, pel, p[PYAW]); mRZ(pel, pel, p[PROLL]);
+    mT(pel, root, p[PX], p[HIP] + 0.025, p[PZ]); mRY(pel, pel, p[PYAW]); mRZ(pel, pel, p[PROLL]); // [anim] pelvis offset
     mRY(sp, pel, p[SYAW] * 0.5); mRX(sp, sp, p[SPITCH] * 0.5); mRZ(sp, sp, p[SROLL] * 0.5);
     mT(ch, sp, 0, SK.chestY, 0); mRY(ch, ch, p[SYAW] * 0.5); mRX(ch, ch, p[SPITCH] * 0.5); mRZ(ch, ch, p[SROLL] * 0.5);
     mT(tor, ch, 0, -SK.chestY, 0);
@@ -725,30 +490,31 @@ export class CharBatch {
     for (let q = 0; q < 2; q++) {
       const s = 1 - q, sg = s === 0 ? 1 : -1, spI = s === 0 ? LSP : RSP, sr = s === 0 ? LSR : RSR, eb = s === 0 ? LEL : REL, st = s === 0 ? LST : RST;
       const U = Wb(sg > 0 ? BN.uarmL : BN.uarmR), Fa = Wb(sg > 0 ? BN.farmL : BN.farmR), Ha = Wb(sg > 0 ? BN.handL : BN.handR);
-      mT(U, tor, sg * sk.shX, SK.shY, 0); mRZ(U, U, sg * p[sr]); mRX(U, U, -p[spI]); if (p[st] !== 0) mRY(U, U, -sg * p[st]);
+      mT(U, tor, sg * sk.shX, SK.shY + p[s === 0 ? LSH : RSH] * 0.035, p[s === 0 ? LSF : RSF] * 0.03); mRZ(U, U, sg * p[sr]); mRX(U, U, -p[spI]); if (p[st] !== 0) mRY(U, U, -sg * p[st]); // [anim] shoulder raise / protraction
       mT(Fa, U, 0, -SK.UARM, 0); mRX(Fa, Fa, -p[eb]);
       mT(Ha, Fa, 0, -SK.FARM, 0); const wr = p[s === 0 ? LWR : RWR]; if (wr !== 0) mRX(Ha, Ha, -wr);
       if (hik && hik.w > 0.01) { const T = sg > 0 ? hik.L : hik.R, w = hik.w; armIK(tor, sg * sk.shX, SK.shY, sg, h, lerp(Ha[12], T[0], w), lerp(Ha[13], T[1], w), lerp(Ha[14], T[2], w), U, Fa, Ha); if (hik.roll) mRY(Ha, Ha, sg * hik.roll); }
       else if (s === 0 && sup && c._ikw > 0.02) { const w = c._ikw; armIK(tor, sg * sk.shX, SK.shY, sg, h, lerp(Ha[12], supX, w), lerp(Ha[13], supY, w), lerp(Ha[14], supZ, w), U, Fa, Ha); }
       // fingers: curl by state
       const armed = s === 1 && twoH, grip = GRIPPY[an] || armed || (s === 0 && c._ikw > 0.5), fist = FISTY[an] || (an === 'aim' && !twoH && s === 0);
-      const c1 = fist ? 1.55 : grip ? 1.2 : 0.28 + 0.08 * Math.sin(c.variant * 9 + s), c2 = fist ? 1.75 : grip ? 1.1 : 0.42;
+      const fc = p[s === 0 ? LFC : RFC], c1 = grip ? 1.2 : fc, c2 = grip ? 1.1 : fc * 1.12; void fist; // [anim] finger curl from the pose
       const f1 = Wb(sg > 0 ? BN.fing1L : BN.fing1R), f2 = Wb(sg > 0 ? BN.fing2L : BN.fing2R), th = Wb(sg > 0 ? BN.thumbL : BN.thumbR);
       mT(f1, Ha, 0, -SK.fing1, 0); mRZ(f1, f1, sg * c1);
       mT(f2, f1, 0, -SK.fing2, 0); mRZ(f2, f2, sg * c2);
-      mT(th, Ha, 0, SK.thumb[1], SK.thumb[2]); const tc = fist ? 1 : grip ? 0.75 : 0.15; mRX(th, th, -0.35 * tc); mRZ(th, th, sg * 0.7 * tc);
+      mT(th, Ha, 0, SK.thumb[1], SK.thumb[2]); const tc = grip ? 0.75 : clamp(fc * 0.62, 0.1, 1); mRX(th, th, -0.35 * tc); mRZ(th, th, sg * 0.7 * tc); // [anim] curl from the pose
       if (armed) {
         const W = c.drawWeapon === false ? null : WEAPON_PARTS[c.weapon]; if (W) for (let i = 0; i < W.length; i++) { const w = W[i]; E(this.R[w[0]], Ha, w[1], w[2], w[3], w[4], w[5], w[6], w[7]); }
-        const gp = twoH.grip; if (gp) { sup = true; supX = Ha[0] * gp[0] + Ha[4] * gp[1] + Ha[8] * gp[2] + Ha[12]; supY = Ha[1] * gp[0] + Ha[5] * gp[1] + Ha[9] * gp[2] + Ha[13]; supZ = Ha[2] * gp[0] + Ha[6] * gp[1] + Ha[10] * gp[2] + Ha[14]; }
+        // [anim] the animation can move the support hand (reloads, pump, bat)
+        const gp = c._grip || twoH.grip; if (gp) { sup = true; supX = Ha[0] * gp[0] + Ha[4] * gp[1] + Ha[8] * gp[2] + Ha[12]; supY = Ha[1] * gp[0] + Ha[5] * gp[1] + Ha[9] * gp[2] + Ha[13]; supZ = Ha[2] * gp[0] + Ha[6] * gp[1] + Ha[10] * gp[2] + Ha[14]; }
       }
     }
     // legs
     for (let s = 0; s < 2; s++) {
       const sg = s === 0 ? 1 : -1, hp = s === 0 ? LHP : RHP, hr = s === 0 ? LHR : RHR, kn = s === 0 ? LKN : RKN, ak = s === 0 ? LAN : RAN;
       const Th = Wb(sg > 0 ? BN.thighL : BN.thighR), Sh = Wb(sg > 0 ? BN.shinL : BN.shinR), Ft = Wb(sg > 0 ? BN.footL : BN.footR);
-      mT(Th, pel, sg * sk.hipX, SK.hipY, 0); mRZ(Th, Th, sg * p[hr]); mRX(Th, Th, -p[hp]);
+      mT(Th, pel, sg * sk.hipX, SK.hipY, 0); const tw = p[s === 0 ? LTW : RTW]; if (tw !== 0) mRY(Th, Th, sg * tw); mRZ(Th, Th, sg * p[hr]); mRX(Th, Th, -p[hp]); // [anim] leg twist
       mT(Sh, Th, 0, -SK.THIGH, 0); mRX(Sh, Sh, p[kn]);
-      mT(Ft, Sh, 0, -SK.SHIN, 0); mRX(Ft, Ft, -(p[kn] - p[hp]) + p[ak]);
+      mT(Ft, Sh, 0, -SK.SHIN, 0); mRX(Ft, Ft, -(p[kn] - p[hp]) + p[ak]); if (p[hr] !== 0) mRZ(Ft, Ft, -sg * p[hr]); // [anim] sole level with the ground
     }
     this._face(c, hd);
   }
@@ -841,7 +607,7 @@ export class CharBatch {
         if (p[RPITCH] !== 0) mRX(_R, _R, p[RPITCH]);
         if (p[RROLL] !== 0) mRZ(_R, _R, p[RROLL]);
       }
-      c._ikw += ((c.weapon !== 'none' && WEAPON_SHAPES[c.weapon] && WEAPON_SHAPES[c.weapon].grip && (WEAPON_SHAPES[c.weapon].two ? SUPPORT[c.anim] : AIMING[c.anim]) ? 1 : 0) - c._ikw) * kik;
+      c._ikw += ((c._ikWant !== undefined ? (c.weapon !== 'none' && WEAPON_SHAPES[c.weapon] ? c._ikWant : 0) : c.weapon !== 'none' && WEAPON_SHAPES[c.weapon] && WEAPON_SHAPES[c.weapon].grip && (WEAPON_SHAPES[c.weapon].two ? SUPPORT[c.anim] : AIMING[c.anim]) ? 1 : 0) - c._ikw) * kik; // [anim] the animation decides the support hand
       const rg = c._rag;
       if (rg && !rg.out) { // ragdoll: running or frozen
         if (rg.frozen) _W.set(rg.W); else this._ragBones(c, D);
