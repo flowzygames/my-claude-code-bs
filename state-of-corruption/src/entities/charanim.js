@@ -61,6 +61,12 @@ function compile(c) {
   return (c._c = { d: c.d, T, V, Z, ch, nc, loop: c.loop, full: c.full, add: !!c.add, mir: !!c.mir, prop: c.prop, head: c.head, legs });
 }
 for (const lib of [CLIPS, DEATH, GESTURES, FIDGETS]) for (const k in lib) compile(lib[k]);
+const PA = {}; for (const k in POSE) { const A = new Float32Array(NPOSE).fill(NaN); for (const n in POSE[k]) A[CI[n]] = POSE[k][n]; PA[k] = A; }
+// write pose P (precompiled) over t with weight w; mask: optional channel list
+function pose(t, P, w = 1, mask = null) { if (mask) { for (let j = 0; j < mask.length; j++) { const i = mask[j], v = P[i]; if (v === v) t[i] += (v - t[i]) * w; } } else for (let i = 0; i < NPOSE; i++) { const v = P[i]; if (v === v) t[i] += (v - t[i]) * w; } }
+const LOOSE = [LSP, RSP, LEL, REL];
+const IDLE_CH = [LSP, LSR, LEL, LST, RSP, RSR, REL, RST, LWR, RWR, LFC, RFC, LSH, RSH, LSF, RSF, HPITCH];
+const LARM = [LSP, LSR, LEL, LST, LFC], RARM = [RSP, RSR, REL, RST, RWR, RFC];
 const _s = new Float32Array(NX);
 // sample clip C at time t into out (only its channels); base[] gives the values NaN keys stand for
 function sample(C, t, base, out, mir) {
@@ -80,9 +86,12 @@ function sample(C, t, base, out, mir) {
   }
 }
 // apply clip C at time t over t[] with weight w (only upper-body channels unless legsToo)
+const _bx = new Float32Array(NX);
 function play(C, tm, t, w, mir, legsToo, x) {
   if (w <= 0.001) return;
-  sample(C, tm, t, _s, mir);
+  let base = t;
+  if (C.ch[C.nc - 1] >= NPOSE) { _bx.set(t); for (let i = 0; i < XCH.length; i++) _bx[NPOSE + i] = x ? x[i] : 0; base = _bx; } // clip-only tracks start from the current support-hand state
+  sample(C, tm, base, _s, mir);
   const add = C.add;
   for (let j = 0; j < C.nc; j++) {
     const ci = C.ch[j], o = mir && ci < NPOSE ? MIRROR[ci] : ci;
@@ -133,7 +142,7 @@ function init(ch) {
     anim: '', base: '', animT: 0, fresh: 1, skip: 0,
     lx: ch.x, ly: ch.y, lz: ch.z, lyaw: ch.yaw, vx: 0, vy: 0, vz: 0, ax: 0, az: 0, yr: 0, spd: 0, vf: 0, vs: 0,
     F: [mkFoot(), mkFoot()], att: 0, moving: 0, ph: 0, cad: 2, duty: 0.6, step: 0.7, zhs: 0.3, runW: 0, hipYaw: 0, back: 0, crouch: 0, stepCd: 0,
-    H: 0.95, Hs: [0.95, 0], lean: new Float32Array(4), arm: new Float32Array(16), armT: new Float32Array(8), exert: 0, breath: 0,
+    H: 0.95, Hs: [0, 0], vyMin: 0, lean: new Float32Array(4), arm: new Float32Array(16), armT: new Float32Array(8), exert: 0, breath: 0,
     ws: 0, wsSide: 1, wsT: 2 + hash(v + 7) * 5, mode: '', modeT: 0, fid: '', fidT: 0, fidN: 4 + hash(v + 8) * 8, fidM: 0,
     lookT: 1 + hash(v + 9) * 3, lkY: 0, lkP: 0, hY: 0, hP: 0, gaze: 0,
     gn: '', gt: 0, gw: 0, gm: 0, gC: null, atN: '', atT: 0, atLast: '', beat: 0,
@@ -271,7 +280,8 @@ export function animate(ch, dt) {
   if (lod === 2 && dt > 0 && !a.fresh) { a.skip += dt; if ((G.frame + a.id) % 3) { a.lastRec = ch.recoil; a.lastHitT = ch.hitT; if (ch.talk > 0) ch.talk = Math.max(0, ch.talk - dt * 5); return; } dt = Math.min(0.1, a.skip); } else a.skip = 0;
   a.skip = 0;
   const lk = ch.look, h = lk.height || 1, S = styleOf(ch, a), T = G.time + a.r[0] * 50;
-  const fat = clamp(((lk.bulk || 1) - (lk.female ? 0.93 : 1.0)) * 3.4, -0.45, 1.1), hipX = skel(lk.female ? 1 : 0, Math.max(0, fat)).hipX;
+  const bsig = (lk.bulk || 1) * 2 + (lk.female ? 1 : 0); if (a.bsig !== bsig) { a.bsig = bsig; const fat = clamp(((lk.bulk || 1) - (lk.female ? 0.93 : 1.0)) * 3.4, -0.45, 1.1); a.hipX = skel(lk.female ? 1 : 0, Math.max(0, fat)).hipX; }
+  const hipX = a.hipX;
   const seated = !!(ch._seat && ch._seatF === G.frame);
   // ---- measured motion
   {
@@ -280,7 +290,7 @@ export function animate(ch, dt) {
     else {
       const kv = k1(18, dt), nvx = a.vx + (dx / dt - a.vx) * kv, nvz = a.vz + (dz / dt - a.vz) * kv, ka = k1(7, dt);
       a.ax += ((nvx - a.vx) / dt - a.ax) * ka; a.az += ((nvz - a.vz) / dt - a.az) * ka; a.vx = nvx; a.vz = nvz;
-      a.vy += (clamp(dy / dt, -40, 40) - a.vy) * k1(12, dt);
+      const vyr = clamp(dy / dt, -40, 40); a.vy += (vyr - a.vy) * k1(12, dt); a.vyMin = Math.min(vyr, a.vyMin + dt * 30);
       a.yr += (clamp(wrapAngle(ch.yaw - a.lyaw) / dt, -12, 12) - a.yr) * k1(14, dt);
     }
     a.lx = ch.x; a.lz = ch.z; a.ly = ch.y; a.lyaw = ch.yaw;
@@ -293,15 +303,18 @@ export function animate(ch, dt) {
   if (an !== a.anim) {
     const prevA = a.anim;
     a.animT = 0; if (!a.fresh) { a.blend = BLEND[an] ?? 0.16; if (DETACHED[an] !== DETACHED[prevA]) a.blend = Math.max(a.blend, 0.12); }
+    const SIT = { sit: 1, sitTalk: 1, tied: 1 };
+    if (!a.fresh && SIT[an] && !DETACHED[prevA] && !seated) { a.sitT = 0; a.blend = 0.3; }
+    if (!a.fresh && SIT[prevA] && !DETACHED[an] && an !== 'dead' && !(G.frame - a.lastSeat < 4)) { a.standT = 0; a.blend = 0.28; }
     if (an === 'dead') { a.deadT = a.fresh ? 9 : 0; a.deadC = compile(ch.deathDir > 0 ? DEATH.back : DEATH.front); }
     if (prevA === 'jump' || prevA === 'fall') { a.land = 0.001; a.landK = clamp((-a.vyAir - 2.5) / 7, 0, 1); if (a.vyAir < -10.5 && a.spd > 2.2 && an !== 'dead' && an !== 'ragdoll') a.roll = 0.001; }
-    if (ch._rag && ch._rag.out > 0 && an !== 'dead' && an !== 'ragdoll' && an !== 'jump') { a.getT = 0; a.getC = compile(ragFaceUp(ch) ? CLIPS.getupBack : CLIPS.getupFront); }
-    if ((prevA === 'drive' || prevA === 'sit' || prevA === 'ride' || prevA === 'sitTalk') && !DETACHED[an] && G.frame - a.lastSeat < 4 && an !== 'dead') a.exitT = 0;
+    if (an === 'getup' || ch._rag && ch._rag.out > 0 && an !== 'dead' && an !== 'ragdoll' && an !== 'jump') { a.getT = 0; a.getC = compile(ragFaceUp(ch) ? CLIPS.getupBack : CLIPS.getupFront); }
+    if ((prevA === 'drive' || prevA === 'sit' || prevA === 'ride' || prevA === 'sitTalk') && !DETACHED[an] && G.frame - a.lastSeat < 4 && an !== 'dead') { a.exitT = 0; const dx = a.sv[0] - ch.x, dz = a.sv[1] - ch.z; a.exitM = dx * Math.cos(ch.yaw) - dz * Math.sin(ch.yaw) > 0 ? 1 : 0; }
     a.anim = an;
   } else a.animT += dt;
   if (seated && G.frame - a.lastSeat > 30 && !a.fresh && a.seatWas === 0) a.enterT = 0;
   a.prevSeat = a.lastSeat; if (seated) a.lastSeat = G.frame; a.seatWas = seated ? 1 : 0;
-  if (an === 'jump' || an === 'fall') a.vyAir = a.vy;
+  if (an === 'jump' || an === 'fall') a.vyAir = Math.min(a.vy, a.vyMin);
   // ---- base
   neutral(t, a, S, T);
   a.cMove = an === 'crouch' && a.spd > (a.cMove ? 0.15 : 0.35);
@@ -311,6 +324,7 @@ export function animate(ch, dt) {
   base(ch, a, t, dt, S, an, T, seated);
   // gameplay roll / special full-body overrides
   if (a.roll > 0) { a.roll += dt; rollPose(t, a, a.roll / 0.75); if (a.roll > 0.75) { a.roll = 0; } }
+  if (a.getT < 1.1 && a.getC && a.getT > 0.45 && a.spd > 1.4 && an !== 'getup') a.getT = 1.1; // up and running: hand over to the legs
   if (a.getT < 1.1 && a.getC) { a.getT += dt; const w = 1 - sm(0.7, 1.1, a.getT) * (a.spd > 1 ? 1 : 0); play(a.getC, a.getT, t, w, false, true); }
   // ---- feet (planted) or the clip's legs
   if (mode === 1) feet(ch, a, t, dt, S, an, lod, hipX, h);
@@ -332,7 +346,7 @@ export function animate(ch, dt) {
 function neutral(t, a, S, T) {
   t.fill(0);
   t[HIP] = 0.95; t[SPITCH] = 0.02;
-  const R = POSE.relaxed; for (const k in R) t[CI[k]] = R[k];
+  pose(t, PA.relaxed);
   t[LHR] = t[RHR] = 0.035; t[LKN] = t[RKN] = 0.03;
 }
 function ragFaceUp(ch) { const r = ch._rag; if (!r || !r.P) return true; const P = r.P; const ux = P[3] - P[0], uy = P[4] - P[1], uz = P[5] - P[2], lx = P[27] - P[36], ly = P[28] - P[37], lz = P[29] - P[38]; const fy = lz * ux - lx * uz; void uy; void ly; return fy > 0; }
@@ -356,21 +370,26 @@ function base(ch, a, t, dt, S, an, T, seated) {
       break;
     }
     case 'punch': case 'guard': case 'kick': {
-      if (!wd || wd.hold !== 'melee' && wd.hold !== 'throw') { r.w = 0.13; r.lz = 0.17; r.rz = -0.13; r.yaw = -0.4; r.H = 0.905 + Math.sin(T * 5.5) * 0.008; r.toe = 0.22; const G0 = POSE.guard; for (const k in G0) t[CI[k]] = G0[k]; }
+      if (!wd || wd.hold !== 'melee' && wd.hold !== 'throw') { r.w = 0.13; r.lz = 0.17; r.rz = -0.13; r.yaw = -0.4; r.H = 0.905 + Math.sin(T * 5.5) * 0.008; r.toe = 0.22; pose(t, PA.guard); }
       else { r.w = 0.13; r.lz = 0.14; r.rz = -0.1; r.yaw = -0.3; r.H = 0.92; }
       break;
     }
     case 'stagger': {
-      const k = a.animT; const back = 0.2 * (1 - sm(0.45, 0.8, k));
+      const k = Math.min(ch.actionT, a.animT + 1); const back = 0.2 * (1 - sm(0.45, 0.8, k));
       r.lz -= back; r.rz -= back * 0.6; r.H = 0.93; play(CLIPS.stagger._c, k, t, 1, ch.variant < 0.5, false);
       break;
     }
-    case 'handsup': { const P = POSE.handsup, q = Math.sin(T * 9) * 0.012; for (const k in P) t[CI[k]] = P[k]; t[LSR] += q; t[RSR] -= q; t[HPITCH] = 0.08; r.H = 0.94; break; }
-    case 'carry': { const P = POSE.carry; for (const k in P) t[CI[k]] = P[k]; t[SPITCH] = -0.04; break; }
+    case 'handsup': { const q = Math.sin(T * 9) * 0.012; pose(t, PA.handsup); t[LSR] += q; t[RSR] -= q; t[HPITCH] = 0.08; r.H = 0.94; break; }
+    case 'carry': { pose(t, PA.carry); t[SPITCH] = -0.04; break; }
     case 'lean': { // against a wall behind: hips forward, shoulders back, one foot crossed
-      t[SPITCH] = -0.12; r.pz = 0.05; r.lz = 0.18; r.rz = 0.02; r.w = 0.08; r.H = 0.93; r.lhs = 0.6; const P = POSE.crossed; for (const k in P) t[CI[k]] = P[k]; t[PROLL] = -0.04; break;
+      t[SPITCH] = -0.12; r.pz = 0.05; r.lz = 0.18; r.rz = 0.02; r.w = 0.08; r.H = 0.93; r.lhs = 0.6; pose(t, PA.crossed); t[PROLL] = -0.04; break;
     }
     case 'cover': { const sd = ch.coverSide || 1; r.yaw = sd * 1.15; r.H = 0.915; r.w = 0.12; t[SYAW] = sd * 0.15; t[HYAW] = sd * 0.55; t[SPITCH] = 0.08; t[SROLL] = -sd * 0.05; break; }
+    case 'enterCar': { const u = ch.actionT / (ch.actionLen || 0.9); play(CLIPS.doorReach._c, Math.min(0.5, u * 0.9), t, 1 - sm(0.6, 1, u), (ch.carSide || 1) < 0, false); t[SPITCH] += 0.35 * sm(0.5, 1, u); t[HPITCH] += 0.25 * sm(0.5, 1, u); r.H = 0.95 - 0.12 * sm(0.5, 1, u); break; }
+    case 'exitCar': { a.exitT = Math.min(a.exitT, ch.actionT / (ch.actionLen || 0.7) * 0.7); break; }
+    case 'carjack': { const C = CLIPS.carjack._c, u = ch.actionT / (ch.actionLen || C.d); play(C, u * C.d, t, 1, (ch.carSide || 1) < 0, false); r.H = 0.92; r.lz = 0.12; r.rz = -0.12; break; }
+    case 'pulledOut': { const k = ch.actionT; play(CLIPS.stagger._c, Math.min(k, 0.7), t, 1, false, false); r.lz -= 0.3 * (1 - sm(0.5, 0.9, k)); r.rz -= 0.25 * (1 - sm(0.5, 0.9, k)); r.H = 0.9; t[SPITCH] -= 0.2 * (1 - sm(0.3, 0.8, k)); break; }
+    case 'reload': break;
     case 'injured': S.injured = Math.max(S.injured, 0.8); break;
     case 'drunk': S.drunk = Math.max(S.drunk, 0.8); break;
     case 'panic': S.panic = 1; break;
@@ -453,6 +472,7 @@ function seatPose(ch, a, t, dt, an, tm, seated) {
   else if (an === 'tied') { t[LHP] = 1.45; t[RHP] = 1.45; t[LKN] = 1.1; t[RKN] = 1.1; t[LSP] = -0.5; t[RSP] = -0.5; t[LSR] = -0.2; t[RSR] = -0.2; t[LEL] = 0.6; t[REL] = 0.6; t[LST] = 0.6; t[RST] = 0.6; t[HPITCH] = 0.45 + Math.sin(tm) * 0.05; t[SPITCH] = 0.2; t[LFC] = t[RFC] = 1.1; }
   else { t[LSP] = 0.42; t[RSP] = 0.42; t[LEL] = 1.05; t[REL] = 1.05; t[LST] = 0.5; t[RST] = 0.5; t[SPITCH] += Math.sin(tm * 1.5) * 0.01; t[LFC] = t[RFC] = 0.45; if (v > 0.6) { t[LKN] = 1.3; t[RHP] = 1.6; t[RKN] = 1.4; t[RHR] = -0.05; } }
   if (an === 'sitTalk') { t[SPITCH] = 0.14; }
+  if ((a.sitT ?? 9) < 0.9) { a.sitT += dt; const u = a.sitT / 0.9, b = Math.sin(Math.PI * sat(u)); t[SPITCH] += 0.5 * b; t[HPITCH] -= 0.25 * b; t[LSP] += 0.35 * b; t[RSP] += 0.35 * b; t[LEL] -= 0.4 * b; t[REL] -= 0.4 * b; t[LSR] += 0.2 * b; t[RSR] += 0.2 * b; }
   if (ch._recline > 0) { t[SPITCH] -= ch._recline; t[HPITCH] += ch._recline * 0.75; t[HIP] -= ch._recline * 0.06; }
   // sway from the vehicle's motion (seat frame): lean against acceleration and turns, the head rides it out
   if (seated && ch._seat) {
@@ -506,7 +526,8 @@ function feet(ch, a, t, dt, S, an, lod, hipX, h) {
   // gait parameters
   const v = a.spd, run = a.runW = sm(2.2, 3.3, v) * (1 - 0.7 * a.crouch);
   const styleCad = 1 + 0.15 * S.elderly - 0.1 * S.swagger - 0.06 * S.tired + 0.07 * S.nervous - 0.05 * S.heavy - 0.05 * S.cocky + 0.06 * S.rain + 0.12 * S.injured + 0.2 * a.crouch;
-  const cad = (lerp(1.3 + 0.45 * v, 2.25 + 0.14 * v, run)) * styleCad; // steps / s
+  const latA = Math.abs(Math.sin(Math.atan2(a.vs, a.vf))) * sm(0.3, 1, v), backA = sm(0, -1, a.vf / Math.max(0.3, v)) * sm(0.3, 1, v); a.latA = latA;
+  const cad = (lerp(1.3 + 0.45 * v, 2.25 + 0.14 * v, run)) * styleCad * (1 + 0.45 * latA * (1 - run * 0.5) + 0.25 * backA); // steps / s
   const zhs = lerp(0.18 + 0.07 * v, 0.22 + 0.025 * v, run) * (1 - 0.35 * a.crouch) * (1 - 0.25 * S.elderly);
   const step = v / cad, back = lerp(0.64, 0.6, run) * (1 - 0.3 * a.crouch);
   let duty = clamp((zhs + back) / Math.max(0.05, 2 * step), 0.24, 0.66); if (S.injured > 0) duty = Math.min(0.7, duty + 0.04 * S.injured);
@@ -564,6 +585,9 @@ function feet(ch, a, t, dt, S, an, lod, hipX, h) {
     }
   }
   // ---- standing: corrective / turning steps (one foot at a time)
+  const sig = Math.round(r.w * 50) * 7 + Math.round(r.lz * 30) * 13 + Math.round(r.rz * 30) * 17 + Math.round(r.yaw * 10) * 19;
+  if (sig !== a.restSig) { if (a.restSig !== undefined) a.loose = 1.4; a.restSig = sig; }
+  a.loose = Math.max(0, (a.loose || 0) - dt);
   if (!a.moving && !swinging && dt > 0) {
     a.stepCd -= dt;
     if (a.stepCd <= 0) {
@@ -573,7 +597,7 @@ function feet(ch, a, t, dt, S, an, lod, hipX, h) {
         const tx = ch.x + (lx * c2 + lz * s2) * h, tz = ch.z + (-lx * s2 + lz * c2) * h;
         const ed = Math.hypot(f.x - tx, f.z - tz) / h, ey = Math.abs(wrapAngle(f.yaw - (ry + sg * r.toe)));
         // how far the leg is twisted / stretched decides urgency
-        const e = Math.max(ed / 0.16, ey / 0.62);
+        const e = a.loose > 0 ? Math.max(ed / 0.05, ey / 0.18) : Math.max(ed / 0.16, ey / 0.62);
         if (e > be) { be = e; best = s; }
       }
       if (be > 1) { const f = F[best]; liftFoot(a, f, clamp(0.36 - 0.04 * S.nervous + 0.06 * S.elderly + 0.08 * S.tired, 0.26, 0.5), 1); a.stepCd = 0.04; }
@@ -585,7 +609,13 @@ function feet(ch, a, t, dt, S, an, lod, hipX, h) {
     const f = F[s]; if (f.st) continue;
     toLocal(ch, t, f.x, f.y, f.z, _a3); hipJoint(t, s ? -1 : 1, hipX, _b3);
     const hd = Math.hypot(_a3[0] - _b3[0], _a3[2] - _b3[2]);
-    if (hd > 0.78) { const o = F[1 - s]; if (!o.st) liftFoot(a, f, a.moving ? Tsw * 0.8 : 0.3, a.moving ? 0 : 1); }
+    const o = F[1 - s];
+    if (a.moving && f.t > 0.08) { // behind the hip (along the travel) by more than the toe-off distance
+      const lc = Math.cos(yaw), ls = Math.sin(yaw), mvx = (vdx * lc - vdz * ls), mvz = (vdx * ls + vdz * lc); // travel direction, root-local
+      const behind = -((_a3[0] - _b3[0]) * mvx + (_a3[2] - _b3[2]) * mvz);
+      if (behind > back * 1.12 + 0.04 && (!o.st || o.s > 0.6)) { liftFoot(a, f, Tsw); const want = (s ? 0.5 : 0) + duty; const err = wrapAngle((a.ph - want) * TAU) / TAU; a.ph -= err; continue; }
+    }
+    if (hd > 0.78) { if (!o.st) liftFoot(a, f, a.moving ? Tsw * 0.8 : 0.3, a.moving ? 0 : 1); }
   }
   // ---- pelvis: height, sway, tilt and twist
   const fem = Math.max(0, S.fem), u = a.ph;
@@ -601,14 +631,14 @@ function feet(ch, a, t, dt, S, an, lod, hipX, h) {
   // walking / running
   const Hw = 0.948 - 0.012 * v - 0.02 * S.elderly - 0.015 * S.tired - 0.012 * S.heavy - 0.02 * S.rain - 0.025 * S.injured + 0.005 * S.athletic;
   const Hr = 0.93 - 0.008 * v - 0.025 * Math.cos(TAU * 2 * (u - duty / 2)) * (1 + 0.4 * S.athletic) - 0.01 * S.heavy;
-  let Hl = lerp(Hw, Hr, run) - a.crouch * 0.27;
+  let Hl = lerp(Hw, Hr, run) - a.crouch * 0.27 - 0.03 * latA - 0.015 * backA;
   if (S.swagger > 0 && run < 0.5) Hl -= 0.01 * S.swagger * Math.abs(Math.cos(TAU * (u - duty / 2)));
   const swayA = lerp(0.024 + 0.012 * fem + 0.02 * S.heavy + 0.012 * S.swagger + 0.02 * S.drunk + 0.02 * S.injured, 0.008, run) * (1 - 0.6 * a.crouch);
   const pxl = swayA * cyc, prl = lerp(0.045 + 0.04 * fem + 0.02 * S.heavy + 0.02 * S.swagger, 0.02, run) * cyc;
   const pyl = -lerp(0.06 + 0.05 * fem + 0.03 * S.swagger, 0.12, run) * Math.cos(TAU * u);
   // a limp: the bad leg's stance is short and the pelvis drops onto it
   let limp = 0; if (S.injured > 0.05 && a.moving) { const bad = S.injSide > 0 ? 1 : 0, ub = ((u - (bad ? 0.5 : 0)) % 1 + 1) % 1; limp = S.injured * Math.sin(Math.PI * sat(ub / Math.max(0.1, duty))) * (ub < duty ? 1 : 0); }
-  t[HIP] = lerp(Hst, Hl, lw) - 0.05 * limp; t[PX] = lerp(pxst, pxl, lw) + r.px * (1 - lw) - (S.injSide > 0 ? -1 : 1) * 0.02 * limp; t[PROLL] = lerp(prst, prl, lw) + (S.injSide > 0 ? 1 : -1) * 0.06 * limp; t[PYAW] = pyl * lw + a.hipYaw; t[PZ] = r.pz;
+  t[HIP] = lerp(Hst, Hl, lw) - 0.05 * limp; t[PX] = lerp(pxst, pxl, lw) - (S.injSide > 0 ? -1 : 1) * 0.02 * limp; t[PROLL] = lerp(prst, prl, lw) + (S.injSide > 0 ? 1 : -1) * 0.06 * limp; t[PYAW] = pyl * lw + a.hipYaw; t[PZ] = r.pz;
   t[SPITCH] += 0.06 * limp; t[SROLL] += (S.injSide > 0 ? -1 : 1) * 0.08 * limp;
   // feet in stance roll heel-to-toe; swing feet fly
   for (let s = 0; s < 2; s++) {
@@ -683,22 +713,24 @@ function layers(ch, a, t, dt, S, an, T, lod) {
     t[HPITCH] += 0.25 * S.rain + 0.14 * S.tired - 0.08 * S.cocky + 0.06 * S.elderly;
     // panic: arms thrown about, glancing back
     const pan = Math.max(S.panic, ch.expr === 'fear' && run > 0.5 && an !== 'aim' && an !== 'strafe' ? 0.8 : 0) * lw;
-    if (pan > 0.01) { play(GESTURES.panic._c, (T * 1.1) % 0.9, t, pan * 0.85, a.r[2] > 0.5, false); t[HYAW] += pan * 1.0 * sm(0.6, 0.95, Math.sin(T * 0.8 + v * 6)); }
+    if (pan > 0.01) { play(GESTURES.panic._c, (T * 1.25) % 1.2, t, pan * 0.8, a.r[2] > 0.5, false); t[HYAW] += pan * 1.0 * sm(0.6, 0.95, Math.sin(T * 0.8 + v * 6)); }
     // drunk: weaving
     if (S.drunk > 0) { t[SROLL] += S.drunk * 0.12 * Math.sin(T * 0.9); t[RROLL] += S.drunk * 0.05 * Math.sin(T * 0.7 + 1); t[HROLL] += S.drunk * 0.1 * Math.sin(T * 1.1); t[PX] += S.drunk * 0.03 * Math.sin(T * 0.8) * (1 - lw); }
     // leaning into turns and accelerations (springs: they overshoot on a stop)
     const latA = clamp(a.spd * a.yr * (a.back ? -1 : 1), -12, 12) * (1 - a.crouch * 0.5);
     const fwdA = clamp(a.af, -14, 14);
-    const Lp = spring(a.lean, 0, clamp(fwdA * 0.016, -0.16, 0.18) + clamp(run * sp * 0.012, 0, 0.08), 2.2, 0.5, dt);
+    const Lp = spring(a.lean, 0, clamp(fwdA * 0.011, -0.09, 0.15) + clamp(run * sp * 0.012, 0, 0.08), 2.0, 0.45, dt);
     const Lr = spring(a.lean, 2, clamp(-latA * 0.024, -0.3, 0.3), 2.4, 0.6, dt);
-    t[RPITCH] += Lp * 0.55; t[SPITCH] += Lp * 0.45; t[RROLL] += Lr * lw; t[SROLL] += Lr * 0.25 * lw;
+    t[RPITCH] += Lp * 0.35; t[SPITCH] += Lp * 0.65; t[RROLL] += Lr * lw; t[SROLL] += Lr * 0.25 * lw;
     // head: steady gaze while the body bobs and swings, looking into turns
     t[HYAW] += -shA * c * 0.85 + clamp(a.yr * 0.12, -0.35, 0.35) * lw;
     t[HROLL] += -(t[PROLL] + t[SROLL] + t[RROLL]) * 0.55;
+    t[HPITCH] -= (Lp + lean * lw) * 0.5 * lw;
+    t[HYAW] += clamp(a.yr * 0.2, -0.45, 0.45) * (1 - lw); t[SYAW] += clamp(a.yr * 0.06, -0.15, 0.15) * (1 - lw);
   } else { a.lean[0] *= 0.9; a.lean[2] *= 0.9; }
   // arms follow through (spring on the loose arms before the overriding layers)
-  if (mode1 && lod < 2 && dt > 0 && !a.fresh) { for (let i = 0; i < 4; i++) { const ci = [LSP, RSP, LEL, REL][i]; t[ci] = spring(a.arm, i * 2, t[ci], lerp(3.2, 3.8, run), 0.55, dt); } }
-  else for (let i = 0; i < 4; i++) { const ci = [LSP, RSP, LEL, REL][i]; a.arm[i * 2] = t[ci]; a.arm[i * 2 + 1] = 0; }
+  if (mode1 && lod < 2 && dt > 0 && !a.fresh) { for (let i = 0; i < 4; i++) { const ci = LOOSE[i]; t[ci] = spring(a.arm, i * 2, t[ci], lerp(3.2, 3.8, run), 0.55, dt); } }
+  else for (let i = 0; i < 4; i++) { const ci = LOOSE[i]; a.arm[i * 2] = t[ci]; a.arm[i * 2 + 1] = 0; }
   // ---- idle behaviour (standing still in an idle-like anim)
   const idleW = mode1 ? (1 - lw) * (IDLEISH[an] ? 1 : 0) : 0;
   idleLayer(ch, a, t, dt, S, an, T, idleW, lod);
@@ -709,8 +741,9 @@ function layers(ch, a, t, dt, S, an, T, lod) {
   // ---- gestures
   gestureLayer(ch, a, t, dt, S, an, T);
   // ---- getting in / out of cars
-  if (a.exitT < 0.7) { a.exitT += dt; play(CLIPS.getOut._c, a.exitT, t, 1 - sm(0.5, 0.7, a.exitT) - sm(1.2, 2.2, a.spd), false, false); if (mode1) t[HIP] += (-0.3 * (1 - sm(0, 0.6, a.exitT))) * (1 - sm(1.2, 2.2, a.spd)); }
+  if (a.exitT < 0.7) { a.exitT += dt; play(CLIPS.getOut._c, a.exitT, t, 1 - sm(0.5, 0.7, a.exitT) - sm(1.2, 2.2, a.spd), !!a.exitM, false); if (mode1) t[HIP] += (-0.3 * (1 - sm(0, 0.6, a.exitT))) * (1 - sm(1.2, 2.2, a.spd)); }
   if (ch.isPlayer && G.player && G.player.state === 'entering' && G.player.enterV) { const P = G.player; P.enterV.doorPos(P.enterSide, _dp); const d = Math.hypot(_dp.x - P.x, _dp.z - P.z); const w = 1 - sm(0.6, 1.6, d); play(CLIPS.doorReach._c, 0.3 + 0.2 * w, t, w, P.enterSide < 0, false); }
+  if ((a.standT ?? 9) < 0.8) { a.standT += dt; const u = a.standT / 0.8, b = Math.sin(Math.PI * sat(u)) * (1 - sm(1, 2, a.spd)); t[SPITCH] += 0.55 * b; t[HPITCH] -= 0.3 * b; t[RPITCH] += 0.1 * b; t[LSP] += 0.4 * b; t[RSP] += 0.4 * b; t[LEL] -= 0.3 * b; t[REL] -= 0.3 * b; }
   // ---- landing absorb
   if (a.land > 0) {
     a.land += dt; const k = a.landK, D = 0.32 + 0.3 * k, u = a.land / D, env = Math.sin(Math.PI * sat(u)) * (u < 0.25 ? sm(0, 0.25, u) * 1.5 : 1);
@@ -739,7 +772,7 @@ function idleLayer(ch, a, t, dt, S, an, T, w, lod) {
   a.wsT -= dt * S.energy; if (a.wsT <= 0) { a.wsSide = -a.wsSide; a.wsT = (4 + a.r[3] * 6) * (0.6 + Math.random() * 0.8); }
   const wsT = an === 'idle' || an === 'talk' || an === 'phone' || an === 'smoke' || an === 'wait' || an === 'argue' ? a.wsSide * w : 0;
   a.ws += (wsT - a.ws) * k1(1.6, dt);
-  if (w < 0.01) { if (a.prop) { if (ch.weapon === 'phone') ch.weapon = 'none'; a.prop = 0; } return; }
+  if (w < 0.01) { a.eyeLead = 0; if (a.prop) { if (ch.weapon === 'phone') ch.weapon = 'none'; a.prop = 0; } return; }
   // resting pose (long period, per character)
   a.modeT -= dt;
   if (!a.mode || a.modeT <= 0) {
@@ -749,6 +782,8 @@ function idleLayer(ch, a, t, dt, S, an, T, w, lod) {
     else if (S.elderly > 0.4) m = r < 0.55 ? 'behind' : r < 0.75 ? 'relaxed' : 'pockets';
     else if (S.cocky > 0.4 || S.swagger > 0.5) m = r < 0.4 ? 'arms' : r < 0.75 ? 'pockets' : 'relaxed';
     else if (S.rain > 0.4) m = r < 0.6 ? 'pockets' : 'arms';
+    else if (ch.isPlayer) m = r < 0.55 ? 'relaxed' : r < 0.8 ? 'pockets' : 'arms';
+    else if (ch.look.duty) m = r < 0.4 ? 'hips' : r < 0.6 ? 'behind' : r < 0.8 ? 'arms' : 'relaxed';
     else m = r < 0.38 ? 'relaxed' : r < 0.58 ? 'pockets' : r < 0.72 ? 'arms' : r < 0.82 ? 'hips' : r < 0.9 ? 'behind' : 'phone';
     if (a.fresh || !a.mode) { const k = a.r[4]; m = pref || (k > 0.84 ? 'arms' : k > 0.72 ? 'hips' : k > 0.56 ? 'pockets' : k > 0.5 ? 'phone' : 'relaxed'); }
     if (m === 'phone' && (ch.isPlayer || (ch.weapon !== 'none' && ch.weapon !== 'phone'))) m = 'relaxed';
@@ -757,11 +792,11 @@ function idleLayer(ch, a, t, dt, S, an, T, w, lod) {
   const armed = ch.weapon !== 'none' && ch.weapon !== 'phone';
   const busy = ch.gest || a.gw > 0.05 || armed || an !== 'idle' && an !== 'wait';
   const m = busy ? 'relaxed' : a.mode;
-  const P = m === 'phone' ? POSE.phoneLook : m === 'hips' ? (a.r[2] > 0.5 ? POSE.hips : POSE.hipL) : POSE[m === 'arms' ? 'crossed' : m] || POSE.relaxed;
+  const P = m === 'phone' ? PA.phoneLook : m === 'hips' ? (a.r[2] > 0.5 ? PA.hips : PA.hipL) : PA[m === 'arms' ? 'crossed' : m] || PA.relaxed;
   // smooth the resting pose of the arms
-  if (!a.idleArm) { a.idleArm = new Float32Array(NPOSE); a.idleArm.set(t); for (const k in P) a.idleArm[CI[k]] = P[k]; }
+  if (!a.idleArm) { a.idleArm = new Float32Array(NPOSE); a.idleArm.set(t); pose(a.idleArm, P); }
   const ia = a.idleArm, kk = k1(2.6, dt);
-  for (const ci of [LSP, LSR, LEL, LST, RSP, RSR, REL, RST, LWR, RWR, LFC, RFC, LSH, RSH, LSF, RSF, HPITCH]) { const tv = P[CHN[ci]] !== undefined ? P[CHN[ci]] : t[ci]; ia[ci] += (tv - ia[ci]) * kk; t[ci] = lerp(t[ci], ia[ci], w); }
+  for (let j = 0; j < IDLE_CH.length; j++) { const ci = IDLE_CH[j], pv = P[ci], tv = pv === pv ? pv : t[ci]; ia[ci] += (tv - ia[ci]) * kk; t[ci] = lerp(t[ci], ia[ci], w); }
   // the phone as a prop while checking it
   const wantProp = m === 'phone' && w > 0.5 && !ch.isPlayer && (ch.weapon === 'none' || ch.weapon === 'phone');
   if (wantProp && ch.weapon === 'none') { ch.weapon = 'phone'; a.prop = 1; } else if (!wantProp && a.prop) { if (ch.weapon === 'phone' && !a.gestProp) ch.weapon = 'none'; a.prop = 0; }
@@ -802,9 +837,9 @@ function weaponLayer(ch, a, t, dt, S, an, T, lw) {
   if (wd && (wd.hold === 'pistol' || wd.hold === 'long')) {
     const long = wd.hold === 'long', alert = 1 - sm(3, 6, a.alertT), sprinting = an === 'sprint' || a.spd > 5.6;
     // carry pose when not aiming
-    const ready = long ? POSE.lowReady : alert > 0.5 ? POSE.pistolReady : POSE.pistolDown;
-    const rw = (long ? 1 : 1) * (1 - a.aimW);
-    for (const k in ready) { const ci = CI[k]; const tv = ready[k]; if (ci === LSP || ci === LSR || ci === LEL || ci === LST || ci === LFC) { if (long || alert > 0.5) t[ci] = lerp(t[ci], tv, rw); } else t[ci] = lerp(t[ci], tv, rw * (long ? 1 : 0.9)); }
+    const ready = long ? PA.lowReady : alert > 0.5 ? PA.pistolReady : PA.pistolDown, rw = 1 - a.aimW;
+    if (long || alert > 0.5) pose(t, ready, rw, LARM);
+    pose(t, ready, rw * (long ? 1 : 0.9), RARM);
     if (!long && alert <= 0.5 && lw > 0.1) t[RSP] += 0.15 * Math.cos(TAU * (a.ph - 0.05)) * lw;
     if (long && sprinting) { t[RSP] += 0.15; t[LSP] -= 0.1; }
     // aim
@@ -837,7 +872,7 @@ function weaponLayer(ch, a, t, dt, S, an, T, lw) {
     // shotgun pump
     if (wd.pump && a.pumpT < 0.7) { a.pumpT += dt; const u = sat((a.pumpT - 0.18) / 0.4), k = Math.sin(Math.PI * u); g[0] = 0; g[1] = -0.34 + 0.1 * k; g[2] = 0.012; gripOn = u > 0 && u < 1 ? 1 : 0; t[SPITCH] -= 0.02 * k; }
     // reload
-    const rl = ch.reload !== undefined ? ch.reload : ch.isPlayer && G.combat && G.combat.reloadT > 0 ? 1 - G.combat.reloadT / (RELOAD_TIME[gw] || 1.5) : -1;
+    const rl = ch.reload !== undefined ? ch.reload : an === 'reload' ? clamp(ch.actionT / (ch.actionLen || RELOAD_TIME[gw] || 1.5), 0, 1) : ch.isPlayer && G.combat && G.combat.reloadT > 0 ? 1 - G.combat.reloadT / (RELOAD_TIME[gw] || 1.5) : -1;
     if (rl >= 0 && rl <= 1 && wd.rl) {
       const C = CLIPS[wd.rl]._c, xs = a.xs; xs[0] = ik; xs[1] = g[0]; xs[2] = g[1]; xs[3] = g[2];
       const env = sm(0, 0.06, rl) * (1 - sm(0.94, 1, rl));
@@ -852,6 +887,7 @@ function weaponLayer(ch, a, t, dt, S, an, T, lw) {
   else if (wd && gw === 'grenade') { t[RFC] = 1.3; t[REL] += 0.3; }
   // draw / holster
   if (a.drawC && a.drawT < a.drawC.d) { a.drawT += dt; const xs = a.xs; xs[0] = ik; xs[1] = g[0]; xs[2] = g[1]; xs[3] = g[2]; play(a.drawC, a.drawT, t, 1 - (a.aimW > 0.9 ? sm(0.2, 0.35, a.drawT) : 0), false, false, xs); ik = xs[0]; }
+  if (!(ik === ik)) ik = 0; if (!(g[0] === g[0] && g[1] === g[1] && g[2] === g[2])) { g[0] = 0; g[1] = -0.2; g[2] = 0; gripOn = 0; }
   a.ikWant = ik; ch._ikWant = ik; ch._grip = gripOn ? g : null;
 }
 function set(t, i, v, w) { t[i] += (v - t[i]) * w; }
@@ -859,13 +895,14 @@ function set(t, i, v, w) { t[i] += (v - t[i]) * w; }
 // ---- melee: punch combos, kicks, bat / knife swings, the grenade throw
 const COMBO = ['jab', 'cross', 'hook', 'uppercut'];
 function meleeLayer(ch, a, t, dt, S, an) {
-  if (an === 'punch' || an === 'kick') {
+  if (an === 'punch' || an === 'kick' || an === 'throw') {
     const fresh = a.mClip === null || ch.actionT < a.lastAct - 1e-4 || a.anim2 !== an;
     if (fresh) {
       const gw = a.gw0, wd = WCLASS[gw];
       const since = G.time - a.mLastT; a.combo = since < 0.95 ? a.combo + 1 : 0; a.mLastT = G.time;
       let name;
       if (an === 'kick' || ch.melee === 'kick') name = 'kick';
+      else if (an === 'throw') name = 'throw';
       else if (gw === 'grenade') name = 'throw';
       else if (wd && wd.melee) name = wd.melee[a.combo % wd.melee.length];
       else if (ch.melee && CLIPS[ch.melee]) name = ch.melee;
@@ -879,7 +916,7 @@ function meleeLayer(ch, a, t, dt, S, an) {
   } else { a.anim2 = an; if (a.mClip && a.mT < a.mClip.d) a.mT += dt; else a.mClip = null; }
   a.lastAct = ch.actionT;
   const C = a.mClip; if (!C) return;
-  const w = an === 'punch' || an === 'kick' ? 1 : 1 - sm(0, 0.12, a.mT - C.d * 0.7);
+  const w = an === 'punch' || an === 'kick' || an === 'throw' ? 1 : 1 - sm(0, 0.12, a.mT - C.d * 0.7);
   if (w <= 0) return;
   const xs = a.xs; xs[0] = a.ikWant; xs[1] = a.grip[0]; xs[2] = a.grip[1]; xs[3] = a.grip[2];
   play(C, a.mT, t, w, a.mMir, false, xs);
@@ -901,7 +938,7 @@ function gestureLayer(ch, a, t, dt, S, an, T) {
   if (!want && ok && speaking && an !== 'phone') {
     a.atT -= dt;
     if (a.atT <= 0) {
-      const set0 = TALK_SET[ch.expr] || TALK_SET.neutral; let tot = 0; for (const e of set0) tot += e[1];
+      const set0 = TALK_SET[an === 'argue' ? 'angry' : ch.expr] || TALK_SET.neutral; let tot = 0; for (const e of set0) tot += e[1];
       let pick = 'beat'; for (let tries = 0; tries < 3; tries++) { let r = Math.random() * tot; for (const e of set0) { r -= e[1]; if (r <= 0) { pick = e[0]; break; } } if (pick !== a.atLast || pick === 'beat') break; }
       if (an === 'argue' && pick === 'rest') pick = 'chop';
       a.atN = pick; a.atLast = pick; const C = GESTURES[pick] && GESTURES[pick]._c;
@@ -942,7 +979,7 @@ function hitLayer(ch, a, t, dt, an) {
   if (ch.hitT > a.lastHitT + 0.01 && G.time - (a.hitSet || -9) > 0.05) { // a hit with no direction: away from the camera-ish, varied
     const ang = ch.yaw + Math.PI + (Math.random() - 0.5) * 1.6; a.hitDx = Math.sin(ang); a.hitDz = Math.cos(ang); a.hitS = 0.7; a.hitK[1] += 12;
   }
-  const k = spring(a.hitK, 0, 0, 3.2, 0.42, dt); if (Math.abs(k) < 1e-3 && Math.abs(a.hitK[1]) < 1e-3) return;
+  const k = spring(a.hitK, 0, 0, 2.6, 0.38, dt) * 1.6; if (Math.abs(k) < 1e-3 && Math.abs(a.hitK[1]) < 1e-3) return;
   if (an === 'dead' || an === 'ragdoll') return;
   const fx = Math.sin(ch.yaw), fz = Math.cos(ch.yaw), f = a.hitDx * fx + a.hitDz * fz, s = a.hitDx * fz - a.hitDz * fx; // impulse in the local frame (+f pushes forward)
   const K = k * a.hitS;
@@ -1040,6 +1077,7 @@ function output(ch, a, t, p, dt, mode, hookSnap, lod, hipX, h) {
       const f = F[s]; toLocal(ch, p, f.ex, f.ey, f.ez, _a3);
       const fyaw = wrapAngle(f.eyaw - ch.yaw), fp = f.epsi;
       solveLeg(p, s, _a3[0], _a3[1], _a3[2], fyaw, fp, hipX);
+      if (G.animDebug) { const tx = _a3[0], ty = _a3[1], tz = _a3[2]; ankleFK(p, s, hipX, _c3); const res = Math.hypot(_c3[0] - tx, _c3[1] - ty, _c3[2] - tz); (a.dbg || (a.dbg = [0, 0, 0, 0]))[s] = res; a.dbg[2 + s] = wrapAngle(fyaw - p[PYAW]); }
     }
     if (a.kickW > 0.01 && a.kick) { const w = a.kickW; p[RHP] = lerp(p[RHP], a.kick[0], w); p[RKN] = lerp(p[RKN], a.kick[1], w); p[RAN] = lerp(p[RAN], a.kick[2], w); F[1].st = 0; }
     for (const i of LEGS) { t[i] = p[i]; off[i] = 0; ov[i] = 0; }
