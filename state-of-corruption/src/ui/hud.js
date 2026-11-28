@@ -217,7 +217,7 @@ export class Hud {
       // services
       for (const m of G.markers.list) { if (!m.blip || (m.when && !m.when())) continue; const d = dist2(m.x, m.z, P.x, P.z); if (d > R * 1.6 && !m.blip.far) continue; draw(m.x, m.z, m.blip.type, m.blip.glyph, m.blip.far ? 8.5 : 7, !!m.blip.far, m.blip.color); }
       // entities
-      for (const p of G.peds.list) { if (p.dead || p.hidden && !p.vehicle) continue; if (p.role === 'cop' && pol.level > 0) { const [sx, sy, out] = edge(toScreen(p.x, p.z)); if (!out) { ctx.fillStyle = Math.sin(G.time * 10) > 0 ? '#5a9bff' : '#ff4a4a'; ctx.beginPath(); ctx.arc(sx, sy, 3.2, 0, 7); ctx.fill(); } } else if (p.hostile && p.blip !== false) { const [sx, sy, out] = edge(toScreen(p.x, p.z)); if (!out) { ctx.fillStyle = '#ff3b3b'; ctx.beginPath(); ctx.arc(sx, sy, 3.4, 0, 7); ctx.fill(); } } }
+      for (const p of G.peds.list) { if (p.dead || p.hidden && !p.vehicle) continue; if (p.role === 'cop' && (pol.level > 0 || (P.items && P.items.has('scanner')))) { const [sx, sy, out] = edge(toScreen(p.x, p.z)); if (!out) { ctx.fillStyle = Math.sin(G.time * 10) > 0 ? '#5a9bff' : '#ff4a4a'; ctx.beginPath(); ctx.arc(sx, sy, 3.2, 0, 7); ctx.fill(); } } else if (p.hostile && p.blip !== false) { const [sx, sy, out] = edge(toScreen(p.x, p.z)); if (!out) { ctx.fillStyle = '#ff3b3b'; ctx.beginPath(); ctx.arc(sx, sy, 3.4, 0, 7); ctx.fill(); } } }
       if (pol.heli && pol.heli.active) draw(pol.heli.x, pol.heli.z, 'cop', '✈', 7, false);
     }
     for (const b of G.markers.blips) { const x = b.obj ? b.obj.x : b.x, zz = b.obj ? b.obj.z : b.z; if (b.obj && (b.obj.removed)) continue; if (P.interior && !b.interior) continue; draw(x, zz, b.type || 'dest', b.glyph, b.size || 8.5, true, b.color); }

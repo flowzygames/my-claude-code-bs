@@ -26,6 +26,8 @@ export class Collision {
     return b;
   }
   removeBox(b) { b.dead = true; }
+  // take boxes out of the grid for good (rooms that are built and torn down, like shop interiors)
+  purge(list) { for (const b of list) { if (b.purged) continue; b.purged = b.dead = true; const cx0 = Math.floor(b.x0 / CELL), cx1 = Math.floor(b.x1 / CELL), cz0 = Math.floor(b.z0 / CELL), cz1 = Math.floor(b.z1 / CELL); for (let cz = cz0; cz <= cz1; cz++) for (let cx = cx0; cx <= cx1; cx++) { const k = key(cx, cz), a = this.grid.get(k); if (!a) continue; const i = a.indexOf(b); if (i >= 0) a.splice(i, 1); if (!a.length) this.grid.delete(k); } this.count--; } }
   // gather unique boxes overlapping an AABB region
   query(minX, minZ, maxX, maxZ, out = this._out) {
     out.length = 0;

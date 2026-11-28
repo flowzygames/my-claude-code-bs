@@ -24,6 +24,7 @@ export class Save {
     G.police.stat = { evaded: 0, busts: 0, maxStars: 0 }; G.sky.dayCount = 1; G.hud.shownMoney = 0; G.hud.setWaypoint(null);
     for (const p of G.pickups.list.slice()) G.pickups.remove(p);
     A.placeLedgers(); this.lastSafe = 'safe1';
+    if (G.shops) G.shops.reset();
   }
   save(auto = false) {
     const P = G.player, E = G.economy, A = G.activities, S = G.story, C = G.combat;
@@ -38,6 +39,7 @@ export class Save {
       eco: { rep: E.rep, stat: E.stat, owned: [...E.owned], garage: E.garage.map((g) => ({ type: g.type, color: g.color, name: g.name, cls: g.cls, bought: !!g.bought })), flags: E.flags, exported: E.exported },
       story: { done: [...S.done], flags: S.flags, trust: S.trust },
       act: { ledger: [...A.ledger], stunts: [...A.stunts], contractI: A.contractI, raceWon: [...A.raceWon], stat: A.stat },
+      shops: G.shops ? G.shops.serialize() : null,
       police: G.police.stat, sky: { hour: G.sky.hour, day: G.sky.dayCount }, station: G.audio ? G.audio.station : 0,
     };
     store.set(KEY, JSON.stringify(d));
@@ -57,6 +59,7 @@ export class Save {
     A.ledger = new Set(d.act.ledger); A.stunts = new Set(d.act.stunts); A.contractI = d.act.contractI || 0; A.raceWon = new Set(d.act.raceWon); A.stat = Object.assign(A.stat, d.act.stat); A.placeLedgers();
     G.police.stat = Object.assign(G.police.stat, d.police); G.sky.setTime(d.sky ? d.sky.hour : 9); G.sky.dayCount = d.sky ? d.sky.day : 1; if (G.audio) G.audio.station = d.station || 0;
     this.lastSafe = d.lastSafe || 'safe1';
+    if (G.shops) G.shops.deserialize(d.shops); // older saves have none
     // wake up outside the safehouse, with a car from the garage waiting
     const sp = POI[E.owns(this.lastSafe) ? this.lastSafe : 'rosa'];
     P.teleport(sp.front.x + sp.dir.x * 2.5, sp.front.z + sp.dir.z * 2.5, sp.faceYaw);
