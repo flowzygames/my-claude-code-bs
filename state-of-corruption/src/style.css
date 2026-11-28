@@ -11,12 +11,13 @@ kbd{display:inline-block;min-width:1.5em;padding:.05em .4em;margin:0 .15em;borde
 .hud{position:absolute;inset:0;transition:opacity .4s}
 .hud.hidden>*:not(.fade):not(.lb):not(.subs):not(.choice):not(.big):not(.dmg){opacity:0!important;visibility:hidden}
 .hud.cinema>.radar,.hud.cinema>.tr,.hud.cinema>.tl,.hud.cinema>.veh,.hud.cinema>.notifs,.hud.cinema>.district,.hud.cinema>.prompt,.hud.cinema>.cross{opacity:0!important}
+.hud.cinema>.toast,.hud.cinema>.radio,.hud.cinema>.barks,.hud.cinema>.pick{opacity:0!important}
 .vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.3) 100%)}
 .dmg{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,20,10,.75) 100%)}
 .fade{position:absolute;inset:0;background:#000;opacity:0}
 .lb{position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s cubic-bezier(.2,.7,.2,1)}
 .lbt{top:0}.lbb{bottom:0}
-.hud.cinema .lb{height:11vh}
+.hud.cinema .lb{height:12vh}
 
 .radar{position:absolute;left:22px;bottom:22px;width:220px;transition:opacity .4s}
 .radar canvas{display:block;width:220px;height:220px;border-radius:22px;box-shadow:0 0 0 2px rgba(0,0,0,.7),0 0 0 3px rgba(255,255,255,.14),0 10px 30px rgba(0,0,0,.5)}
@@ -79,7 +80,9 @@ kbd{display:inline-block;min-width:1.5em;padding:.05em .4em;margin:0 .15em;borde
 
 .prompt{position:absolute;left:50%;bottom:23%;transform:translateX(-50%);padding:8px 16px;background:var(--panel);border:1px solid var(--line);border-radius:999px;font:700 17px var(--body);opacity:0;transition:opacity .2s;white-space:nowrap}
 .prompt.on{opacity:1}
-.subs{position:absolute;left:50%;bottom:12.5vh;transform:translateX(-50%);width:min(880px,88vw);text-align:center;opacity:0;transition:opacity .25s;text-shadow:0 2px 4px #000,0 0 14px rgba(0,0,0,.9)}
+.subs{position:absolute;left:50%;bottom:13.5vh;transform:translateX(-50%);width:min(900px,88vw);text-align:center;opacity:0;transition:opacity .2s;text-shadow:0 2px 4px #000,0 0 14px rgba(0,0,0,.9);padding:6px 18px 8px;background:radial-gradient(ellipse at center,rgba(0,0,0,.42) 0%,rgba(0,0,0,.2) 55%,transparent 75%)}
+.subs{z-index:3}
+.hud.cinema .subs{bottom:1.6vh;background:none}
 .subs.on{opacity:1}
 .who{font:400 17px var(--head);letter-spacing:3px}
 .line{font:600 24px/1.25 var(--body)}
@@ -234,7 +237,7 @@ h3.sec{margin:14px 0 8px;font:400 22px var(--head);letter-spacing:3px;color:var(
 @keyframes tci{0%{opacity:0;letter-spacing:.2em}18%{opacity:1}82%{opacity:1}100%{opacity:0;letter-spacing:.36em}}
 .credits{position:absolute;right:6vw;bottom:14vh;text-align:right;opacity:0;transition:opacity 1s;text-shadow:0 2px 8px #000}
 .credits.on{opacity:1}.credits small{display:block;font:600 13px var(--body);letter-spacing:.4em;color:var(--amber);text-transform:uppercase}.credits b{font:400 clamp(24px,3.4vw,44px) var(--head);letter-spacing:3px}
-.skip{position:absolute;right:22px;bottom:18px;font:600 14px var(--body);letter-spacing:1.5px;color:rgba(255,255,255,.6);pointer-events:auto;background:rgba(0,0,0,.4);border:1px solid var(--line)!important;border-radius:999px;padding:6px 14px;display:none}
+.skip{position:absolute;right:22px;top:calc(10px + env(safe-area-inset-top,0px));font:600 14px var(--body);letter-spacing:1.5px;color:rgba(255,255,255,.6);pointer-events:auto;background:rgba(0,0,0,.4);border:1px solid var(--line)!important;border-radius:999px;padding:6px 14px;display:none}
 .skip.on{display:block}
 .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#05070b;transition:opacity .8s;pointer-events:none}
 .loading .ld1{font:400 clamp(30px,5vw,60px) var(--head);letter-spacing:.3em;color:#fff}.loading .ld2{margin-top:10px;font:600 14px var(--body);letter-spacing:.5em;color:var(--amber);text-transform:uppercase;animation:pulse 1s infinite alternate}
@@ -258,3 +261,21 @@ h3.sec{margin:14px 0 8px;font:400 22px var(--head);letter-spacing:3px;color:var(
   .ph h2{font-size:26px}.tab{font-size:16px!important;padding:8px 10px 6px}.pb{padding:10px 12px 14px}.ph{padding:10px 14px 8px}.grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
   .maplay{flex-direction:column}.maplay .mapside{max-width:none}.mapwrap{height:auto;width:100%}.panel{max-height:96vh}
 }
+
+/* ---- cinematics: caller chip, mission lower-third, headlines */
+.callchip{position:absolute;left:50%;top:14px;transform:translate(-50%,-140%);display:flex;align-items:center;gap:10px;padding:7px 16px 7px 10px;background:rgba(8,10,14,.82);border:1px solid var(--line);border-radius:999px;transition:transform .35s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.callchip.on{transform:translate(-50%,0)}
+.callchip i{font-style:normal;width:30px;height:30px;border-radius:50%;background:#2f8a52;display:grid;place-items:center;font-size:16px;color:#fff}
+.callchip.ring i{animation:ringp .45s infinite alternate}
+.callchip b{display:block;font:400 17px var(--head);letter-spacing:2px;line-height:1}
+.callchip span{display:block;font:600 11px var(--body);letter-spacing:1.5px;color:var(--dim);text-transform:uppercase;margin-top:2px}
+@keyframes ringp{from{transform:rotate(-14deg) scale(1)}to{transform:rotate(14deg) scale(1.12);background:#3fb46c}}
+.mcard{position:absolute;left:5vw;top:33vh;pointer-events:none;opacity:0;text-shadow:0 2px 10px #000,0 0 22px rgba(0,0,0,.6)}
+.mcard.on{animation:mcin 5.2s both}
+.mcard .mc0{font:600 12px var(--body);letter-spacing:.5em;color:var(--amber);text-transform:uppercase;margin-bottom:4px}
+.mcard .mc1{font:400 clamp(30px,5.2vw,68px) var(--head);letter-spacing:.08em;line-height:1;text-transform:uppercase}
+.mcard .mc2{font:600 clamp(12px,1.5vw,17px) var(--body);letter-spacing:.42em;color:#cfd5dd;text-transform:uppercase;margin-top:6px;padding-top:6px;border-top:2px solid var(--gold);display:inline-block}
+@keyframes mcin{0%{opacity:0;transform:translateX(-26px)}9%{opacity:1;transform:none}84%{opacity:1}100%{opacity:0;transform:translateX(10px)}}
+.brief .news b{color:var(--amber);font-weight:600;letter-spacing:1px;margin-right:6px}
+@media (max-height:520px){.hud.cinema .lb{height:9vh}.hud.cinema .subs{bottom:1vh}.mcard{top:30vh}.callchip{top:6px;padding:4px 12px 4px 6px}.callchip i{width:24px;height:24px;font-size:13px}.callchip b{font-size:14px}}
+#ui.cine .touch .tbtn,#ui.cine .touch .joy-base{opacity:0!important;pointer-events:none}

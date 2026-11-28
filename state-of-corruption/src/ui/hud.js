@@ -32,6 +32,7 @@ export class Hud {
       <div class="cross"><i></i><i></i><i></i><i></i><b></b></div>
       <div class="prompt"></div>
       <div class="subs"><div class="who"></div><div class="line"></div></div>
+      <div class="callchip"><i>☎</i><div><b></b><span></span></div></div>
       <div class="big"><div class="bt"></div><div class="bs"></div></div>
       <div class="toast"><div class="tt"></div><div class="ts"></div></div>
       <div class="pick"></div>
@@ -43,7 +44,7 @@ export class Hud {
       <div class="choice"></div>
       <div class="fade"></div>`, ui);
     const q = (s) => r.querySelector(s);
-    this.e = { radar: q('.radar'), cv: q('.radar canvas'), hp: q('.hp i'), ar: q('.ar i'), arBar: q('.ar'), stars: q('.stars'), money: q('.money'), moneyd: q('.moneyd'), weapon: q('.weapon'), wicon: q('.wicon'), wname: q('.wname'), wammo: q('.wammo'), clock: q('.clock'), mtitle: q('.mtitle'), obj: q('.obj'), timer: q('.timer'), help: q('.help'), notifs: q('.notifs'), cross: q('.cross'), prompt: q('.prompt'), subs: q('.subs'), who: q('.subs .who'), line: q('.subs .line'), big: q('.big'), bt: q('.bt'), bs: q('.bs'), toast: q('.toast'), tt: q('.tt'), ts: q('.ts'), pick: q('.pick'), veh: q('.veh'), vname: q('.vname'), spd: q('.spd'), vbar: q('.vbar i'), district: q('.district'), dn: q('.dn'), dt: q('.dt'), radio: q('.radio'), barks: q('.barks'), fade: q('.fade'), dmg: q('.dmg'), choice: q('.choice'), lbt: q('.lbt'), lbb: q('.lbb') };
+    this.e = { radar: q('.radar'), cv: q('.radar canvas'), hp: q('.hp i'), ar: q('.ar i'), arBar: q('.ar'), stars: q('.stars'), money: q('.money'), moneyd: q('.moneyd'), weapon: q('.weapon'), wicon: q('.wicon'), wname: q('.wname'), wammo: q('.wammo'), clock: q('.clock'), mtitle: q('.mtitle'), obj: q('.obj'), timer: q('.timer'), help: q('.help'), notifs: q('.notifs'), cross: q('.cross'), prompt: q('.prompt'), subs: q('.subs'), who: q('.subs .who'), line: q('.subs .line'), big: q('.big'), bt: q('.bt'), bs: q('.bs'), toast: q('.toast'), tt: q('.tt'), ts: q('.ts'), pick: q('.pick'), veh: q('.veh'), vname: q('.vname'), spd: q('.spd'), vbar: q('.vbar i'), district: q('.district'), dn: q('.dn'), dt: q('.dt'), radio: q('.radio'), barks: q('.barks'), fade: q('.fade'), dmg: q('.dmg'), choice: q('.choice'), lbt: q('.lbt'), lbb: q('.lbb'), call: q('.callchip'), callN: q('.callchip b'), callS: q('.callchip span') };
     this.ctx = this.e.cv.getContext('2d');
     for (let i = 0; i < 5; i++) el('span', 'star', '★', this.e.stars);
     this.shownMoney = 0; this.radarT = 0; this.helpT = 0; this.bigT = 0; this.toastT = 0; this.pickT = 0; this.vnameT = 0; this.districtT = 0; this.lastDistrict = ''; this.hitT = 0; this.radioT = 0;
@@ -52,7 +53,7 @@ export class Hud {
     this.setVisible(false);
   }
   setVisible(v) { this.visible = v; this.root.classList.toggle('hidden', !v); }
-  setCinema(on) { this.cinema = on; this.root.classList.toggle('cinema', on); }
+  setCinema(on) { this.cinema = on; this.root.classList.toggle('cinema', on); const ui = document.getElementById('ui'); if (ui) ui.classList.toggle('cine', !!on); }
   // ---- messages
   help(text, dur = 5) { if (this._helpTxt === text && this.helpT > 0.5) { this.helpT = Math.max(this.helpT, dur); return; } this._helpTxt = text; this.e.help.innerHTML = text; this.e.help.classList.add('on'); this.helpT = dur; }
   objective(text) { this.objText = text || ''; this.e.obj.innerHTML = this.objText; this.e.obj.classList.toggle('on', !!text); if (text) { this.e.obj.classList.remove('pulse'); void this.e.obj.offsetWidth; this.e.obj.classList.add('pulse'); if (G.audio) G.audio.play('objective', 0.35); } }
@@ -78,6 +79,8 @@ export class Hud {
   moneyDelta(d) { const m = this.e.moneyd; m.textContent = (d > 0 ? '+' : '−') + fmtMoney(Math.abs(d)).slice(0); m.className = 'moneyd on ' + (d > 0 ? 'pos' : 'neg'); this.moneyT = 2.2; }
   subtitle(who, text, color = '#ffd23d', dur = 4) { this.e.who.textContent = who || ''; this.e.who.style.color = color; this.e.line.textContent = text; this.e.subs.classList.add('on'); this.subT = dur; }
   clearSubtitle() { this.e.subs.classList.remove('on'); this.subT = 0; }
+  // phone call indicator: name of the caller, ringing or connected. null hides it.
+  setCall(name, ringing = false) { const c = this.e.call; if (!name) { c.classList.remove('on', 'ring'); return; } this.e.callN.textContent = name; this.e.callS.textContent = ringing ? 'Incoming call' : 'On the line'; c.classList.add('on'); c.classList.toggle('ring', !!ringing); }
   bark(ped, text) {
     if (this.barkEls.length >= 5) { const o = this.barkEls.shift(); o.el.remove(); }
     const e = el('div', 'bark', text, this.e.barks); this.barkEls.push({ el: e, ped, t: 2.8 });
