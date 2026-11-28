@@ -8,9 +8,8 @@ You are **Vincent Cross**, a getaway driver home after five years away. Your bro
 
 | | |
 |---|---|
-| ![Driving through Midtown](docs/driving.png) | ![Rain in the Narrows with two stars](docs/night-rain.png) |
-
-![Azure Pier at dusk](docs/pier.png)
+| ![Driving through Midtown at sunset](docs/driving.png) | ![Rain in the Narrows with two stars](docs/night-rain.png) |
+| ![Saint Hale in a Club Elysium cutscene](docs/cutscene.png) | ![The cast](docs/cast.png) |
 
 ## Play
 
