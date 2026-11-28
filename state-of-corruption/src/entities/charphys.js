@@ -20,6 +20,22 @@
 //   getup   a get-up (face up or face down, matched to how the body lies) played from the lying pose into the animation
 //   out     blending back into the animation
 // The bodies drive the same skeleton the animation drives, so every body tier and everything worn follows.
+//
+// API (Character methods in character.js forward here; G.chars.phys is the CharPhys instance):
+//   ch.startRagdoll({ ix, iy, iz, px, py, pz, kind, dead })  full ragdoll ('bullet' | 'melee' | 'explosion' | 'car' |
+//                                    'fall'); false when too far away (keep the 'dead' animation then)
+//   ch.stopRagdoll(blend)            0: straight back to the animation; otherwise a lying body gets up when it is ready
+//   ch.physHit({ kind, w, strike, px, py, pz, dx, dy, dz, from, dmg, wounded, flinch })   an alive hit: kind 'bullet'
+//                                    (w = weapon id) | 'melee' (strike = jab, cross, hook, uppercut, body, heavy, run,
+//                                    bat, knife, kick, tackle) | 'push'; flinch: upper body only, no balance loss
+//   ch.carHit(vehicle, closingSpeed, nx, nz)   'stumble' | 'fall' | false
+//   ch.physBusy / ch.gettingUp / ch.downReady / ch.ragdoll / ch.ragdolling, ch.ragdollPos() -> { x, y, z, yaw, mode,
+//                                    faceUp, landV }: while physBusy the owner follows ragdollPos() and holds its AI
+//   G.chars.phys.getUpHook = (ch, faceUp) => clip | null   supply get-up clips (GETUP_CLIPS.build format)
+//   G.chars.phys.onVehicleImpact = (vehicle, { speed, part, x, y, z, ch }) => {}
+//   G.chars.phys.capsules(x, z, r)   world capsules of the bodies near a point (for a rigid-body vehicle to feel)
+//   G.chars.phys.stats               active / react / frozen bodies, ms this frame, average, peak, per body
+// Vehicles are read from G.phys.vehicleList() when a rigid-body engine provides it, otherwise G.vehicles.list.
 import { G } from '../g.js';
 import { NB, BN, SK, FP, mT, mRX, mRZ } from './charmesh.js';
 
@@ -78,6 +94,10 @@ const JD = [
   { c: FTR, p: SHR, piv: [0, -SK.SHIN, 0], hinge: [-0.45, 1.0], k: 320 },
 ];
 const NJ = JD.length;
+// rough inertia of what each joint moves (kg m^2 at height 1): motor damping scales with sqrt(k / I) so a stiff neck
+// does not wobble and a strong spine does not overshoot
+const JI = [2.6, 1.6, 0.07, 0.16, 0.045, 0.16, 0.045, 1.3, 0.32, 0.02, 1.3, 0.32, 0.02];
+const ZETA = 0.75;
 const J_SP = 0, J_CH = 1, J_NK = 2, J_SL = 3, J_EL = 4, J_SR = 5, J_ER = 6, J_HL = 7, J_KL = 8, J_AL = 9, J_HR = 10, J_KR = 11, J_AR = 12;
 const JOINT_OF_BODY = new Int8Array(NBD).fill(-1); JD.forEach((j, k) => { JOINT_OF_BODY[j.c] = k; });
 // self-collision: limbs against the trunk and each other
@@ -322,7 +342,7 @@ function newRec(c) {
     x: c.x, y: c.y, z: c.z, yaw: c.yaw, t: 0, calm: 0, settle: 0, airT: 0, gcount: 0, torsoGround: false, landV: 0, impact: 0, maxV: 0,
     hits: [], kind: 'bullet', beh: 'limp', dead: false, rs: (c.variant || Math.random()) * 1e9 | 0, wound: null, woundB: -1, wounded: 0, faceUp: true, fallDir: [0, 1], spin: 0, seed: (c.variant ?? Math.random()) % 1,
     st: null, getup: null, lod: 0, drawnF: -1, budgetMs: 0, veh: [], vehHit: new Map(), lastGood: null, resets: 0, cheap: false, wantUp: false, upAt: 0, noUp: false, downT: 0,
-    mu: 0.75, linDamp: 0.05, angDamp: 0.6, gn: new Float64Array([0, 1, 0]), gHit: new Uint8Array(NBD), wHit: 0, boxes: null, props: new Float64Array(32), nprops: 0, ground: WORLD.ground,
+    nOth: 0, oth: null, mu: 0.75, linDamp: 0.05, angDamp: 0.6, gn: new Float64Array([0, 1, 0]), gHit: new Uint8Array(NBD), wHit: 0, boxes: null, props: new Float64Array(32), nprops: 0, ground: WORLD.ground,
   };
 }
 
@@ -502,6 +522,14 @@ function substep(r, h, a, n, cheap) {
         if (over < side && over < 0.25) contact(S, o, lx, ly, lz, 0, 1, 0, over, mu, 0, 0, 0, 0, 0, 0);
         else contact(S, o, lx, ly, lz, ex / d, 0, ez / d, side, mu, 0, 0, 0, 0, 0, 0);
       }
+      // other bodies (a pile-up, a body falling onto a corpse)
+      for (let k = 0; k < r.nOth; k++) {
+        const O = r.oth, w = k * 7, ax = O[w], ay = O[w + 1], az = O[w + 2], ex = O[w + 3] - ax, ey = O[w + 4] - ay, ez = O[w + 5] - az, rr = O[w + 6] + rad;
+        const t = clamp(((cx - ax) * ex + (cy - ay) * ey + (cz - az) * ez) / (ex * ex + ey * ey + ez * ez || 1), 0, 1);
+        const dx = cx - ax - ex * t, dy = cy - ay - ey * t, dz = cz - az - ez * t, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= rr * rr || d2 < 1e-8) continue;
+        const d = Math.sqrt(d2); contact(S, o, lx, ly, lz, dx / d, dy / d, dz / d, (rr - d) * 0.5, 0.6, 0, 0, 0, 0, 0, 0);
+      }
       // vehicles: their bonnet, windscreen and roof profile; moving, with the face decided by where the point came from
       for (let vi = 0; vi < nv; vi++) {
         const E = vehs[vi], s = E.s, hl = E.hl, hw = E.hw;
@@ -620,7 +648,7 @@ function prepare(r, dt, world) {
   let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
   for (let i = 0; i < NBD; i++) { const o = i * ST, x = S[o], z = S[o + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
   const m = 0.6 * r.h + Math.min(2, r.maxV * dt * 2);
-  r.boxes = world.boxes(x0 - m, z0 - m, x1 + m, z1 + m);
+  const bx = world.boxes(x0 - m, z0 - m, x1 + m, z1 + m), own = r.bx || (r.bx = []); own.length = 0; for (let i = 0; i < bx.length; i++) own.push(bx[i]); r.boxes = own;
   // round props
   r.nprops = 0;
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, rad = Math.max(x1 - x0, z1 - z0) / 2 + m;
@@ -631,6 +659,7 @@ function prepare(r, dt, world) {
     const o = r.nprops++ * 4; r.props[o] = p.x; r.props[o + 1] = p.z; r.props[o + 2] = pr; r.props[o + 3] = (p.y || 0) + (PROP_TOP[p.type] || 1.0) * (p.scale || 1);
   }
   // vehicles near: start and end poses this frame (they have already moved)
+  let fast = false;
   for (const E of r.veh) VEH_POOL.push(E);
   r.veh.length = 0;
   const VL = world.vehicles();
@@ -645,7 +674,9 @@ function prepare(r, dt, world) {
     E.x1 = v.x; E.z1 = v.z; E.yaw1 = v.yaw; E.x0 = v.x - E.vx * dt; E.z0 = v.z - E.vz * dt; E.yaw0 = v.yaw - E.av * dt;
     E.imp = 0; E.part = 0; E.under = 0; E.touch = 0; E.body = -1;
     r.veh.push(E);
+    if (Math.hypot(E.vx, E.vz) > 10 && Math.abs(v.x - S[0]) < v.hl + 3 && Math.abs(v.z - S[2]) < v.hl + 3) fast = true;
   }
+  r.fastVeh = fast;
   // ground slope under the pelvis (stairs read as their mean incline; walls of kerbs as flat)
   const px = S[0], pz = S[2], g0x = r.ground(px - 0.3, pz), g1x = r.ground(px + 0.3, pz), g0z = r.ground(px, pz - 0.3), g1z = r.ground(px, pz + 0.3);
   let gx = (g1x - g0x) / 0.6, gz = (g1z - g0z) / 0.6;
@@ -653,18 +684,46 @@ function prepare(r, dt, world) {
   const gl = Math.hypot(gx, 1, gz); r.gn[0] = -gx / gl; r.gn[1] = 1 / gl; r.gn[2] = -gz / gl;
   r.gHit.fill(0); r.wHit = 0; r.gcount = 0;
 }
+const OTHER_B = [PEL, ABD, CHE, HED, THL, THR, SHL, SHR];
+function gatherOthers(P, r) {
+  r.nOth = 0; const S0 = r.S;
+  for (const q of P.list) {
+    if (q === r || !q.init || r.nOth >= 24) continue;
+    if (!(FULL[q.mode] || q.frozen)) continue;
+    const S = q.S; if ((S[0] - S0[0]) ** 2 + (S[2] - S0[2]) ** 2 > 2.6 * 2.6 || Math.abs(S[1] - S0[1]) > 2) continue;
+    const O = r.oth || (r.oth = new Float64Array(24 * 7));
+    for (const i of OTHER_B) {
+      if (r.nOth >= 24) break;
+      const o = i * ST, k = i * 7, R = q.PR, w = r.nOth++ * 7;
+      qrot(_v3, S, o + 3, R[k], R[k + 1], R[k + 2], false); qrot(_v4, S, o + 3, R[k + 3], R[k + 4], R[k + 5], false);
+      O[w] = S[o] + _v3[0]; O[w + 1] = S[o + 1] + _v3[1]; O[w + 2] = S[o + 2] + _v3[2]; O[w + 3] = S[o] + _v4[0]; O[w + 4] = S[o + 1] + _v4[1]; O[w + 5] = S[o + 2] + _v4[2]; O[w + 6] = R[k + 6];
+    }
+  }
+}
 function simulate(P, r, dt) {
-  const hmax = r.lod === 0 ? 1 / 240 : r.lod === 1 ? 1 / 150 : 1 / 90;
-  const n = clamp(Math.ceil(dt / hmax - 1e-6), 1, 12), h = dt / n;
   prepare(r, dt, P.world);
+  if (FULL[r.mode]) gatherOthers(P, r); else r.nOth = 0;
+  let hmax = r.lod === 0 ? 1 / 240 : r.lod === 1 ? 1 / 150 : 1 / 90;
+  if (r.mode === 'dead' && r.t > 1.2 && r.maxV < 2) hmax = Math.max(hmax, 1 / 120); // past the collapse: cheaper
+  if (r.fastVeh) hmax = Math.min(hmax, 1 / 480); // a car at speed is in contact: finer steps keep the joints together
+  const n = clamp(Math.ceil(dt / hmax - 1e-6), 1, 16), h = dt / n;
   for (let k = 1; k <= n; k++) substep(r, h, k / n, n, r.lod > 0);
   // a body that went wrong (NaN, or torn apart by a bad contact) goes back to its last good state
   const S = r.S; let bad = false, vmax = 0;
   for (let i = 0; i < NBD; i++) { const o = i * ST; const v = S[o] + S[o + 1] + S[o + 2] + S[o + 3] + S[o + V] + S[o + W]; if (!Number.isFinite(v)) { bad = true; break; } const sp = S[o + V] * S[o + V] + S[o + V + 1] * S[o + V + 1] + S[o + V + 2] * S[o + V + 2]; if (sp > vmax) vmax = sp; }
-  if (!bad) for (let j = 0; j < NJ; j++) {
-    const J = JD[j], oa = J.p * ST, ob = J.c * ST, k = j * 6;
-    qrot(_v3, S, oa + 3, r.JA[k], r.JA[k + 1], r.JA[k + 2], false); qrot(_v4, S, ob + 3, r.JA[k + 3], r.JA[k + 4], r.JA[k + 5], false);
-    if (Math.hypot(S[ob] + _v4[0] - S[oa] - _v3[0], S[ob + 1] + _v4[1] - S[oa + 1] - _v3[1], S[ob + 2] + _v4[2] - S[oa + 2] - _v3[2]) > 0.25 * r.h) { bad = true; break; }
+  // joints pulled apart by a violent contact: a few position-only passes bring them back together
+  if (!bad) for (let pass = 0; pass < 8; pass++) {
+    let gap = 0;
+    for (let j = 0; j < NJ; j++) {
+      const J = JD[j], oa = J.p * ST, ob = J.c * ST, k = j * 6;
+      qrot(_v3, S, oa + 3, r.JA[k], r.JA[k + 1], r.JA[k + 2], false); const rax = _v3[0], ray = _v3[1], raz = _v3[2];
+      qrot(_v4, S, ob + 3, r.JA[k + 3], r.JA[k + 4], r.JA[k + 5], false);
+      const dx = S[ob] + _v4[0] - S[oa] - rax, dy = S[ob + 1] + _v4[1] - S[oa + 1] - ray, dz = S[ob + 2] + _v4[2] - S[oa + 2] - raz, g = Math.hypot(dx, dy, dz);
+      if (g > gap) gap = g;
+      if (pass > 0 || g > 0.03 * r.h) solvePos(S, oa, ob, rax, ray, raz, _v4[0], _v4[1], _v4[2], dx, dy, dz, 0);
+    }
+    if (gap < 0.03 * r.h) break;
+    if (pass === 7 && gap > 0.3 * r.h) bad = true;
   }
   if (bad) { S.set(r.lastGood); for (let i = 0; i < NBD; i++) { const o = i * ST; S[o + V] = S[o + V + 1] = S[o + V + 2] = S[o + W] = S[o + W + 1] = S[o + W + 2] = 0; } r.resets++; P.stats.resets++; }
   else r.lastGood.set(S);
@@ -877,6 +936,7 @@ const LEG_B = [PEL, THL, SHL, FTL, THR, SHR, FTR], UP_B = [ABD, CHE, HED, UAL, F
 // =====================================================================================================================
 // the manager
 // =====================================================================================================================
+const _wp = [0, 0];
 const _P = new Float32Array(NPOSE), _CL = new Float32Array(NCH + NPOSE), _RM = new Float32Array(16), _A = new Float32Array(NB * 16);
 const FULL = { fall: 1, down: 1, dead: 1 };
 export class CharPhys {
@@ -971,6 +1031,7 @@ export class CharPhys {
   frame(c, dt, D, root, Wm) {
     const r = c._rag, B = this.batch;
     r.drawnF = G.frame;
+    if (r.frozen && ((G.frame + r.c.variant * 8) & 3) === 0 && this._carNear(r)) this._wake(r); // a car rolling onto a body wakes it
     if (r.frozen) { Wm.set(r.W); B._face(c, Wm.subarray(BN.head * 16, BN.head * 16 + 16)); c.x = r.x; c.z = r.z; return; }
     const t0 = performance.now();
     if (dt > 1 / 20) dt = 1 / 20;
@@ -1057,6 +1118,15 @@ export class CharPhys {
     if (r.init && !snap) writeBones(this, r, r.W, r.c);
     else if (r.init) writeBones(this, r, r.W, r.c);
     r.frozen = true; r.calm = 9;
+  }
+  _carNear(r) {
+    const VL = this.world.vehicles(), x = r.x, z = r.z;
+    for (let k = 0; k < VL.length; k++) {
+      const v = VL[k]; if (v.hidden || v.removed || !v.s) continue;
+      const sp = Math.hypot(v.vx || 0, v.vz || 0); if (sp < 1.5) continue;
+      const rr = v.hl + 1.2 + sp * 0.1; if (Math.abs(v.x - x) < rr && Math.abs(v.z - z) < rr && Math.abs((v.y || 0) - r.y) < 2) return true;
+    }
+    return false;
   }
   _wake(r) { r.frozen = false; r.calm = 0; r.settle = 0; if (!this.list.includes(r)) this.list.push(r); const S = r.S; for (let i = 0; i < NBD; i++) { const o = i * ST; S[o + V] = S[o + V + 1] = S[o + V + 2] = S[o + W] = S[o + W + 1] = S[o + W + 2] = 0; } }
   // a record that left the physics (getting up, blending out) starts again from the pose drawn now
@@ -1160,14 +1230,15 @@ export class CharPhys {
       else if (st && st.spin) spin += (r.seed > 0.5 ? 1 : -1) * st.spin;
       // the hit part jerks (a head snaps; it does not drag the body along)
       if (b === HED && !st) J *= 0.45;
+      if (o.noimp) J = 0;
       if (b === HED && st) { const jc = J * 0.6; J *= 0.4; this._impulse(r, CHE, S[CHE * ST], S[CHE * ST + 1] + 0.1 * r.h, S[CHE * ST + 2], dx * jc, dy * jc * 0.3, dz * jc); }
       this._impulse(r, b, px, py, pz, dx * J, dy * J, dz * J);
       r.lastHitB = b; r.hitF = G.frame;
       // muscles of that chain let go, and the pose is kicked away from the blow
       const reg = REGION[b], tone = st ? st.tone : wh ? wh.tone : 0.4, kick = st ? st.kick : wh ? wh.kick : 0.3;
       for (const j of CHAIN[reg]) r.tone[j] = Math.min(r.tone[j], tone);
-      if (reg === 0 || reg === 1) for (const j of CHAIN[reg === 1 ? 0 : 1]) r.tone[j] = Math.min(r.tone[j], 0.5);
-      this._kick(r, reg, dx, dy, dz, kick, st);
+      if (reg === 0 || reg === 1) for (const j of CHAIN[reg === 1 ? 0 : 1]) r.tone[j] = Math.min(r.tone[j], reg === 1 ? 0.8 : 0.5);
+      if (!o.nokick) this._kick(r, reg, dx, dy, dz, kick, st);
       if (reg === 1) head = true;
       if (reg >= 4) leg = reg - 4;
       // what the balance has to absorb: the share of the impulse that reaches the centre of mass
@@ -1228,10 +1299,10 @@ export class CharPhys {
     if (r.mode === 'stagger') { this._stagger(r, c, dt); if (FULL[r.mode]) { this._lying(r, c, dt, Wm, true); return; } }
     // muscle tone recovers; pose kicks fade
     const rec = r.mode === 'stagger' ? (r.st.dying ? -1.2 : 1.4) : 2.4;
-    for (const j of UPPER_J) { r.tone[j] = clamp(r.tone[j] + rec * dt, 0.02, 1); const s = r.tone[j]; r.js[j] = (j === J_SP || j === J_CH ? 0.75 : 0.85) * s * s; r.jd[j] = 5 + 22 * s; }
+    for (const j of UPPER_J) { r.tone[j] = clamp(r.tone[j] + rec * dt, 0.02, 1); const s = r.tone[j]; r.js[j] = j === J_SP || j === J_CH ? 0.8 * s : 0.85 * s * s; r.jd[j] = 4 + 2 * ZETA * Math.sqrt(JD[j].k * r.js[j] / JI[j]); }
     for (let j = 0; j < NJ; j++) if (!UPPER_J.includes(j)) { r.js[j] = 0; r.jd[j] = 0; }
     const kd = Math.exp(-7 * dt); for (let k = 0; k < NJ * 3; k++) r.kick[k] *= kd;
-    for (const i of UP_B) S[i * ST + GS] = 0.25 + 0.6 * (1 - r.tone[JOINT_OF_BODY[i]]);
+    for (const i of UP_B) S[i * ST + GS] = 0.15 + 0.45 * (1 - r.tone[JOINT_OF_BODY[i]]);
     r.linDamp = 0.05; r.angDamp = 0.6; r.mu = 0.7;
     simulate(this, r, dt);
     writeBones(this, r, Wm, c);
@@ -1299,6 +1370,8 @@ export class CharPhys {
       st.X[0] += st.V[0] * dt; st.X[1] += st.V[1] * dt;
     }
     st.yaw += st.yawV * dt; st.yawV *= Math.exp(-2.5 * dt);
+    // walls: staggering into one ends on it
+    if (this._wallPush(r, st.X, 0.24 * h, st.V) > 1.3) { this._fallNow(r); return; }
     const outside = od - sr, sp = Math.hypot(st.V[0], st.V[1]);
     // the injured leg gives way under load
     if (st.leg >= 0 && (sw < 0 || sw !== st.leg) && st.t > 0.1 && st.t < 0.5 && r.seed < 0.45) { r.buckle = st.leg; this._fallNow(r); return; }
@@ -1322,6 +1395,7 @@ export class CharPhys {
       if (dl > maxL) { tx = stx + (tx - stx) / dl * maxL; tz = stz + (tz - stz) / dl * maxL; }
       const side = s === 0 ? 1 : -1, lat = (tx - stx) * lx + (tz - stz) * lz;
       if (lat * side < 0.13 * h) { const add = 0.13 * h - lat * side; tx += lx * side * add; tz += lz * side * add; }
+      _wp[0] = tx; _wp[1] = tz; this._wallPush(r, _wp, 0.1 * h, null); tx = _wp[0]; tz = _wp[1];
       st.sw = s; st.u = 0; st.from[0] = F[s][0]; st.from[1] = F[s][1]; st.to[0] = tx; st.to[1] = tz; st.fromYaw = F[s][2];
     }
     if (st.sw >= 0) {
@@ -1404,6 +1478,22 @@ export class CharPhys {
     const wb = clamp(0.35 + inst, 0, 1) * sstep(0.08, 0.3, st.t);
     for (const j of UPPER_J) qslerp(r.JT, j * 4, r.JT, j * 4, _jt, j * 4, wb);
   }
+  // push a ground point out of the walls (boxes from the last prepare) by radius rad; returns the speed lost into them
+  _wallPush(r, X, rad, Vel) {
+    const B = r.boxes; if (!B || !B.length) return 0;
+    const gy = r.ground(X[0], X[1]); let lost = 0;
+    for (let i = 0; i < B.length; i++) {
+      const b = B[i]; if (b.y1 < gy + 0.35 || b.y0 > gy + 1.6) continue;
+      const qx = clamp(X[0], b.x0, b.x1), qz = clamp(X[1], b.z0, b.z1); let dx = X[0] - qx, dz = X[1] - qz; const d2 = dx * dx + dz * dz;
+      if (d2 >= rad * rad) continue;
+      let d = Math.sqrt(d2);
+      if (d < 1e-6) { const l = X[0] - b.x0, rr = b.x1 - X[0], t = X[1] - b.z0, bb = b.z1 - X[1], m = Math.min(l, rr, t, bb); dx = m === l ? -1 : m === rr ? 1 : 0; dz = m === t ? -1 : m === bb ? 1 : 0; d = 0; X[0] = m === l ? b.x0 : m === rr ? b.x1 : X[0]; X[1] = m === t ? b.z0 : m === bb ? b.z1 : X[1]; }
+      else { dx /= d; dz /= d; }
+      X[0] += dx * (rad - d); X[1] += dz * (rad - d);
+      if (Vel) { const vn = Vel[0] * dx + Vel[1] * dz; if (vn < 0) { Vel[0] -= dx * vn; Vel[1] -= dz * vn; lost = Math.max(lost, -vn); } }
+    }
+    return lost;
+  }
   _fallNow(r) { const d = r.dead; this._toFull(r, d ? 'bullet' : 'melee', { final: true }, d); }
   _recover(r) {
     // the legs ease from the stagger stance into the animation
@@ -1470,7 +1560,7 @@ export class CharPhys {
     if (r.mode === 'down' && r.writhe && r.woundB >= 0) this._clutch(r);
     for (let j = 0; j < NJ; j++) {
       const s = j === J_NK ? neck : j === J_SP || j === J_CH ? base : j === J_SL || j === J_EL || j === J_SR || j === J_ER ? arms : legs;
-      r.js[j] = s; r.jd[j] = damp + 10 * s;
+      r.js[j] = s; r.jd[j] = damp + 2 * ZETA * 0.8 * Math.sqrt(JD[j].k * s / JI[j]);
     }
   }
   // falling: arms toward the ground on the side we are going, head tucked, the torso turning into the fall
@@ -1642,13 +1732,13 @@ export class CharPhys {
 
   // ---- vehicles: damage, windscreen, the bump of a body under the wheels
   _vehImpact(r, E) {
-    const v = E.v, key = (v.id ?? 0) * 8 + E.part; let last = r.vehHit.get(key) || -9;
-    if (E.imp > 2.5 && r.t - last > 0.25) {
-      r.vehHit.set(key, r.t);
-      const s = E.imp, dmg = Math.max(0, (s - 2.5)) * 3.2;
+    const v = E.v, key = (v.id ?? 0) * 8 + E.part, prev = r.vehHit.get(key) || 0;
+    if (E.imp > 2.5 && E.imp > prev * 1.3) {
+      r.vehHit.set(key, E.imp);
+      const s = E.imp, tot = r.vehDmg || 0, dmg = Math.min(Math.max(0, s - 2.5) * 3.2 * (prev ? 0.4 : 1), Math.max(0, 120 - tot)); r.vehDmg = tot + dmg;
       try {
         if (v.damage && dmg > 0.5) v.damage(dmg, null, false);
-        if (E.part === 2) { v.glassCrack = Math.min(1, (v.glassCrack || 0) + s / 14); if (v.crackWindscreen) v.crackWindscreen(E.px, E.py, E.pz, s / 14); }
+        if (E.part === 2) { const k = Math.min(1, (v.glassCrack || 0) + s / 14); v.glassCrack = k; if (v.crackWindscreen) v.crackWindscreen(E.px, E.py, E.pz, s / 14); else if (v.vis && v.vis.glass) v.vis.glass[0] = Math.max(v.vis.glass[0], k); }
         else if (E.part === 0 && s > 6 && v.crushF !== undefined) v.crushF = Math.min(1, v.crushF + s * 0.004);
         if (G.audio && G.audio.playAt && r.lod < 2) G.audio.playAt(E.part === 2 ? 'glass' : 'bodyHit', E.px, E.py, E.pz, clamp(s / 16, 0.25, 1));
         if (this.onVehicleImpact) this.onVehicleImpact(v, { speed: s, part: E.part === 2 ? 'windscreen' : E.part === 1 ? 'bonnet' : E.part === 3 ? 'roof' : 'body', x: E.px, y: E.py, z: E.pz, ch: r.c });
