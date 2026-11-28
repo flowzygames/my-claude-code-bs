@@ -206,6 +206,7 @@ export class Player {
     if (G.isTouch && mag > 0.93 && inp.lastDevice === 'touch') this.sprinting = !this.aiming && !deep;
     let speed = this.aiming ? 2.7 : this.sprinting ? 7.0 : mag > 0.55 ? 4.4 : 1.9;
     if (this.interior) speed = Math.min(speed, 4.4);
+    if (this.loadMul) speed *= this.loadMul; // carried loot (shops.js)
     if (deep) speed = 2.3; else if (wade) speed *= 0.6;
     const tvx = mag > 0.05 ? wx / mag * speed * Math.min(1, mag * 1.4) : 0, tvz = mag > 0.05 ? wz / mag * speed * Math.min(1, mag * 1.4) : 0;
     const accel = this.onGround ? 11 : 2.5;

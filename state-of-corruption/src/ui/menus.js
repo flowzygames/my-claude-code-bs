@@ -134,6 +134,7 @@ export class Menus {
   _stats(pb) {
     const S = G.story, E = G.economy, P = G.player, c = G.combat.stats, pol = G.police.stat;
     const rows = [[E.title(), 'Reputation'], [E.rep + ' / ' + E.nextRep(), 'Rep to next rank'], [S.progressPct() + '%', 'Story complete'], [fmtMoney(E.stat.earned), 'Total earned'], [fmtMoney(E.stat.spent), 'Total spent'], [(P.statDist / 1000).toFixed(1) + ' km', 'Distance travelled'], [c.kills, 'Enemies dropped'], [c.shots ? Math.round(c.hits / c.shots * 100) + '%' : '—', 'Accuracy'], [c.headshots, 'Headshots'], [pol.maxStars + ' ★', 'Highest wanted level'], [pol.evaded, 'Times you lost the heat'], [pol.busts, 'Times arrested'], [G.activities.stat.jobs, 'Side jobs done'], [G.activities.ledgersFound() + ' / ' + G.activities.ledgerTotal(), 'Ledger pages found'], [G.activities.stuntsDone() + ' / ' + G.world.stuntRamps.length, 'Stunt jumps'], [E.ownedList().length, 'Properties owned']];
+    if (G.shops) rows.push(...G.shops.statRows());
     pb.innerHTML = '<div class="stats">' + rows.map((r) => `<div class="stat"><b>${r[0]}</b><span>${r[1]}</span></div>`).join('') + '</div>';
   }
   _settings(pb) {

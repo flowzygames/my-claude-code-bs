@@ -156,6 +156,7 @@ export class Combat {
       const sp = w.spread * (P.aiming && G.input.down('aim') ? 0.7 : 1) * (P.speed > 3 ? 1.6 : 1);
       const dx = _dir.x + rand(-sp, sp), dy = _dir.y + rand(-sp, sp), dz = _dir.z + rand(-sp, sp), l = Math.hypot(dx, dy, dz);
       const r = this.rayAll(ox + dx / l * startT, oy + dy / l * startT, oz + dz / l * startT, dx / l, dy / l, dz / l, w.range, P, null);
+      if (G.shops) G.shops.bullet(ox + dx / l * startT, oy + dy / l * startT, oz + dz / l * startT, dx / l, dy / l, dz / l, r); // shop cameras, recorders, alarm panels
       const ex = r.x, ey = r.y, ez = r.z;
       if (G.particles && (i % 2 === 0)) G.particles.tracer(mz.x, mz.y, mz.z, ex, ey, ez);
       if (r.kind === 'char') { const head = ey > r.obj.headY() - 0.2 && !r.obj.vehicle; r.obj.damage(w.dmg * (head ? 2.6 : 1) * rand(0.9, 1.1), P, 'bullet', dx / l, dz / l); if (head) this.stats.headshots++; anyHit = true; if (G.particles) G.particles.burst('blood', ex, ey, ez, 5, 2); if (G.hud) G.hud.hitMarker(r.obj.dead); }

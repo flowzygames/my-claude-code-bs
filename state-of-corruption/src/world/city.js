@@ -7,6 +7,7 @@ import { TEX, SIGN_UV, GENERIC_SIGNS, buildSignAtlas, BILLBOARD_COUNT, DECAL } f
 import { FX, facadeMaterial, patchGround } from './facade.js';
 import * as M from './map.js';
 import { buildLandmarks } from './landmarks.js';
+import { SIGN_KIND, DISTRICT_KINDS, NAMES as SHOP_NAMES } from '../game/shopdata.js'; // TEMP(shops): replaced by world worker's registry on merge
 
 const { PITCH, NX, NZ, CURB, SIDEWALK, ROAD_W } = M;
 const CHUNK = 500;
@@ -227,15 +228,36 @@ function shopfront(b, o, st, s, y0, r, dr, tint) {
   obox(b, 'concrete', g, -0.12, len + 0.12, 0, 0.44, y0 + sh, y0 + sh + 0.24, mulc(pc, 1.15), false, 3, { sides: FRONT3(g).sides, bottom: true });
   // (these draws mirror the old generator so the rest of each block keeps its layout)
   let sign = null, aw = null;
-  if (o.sign !== false && r.chance(0.75)) { const sw = Math.min(len - 2, r.range(5, 8.5)), name = o.signName || r.pick(GENERIC_SIGNS), off = r.range(-(len - sw) / 2, (len - sw) / 2) * 0.6; sign = { sw, t: len / 2 + off }; if (!lobby) signBoard(b, g, name, sign.t, y0 + sh + 0.36, sw, dr); }
+  if (o.sign !== false && r.chance(0.75)) { const sw = Math.min(len - 2, r.range(5, 8.5)), name = o.signName || r.pick(GENERIC_SIGNS), off = r.range(-(len - sw) / 2, (len - sw) / 2) * 0.6; sign = { sw, t: len / 2 + off, name }; if (!lobby) signBoard(b, g, name, sign.t, y0 + sh + 0.36, sw, dr); }
   if (o.awning !== false && r.chance(0.5)) aw = lin(r.pick(AWNING), 1.2);
   if (lobby) { const mid = Math.floor(bays / 2); entrance(b, g, (mid + 0.5) * bw, bw - 0.5, sh, y0, tint, dr, true, 0.2); return; }
+  const bayNames = []; // TEMP(shops)
   for (let k = 0; k < bays; k++) {
     const t0 = k * bw, tc = t0 + bw / 2;
     if (aw ? dr.chance(0.75) : (o.awning !== false && dr.chance(0.22))) awning(b, g, t0 + 0.3, t0 + bw - 0.3, y0, aw || lin(dr.pick(AWNING), 1.2), dr);
-    if (o.sign !== false && dr.chance(0.42)) { const sw = Math.min(bw - 1.2, dr.range(2.8, 4.2)); if (sw > 2 && (!sign || Math.abs(tc - sign.t) > (sw + sign.sw) / 2 + 0.4)) signBoard(b, g, dr.pick(GENERIC_SIGNS), tc, y0 + sh + 0.36, sw, dr); }
+    if (o.sign !== false && dr.chance(0.42)) { const sw = Math.min(bw - 1.2, dr.range(2.8, 4.2)); if (sw > 2 && (!sign || Math.abs(tc - sign.t) > (sw + sign.sw) / 2 + 0.4)) { const nm = dr.pick(GENERIC_SIGNS); bayNames[k] = nm; signBoard(b, g, nm, tc, y0 + sh + 0.36, sw, dr); } }
     if (o.sign !== false && dr.chance(0.1)) { const nc = dr.pick(NEON), t = t0 + 0.02; obox(b, 'flat', g, t - 0.06, t + 0.06, 0.36, 1.3, y0 + 2.95, y0 + 3.75, DARK, true); obox(b, 'neon', g, t - 0.08, t + 0.08, 0.5, 1.2, y0 + 3.08, y0 + 3.62, mulc(nc, 0.45), false, 4, { noTop: true }); }
     if (dr.chance(0.3)) G.props.addGlow(PX(g, tc, 0.7), y0 + 3.2, PZ(g, tc, 0.7), dr.chance(0.7) ? 0xffe2b8 : 0xdcecff, 4.5);
+  }
+  tempShopDoors(b, o, s, g, bays, bw, bayNames, sign, y0); // TEMP(shops)
+}
+// TEMP(shops): replaced by world worker's registry on merge. Enterable shops in the generic bays: the sign over a bay
+// decides what it is (a bank or a motel stays shut), unsigned bays get a district-flavoured kind from their own seed.
+function tempShopDoors(b, o, s, g, bays, bw, bayNames, sign, y0) {
+  if (o.single || y0 > 1 || !o.block) return;
+  const dr = new RNG(hash2((g.ax * 13 + g.az * 3) | 0, (s.charCodeAt(0) * 977 + bays) | 0)), district = o.block.district ? o.block.district.id : 'MIDTOWN', picked = [];
+  const tcase = (n) => n.toLowerCase().replace(/(^|[\s'&-])([a-z])/g, (m, a, c) => a + c.toUpperCase()).replace(/'S\b/g, "'s");
+  for (let k = 0; k < bays && picked.length < 3; k++) {
+    const tc = k * bw + bw / 2, sn = bayNames[k] || (sign && Math.abs(sign.t - tc) < bw / 2 ? sign.name : null), kind = sn ? SIGN_KIND[sn] : null;
+    if (sn && !kind) continue; if (!sn && !dr.chance(0.3)) continue; if (picked.some((t) => Math.abs(t - tc) < 5)) continue;
+    const kd = kind || dr.pick(DISTRICT_KINDS[district] || DISTRICT_KINDS.MIDTOWN); picked.push(tc);
+    const x = PX(g, tc, 0), z = PZ(g, tc, 0);
+    (world.shopDoors || (world.shopDoors = [])).push({ id: 's' + Math.round(x * 10) + '_' + Math.round(z * 10), x, z, dirX: g.dx, dirZ: g.dz, w: 1.8, kind: kd, name: sn ? tcase(sn) : dr.pick(SHOP_NAMES[kd]), district, buildingRect: { x0: o.x0, z0: o.z0, x1: o.x1, z1: o.z1 }, alley: null });
+    obox(b, 'flat', g, tc - 0.98, tc + 0.98, 0.15, 0.2, y0, y0 + 2.48, DARK);
+    for (const [a0, a1] of [[tc - 0.88, tc - 0.03], [tc + 0.03, tc + 0.88]]) oquad(b, 'shiny', g, a0, a1, 0.205, y0 + 0.08, y0 + 2.32, [0.07, 0.09, 0.11]);
+    obox(b, 'shiny', g, tc - 0.55, tc + 0.55, 0.21, 0.25, y0 + 1.0, y0 + 1.06, [1.1, 1.0, 0.8]);
+    oquad(b, 'nightglow', g, tc - 0.88, tc + 0.88, 0.206, y0 + 2.34, y0 + 2.44, [2.0, 1.8, 1.3]);
+    (o.block.shopDoorPts || (o.block.shopDoorPts = [])).push(x, z);
   }
 }
 
@@ -490,6 +512,7 @@ function blockStreetFurniture(b, r) {
 }
 function nearDoor(b, x, z, rad) {
   for (const p of b.lots) if (Math.abs(p.door.x - x) < rad + 1 && Math.abs(p.door.z - z) < rad + 1) return true;
+  const sd = b.shopDoorPts; if (sd) for (let i = 0; i < sd.length; i += 2) if (Math.abs(sd[i] - x) < rad + 0.5 && Math.abs(sd[i + 1] - z) < rad + 0.5) return true; // TEMP(shops): keep shop doors clear
   return false;
 }
 // Second pass of street furniture with its own random stream: curb stones, bollards, racks, planters, café tables, carts,
