@@ -158,10 +158,10 @@ export const FIDGETS = {
 // [shoulder pitch kick, elbow, wrist, spine back, twist, recovery half-life s]; rl: reload clip; dr: draw clip
 export const WCLASS = {
   none: null,
-  pistol: { hold: 'pistol', rec: [0.22, -0.25, 0.45, 0.03, 0.02, 0.07], rl: 'reloadPistol', dr: 'drawPistol' },
+  pistol: { hold: 'pistol', rec: [0.3, -0.3, 0.55, 0.04, 0.03, 0.09], rl: 'reloadPistol', dr: 'drawPistol' },
   smg: { hold: 'long', rec: [0.07, 0.05, 0.12, 0.025, 0.03, 0.05], rl: 'reloadRifle', dr: 'drawLong', auto: 1 },
   rifle: { hold: 'long', rec: [0.09, 0.06, 0.08, 0.04, 0.03, 0.06], rl: 'reloadRifle', dr: 'drawLong', auto: 1 },
-  shotgun: { hold: 'long', rec: [0.32, 0.12, 0.3, 0.12, 0.08, 0.11], rl: 'reloadShotgun', dr: 'drawLong', pump: 1 },
+  shotgun: { hold: 'long', rec: [0.38, 0.15, 0.32, 0.15, 0.1, 0.13], rl: 'reloadShotgun', dr: 'drawLong', pump: 1 },
   bat: { hold: 'melee', melee: ['batFore', 'batBack', 'batFore', 'batChop'] },
   knife: { hold: 'melee', melee: ['slash', 'backslash', 'stab'] },
   grenade: { hold: 'throw' },

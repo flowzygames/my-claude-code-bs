@@ -121,7 +121,8 @@ function spring(s, i, target, f, z, dt) {
 }
 const hl2d = (hl) => (4 * 0.6931) / (hl + 1e-5);
 function noise(t, s) { return Math.sin(t * 1.31 + s * 17) * 0.5 + Math.sin(t * 0.73 + s * 31) * 0.32 + Math.sin(t * 2.87 + s * 7) * 0.18; }
-const ground = (x, z, fb) => { const M = G.map; if (!M || !M.groundHeight) return fb; const g = M.groundHeight(x, z); return Number.isFinite(g) ? g : fb; };
+// the world's ground under a foot; a sample far from the character's own height (interiors, roofs, decks) is not trusted
+const ground = (x, z, fb) => { const M = G.map; if (!M || !M.groundHeight) return fb; const g = M.groundHeight(x, z); return Number.isFinite(g) && Math.abs(g - fb) < 0.6 ? g : fb; };
 
 // =====================================================================================================
 // anim families
@@ -293,6 +294,8 @@ export function animate(ch, dt) {
   ch.actionT += dt;
   if (ch.recoil > 0 && ch.recoil <= a.lastRec + 1e-6) ch.recoil = Math.max(0, ch.recoil - dt * 9);
   if (ch.hitT > 0 && ch.hitT <= a.lastHitT + 1e-6) ch.hitT -= dt;
+  // a physics ragdoll owns the body: nothing to pose until it hands back (stopRagdoll blends from its pose)
+  if (ch._rag && !(ch._rag.out > 0)) { a.att = 0; a.lastRec = ch.recoil; a.lastHitT = ch.hitT; if (ch.talk > 0) ch.talk = Math.max(0, ch.talk - dt * 5); ch._footLock = 0; return; }
   // far away: animate at a lower rate
   const d2 = ch._d2 ?? 0, lod = ch.isPlayer || d2 < 17 * 17 ? 0 : d2 < 42 * 42 ? 1 : 2;
   if (lod > 0 && dt > 0 && !a.fresh) { a.skip += dt; if ((G.frame + a.id) % (lod === 1 ? 2 : 5)) { a.lastRec = ch.recoil; a.lastHitT = ch.hitT; if (ch.talk > 0) ch.talk = Math.max(0, ch.talk - dt * 5); return; } dt = Math.min(0.1, a.skip); } else a.skip = 0;
@@ -501,7 +504,7 @@ function seatPose(ch, a, t, dt, an, tm, seated) {
       const vfw = vx * fx + vz * fz, yr = wrapAngle(yaw - sv[2]) / dt;
       const acc = (vfw - sv[3]) / dt; sv[3] += (vfw - sv[3]) * k1(10, dt);
       const lat = clamp(vfw * yr, -14, 14), lon = clamp(acc, -14, 14);
-      spring(a.sway, 0, -lon * 0.012, 1.6, 0.45, dt); spring(a.sway, 2, lat * 0.014, 1.4, 0.45, dt);
+      spring(a.sway, 0, -lon * 0.009, 1.6, 0.5, dt); spring(a.sway, 2, lat * 0.011, 1.4, 0.5, dt);
       a.yrS += (clamp(yr, -2, 2) - a.yrS) * k1(4, dt);
     } else { a.sway[0] = a.sway[1] = a.sway[2] = a.sway[3] = 0; a.sv[3] = 0; }
     sv[0] = sx; sv[1] = sz; sv[2] = yaw;
@@ -787,7 +790,8 @@ function layers(ch, a, t, dt, S, an, T, lod) {
   // ---- landing absorb
   if (a.land > 0) {
     a.land += dt; const k = a.landK, D = 0.32 + 0.3 * k, u = a.land / D, env = Math.sin(Math.PI * sat(u)) * (u < 0.25 ? sm(0, 0.25, u) * 1.5 : 1);
-    t[HIP] -= (0.06 + 0.2 * k) * env; t[SPITCH] += (0.15 + 0.35 * k) * env; t[HPITCH] -= 0.15 * k * env; t[LSP] += 0.5 * k * env; t[RSP] += 0.5 * k * env; t[LSR] += 0.3 * env * k; t[RSR] += 0.3 * env * k; t[LEL] += 0.3 * env; t[REL] += 0.3 * env;
+    const rl = 1 - 0.5 * sm(2, 4, a.spd); // running landings roll through rather than sink
+    t[HIP] -= (0.04 + 0.18 * k) * env * rl; t[SPITCH] += (0.12 + 0.3 * k) * env * rl; t[HPITCH] -= 0.15 * k * env; t[LSP] += 0.5 * k * env; t[RSP] += 0.5 * k * env; t[LSR] += 0.3 * env * k; t[RSR] += 0.3 * env * k; t[LEL] += 0.3 * env; t[REL] += 0.3 * env;
     if (a.land > D) a.land = 0;
   }
   // ---- hit reactions (additive, by direction)
