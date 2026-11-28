@@ -12,20 +12,33 @@ export class Cam {
     this.target = new THREE.Vector3(); this.shakeAmt = 0; this.idleT = 9; this.fov = 62; this.mode = 'follow';
     this.cine = null; this.cineBlend = 0; this.aiming = false; this.zoom = 1; this.vehView = 0; this.first = true;
     this.fwd = new THREE.Vector3(0, 0, 1); this.kick = 0; this.orbitT = 0;
+    this.key = new THREE.PointLight(0xffe8d0, 0, 11, 1.6); this.keyWant = 0; if (G.scene) G.scene.add(this.key);
   }
   shake(a) { if (G.settings.shake) this.shakeAmt = Math.min(1.2, Math.max(this.shakeAmt, a)); }
   // unit forward of the view (for aiming)
   dir(out) { const cp = Math.cos(this.pitch); return out.set(Math.sin(this.yaw) * cp, -Math.sin(this.pitch), Math.cos(this.yaw) * cp); }
   snapBehind(yaw) { this.yaw = yaw; this.pitch = 0.2; this.first = true; }
-  setCine(pos, look, fov = 50, roll = 0) { this.cine = this.cine || { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50, roll: 0 }; this.cine.pos.copy(pos); this.cine.look.copy(look); this.cine.fov = fov; this.cine.roll = roll; this.mode = 'cine'; }
+  // cinematic override. sway = handheld amount (0 locks the camera off; 1 is a nervous operator)
+  setCine(pos, look, fov = 50, roll = 0, sway = 0, key = 0) { this.cine = this.cine || { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50, roll: 0, sway: 0, key: 0 }; this.cine.pos.copy(pos); this.cine.look.copy(look); this.cine.fov = fov; this.cine.roll = roll; this.cine.sway = sway; this.cine.key = key; this.mode = 'cine'; }
   endCine() { this.mode = 'follow'; this.first = true; }
 
   update(dt) {
     const cam = this.cam, P = G.player, inp = G.input;
+    // key light: eases in for close character shots, out again for everything else
+    { const want = this.mode === 'cine' && this.cine ? (this.cine.key || 0) : 0; this.key.intensity = damp(this.key.intensity, want, 6, dt); if (this.key.intensity < 0.01) this.key.intensity = 0; }
     if (this.mode === 'cine' && this.cine) {
       cam.position.copy(this.cine.pos); cam.lookAt(this.cine.look); if (this.cine.roll) cam.rotateZ(this.cine.roll);
+      const sw = this.cine.sway;
+      if (sw > 0) { // breathing, hand-held drift: slow sines that never repeat exactly
+        this.swayT = (this.swayT || 0) + dt; const t = this.swayT, k = sw * (this.cine.fov / 40);
+        cam.rotateY((Math.sin(t * 0.83 + 1.0) + Math.sin(t * 1.91) * 0.5) * 0.0042 * k);
+        cam.rotateX((Math.sin(t * 1.13) + Math.sin(t * 2.37 + 2.0) * 0.5) * 0.0034 * k);
+        cam.rotateZ(Math.sin(t * 0.61 + 0.4) * 0.0028 * k);
+        cam.position.y += Math.sin(t * 1.4) * 0.006 * sw;
+      }
       if (Math.abs(cam.fov - this.cine.fov) > 0.01) { cam.fov = this.cine.fov; cam.updateProjectionMatrix(); }
       this._shake(dt, cam);
+      if (this.key.intensity > 0) { _v.set(0.9, 0.7, 0.2).applyQuaternion(cam.quaternion); this.key.position.copy(cam.position).add(_v); }
       return;
     }
     if (!P) return;

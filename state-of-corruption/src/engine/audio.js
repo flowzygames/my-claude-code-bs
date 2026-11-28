@@ -8,7 +8,7 @@ const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 export class GameAudio {
   constructor() {
     this.ctx = null; this.ready = false; this.muted = false;
-    this.station = 0; this.musicMode = 'off'; this.step = 0; this.nextT = 0; this.bar = 0; this.trackT = 0; this.track = 0;
+    this.station = 0; this.musicMode = 'off'; this.mstep = 0; this.nextT = 0; this.bar = 0; this.trackT = 0; this.track = 0;
     this.voices = []; this.sirenOn = 0; this._last = {};
     const unlock = () => { this.init(); if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); };
     for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, unlock, { passive: true });
@@ -180,12 +180,12 @@ export class GameAudio {
   }
 
   // ---------------------------------------------------------------- generative music
-  setMusic(mode) { if (this.musicMode === mode) return; this.musicMode = mode; if (this.ready) { this.nextT = this.ctx.currentTime + 0.08; this.step = 0; } }
+  setMusic(mode) { if (this.musicMode === mode) return; this.musicMode = mode; if (this.ready) { this.nextT = this.ctx.currentTime + 0.08; this.mstep = 0; } }
   nextStation(dir = 1) {
     this.station = (this.station + dir + STATIONS.length + 1) % (STATIONS.length + 1);
     const off = this.station === STATIONS.length;
     if (G.hud) G.hud.radioName(off ? 'RADIO OFF' : STATIONS[this.station].name, off ? '' : this.trackName());
-    this.step = 0; this.bar = 0; if (this.ready) { this.nextT = this.ctx.currentTime + 0.25; this.play('switch', 0.5); this._noise(this.ctx.currentTime, 0.2, 'bandpass', 2000, 4000, 0.12, this.sfx, 0.6); }
+    this.mstep = 0; this.bar = 0; if (this.ready) { this.nextT = this.ctx.currentTime + 0.25; this.play('switch', 0.5); this._noise(this.ctx.currentTime, 0.2, 'bandpass', 2000, 4000, 0.12, this.sfx, 0.6); }
   }
   trackName() { const s = STATIONS[this.station]; return s ? s.tracks[this.track % s.tracks.length] : ''; }
   _music(dt) {
@@ -202,10 +202,10 @@ export class GameAudio {
     const spb = 60 / st.bpm / 4;
     if (this.nextT < c.currentTime - 0.3) this.nextT = c.currentTime + 0.05;
     while (this.nextT < c.currentTime + 0.14) {
-      const s16 = this.step % 16, bar = Math.floor(this.step / 16);
+      const s16 = this.mstep % 16, bar = Math.floor(this.mstep / 16);
       const sw = st.swing && (s16 % 2 === 1) ? spb * st.swing : 0;
       st.play(this, this.nextT + sw, s16, bar + this.track * 3, vol, spb);
-      this.step++; this.nextT += spb;
+      this.mstep++; this.nextT += spb;
     }
   }
   // instruments

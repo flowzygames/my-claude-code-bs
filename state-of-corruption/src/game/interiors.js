@@ -24,6 +24,28 @@ function room(x0, z0, w, d, h, floorMat, floorCol, wallCol, ceilCol = 0x24262a, 
   const cx = x0 + w / 2; b.quad('flat', cx + 0.9, 0, Z1 - 0.02, cx - 0.9, 0, Z1 - 0.02, cx - 0.9, 2.4, Z1 - 0.02, cx + 0.9, 2.4, Z1 - 0.02, 0, 0, -1, 0, 0, 1, 1, ...C(0x14161a, 1));
   b.quad('neon', cx + 0.5, 2.5, Z1 - 0.03, cx - 0.5, 2.5, Z1 - 0.03, cx - 0.5, 2.75, Z1 - 0.03, cx + 0.5, 2.75, Z1 - 0.03, 0, 0, -1, 0, 0, 1, 1, 0.2, 1.1, 0.35);
 }
+// ---- set dressing (visual only, no colliders): gives the camera something to look at behind the actors
+// painted wainscot, rail and baseboard round a room (leaves the exit door clear)
+function wainscot(x0, z0, w, d, hex, railHex = 0x2a2420, top = 1.0) {
+  const b = builder, c = C(hex, 1.15), r = C(railHex, 1.1), X1 = x0 + w, Z1 = z0 + d, cx = x0 + w / 2, t = 0.03;
+  const seg = (ax, az, bx, bz) => { const horiz = Math.abs(bx - ax) > Math.abs(bz - az); const x = Math.min(ax, bx), z = Math.min(az, bz), xx = Math.max(ax, bx), zz = Math.max(az, bz); b.box('flat', x - (horiz ? 0 : t), 0.1, z - (horiz ? t : 0), xx + (horiz ? 0 : t), top, zz + (horiz ? t : 0), { col: c }); b.box('flat', x - (horiz ? 0 : t * 2), top, z - (horiz ? t * 2 : 0), xx + (horiz ? 0 : t * 2), top + 0.07, zz + (horiz ? t * 2 : 0), { col: r }); b.box('flat', x - (horiz ? 0 : t * 1.5), 0, z - (horiz ? t * 1.5 : 0), xx + (horiz ? 0 : t * 1.5), 0.1, zz + (horiz ? t * 1.5 : 0), { col: r }); };
+  seg(x0, z0, X1, z0); seg(x0, z0, x0, Z1); seg(X1, z0, X1, Z1); seg(x0, Z1, cx - 1.1, Z1); seg(cx + 1.1, Z1, X1, Z1);
+}
+// a window in a wall: daylight glass (dims at night), frame, mullions and a sill. axis 'x' = wall runs along x at z = at; 'z' = wall runs along z at x = at
+function win(axis, a0, a1, at, y0 = 1.1, y1 = 2.4, inward = 1, bars = 3) {
+  const b = builder, f = C(0x2a2622, 1.1), e = 0.035 * inward, fw = 0.07;
+  const q = (u0, v0, u1, v1, off, mat, col) => { const p0 = Math.min(at + off, at + off + e * 0.3), p1 = Math.max(at + off, at + off + e * 0.3); if (axis === 'x') b.box(mat, u0, v0, p0, u1, v1, p1, { col }); else b.box(mat, p0, v0, u0, p1, v1, u1, { col }); };
+  q(a0, y0, a1, y1, e, 'winlight', [1, 1, 1]);
+  q(a0 - fw, y0 - fw, a1 + fw, y0, e * 2, 'flat', f); q(a0 - fw, y1, a1 + fw, y1 + fw, e * 2, 'flat', f); q(a0 - fw, y0, a0, y1, e * 2, 'flat', f); q(a1, y0, a1 + fw, y1, e * 2, 'flat', f);
+  for (let i = 1; i < bars; i++) { const u = a0 + (a1 - a0) * i / bars; q(u - 0.025, y0, u + 0.025, y1, e * 2, 'flat', f); }
+  q(a0 - 0.12, y0 - 0.12, a1 + 0.12, y0 - fw, e * 4, 'flat', C(0xd8d0c0, 1.1));
+}
+// a framed picture / notice on a wall
+function picture(axis, a0, a1, at, y0, y1, hex, inward = 1) {
+  const b = builder, e = 0.03 * inward, f = C(0x1c1814, 1.1), c = C(hex, 1.2);
+  const q = (u0, v0, u1, v1, off, col) => { const p0 = Math.min(at + off, at + off + e * 0.3), p1 = Math.max(at + off, at + off + e * 0.3); if (axis === 'x') b.box('flat', u0, v0, p0, u1, v1, p1, { col }); else b.box('flat', p0, v0, u0, p1, v1, u1, { col }); };
+  q(a0 - 0.05, y0 - 0.05, a1 + 0.05, y1 + 0.05, e, f); q(a0, y0, a1, y1, e * 2, c);
+}
 function box(x0, y0, z0, x1, y1, z1, hex, collide = true, mat = 'flat', mul = 1.2) { builder.box(mat, x0, y0, z0, x1, y1, z1, { col: C(hex, mul), tileW: 3, tileH: 3 }); if (collide) G.col.addBox(x0, z0, x1, z1, y0, y1, { noCam: y1 < 1.6 }); }
 function glow(x0, y0, z0, x1, y1, z1, rgb) { builder.box('neon', x0, y0, z0, x1, y1, z1, { col: [rgb[0] * 0.55, rgb[1] * 0.55, rgb[2] * 0.55] }); }
 function panel(x, z, y, w = 1.2, d = 0.6, rgb = [1.9, 1.8, 1.6]) { builder.quad('neon', x - w / 2, y, z - d / 2, x + w / 2, y, z - d / 2, x + w / 2, y, z + d / 2, x - w / 2, y, z + d / 2, 0, -1, 0, 0, 0, 1, 1, rgb[0] * 0.6, rgb[1] * 0.6, rgb[2] * 0.6); }
@@ -38,11 +60,25 @@ function define() {
     box(x + 1, 0, z + 0.2, x + 13, 2.2, z + 0.9, 0x8a8e94); glow(x + 5, 2.5, z + 0.05, x + 9, 3.0, z + 0.1, [3, 0.6, 0.4]);
     for (const bx of [0.3, 11.5]) for (let k = 0; k < 2; k++) { const bz = z + 5 + k * 2.4; box(x + bx, 0, bz, x + bx + 2.2, 0.5, bz + 0.5, 0xb8322e); box(x + bx, 0, bz + 1.5, x + bx + 2.2, 0.5, bz + 2.0, 0xb8322e); box(x + bx + 0.3, 0.7, bz + 0.6, x + bx + 1.9, 0.78, bz + 1.4, 0xe8e0d0, false); }
     glow(x + 13.2, 0.2, z + 8, x + 13.9, 1.6, z + 9, [0.6, 1.6, 3]); for (let i = 0; i < 3; i++) panel(x + 3 + i * 4, z + 5.5, h - 0.02, 1.4, 0.5, [2.0, 1.8, 1.4]);
+    wainscot(x, z, w, d, 0x8a2a24, 0xe8e0d0, 1.05);
+    for (const wz of [4.7, 7.1]) { win('z', z + wz, z + wz + 2.1, x, 1.15, 2.5, 1); win('z', z + wz, z + wz + 2.1, x + w, 1.15, 2.5, -1); }
+    win('x', x + 1.2, x + 5.2, z + d, 1.15, 2.5, -1, 4); win('x', x + 8.8, x + 12.8, z + d, 1.15, 2.5, -1, 4);
+    // the back bar: menu boards, a pass to the kitchen, cups, urns and the pie case
+    for (let i = 0; i < 3; i++) { const bx = x + 1.5 + i * 3.9; builder.box('flat', bx, 1.38, z + 0.9, bx + 3.3, 2.12, z + 0.94, { col: C(0x14201a, 1.1) }); for (let r = 0; r < 4; r++) builder.box('flat', bx + 0.2, 1.5 + r * 0.15, z + 0.94, bx + 0.2 + 1.4 + ((r * 7 + i * 3) % 5) * 0.3, 1.56 + r * 0.15, z + 0.95, { col: C(r === 3 ? 0xf0c828 : 0xe8e0d0, 1.2) }); }
+    builder.box('flat', x + 5.6, 0.95, z + 0.9, x + 8.4, 1.3, z + 0.93, { col: C(0x0c0c0e, 1) }); glow(x + 5.7, 1.24, z + 0.9, x + 8.3, 1.29, z + 0.94, [2.4, 1.5, 0.7]);
+    box(x + 1.2, 0.86, z + 0.9, x + 12.8, 0.92, z + 1.25, 0xb8bcc2, false, 'shiny');
+    for (let i = 0; i < 9; i++) builder.cyl('flat', x + 1.6 + i * 0.42, z + 1.08, 0.07, 0.06, 0.92, 1.03, 8, C(0xf0ece4, 1.2));
+    for (const ux of [9.6, 10.3]) { builder.cyl('shiny', x + ux, z + 1.08, 0.16, 0.16, 0.92, 1.4, 10, [0.9, 0.9, 0.95]); builder.cyl('flat', x + ux, z + 1.08, 0.05, 0.05, 1.4, 1.48, 6, C(0x1c1c20)); }
+    box(x + 10.2, 1.12, z + 2.32, x + 11.3, 1.5, z + 2.86, 0xcfe0e8, false, 'shiny'); builder.cyl('flat', x + 10.75, z + 2.59, 0.2, 0.2, 1.14, 1.22, 12, C(0xc88a3a, 1.2));
+    for (const nx of [3.4, 6.0, 8.6]) { box(x + nx, 1.12, z + 2.5, x + nx + 0.12, 1.26, z + 2.62, 0xb8bcc2, false, 'shiny'); builder.cyl('flat', x + nx + 0.3, z + 2.56, 0.035, 0.03, 1.12, 1.3, 6, C(0xc83a32, 1.3)); builder.cyl('flat', x + nx + 0.42, z + 2.56, 0.035, 0.03, 1.12, 1.3, 6, C(0xe8c828, 1.3)); }
+    for (const bx of [0.3, 11.5]) for (let k = 0; k < 2; k++) { const bz = z + 5 + k * 2.4; builder.cyl('flat', x + bx + 0.7, bz + 0.85, 0.13, 0.13, 0.78, 0.8, 10, C(0xf0ece4, 1.2)); builder.cyl('flat', x + bx + 1.5, bz + 1.15, 0.045, 0.04, 0.78, 0.88, 8, C(0xf0ece4, 1.2)); box(x + bx + 1.0, 0.78, bz + 0.62, x + bx + 1.1, 0.9, bz + 0.72, 0xb8bcc2, false, 'shiny'); }
+    picture('z', z + 1.3, z + 2.3, x + w, 1.5, 2.2, 0x3a6a8a, -1); picture('z', z + 2.7, z + 3.5, x + w, 1.6, 2.1, 0xd8a028, -1); picture('z', z + 1.4, z + 2.6, x, 1.5, 2.3, 0x2a4a3a, 1); picture('z', z + 3.0, z + 3.9, x, 1.55, 2.15, 0xc8463c, 1);
     T.diner = { x0: x, z0: z, w, d, h, spawn: { x: x + w / 2, z: z + d - 2.4, yaw: Math.PI }, spots: { counter: { x: x + 7, z: z + 4 } }, npcs: [{ x: x + 7, z: z + 1.5, yaw: 0, kind: 'civ', anim: 'idle', id: 'clerk' }, { x: x + 4.6, z: z + 3.95, yaw: Math.PI, kind: 'worker', anim: 'sit', y: 0.25 }, { x: x + 1.2, z: z + 5.8, yaw: Math.PI / 2, kind: 'civ', anim: 'sit' }, { x: x + 12.6, z: z + 8.2, yaw: -Math.PI / 2, kind: 'poor', anim: 'sit' }], lights: [[x + 4, 3, z + 5, 0xffd9a0, 30], [x + 10, 3, z + 5, 0xffd9a0, 30]], tint: 0xffe8cc, level: 1.1, music: 'diner' }; }
   // ---- safehouse
   { const { x, z } = next(), w = 9, d = 7, h = 3; room(x, z, w, d, h, 'wood', 0xb89a78, 0xb8b0a0);
     box(x + 0.3, 0, z + 0.3, x + 2.6, 0.55, z + 3.6, 0x2a3a5a); box(x + 0.3, 0.55, z + 0.3, x + 2.6, 0.75, z + 1.1, 0xe8e8e8, false); box(x + 6.6, 0, z + 0.2, x + 8.7, 2.2, z + 0.9, 0x5a4030); box(x + 3.6, 0, z + 0.3, x + 5.4, 0.8, z + 1.0, 0x3a2e24); glow(x + 3.8, 0.9, z + 0.32, x + 5.2, 1.7, z + 0.36, [0.5, 0.9, 1.6]);
     box(x + 5.8, 0, z + 4, x + 8.6, 0.5, z + 5, 0x4a5a4a); builder.flat('paint', x + 3, z + 2.6, x + 6, z + 5, 0.01, 1, C(0x7a2a2a)); panel(x + 4.5, z + 3.5, h - 0.02, 1, 0.5, [1.9, 1.6, 1.2]);
+    wainscot(x, z, w, d, 0x6a5a48, 0x3a2e24, 0.95); win('x', x + 3.2, x + 5.8, z, 1.25, 2.4, 1, 3); win('z', z + 3.8, z + 5.6, x + w, 1.2, 2.4, -1); picture('z', z + 1.4, z + 2.4, x + w, 1.4, 2.1, 0x2a4a6a, -1);
     T.safehouse = { x0: x, z0: z, w, d, h, spawn: { x: x + w / 2, z: z + d - 2.4, yaw: Math.PI }, spots: { bed: { x: x + 3.3, z: z + 2 }, wardrobe: { x: x + 7.6, z: z + 1.7 } }, npcs: [], lights: [[x + 4.5, 2.7, z + 3.5, 0xffd9a0, 26]], tint: 0xffe2c0, level: 0.95 }; }
   // ---- gun shop
   { const { x, z } = next(), w = 10, d = 8, h = 3.2; room(x, z, w, d, h, 'concrete', 0x8a8a84, 0x55504a);
@@ -69,6 +105,9 @@ function define() {
     for (let k = 0; k < 4; k++) box(x + 0.4, 0, z + 5 + k * 1.1, x + 1.2, 0.5, z + 5.8 + k * 1.1, 0x4a8a9a);
     for (const bx of [10.6, 12.4]) { box(x + bx, 0, z + 5, x + bx + 1.1, 0.7, z + 7.4, 0xf0f0f0); box(x + bx - 0.4, 0, z + 4.9, x + bx - 0.34, 2.2, z + 7.5, 0x8ac0c0, false); }
     for (let i = 0; i < 3; i++) panel(x + 3 + i * 4, z + 6, h - 0.02, 2.4, 0.5, [2.4, 2.5, 2.5]);
+    wainscot(x, z, w, d, 0x8ac0c0, 0xe8e8e8, 1.0);
+    win('x', x + 10.5, x + 13.6, z + d, 1.15, 2.5, -1, 3); win('z', z + 5.2, z + 7.2, x + w, 1.15, 2.5, -1); win('x', x + 0.8, x + 3.6, z + d, 1.15, 2.5, -1, 3);
+    for (const bx of [10.6, 12.4]) { box(x + bx, 0.7, z + 5, x + bx + 1.1, 0.86, z + 5.5, 0xe8f0f4, false); builder.cyl('shiny', x + bx + 1.25, z + 5.2, 0.02, 0.02, 0, 1.9, 6, [0.9, 0.9, 0.95]); box(x + bx + 1.15, 1.6, z + 5.14, x + bx + 1.35, 1.9, z + 5.26, 0xe8f4f8, false); }
     T.hospital = { x0: x, z0: z, w, d, h, spawn: { x: x + w / 2, z: z + d - 2.4, yaw: Math.PI }, spots: { counter: { x: x + 7, z: z + 4.2 } }, npcs: [{ x: x + 7, z: z + 1.8, yaw: 0, kind: 'medic', anim: 'idle', id: 'clerk' }, { x: x + 0.8, z: z + 5.4, yaw: Math.PI / 2, kind: 'poor', anim: 'sit' }], lights: [[x + 7, 3.3, z + 6, 0xf0ffff, 40]], tint: 0xf0fff8, level: 1.3, noWeapons: true }; }
   // ---- police station
   { const { x, z } = next(), w = 14, d = 10, h = 3.6; room(x, z, w, d, h, 'concrete', 0x9aa0a8, 0x8a94a4, 0xd0d0d0);
@@ -87,16 +126,33 @@ function define() {
     G.map.platforms.push({ x0: x + 16, x1: x + 21.6, z0: z + 3, z1: z + 12, h: 0.5 });
     for (const [gx, gz, c] of [[5, 5, [3, 0.4, 2.2]], [17, 5, [0.4, 2.2, 3]], [5, 15, [0.4, 2.2, 3]], [15, 14, [3, 0.4, 2.2]]]) panel(x + gx, z + gz, h - 0.02, 0.6, 0.6, c);
     const dancers = []; for (let i = 0; i < 12; i++) dancers.push({ x: x + 6.5 + rand(0, 9), z: z + 6.5 + rand(0, 7), yaw: rand(0, 6.28), kind: 'club', anim: 'dance' });
+    for (let k = 0; k < 4; k++) { const gz = z + 3.2 + k * 2.9; glow(x + 21.9, 0.7, gz, x + 21.96, 4.6, gz + 0.12, k % 2 ? [3, 0.5, 2.4] : [3, 2.2, 0.6]); }
+    glow(x + 21.9, 4.6, z + 3.2, x + 21.96, 4.72, z + 12, [3, 2.2, 0.6]); glow(x + 16, 0.5, z + 2.94, x + 21.6, 0.56, z + 3.0, [3, 0.5, 2.4]); glow(x + 16, 0.5, z + 12, x + 21.6, 0.56, z + 12.06, [3, 0.5, 2.4]);
+    for (let k = 0; k < 3; k++) { builder.cyl('shiny', x + 18.1, z + 4.6 + k * 2.8, 0.05, 0.05, 1.15, 1.42, 6, [1.2, 1.0, 0.5]); builder.cyl('flat', x + 17.9, z + 4.45 + k * 2.8, 0.04, 0.035, 1.15, 1.27, 6, C(0xe8e8f0, 1.2)); }
     T.club = { x0: x, z0: z, w, d, h, spawn: { x: x + w / 2, z: z + d - 2.4, yaw: Math.PI }, spots: { counter: { x: x + 3.4, z: z + 7 }, vip: { x: x + 18.8, z: z + 7.5 } }, npcs: [{ x: x + 0.6, z: z + 7, yaw: Math.PI / 2, kind: 'club', anim: 'idle', id: 'clerk' }, { x: x + 11, z: z + 1.3, yaw: 0, kind: 'club', anim: 'dance', id: 'dj' }, { x: x + 20.6, z: z + 4.6, yaw: -Math.PI / 2, kind: 'suit', anim: 'sit', y: 0.75 }, { x: x + 20.6, z: z + 7.4, yaw: -Math.PI / 2, kind: 'club', anim: 'sit', y: 0.75 }, ...dancers], lights: [[x + 11, 4.5, z + 10, 0xff3df0, 90], [x + 6, 4.5, z + 6, 0x3df0ff, 70], [x + 16, 4.5, z + 13, 0xffd23d, 50]], tint: 0x9a6ad0, level: 0.42, music: 'club', disco: true }; }
   // ---- dive bar
   { const { x, z } = next(), w = 12, d = 9, h = 3.2; room(x, z, w, d, h, 'wood', 0x7a5a40, 0x4a3426, 0x1c1410);
     counter(x + 1, z + 2, x + 8, z + 2.8, 0x3a2418); for (let k = 0; k < 5; k++) builder.cyl('flat', x + 1.8 + k * 1.4, z + 3.5, 0.2, 0.2, 0, 0.76, 8, C(0x3a2a1c)); box(x + 1, 0, z + 0.15, x + 8, 2.3, z + 0.7, 0x2a1c14); for (let k = 0; k < 12; k++) glow(x + 1.3 + k * 0.55, 1.3 + (k % 3) * 0.3, z + 0.72, x + 1.45 + k * 0.55, 1.6 + (k % 3) * 0.3, z + 0.76, pick([[1.6, 1.0, 0.3], [0.4, 1.4, 0.5], [1.5, 0.4, 0.3]]));
     box(x + 8.6, 0, z + 5, x + 11.2, 0.82, z + 6.5, 0x2a6a3a); glow(x + 9, 2.2, z + 5.2, x + 10.8, 2.3, z + 6.3, [1.8, 1.5, 0.8]); glow(x + 10.2, 1.5, z + 0.03, x + 11.6, 2.2, z + 0.07, [3, 0.5, 0.3]);
+    wainscot(x, z, w, d, 0x2a1c14, 0x5a4030, 1.1);
+    win('z', z + 3.4, z + 4.8, x + w, 1.3, 2.3, -1, 2); win('z', z + 5.6, z + 7.0, x + w, 1.3, 2.3, -1, 2); win('x', x + 1.2, x + 4.4, z + d, 1.3, 2.3, -1, 3);
+    picture('z', z + 4.4, z + 5.6, x, 1.4, 2.2, 0x2a4a6a, 1); picture('z', z + 6.2, z + 7.0, x, 1.5, 2.1, 0x6a5a2a, 1); picture('x', x + 8.6, x + 9.8, z + d, 1.5, 2.2, 0x4a2a2a, -1);
+    for (const gx of [2.4, 3.9, 5.3, 6.6]) builder.cyl('flat', x + gx, z + 2.4, 0.045, 0.04, 1.12, 1.26, 8, C(0xd8c890, 1.3));
+    builder.cyl('flat', x + 4.3, z + 2.45, 0.05, 0.035, 1.12, 1.42, 8, C(0x2a4a2a, 1.3));
     T.bar = { x0: x, z0: z, w, d, h, spawn: { x: x + w / 2, z: z + d - 2.4, yaw: Math.PI }, spots: { counter: { x: x + 4.5, z: z + 4.2 } }, npcs: [{ x: x + 4.5, z: z + 1.4, yaw: 0, kind: 'kozak', anim: 'idle', id: 'clerk' }, { x: x + 1.8, z: z + 3.6, yaw: Math.PI, kind: 'worker', anim: 'sit', y: 0.25 }, { x: x + 6, z: z + 3.6, yaw: Math.PI, kind: 'kozak', anim: 'sit', y: 0.25 }, { x: x + 9.9, z: z + 7.2, yaw: Math.PI, kind: 'worker', anim: 'smoke' }], lights: [[x + 4.5, 2.8, z + 4, 0xffb060, 26], [x + 9.9, 2.4, z + 5.8, 0xffe0a0, 18]], tint: 0xffc890, level: 0.6, music: 'diner' }; }
   // ---- newsroom
   { const { x, z } = next(), w = 14, d = 10, h = 3.4; room(x, z, w, d, h, 'concrete', 0x8a8478, 0xd8d0c0, 0xd8d8d8);
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const dx = x + 1.5 + i * 4, dz = z + 1.5 + j * 3.4; box(dx, 0, dz, dx + 2.6, 0.76, dz + 1.2, 0x7a6a58); glow(dx + 0.3, 0.8, dz + 0.2, dx + 1.1, 1.3, dz + 0.24, [0.7, 1.1, 1.6]); glow(dx + 1.5, 0.8, dz + 0.2, dx + 2.3, 1.3, dz + 0.24, [1.3, 1.3, 1.2]); }
     box(x + 12.4, 0, z + 0.3, x + 13.7, 1.3, z + 1.6, 0xb8bcc2); for (let i = 0; i < 3; i++) panel(x + 3 + i * 4, z + 5, h - 0.02, 2.4, 0.5, [2.1, 2.1, 2.0]);
+    wainscot(x, z, w, d, 0x5a5448, 0x3a342a, 0.95);
+    for (let i = 0; i < 3; i++) win('x', x + 1.2 + i * 3.8, x + 4.2 + i * 3.8, z, 1.05, 2.6, 1, 3);
+    win('z', z + 4.4, z + 6.4, x, 1.05, 2.5, 1); win('z', z + 6.9, z + 8.9, x, 1.05, 2.5, 1);
+    // pin-board, front pages on the wall, paper everywhere
+    builder.box('flat', x + w - 0.04, 1.1, z + 2.2, x + w - 0.01, 2.4, z + 5.6, { col: C(0x8a6a48, 1.1) });
+    for (let i = 0; i < 9; i++) { const pz = z + 2.4 + (i % 5) * 0.62, py = 1.25 + Math.floor(i / 5) * 0.56 + (i % 2) * 0.05; builder.box('flat', x + w - 0.06, py, pz, x + w - 0.04, py + 0.42, pz + 0.34, { col: C([0xf0ece0, 0xe8e0c8, 0xf4f0e8, 0xd8d0b8][i % 4], 1.2) }); }
+    for (let i = 0; i < 3; i++) picture('z', z + 6.2 + i * 1.1, z + 7.0 + i * 1.1, x + w, 1.3, 2.3, [0xe8e4d8, 0xd8d4c8, 0xf0ece0][i], -1);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const dx = x + 1.5 + i * 4, dz = z + 1.5 + j * 3.4; box(dx + 0.2, 0.76, dz + 0.7, dx + 0.75, 0.84 + ((i + j) % 3) * 0.05, dz + 1.08, 0xf0ece0, false); box(dx + 1.9, 0.76, dz + 0.66, dx + 2.3, 0.8, dz + 1.0, 0xe8e0c8, false); builder.cyl('flat', dx + 1.5, dz + 0.9, 0.045, 0.04, 0.76, 0.86, 8, C(0xf0f0f0, 1.2)); }
+    box(x + 0.3, 0, z + 0.3, x + 1.1, 1.35, z + 1.0, 0x6a7078, false); box(x + 12.9, 0, z + 2.0, x + 13.7, 1.35, z + 2.7, 0x6a7078, false);
     T.office = { x0: x, z0: z, w, d, h, spawn: { x: x + w / 2, z: z + d - 2.4, yaw: Math.PI }, spots: {}, npcs: [{ x: x + 2.8, z: z + 3.1, yaw: Math.PI, kind: 'suit', anim: 'sit', y: 0.25 }, { x: x + 10.8, z: z + 6.5, yaw: Math.PI, kind: 'civ', anim: 'phone' }], lights: [[x + 7, 3.1, z + 5, 0xfff4e0, 36]], tint: 0xfff4e4, level: 1.1 }; }
   // ---- Meridian atrium
   { const { x, z } = next(), w = 30, d = 36, h = 9; room(x, z, w, d, h, 'concrete', 0xd8d4cc, 0x2a3442, 0x1c2028, 3);
@@ -118,6 +174,7 @@ function define() {
 
 export class Interiors {
   constructor(scene) {
+    MATS.winlight = MATS.winlight || new THREE.MeshBasicMaterial({ color: 0xcfe0f4 }); MATS.winlight.userData.noShadow = true; MATS.winlight.userData.noReceive = true;
     builder = new Builder(); define();
     const g = new THREE.Group(); g.name = 'interiors'; builder.build(MATS, g, { noShadow: true }); scene.add(g);
     this.T = T; this.cur = null; this.npcs = []; this.vehicles = []; this.doors = [];
@@ -177,7 +234,10 @@ export class Interiors {
     void force;
   }
   update(dt) {
+    const mc = G.missions && G.missions.ctx; if (mc && mc._late) mc._late(dt); // cutscene staging runs after everyone has moved
     const I = this.cur; if (!I) return;
+    // daylight in the windows follows the clock outside
+    if (MATS.winlight && G.sky) { const dl = Math.max(0, Math.min(1, G.sky.daylight ?? 1)), cl = G.sky.w ? (G.sky.w.cloud || 0) : 0; MATS.winlight.color.setRGB(0.035 + dl * (1.25 - cl * 0.35), 0.045 + dl * (1.35 - cl * 0.3), 0.08 + dl * (1.5 - cl * 0.2)); }
     // keep seated people at seat height, disco lights
     for (const p of this.npcs) { if (p.state === 'scripted' && !p.dead) { p.y = p.homeY; p.ch.y = p.homeY; } }
     if (I.t.disco) { I.discoT += dt; const b = (Math.sin(I.discoT * 13.0) > 0.3 ? 1.4 : 0.5); this.lights[0].intensity = this.lights[0].userData.base * b; this.lights[0].color.setHSL((I.discoT * 0.21) % 1, 1, 0.55); this.lights[1].color.setHSL((I.discoT * 0.13 + 0.5) % 1, 1, 0.55); }

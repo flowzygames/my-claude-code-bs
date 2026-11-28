@@ -20,7 +20,10 @@ export class Menus {
     this.result = el('div', 'result', '', ui);
     this.card = el('div', 'title-card', '<div class="tc1"></div><div class="tc2"></div>', ui);
     this.credits = el('div', 'credits', '', ui);
+    this.mcard = el('div', 'mcard', '<div class="mc0"></div><div class="mc1"></div><div class="mc2"></div>', ui);
     this.skipBtn = el('button', 'skip', 'SKIP ▸', ui);
+    // touch: tap anywhere during a cutscene to move to the next line
+    ui.addEventListener('pointerdown', (e) => { if (G.mode === 'cutscene' && e.pointerType !== 'mouse' && G.missions && G.missions.ctx && !(e.target.closest && e.target.closest('button'))) G.missions.ctx.tap = true; });
     this.open = null; this.tab = 'map'; this.onClose = null; this.shop = null; this.resultT = 0;
     this.modal.addEventListener('pointerdown', (e) => { if (e.target === this.modal && this.open !== 'result') this.close(); });
     window.addEventListener('keydown', (e) => {
@@ -109,6 +112,7 @@ export class Menus {
     h += `<h3 class="sec">The story so far</h3>`;
     for (const line of st.recap()) h += `<p>${line}</p>`;
     h += `<h3 class="sec">Next lead</h3><p class="q">${st.nextLead()}</p>`;
+    if (st.news && st.news.length) { h += `<h3 class="sec">Headlines</h3>`; for (const n of st.news.slice(-4).reverse()) h += `<p class="news"><b>${n[0]}</b> ${n[1]}</p>`; }
     h += `<h3 class="sec">Who trusts you</h3>`;
     for (const [k, name, col] of [['saint', 'SAINT HALE', '#ff5a8a'], ['okafor', 'DET. OKAFOR', '#5a9bff'], ['petrov', 'PETROV', '#b8e06a'], ['rosa', 'ROSA', '#ffd9a0']]) { const v = clamp(st.trust[k] || 0, -100, 100); h += `<div class="trust"><span style="color:${col}">${name}</span><div class="statbar"><i style="width:${(v + 100) / 2}%;background:${col}"></i></div><span>${v > 0 ? '+' : ''}${v}</span></div>`; }
     h += '</div>'; pb.innerHTML = h;
@@ -190,6 +194,8 @@ export class Menus {
     r.querySelector('[data-a=r]').onclick = () => done(onRetry); r.querySelector('[data-a=q]').onclick = () => done(onQuit);
   }
   titleCard(t1, t2 = '', clear = false) { const c = this.card; c.querySelector('.tc1').textContent = t1; c.querySelector('.tc2').textContent = t2; c.className = 'title-card on' + (clear ? ' clear' : ''); void c.offsetWidth; c.classList.add('show'); clearTimeout(this._tc); this._tc = setTimeout(() => { c.className = 'title-card'; }, 3300); }
+  // lower-third mission title, shown over the opening shot of a mission
+  missionCard(title, sub = '', act = '') { const c = this.mcard; c.querySelector('.mc0').textContent = act; c.querySelector('.mc1').textContent = title; c.querySelector('.mc2').textContent = sub; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); clearTimeout(this._mc); this._mc = setTimeout(() => c.classList.remove('on'), 5200); }
   credit(small, big) { const c = this.credits; if (!big) { c.classList.remove('on'); return; } c.innerHTML = `<small>${small}</small><b>${big}</b>`; c.classList.add('on'); }
   showSkip(on, fn) { this.skipBtn.classList.toggle('on', !!on); this.skipBtn.onclick = on ? fn : null; }
   update(dt) {

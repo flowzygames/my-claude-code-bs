@@ -193,6 +193,7 @@ export class Player {
     const cyaw = G.cam ? G.cam.yaw : this.yaw;
     const fx = Math.sin(cyaw), fz = Math.cos(cyaw), rx = -fz, rz = fx;
     let wx = fx * _mv.y + rx * _mv.x, wz = fz * _mv.y + rz * _mv.x;
+    if (locked && this.autoMove) { wx = this.autoMove.x; wz = this.autoMove.z; } // cutscene blocking: walk to a mark
     const mag = Math.min(1, Math.hypot(wx, wz)); this.moveMag = mag;
     const gh0 = groundHeight(this.x, this.z);
     const deep = gh0 < WATER_Y - 1.05, wade = gh0 < WATER_Y - 0.15;
