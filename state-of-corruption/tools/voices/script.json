@@ -21,7 +21,8 @@
   "COP": "male, 30s, patrol officer on a loudhailer; loud, by the book",
   "DISPATCH": "female, 40s, police radio dispatcher; flat, procedural, fast",
   "MEDIC": "female, 30s, emergency room nurse; brisk, calm",
-  "NEWS": "male, 40s, television news anchor; polished, neutral"
+  "NEWS": "male, 40s, television news anchor; polished, neutral",
+  "VALET": "male, early 20s, hotel valet in a waistcoat; outraged, voice cracking into a squeak"
  },
  "items": [
   {
@@ -494,10 +495,10 @@
    "group": "welcome"
   },
   {
-   "key": "ddec9753",
+   "key": "04ccd2b1",
    "kind": "line",
    "who": "VINCENT",
-   "text": "The black Brigand. That's a Cross family car.",
+   "text": "You're leaning on a Cross family car.",
    "group": "welcome"
   },
   {
@@ -554,6 +555,20 @@
    "kind": "line",
    "who": "DEKE",
    "text": "Keep it! Keep the car, legend! See how far you get in it!",
+   "group": "welcome"
+  },
+  {
+   "key": "fe4f0dd5",
+   "kind": "line",
+   "who": "DEKE",
+   "text": "Okay! Okay. Keys are in it. They're always in it. Saint says nobody's stupid enough.",
+   "group": "welcome"
+  },
+  {
+   "key": "3d56696d",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Tell Saint I said hello. Tell him I'm home.",
    "group": "welcome"
   },
   {
@@ -711,10 +726,17 @@
    "group": "threads"
   },
   {
-   "key": "2fa160e7",
+   "key": "02cf0ced",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Take the blue Calder out front. It's a loaner. Everything in here is a loaner, technically.",
+   "group": "threads"
+  },
+  {
+   "key": "af919fad",
    "kind": "line",
    "who": "VINCENT",
-   "text": "A laptop. A burner phone. And an envelope with my name on it. He still dots the i with a circle.",
+   "text": "My name on the envelope. He still dots the i with a circle.",
    "group": "threads"
   },
   {
@@ -746,17 +768,17 @@
    "group": "threads"
   },
   {
-   "key": "4ac99998",
-   "kind": "line",
-   "who": "VINCENT",
-   "text": "Two cars. Somebody was watching the unit.",
-   "group": "threads"
-  },
-  {
    "key": "66d78ab1",
    "kind": "line",
    "who": "THUG",
    "text": "That's him! Saint wants the laptop, and he wants him breathing! Mostly!",
+   "group": "threads"
+  },
+  {
+   "key": "f8c7dc10",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Somebody paid a lot of men to sit on one storage unit.",
    "group": "threads"
   },
   {
@@ -774,10 +796,10 @@
    "group": "threads"
   },
   {
-   "key": "ae9cf704",
+   "key": "f357e47a",
    "kind": "line",
    "who": "VINCENT",
-   "text": "Those were Saint's people at the storage. They were waiting for me.",
+   "text": "Saint had men sitting on that unit.",
    "group": "threads"
   },
   {
@@ -977,10 +999,24 @@
    "group": "oldfriends"
   },
   {
+   "key": "f5296180",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Patrol car. Eyes front. You are a man waiting for his wife.",
+   "group": "oldfriends"
+  },
+  {
    "key": "a2b92d05",
    "kind": "line",
    "who": "DEKE",
    "text": "Go! Go, go, go! Every cop in Crown is coming!",
+   "group": "oldfriends"
+  },
+  {
+   "key": "bac30b43",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Five years, and it is still four minutes.",
    "group": "oldfriends"
   },
   {
@@ -1009,6 +1045,69 @@
    "kind": "line",
    "who": "DEKE",
    "text": "Don't tell Saint I said that.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "00b1218d",
+   "kind": "line",
+   "who": "DEKE",
+   "text": "You know you chased me down Mercy Avenue like a dog.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "171aeb9d",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "You ran like one.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "c5152a28",
+   "kind": "line",
+   "who": "DEKE",
+   "text": "I had a cramp.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "9f1875c9",
+   "kind": "line",
+   "who": "DEKE",
+   "text": "That thing at the garage. I let you take the car, you know. I could have stopped you.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "ff036d7b",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Sure you could.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "e32fc300",
+   "kind": "line",
+   "who": "DEKE",
+   "text": "Saint talks about you like you're his kid brother. Like you're coming back for my chair.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "f86ffe86",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Keep the chair, Deke.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "15b2875e",
+   "kind": "line",
+   "who": "DEKE",
+   "text": "Yeah? Then what do you want?",
+   "group": "oldfriends"
+  },
+  {
+   "key": "cab6dff1",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "My brother. And for you to stop touching the radio.",
    "group": "oldfriends"
   },
   {
@@ -1187,6 +1286,20 @@
    "group": "borrowed"
   },
   {
+   "key": "9a021be8",
+   "kind": "line",
+   "who": "VALET",
+   "text": "Hey! Hey, that is not your car! That is Mister Dandridge's car!",
+   "group": "borrowed"
+  },
+  {
+   "key": "c36acb33",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Go, go, go! Oh, I'm going to cry. Don't scratch her.",
+   "group": "borrowed"
+  },
+  {
    "key": "bc52e2e4",
    "kind": "line",
    "who": "JAX",
@@ -1198,13 +1311,6 @@
    "kind": "line",
    "who": "JAX",
    "text": "Okay, that one I felt in my actual wallet.",
-   "group": "borrowed"
-  },
-  {
-   "key": "c36acb33",
-   "kind": "line",
-   "who": "JAX",
-   "text": "Go, go, go! Oh, I'm going to cry. Don't scratch her.",
    "group": "borrowed"
   },
   {
@@ -1383,6 +1489,13 @@
    "group": "papertrail"
   },
   {
+   "key": "957bf260",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Watch. He waves.",
+   "group": "papertrail"
+  },
+  {
    "key": "e46a0944",
    "kind": "line",
    "who": "THUG",
@@ -1401,6 +1514,27 @@
    "kind": "line",
    "who": "VINCENT",
    "text": "Then you're coming with me. Stay close.",
+   "group": "papertrail"
+  },
+  {
+   "key": "996d5b2e",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "You said we were leaving by the front.",
+   "group": "papertrail"
+  },
+  {
+   "key": "c83041b9",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "We did.",
+   "group": "papertrail"
+  },
+  {
+   "key": "765fc452",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Did that car just. Okay. Okay, I am writing that down.",
    "group": "papertrail"
   },
   {
@@ -1614,10 +1748,10 @@
    "group": "bluewall"
   },
   {
-   "key": "c270835a",
+   "key": "895506c5",
    "kind": "line",
    "who": "VINCENT",
-   "text": "He's heading into Ironside.",
+   "text": "He's not going home.",
    "group": "bluewall"
   },
   {
@@ -1625,6 +1759,20 @@
    "kind": "line",
    "who": "OKAFOR",
    "text": "The power plant. Of course. No cameras, no witnesses, and the turbines cover everything.",
+   "group": "bluewall"
+  },
+  {
+   "key": "c8fda051",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "He is looking in his mirror, Cross. Back off.",
+   "group": "bluewall"
+  },
+  {
+   "key": "34e1e10a",
+   "kind": "line",
+   "who": "THUG",
+   "text": "Somebody's in the yard! There! By the transformers!",
    "group": "bluewall"
   },
   {
@@ -1747,6 +1895,20 @@
    "group": "dockside"
   },
   {
+   "key": "47b0d15a",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "My nephew says you brought him a yellow Vireo without a scratch. In my business, this is a reference.",
+   "group": "dockside"
+  },
+  {
+   "key": "03dc9f6b",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Hale's bald one gave you my name, I hear. He has a big mouth for such a small man.",
+   "group": "dockside"
+  },
+  {
    "key": "6d637c51",
    "kind": "line",
    "who": "PETROV",
@@ -1810,6 +1972,13 @@
    "group": "dockside"
   },
   {
+   "key": "4e886f8f",
+   "kind": "line",
+   "who": "KOZAK",
+   "text": "Eight of them. Two of us. One of you. The old man says that is fair.",
+   "group": "dockside"
+  },
+  {
    "key": "6e3b4874",
    "kind": "line",
    "who": "KOZAK",
@@ -1824,10 +1993,31 @@
    "group": "dockside"
   },
   {
+   "key": "f586c0f1",
+   "kind": "line",
+   "who": "KOZAK",
+   "text": "More of them, from the cranes. Left side!",
+   "group": "dockside"
+  },
+  {
+   "key": "2ffb5540",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Keep their heads down. I'll take the car.",
+   "group": "dockside"
+  },
+  {
    "key": "6a3fade8",
    "kind": "line",
    "who": "PETROV",
    "text": "Bring it to Dockside Freight, on Tanner. Unless a man gets other ideas. Men do.",
+   "group": "dockside"
+  },
+  {
+   "key": "a2f4017b",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "I have one idea, Viktor. It involves not getting shot.",
    "group": "dockside"
   },
   {
@@ -1964,6 +2154,13 @@
    "group": "halloran"
   },
   {
+   "key": "e020eea3",
+   "kind": "line",
+   "who": "KESSLER",
+   "text": "Try to keep up, grandpa.",
+   "group": "halloran"
+  },
+  {
    "key": "74746cd8",
    "kind": "line",
    "who": "SAINT",
@@ -1989,6 +2186,13 @@
    "kind": "line",
    "who": "KESSLER",
    "text": "Eat it, grandpa!",
+   "group": "halloran"
+  },
+  {
+   "key": "353ae7df",
+   "kind": "line",
+   "who": "DISPATCH",
+   "text": "Street race on the Halloran, four vehicles eastbound. Units, intercept.",
    "group": "halloran"
   },
   {
@@ -2024,6 +2228,27 @@
    "kind": "line",
    "who": "SAINT",
    "text": "Two thousand, for your trouble. Kessler is insufferable now. I blame you.",
+   "group": "halloran"
+  },
+  {
+   "key": "b3241836",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "And thank you for the photographs. Pruitt looks terrible in all of them. I had one framed.",
+   "group": "halloran"
+  },
+  {
+   "key": "7f878ec3",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "You gave my Sergeant to the Okafor woman. I am not angry, Vin. I am taking notes.",
+   "group": "halloran"
+  },
+  {
+   "key": "a7d99d1d",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "I hear you are keeping some photographs of my Sergeant. Smart. Everybody in this city is holding something.",
    "group": "halloran"
   },
   {
@@ -2174,6 +2399,27 @@
    "group": "glasstower"
   },
   {
+   "key": "c210d746",
+   "kind": "line",
+   "who": "IZZY",
+   "text": "Forty-first floor. Their whole network, behind one door with a sticky note on it. Walk in like you belong there.",
+   "group": "glasstower"
+  },
+  {
+   "key": "e009f467",
+   "kind": "line",
+   "who": "IZZY",
+   "text": "They made you. Okay. Plan B is the same as plan A, but louder.",
+   "group": "glasstower"
+  },
+  {
+   "key": "6fdfb334",
+   "kind": "line",
+   "who": "GUARD",
+   "text": "Sir! Sir, stop right there!",
+   "group": "glasstower"
+  },
+  {
    "key": "1b9e49c8",
    "kind": "line",
    "who": "ALDANE",
@@ -2206,6 +2452,27 @@
    "kind": "line",
    "who": "GUARD",
    "text": "Terminal! Somebody's on the terminal! Take him down!",
+   "group": "glasstower"
+  },
+  {
+   "key": "900a60c6",
+   "kind": "line",
+   "who": "IZZY",
+   "text": "Front doors. They are coming in the front like it is a party.",
+   "group": "glasstower"
+  },
+  {
+   "key": "d16257f5",
+   "kind": "line",
+   "who": "IZZY",
+   "text": "Left stairwell. Three suits. I can see them on the cameras.",
+   "group": "glasstower"
+  },
+  {
+   "key": "3d628d70",
+   "kind": "line",
+   "who": "IZZY",
+   "text": "Service lift, right side. Ding.",
    "group": "glasstower"
   },
   {
@@ -2713,10 +2980,10 @@
    "group": "honor"
   },
   {
-   "key": "fcced322",
+   "key": "4e24c361",
    "kind": "line",
    "who": "VINCENT",
-   "text": "There he goes. One black Vesta, one babysitter.",
+   "text": "Home by ten. Somebody should tell Harold.",
    "group": "honor"
   },
   {
@@ -2801,6 +3068,76 @@
    "kind": "line",
    "who": "VINCENT",
    "text": "There it is.",
+   "group": "honor"
+  },
+  {
+   "key": "e9ee44bf",
+   "kind": "line",
+   "who": "ALDANE",
+   "text": "Where are we going? Tell me we are going somewhere with lawyers.",
+   "group": "honor"
+  },
+  {
+   "key": "287b4677",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Somewhere with a view.",
+   "group": "honor"
+  },
+  {
+   "key": "c4128099",
+   "kind": "line",
+   "who": "ALDANE",
+   "text": "I have seen the view. I approved the view. There is a plaque.",
+   "group": "honor"
+  },
+  {
+   "key": "3d35a762",
+   "kind": "line",
+   "who": "ALDANE",
+   "text": "Brandt said there were photographs. Pruitt and an envelope. That was you. Of course that was you.",
+   "group": "honor"
+  },
+  {
+   "key": "8b4ca4e3",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Smile, Your Honor.",
+   "group": "honor"
+  },
+  {
+   "key": "82788efe",
+   "kind": "line",
+   "who": "ALDANE",
+   "text": "Whatever Hale is paying you, I can double it. The city can double it.",
+   "group": "honor"
+  },
+  {
+   "key": "6b9fa95e",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "The city already paid. Ask the diner.",
+   "group": "honor"
+  },
+  {
+   "key": "9aae7c22",
+   "kind": "line",
+   "who": "ALDANE",
+   "text": "Do you know what it is like, being the only honest man in a room full of thieves?",
+   "group": "honor"
+  },
+  {
+   "key": "57612cc8",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "No. Do you?",
+   "group": "honor"
+  },
+  {
+   "key": "0c8d6e32",
+   "kind": "line",
+   "who": "ALDANE",
+   "text": "Fair.",
    "group": "honor"
   },
   {
@@ -2951,6 +3288,20 @@
    "group": "keeper"
   },
   {
+   "key": "0bfbddc9",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "The Mayor is in my cellar, eating my pickles. He sends his regards. He does not mean them.",
+   "group": "keeper"
+  },
+  {
+   "key": "1b5f5f4d",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "And Aldane is talking. To a stenographer, a priest and anybody else who will sit still.",
+   "group": "keeper"
+  },
+  {
    "key": "b2affedb",
    "kind": "line",
    "who": "ELENA",
@@ -2972,10 +3323,10 @@
    "group": "keeper"
   },
   {
-   "key": "bd632e0b",
+   "key": "74fdbfb1",
    "kind": "line",
    "who": "VINCENT",
-   "text": "Roadblock on the span. Hale knows I'm coming.",
+   "text": "So he knows I'm coming. Saves knocking.",
    "group": "keeper"
   },
   {
@@ -3116,6 +3467,27 @@
    "kind": "line",
    "who": "SAINT",
    "text": "Deke. Let them run a little. Then bring me the accountant.",
+   "group": "keeper"
+  },
+  {
+   "key": "31942753",
+   "kind": "line",
+   "who": "DISPATCH",
+   "text": "Air unit is over the island. Brandt wants a visual on the Cross brothers.",
+   "group": "keeper"
+  },
+  {
+   "key": "1a340e68",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "Vin. Vin, that is a helicopter.",
+   "group": "keeper"
+  },
+  {
+   "key": "f0936b0f",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "They finally sent somebody who can keep up.",
    "group": "keeper"
   },
   {
@@ -3476,6 +3848,20 @@
    "group": "reckoning"
   },
   {
+   "key": "0c2a43ae",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "He has a plane waiting. Of course he has a plane waiting.",
+   "group": "reckoning"
+  },
+  {
+   "key": "233a0d84",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Careful, Vin. You always did drive like you had somewhere better to be.",
+   "group": "reckoning"
+  },
+  {
    "key": "a75f0b03",
    "kind": "line",
    "who": "SAINT",
@@ -3543,6 +3929,13 @@
    "kind": "line",
    "who": "VINCENT",
    "text": "Lang kept her tower. Aldane kept his podium. The Harbor project broke ground in the spring.",
+   "group": "reckoning"
+  },
+  {
+   "key": "21f2dbcd",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Aldane walked the four miles. He tells it now as a story about courage.",
    "group": "reckoning"
   },
   {
@@ -3651,6 +4044,13 @@
    "group": "crown"
   },
   {
+   "key": "23aca03e",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Jax never came back. Rosa still sets out his plate on Sundays.",
+   "group": "crown"
+  },
+  {
    "key": "f4b607af",
    "kind": "line",
    "who": "VINCENT",
@@ -3693,6 +4093,48 @@
    "group": "daylight"
   },
   {
+   "key": "5ec7a74d",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Car from the east. Two, maybe three inside.",
+   "group": "daylight"
+  },
+  {
+   "key": "c7959fb4",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "West end of the block! Behind the bus shelter!",
+   "group": "daylight"
+  },
+  {
+   "key": "bd680363",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "That is a patrol car. Those are not patrolmen.",
+   "group": "daylight"
+  },
+  {
+   "key": "351a85bc",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "North side. They are coming down from Sixth.",
+   "group": "daylight"
+  },
+  {
+   "key": "5309f0e6",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "East again. Heavier this time. Rifles.",
+   "group": "daylight"
+  },
+  {
+   "key": "6abaee65",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Last push, Cross. Everything they have left.",
+   "group": "daylight"
+  },
+  {
    "key": "0340b568",
    "kind": "line",
    "who": "ELENA",
@@ -3725,6 +4167,20 @@
    "kind": "line",
    "who": "DANNY",
    "text": "Ninety percent. Vin, the wire services are picking it up. It's out. It's getting out.",
+   "group": "daylight"
+  },
+  {
+   "key": "ca1cac33",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "Every name is out, Vin. Mine too. I put mine in.",
+   "group": "daylight"
+  },
+  {
+   "key": "4c5077f7",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Then let's go and get the last name.",
    "group": "daylight"
   },
   {
@@ -3784,6 +4240,13 @@
    "group": "daylight"
   },
   {
+   "key": "6c2f8b0a",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Okafor framed the picture of Pruitt and his envelope. It hangs over her desk.",
+   "group": "daylight"
+  },
+  {
    "key": "df903fdc",
    "kind": "line",
    "who": "VINCENT",
@@ -3830,6 +4293,27 @@
    "kind": "line",
    "who": "JAX",
    "text": "Come by Wrench Works, in Ironside. I'm holding something of Danny's and I am way too nervous to keep holding it.",
+   "group": "calls"
+  },
+  {
+   "key": "80e203d6",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "Jax called me. He says you were in a gunfight. In Ironside. Before lunch.",
+   "group": "calls"
+  },
+  {
+   "key": "0968361c",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "It was after lunch.",
+   "group": "calls"
+  },
+  {
+   "key": "c3689bef",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "Come and eat dinner, then. Before the next one.",
    "group": "calls"
   },
   {
@@ -3977,6 +4461,202 @@
    "kind": "line",
    "who": "OKAFOR",
    "text": "Petrov owes me a favour. Do not ask.",
+   "group": "calls"
+  },
+  {
+   "key": "442306b8",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "I have your Mayor. He has asked for a lawyer, a blanket, and a list of countries without extradition. In that order.",
+   "group": "calls"
+  },
+  {
+   "key": "f7e1aba6",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Is he talking?",
+   "group": "calls"
+  },
+  {
+   "key": "47c21668",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross, he has not stopped.",
+   "group": "calls"
+  },
+  {
+   "key": "eea0573c",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "The Mayor is on my boat. He is seasick, and he is singing. Both are very bad.",
+   "group": "calls"
+  },
+  {
+   "key": "4727df5f",
+   "kind": "line",
+   "who": "JAX",
+   "text": "You know what this garage needs? A sign. A real one. With your dad's name on it.",
+   "group": "calls"
+  },
+  {
+   "key": "ae4a46b1",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Paint it the right blue this time.",
+   "group": "calls"
+  },
+  {
+   "key": "73091e53",
+   "kind": "line",
+   "who": "JAX",
+   "text": "I'm working on the thing. The heavy thing. Don't ask what it weighs. I don't know what it weighs.",
+   "group": "calls"
+  },
+  {
+   "key": "11e8325e",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Is Rosa talking to you?",
+   "group": "calls"
+  },
+  {
+   "key": "8dabe924",
+   "kind": "line",
+   "who": "JAX",
+   "text": "She sent soup. With a note. The note said, this is not forgiveness. It is soup.",
+   "group": "calls"
+  },
+  {
+   "key": "fcfeb608",
+   "kind": "line",
+   "who": "JAX",
+   "text": "The Brigand is purring. I mean actually purring. I put my ear on the hood and cried a little.",
+   "group": "calls"
+  },
+  {
+   "key": "0ec089ae",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Don't put your face on my car.",
+   "group": "calls"
+  },
+  {
+   "key": "6d488fe0",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Tony with the hammer came by. I paid him. He looked so disappointed.",
+   "group": "calls"
+  },
+  {
+   "key": "9a796968",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Izzy says the laptop is eating her alive. She loves it. She hasn't blinked since Tuesday.",
+   "group": "calls"
+  },
+  {
+   "key": "ebcc22b7",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Tell her to blink.",
+   "group": "calls"
+  },
+  {
+   "key": "4faa310d",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Your brother is a good boy. Too good. It is a family weakness. You have it also, only smaller.",
+   "group": "calls"
+  },
+  {
+   "key": "cc2e7e40",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "I hear you raced on my bridge. It is not my bridge. But I hear it.",
+   "group": "calls"
+  },
+  {
+   "key": "5cd68139",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Wheelman. Sit. Drink. A man who does not drink with Petrov is either a policeman or a fish.",
+   "group": "calls"
+  },
+  {
+   "key": "37e7fd22",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "I'm driving.",
+   "group": "calls"
+  },
+  {
+   "key": "87065990",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Fish, then.",
+   "group": "calls"
+  },
+  {
+   "key": "1e9c21b8",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "The floor is new. The bullet holes I kept. A diner needs a story.",
+   "group": "calls"
+  },
+  {
+   "key": "ccc37ec5",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "The reporter girl eats like a bird and talks like a parrot. I like her. Don't tell her.",
+   "group": "calls"
+  },
+  {
+   "key": "0faef80c",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "You eat today? Don't lie to me. I can see your belt.",
+   "group": "calls"
+  },
+  {
+   "key": "0dca2223",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "I ate.",
+   "group": "calls"
+  },
+  {
+   "key": "40afc3b3",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "A cigarette is not food, mijo.",
+   "group": "calls"
+  },
+  {
+   "key": "69164553",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "The Mayor called me four times last night. He wanted to know if custody has a gym.",
+   "group": "calls"
+  },
+  {
+   "key": "348994b7",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. I am off duty, which means I am only half a cop. Do not test which half.",
+   "group": "calls"
+  },
+  {
+   "key": "0cdb06f8",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Coffee any good?",
+   "group": "calls"
+  },
+  {
+   "key": "108f7109",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "It is terrible. That is why nobody from headquarters comes here.",
    "group": "calls"
   },
   {
