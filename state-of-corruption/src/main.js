@@ -73,7 +73,7 @@ function frame(now) {
     G.perfStep = (G.perfStep || 0) * 0.95 + (performance.now() - t0) * 0.05;
   } else if (G.sky) { /* frozen world: keep rendering */ }
   try { if (G.uiUpdate) G.uiUpdate(dt); } catch (e) { if ((G.errCount = (G.errCount || 0) + 1) < 20) console.error(e); }
-  const t1 = performance.now(); render(dt); G.perfDraw = (G.perfDraw || 0) * 0.95 + (performance.now() - t1) * 0.05;
+  const t1 = performance.now(); if (!G.noRender) render(dt); G.perfDraw = (G.perfDraw || 0) * 0.95 + (performance.now() - t1) * 0.05; // G.noRender: headless behaviour tests skip drawing
   inp.endFrame();
 }
 
