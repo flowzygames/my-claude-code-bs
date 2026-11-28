@@ -184,6 +184,15 @@ const LEADS = [
   ['guestlist', 'Vale is still at the bowling alley. She has heard about Rosa. <b>[V]</b>'],
   ['tidewater', 'The pier lights at Azure Beach need to go out on cue. <b>[V]</b>'],
   ['probablecause', 'The Chief\'s gala, aboard Probable Cause. Black tie. <b>[V]</b>'],
+  // side stories (story_side.js)
+  ['sw_retread', 'Side story: a rally champion called Dutch Rennick needs a driver. Rennick Tire & Lube, Eastbrook. <b>[D]</b>'],
+  ['sw_slips', 'Side story: Dutch has bet his shop on you. Again. <b>[D]</b>'],
+  ['sw_repo', 'Side story: Dutch wants his old car back from Lyle Whitcombe\'s garage. <b>[D]</b>'],
+  ['sw_final', 'Side story: the last Ridgeline Invitational, at dawn. <b>[D]</b>'],
+  ['lt_source', 'Side story: a podcaster called Dez Moreau has a source and no nerve. Narrows 88.3. <b>[Z]</b>'],
+  ['lt_chain', 'Side story: the police took the source\'s boxes. Dez is panicking. <b>[Z]</b>'],
+  ['lt_drop', 'Side story: Dez wants a photograph of a bag changing hands. <b>[Z]</b>'],
+  ['lt_live', 'Side story: Dez is going live from the roof of Narrows 88.3. <b>[Z]</b>'],
 ];
 function installHooks(S) {
   const base = { available: S.available.bind(S), nextLead: S.nextLead.bind(S), recap: S.recap.bind(S), after: S.after.bind(S) };
@@ -203,11 +212,12 @@ function installHooks(S) {
   S.after = (id) => { base.after(id); afterHeist(S, id); };
   // some jobs start with a phone call while you drive: wrap the story's ambient tick once the Story has set it up
   Promise.resolve().then(() => {
-    const amb = G.missions.ambient; let t = 6;
+    const amb = G.missions.ambient; let t = 6, lastEnd = -1e9, wasBusy = false;
     G.missions.ambient = (dt) => {
       if (amb) amb(dt);
+      if (G.missions.busy) { wasBusy = true; return; } if (wasBusy) { wasBusy = false; lastEnd = G.time; }
       t -= dt; if (t > 0) return; t = 2;
-      if (G.mode !== 'play' || G.paused || G.missions.busy || G.missions.talking || S.pending.length) return;
+      if (G.mode !== 'play' || G.paused || G.missions.talking || S.pending.length || G.time - lastEnd < 40) return;
       const P = G.player; if (!P.inVehicle || P.vehicle.speed < 7) return;
       for (const id of PHONE_STARTS) if (S.available(id) && !(S.flags.rang || {})[id]) { (S.flags.rang || (S.flags.rang = {}))[id] = true; G.missions.start(id, { byPhone: true }); break; }
     };
@@ -621,8 +631,9 @@ function defineCountingHouse(S) {
         m.stopChatter();
         m.checkpoint(2, 'Ironside');
       }
-      if (!truck) { truck = P.vehicle && P.vehicle.type === 'bastion' ? P.vehicle : m.vehicle('bastion', P.x + 3, P.z, P.yaw, { color: 0x4a5a6a, parked: false }); if (P.vehicle !== truck) { if (P.inVehicle) P.leaveVehicle(true); P.enterVehicle(truck, true); } crewUp(truck); }
+      if (!truck) { const pv = P.vehicle; truck = pv && (pv.type === 'bastion' || !m.before(4)) ? pv : m.vehicle('bastion', P.x + 3, P.z, P.yaw, { color: 0x4a5a6a, parked: false }); if (P.vehicle !== truck) { if (P.inVehicle) P.leaveVehicle(true); P.enterVehicle(truck, true); } crewUp(truck); }
       m.failIf(() => truck.dead || truck.exploded, 'The truck was destroyed.');
+      if (m.before(3)) {
       // ---- the gate
       if (quiet) {
         await reach(m, at(dp, 9, 0), { r: 6, text: 'Pull up to the <b>gate</b>.', vehicle: truck, stop: true });
@@ -785,7 +796,7 @@ function defineCountingHouse(S) {
                 m.pose(gun, 'kneel');
                 await m.say('RUDY', 'I\'m hit! I\'m hit! Vin, I am so hit!', { ch: gun.ch });
                 await m.say('VINCENT', 'Where?');
-                await m.say('RUDY', 'The leg! The good leg! I dropped the bag! I dropped a whole bag, Vin!', { ch: gun.ch });
+                await m.say('RUDY', 'The leg! The good leg! I dropped the bag! I dropped a whole bag, Vin!', { ch: gun.ch }); S.flags.rudyHits = (S.flags.rudyHits || 0) + 1;
                 H.haul = Math.max(0, H.haul - 1); G.hud.pickupText('A cage of cash lost on the count room floor');
               }
               m.pose(gun, 'idle');
@@ -814,6 +825,8 @@ function defineCountingHouse(S) {
       m.policeOff(false); G.police.setLevel(quiet ? 3 : 4); G.police.lastSeen.x = P.x; G.police.lastSeen.z = P.z;
       await m.fade(0, 0.5);
       m.checkpoint(3, 'Out of the depot');
+      } else { m.policeOff(false); G.police.setLevel(quiet ? 3 : 4); }
+      if (m.before(4)) {
       // the cavalry, and an eye in the sky
       const cops = scriptedCops(m, 2, 50);
       await scene(m, async () => {
@@ -846,6 +859,7 @@ function defineCountingHouse(S) {
         } });
       void clean;
       m.checkpoint(4, 'The switch');
+      }
       m.chatter([2, CREW[pick.driver].pro ? [proG ? ['HOLLIS', 'That is a good driver.'] : ['RUDY', 'They just drove off in a truck full of cops. On purpose. Is that legal?'], ['VINCENT', 'No.']] : [['WES', 'Is it always like this? Is this a normal amount of helicopter?'], ['VINCENT', 'It\'s a little more than normal.'], ['WES', 'Okay. Okay. I\'m giving this ride five stars anyway.']]]);
       await m.loseWanted('Lose the <b>cops</b>. The clean car is clean as long as nobody sees it.');
       m.stopChatter();
@@ -922,14 +936,15 @@ function defineSafeDeposit(S) {
       }
       if (!P.inVehicle) { const v = m.vehicle('calder', P.x + 3, P.z, 0, { color: 0x3a3a44, parked: false }); P.enterVehicle(v, true); }
       // ---- the tail: a man on a motorcycle who thinks he is in a film
-      const fk = m.driven('wasp', mp.street.x + 4, mp.street.z - 2, Math.PI / 2, { look: xlook('fisk'), kind: 'suit', role: 'story', faction: 'civ', name: 'Fisk', invincible: true }, { color: 0xd8d8d8, invincible: true });
+      const dest = at(cf, 7, -6), f0 = m.before(3) ? { x: mp.street.x + 4, z: mp.street.z - 2 } : dest;
+      const fk = m.driven('wasp', f0.x, f0.z, Math.PI / 2, { look: xlook('fisk'), kind: 'suit', role: 'story', faction: 'civ', name: 'Fisk', invincible: true }, { color: 0xd8d8d8, invincible: true });
       fk.drv.halt(99999);
+      if (m.before(3)) {
       await scene(m, async () => {
         m.shot({ x: P.x, y: P.y + 1.3, z: P.z }, { x: fk.v.x, y: 1.0, z: fk.v.z }, { lookEnt: fk.v, lookH: 1.2, dur: 5, fov: 18, sway: 0.5, light: null, focus: dist2(P.x, P.z, fk.v.x, fk.v.z) });
         await m.say('VINCENT', 'White helmet. White bike. White knuckles.');
         await m.say('VALE', 'That\'s him. Don\'t follow too close, he checks his reflection in every shop window.', { fx: 'phone' });
       });
-      const dest = at(cf, 7, -6);
       let arrived = false; fk.drv.haltT = 0; fk.drv.ignoreTraffic = true; if (!fk.drv.driveTo(dest.x, dest.z, 14, () => { arrived = true; })) arrived = true;
       const b = m.blip(fk.v, 'target', 'Fisk', false);
       let sus = 0, far = 0;
@@ -942,15 +957,16 @@ function defineSafeDeposit(S) {
         sus = gain > 0 ? Math.min(1, sus + gain * G.dt) : Math.max(0, sus - 0.07 * G.dt);
         if (d > 120) far += G.dt; else far = Math.max(0, far - G.dt * 2);
         m.meter(d > 95 ? 'LOSING HIM' : 'FISK\'S SUSPICION', d > 95 ? Math.min(1, far / 7) : sus, d > 95 ? '#7ad0ff' : sus > 0.6 ? '#ff5a3a' : '#ffd23d', sus > 0.6 || d > 95);
-        if (sus >= 1) m.fail('Fisk made you.'); if (far > 8) m.fail('You lost Fisk.');
-        return arrived || dist2(v.x, v.z, dest.x, dest.z) < 8;
+        return arrived || dist2(v.x, v.z, dest.x, dest.z) < 8 || sus >= 1 || far > 8;
       });
+      if (sus >= 1) m.fail('Fisk made you.'); if (far > 8) m.fail('You lost Fisk.');
       m.meter(null); m.unblip(b); m.stopChatter();
       m.checkpoint(3, 'Dot\'s Coffee');
+      }
       // ---- Dot's: pastry, and company
       fk.drv.halt(99999);
       const tb = at(cf, 3.2, 3.4), fisk = fk.ped; fisk.leaveVehicle(1);
-      m.seat(fisk, tb.x, tb.z, cf.faceYaw + Math.PI / 2, { anim: 'sit', y: 0.42 }); fisk.ch.weapon = 'phone';
+      m.seat(fisk, tb.x, tb.z, cf.faceYaw + Math.PI / 2, { anim: 'phone' }); fisk.ch.weapon = 'phone';
       const dk0 = at(cf, 3.0, 4.9), deke = castStory(m, 'deke', dk0.x, dk0.z, cf.faceYaw - Math.PI / 2);
       const gp = at(cf, 4.6, -4.5), goon = m.enemy(gp.x, gp.z, 'hale', 'pistol', { hostile: false, guard: false, anim: 'smoke' });
       if (P.inVehicle) { /* the scene plays wherever you stopped */ }
@@ -1104,6 +1120,8 @@ function defineSafeDeposit(S) {
           const A = { VINCENT: P, VALE: vale, LUCIA: lucia, WES: wes, HOLLIS: hollis, RUDY: rudy, NEIL: neil }; if (dutch) A.DUTCH = dutch;
           m.stage(A, { face: false, noMaster: true });
           await m.d('VALE', 'The Halberd Royal. Twenty-two tons of door. I drew it in nineteen ninety-eight and I have never once been allowed to open it.', { shot: 'hold', gest: 'point' });
+          if (S.flags.h1 && S.flags.h1.approach === 'loud') await m.d('VALE', 'Last time you blew my door off its hinges. This one weighs twenty-two tons, so I would take it as a personal favour if you didn\'t.', { shot: 'cu', to: 'VINCENT' });
+          else await m.d('VALE', 'Last time they loaded your truck for you and asked you to sign. Nobody at the Calloway will be that polite.', { shot: 'cu', to: 'VINCENT' });
           await m.d('VINCENT', 'Everybody\'s here.', { shot: 'cu', to: 'VALE' });
           await m.d('RUDY', 'Benny says hi. I didn\'t tell Benny anything. He just says hi in general.', { shot: 'cu', to: 'VINCENT', gest: 'wave' });
           await m.d('HOLLIS', 'Vale said there\'d be a bank. I like banks. They\'re quiet, they\'re clean, and everyone in them already feels robbed.', { shot: 'cu', to: 'VINCENT' });
@@ -1156,7 +1174,8 @@ function defineSafeDeposit(S) {
         m.stopChatter();
         m.checkpoint(2, 'Crown Avenue');
       }
-      if (!car) { car = P.vehicle || m.vehicle('bulldog', P.x + 3, P.z, P.yaw, { color: 0xd86a28, parked: false }); if (P.vehicle !== car) P.enterVehicle(car, true); crewUp(car); }
+      if (!car) { const pv = P.vehicle; car = pv && (pv.type === 'bulldog' || !m.before(4)) ? pv : m.vehicle('bulldog', P.x + 3, P.z, P.yaw, { color: 0xd86a28, parked: false }); if (P.vehicle !== car) P.enterVehicle(car, true); crewUp(car); }
+      if (m.before(3)) {
       // ---- going in
       m.policeOff(true); G.police.clear();
       const ox = car.x, oz = car.z;
@@ -1275,7 +1294,7 @@ function defineSafeDeposit(S) {
             m.put(gun, X + 14, Z + 13.2, Math.PI); m.frame('cu', gun, null, { dur: 6 });
             if (G.audio) G.audio.gun('rifle', X + 15, 1.4, Z + 24, 1);
             if (proG) { await m.say('HOLLIS', 'Took one in the shoulder. The bad one. I only had the one good one.', { ch: gun.ch }); await m.say('VINCENT', 'Can you shoot?'); await m.say('HOLLIS', 'Left-handed. Badly. Don\'t tell my sergeant.', { ch: gun.ch }); }
-            else { m.pose(gun, 'kneel'); await m.say('RUDY', 'Again! The same leg! What are the odds? Vin, what are the odds?', { ch: gun.ch }); await m.say('VINCENT', 'Better than yours if you stand up.'); m.pose(gun, 'idle'); }
+            else { m.pose(gun, 'kneel'); if (S.flags.rudyHits) await m.say('RUDY', 'Again! The same leg! What are the odds? Vin, what are the odds?', { ch: gun.ch }); else await m.say('RUDY', 'I\'m hit! The leg! Vin, they got my leg!', { ch: gun.ch }); S.flags.rudyHits = (S.flags.rudyHits || 0) + 1; await m.say('VINCENT', 'Better than yours if you stand up.'); m.pose(gun, 'idle'); }
           }).catch(() => {});
         }
         m.timer(null); m.clearFail(brain);
@@ -1331,6 +1350,9 @@ function defineSafeDeposit(S) {
       m.policeOff(false); G.police.setLevel(quiet ? (alarm || !proH ? 2 : 1) : 4); G.police.lastSeen.x = P.x; G.police.lastSeen.z = P.z;
       await m.fade(0, 0.5);
       m.checkpoint(3, 'Out of the bank');
+      } else { m.policeOff(false); G.police.setLevel(quiet ? 1 : 4); }
+      let betrayed = !!(S.flags.h2 && S.flags.h2.betrayed);
+      if (m.before(4)) {
       if (!quiet) {
         await scene(m, async () => {
           const Hh = G.police.heli; if (Hh) { Hh.x = P.x - 120; Hh.z = P.z - 80; Hh.y = 70; }
@@ -1352,7 +1374,7 @@ function defineSafeDeposit(S) {
       const sb = m.blip(at0, 'dest', 'Switch car', true), smk = m.marker({ x: at0.x, z: at0.z, r: 9, style: 'hidden', as: 'meet', inVehicle: 'only' });
       await m.until(() => dist2(P.x, P.z, at0.x, at0.z) < 11 && P.inVehicle && P.vehicle.speed < 5);
       m.unblip(sb); m.unmarker(smk);
-      let betrayed = false;
+      betrayed = false;
       if (proD) {
         await scene(m, async () => {
           m.carShot(car, 'driver', { dur: 7 });
@@ -1394,6 +1416,7 @@ function defineSafeDeposit(S) {
       if (!car.dead) { G.combat.explosion(car.x, car.y + 1, car.z, 4, 0, null); car.health = 0; }
       m.fails.length = 0; m.failIf(() => clean.dead || clean.exploded, 'The clean car was wrecked.');
       m.checkpoint(4, 'The switch');
+      }
       m.chatter([2, proG ? [['HOLLIS', 'Your friend Saint. Is he the kind of friend who waits outside banks for you?'], ['VINCENT', 'He\'s the kind who sends someone.'], ['HOLLIS', 'I had a sergeant like that. We gave him a medal and a transfer.']] : [['RUDY', 'Who was that guy? The bald guy? He looked at me like I owed him money.'], ['VINCENT', 'Everybody owes Deke money. Deke just doesn\'t know which of us.']]]);
       await m.loseWanted('Lose the <b>cops</b>.');
       m.stopChatter();
@@ -1489,6 +1512,7 @@ function defineProbableCause(S) {
         await m.say('PIP', 'Tablet. Two hundred names. And can I say, the plus ones are a disgrace. Look. Marcus Hale, plus one. He brought a plus one to a police gala.', { ch: pip.ch });
         m.frame('ecu', P, pip, { dur: 5 });
         await m.say('VINCENT', 'Saint\'s going.', { expr: 'angry' });
+        if (S.flags.h2 && S.flags.h2.betrayed) await m.say('VINCENT', 'Last time he sent Deke to meet me. This time he\'s coming himself.');
         await m.say('PIP', 'He tips in cash and stares at the shrimp like they owe him money. Can I go now? I\'m taking a tray. I\'m taking two trays.', { ch: pip.ch });
       }, { stop: true });
       pip.ch.weapon = 'none'; pip.ch.weapon = 'bag'; pip.goTo(back.x + 40, back.z + 40, true, (p) => G.peds.remove(p), 2);
@@ -1633,7 +1657,7 @@ function defineProbableCause(S) {
             wes: [['WES', 'Third job. Can I say something? I\'ve really grown here. My rating\'s down to four point six, but I\'ve grown.', { shot: 'cu', to: 'VINCENT' }]],
             dutch: [['DUTCH', 'Pier\'s got one way off it, Hotshoe. Lucky for you, I invented the other way off it in nineteen eighty-six.', { shot: 'cu', to: 'VINCENT' }]],
             hollis: [['HOLLIS', 'I\'ll carry the ice bucket. Nobody stops a man carrying ice.', { shot: 'cu', to: 'VINCENT' }]],
-            rudy: [['RUDY', 'I\'ve been shot in the leg twice working for you. I\'m doing this one for Rosa. And for my leg.', { shot: 'cu', to: 'VINCENT' }]],
+            rudy: [(S.flags.rudyHits || 0) >= 2 ? ['RUDY', 'I\'ve been shot in the leg twice working for you. I\'m doing this one for Rosa. And for my leg.', { shot: 'cu', to: 'VINCENT' }] : S.flags.rudyHits ? ['RUDY', 'I took one in the leg on the last job, and I\'d do it again. I\'m doing this one for Rosa.', { shot: 'cu', to: 'VINCENT' }] : ['RUDY', 'Two jobs and nobody\'s shot me. I\'m doing this one for Rosa. I\'d like to keep the streak.', { shot: 'cu', to: 'VINCENT' }]],
             izzy: [['IZZY', 'I\'ll be in the van at the end of the pier with Fisk\'s old phone and Brandt\'s new password. He uses his yacht\'s name. With a nine on the end.', { shot: 'cu', to: 'VINCENT' }]],
             neil: [['NEIL', 'I\'ve brought a laptop and a backup laptop. And a backup laptop for the backup. That\'s growth.', { shot: 'cu', to: 'VINCENT' }]],
           });
@@ -1665,6 +1689,7 @@ function defineProbableCause(S) {
         m.checkpoint(2, 'Azure Pier');
       }
       if (!car) { car = P.vehicle || m.vehicle('mesa', P.x + 3, P.z, P.yaw, { color: 0x1c1c22, parked: false }); if (P.vehicle !== car) P.enterVehicle(car, true); crewUp(car); }
+      if (m.before(6)) {
       showYacht(m);
       m.policeOff(true); G.police.clear();
       const ox = car.x, oz = car.z;
@@ -1700,7 +1725,6 @@ function defineProbableCause(S) {
         chief = brandt(); saint = castStory(m, 'saint', X + 13.2, Z + 43.8, -2.2, { anim: 'idle' }); saint.ch.weapon = 'none';
         m.put(P, X + 8, Z + 47.6, Math.PI); m.put(gun, X + 9.6, Z + 47.4, Math.PI); P.ch.weapon = 'none';
         await m.fade(0, 0.5);
-        m.checkpoint(3, 'Aboard'); m.quietCp = true;
         gun.follow(3);
         // a word with an old friend
         await reach(m, { x: X + 11.8, z: Z + 42.6 }, { r: 2.2, text: 'Work the deck. Somebody at the aft table <u>wants a word</u>.', onFoot: true, as: 'meet' });
@@ -1745,7 +1769,6 @@ function defineProbableCause(S) {
         G.sky.setInterior(true, 0x202848, 0.25); for (const l of G.interiors.lights) l.intensity *= 0.2;
         m.put(P, X + 8, Z + 47.6, Math.PI); m.put(gun, X + 9.6, Z + 47.4, Math.PI); gun.showWeapon(true);
         await m.fade(0, 0.5);
-        m.checkpoint(3, 'Aboard'); m.quietCp = true;
         alarm = true;
         for (const g of guests) g.cower(90);
         // Saint simply walks off the boat
@@ -1813,7 +1836,7 @@ function defineProbableCause(S) {
           m.put(gun, X + 8.6, Z + 7.4, Math.PI); m.frame('cu', gun, null, { dur: 6 });
           if (G.audio) G.audio.gun('rifle', X + 8, 1.4, Z + 14, 1);
           if (proG) { await m.say('HOLLIS', 'That one went through the jacket. Hartigan and Bloom are going to want it back.', { ch: gun.ch }); await m.say('VINCENT', 'Are you hit?'); await m.say('HOLLIS', 'Only my pride, and my side, and my pride again.', { ch: gun.ch }); }
-          else { m.pose(gun, 'kneel'); await m.say('RUDY', 'The arm! It\'s the arm this time! Vin, it\'s a new place!', { ch: gun.ch }); await m.say('VINCENT', 'Congratulations. Get up.'); m.pose(gun, 'idle'); H.haul = Math.max(1, H.haul - 1); G.hud.pickupText('A bundle of bonds lost over the side'); }
+          else { m.pose(gun, 'kneel'); if (S.flags.rudyHits) await m.say('RUDY', 'The arm! It\'s the arm this time! Vin, it\'s a new place!', { ch: gun.ch }); else await m.say('RUDY', 'I\'m hit! The arm! Is the arm a good one to get hit in? Tell me it\'s a good one!', { ch: gun.ch }); S.flags.rudyHits = (S.flags.rudyHits || 0) + 1; await m.say('VINCENT', 'Congratulations. Get up.'); m.pose(gun, 'idle'); H.haul = Math.max(1, H.haul - 1); G.hud.pickupText('A bundle of bonds lost over the side'); }
         });
         for (const [x, z, w] of [[3, 20, 'smg'], [13, 20, 'rifle'], [8, 40, 'shotgun'], [3, 44, 'smg']]) { const e = m.enemy(X + x, Z + z, 'police', w, { kind: 'swat', guard: false }); e.attack(P); cops.push(e); }
       }
@@ -1828,7 +1851,6 @@ function defineProbableCause(S) {
       m.put(P, PB.door.x - 1, PB.door.z + 3, 0); m.put(gun, PB.door.x + 1.2, PB.door.z + 3.4, 0); gun.followPlayer = false; gun.follow(3);
       G.sky.setInterior(false);
       await m.fade(0, 0.5);
-      m.checkpoint(4, 'The pier');
       const blk = [];
       await scene(m, async () => {
         for (const [x, z, yw] of [[-60, 946, 1.2], [-62, 955, 2], [-120, 951, 1.6]]) { const c = m.vehicle('cruiser', x, z, yw, { siren: true, lights: true, owner: 'police' }); c.siren = true; blk.push(c); }
@@ -1849,7 +1871,6 @@ function defineProbableCause(S) {
       await m.enterVehicle(car, 'Get back to the <b>car</b>.');
       if (!gun.dead) gun.enterVehicle(car, 1);
       m.failIf(() => car.dead || car.exploded, 'The car was destroyed.');
-      m.checkpoint(5, 'Off the pier');
       const clean = await theSwitch(m, pick, car, { x: ox, z: oz }, { ax: 380, az: 160, bx: 620, bz: -260, crew: [gun],
         wesLine: [['WES', 'Small thing. I\'m at the switch, but the switch is a Bay Burger again. I think it\'s a comfort thing for me.', { fx: 'phone' }]],
         lines: async (dr) => {
@@ -1859,6 +1880,7 @@ function defineProbableCause(S) {
         } });
       void clean;
       m.checkpoint(6, 'The switch');
+      }
       await m.loseWanted('Lose the <b>cops</b>.');
       m.chatter([2, proG ? [['HOLLIS', 'Forty-one names.'], ['VINCENT', 'Forty-one names.'], ['HOLLIS', 'In the army, when a man got paid to look away, we had a word for him.'], ['VINCENT', 'What was it?'], ['HOLLIS', 'Sir.']] : [['RUDY', 'Vin. Is Rosa going to be okay?'], ['VINCENT', 'She asked if I ate.'], ['RUDY', 'That\'s good, right? That\'s a good sign?'], ['VINCENT', 'That\'s the best sign there is.']]]);
       await reach(m, HIDEOUT.park, { r: 7, text: 'Take the ledger to <b>Starlite Lanes</b>.', stop: true, as: 'arrive' });

@@ -21,10 +21,10 @@ const SLOOK = {
   dee: { skin: 0x7a4a2c, hair: 0x9a9a98, shirt: 0xc83a6a, jacket: 0x5a2a4a, pants: 0x2a2a30, shoes: 0x2a1c14, sleeves: true, female: true, longHair: false, height: 0.95, bulk: 1.1, hat: 0, hairStyle: 'afro', jacketStyle: 'cardigan', glasses: 'clear', age: 1, lips: 0x8a2a3a, eyes: 0x2a1a10 },
 };
 const SNAMES = { dutch: 'Dutch', whitcombe: 'Whitcombe', dez: 'Dez', bernie: 'Bernie', dee: 'Dee' };
-Object.assign(XLOOK, SLOOK); // so the heist board can cast Dutch too
 const scast = (m, id, x, z, yaw = 0, o = {}) => SLOOK[id] ? m.ped({ x, z, yaw, look: { ...SLOOK[id] }, name: SNAMES[id], invincible: true, ...o }) : xcast(m, id, x, z, yaw, o);
 
 export function defineSide(S) {
+  Object.assign(XLOOK, SLOOK); // so the heist crew board can cast Dutch too
   defineSidewinder(S);
   defineLowTide(S);
 }
@@ -39,7 +39,7 @@ function defineSidewinder(S) {
   const HILL = { start: { x: 1500, z: 390, yaw: Math.PI }, cps: [[1500, 200], [1500, 0], [1200, 0], [900, 0], [700, 0], [700, 200], [500, 200]] };
 
   // ---------------------------------------------------------------- 1 · RETREAD
-  add({ id: 'sw_retread', title: 'Retread', sub: 'Eastbrook', kind: 'side', story: true, passNote: 'Dutch Rennick still holds the Ridgeline record. Just about.',
+  add({ id: 'sw_retread', title: 'Retread', sub: 'Eastbrook', act: 'Sidewinder · a side story', passNote: 'Dutch Rennick still holds the Ridgeline record. Just about.',
     onPass: () => S.after('sw_retread'), restart: backToShop,
     async run(m) {
       const P = m.P;
@@ -61,7 +61,7 @@ function defineSidewinder(S) {
         ['DUTCH', 'We\'ll come to that. Meridian is paving the Ridgeline Road in a month. Houses for people who think a hill is a view. I want one more run up it before they do.', { shot: 'ots' }],
         ['VINCENT', 'So run it.', { shot: 'cu' }],
         ['DUTCH', 'Cataracts, Hotshoe. Both eyes. I can see the road fine, I just can\'t see which one of it is real.', { shot: 'cu', gest: 'shrug' }],
-        ['DUTCH', 'You drive, I call the notes. Two forty-one is the record. My record. Beat it and I\'ll fit you four tyres for free. Miss it and I\'ll fit you four tyres for slightly more.', { shot: 'two', expr: 'smile' }],
+        ['DUTCH', 'You drive, I call the notes. One minute and four seconds is the record. My record. Beat it and I\'ll fit you four tyres for free. Miss it and I\'ll fit you four tyres for slightly more.', { shot: 'two', expr: 'smile' }],
       ]);
       m.cine(false); m.mood(null);
       car.locked = false; dutch.invincible = true;
@@ -70,9 +70,9 @@ function defineSidewinder(S) {
       m.chatter([2, [['DUTCH', 'The start\'s at the top of Kessler Street, where the old gas station was. It\'s a frozen yoghurt place now. Everything is a frozen yoghurt place now.'], ['VINCENT', 'Do you always talk this much?'], ['DUTCH', 'In a car? Hotshoe, I am a co-driver at heart. Talking is the job. Driving is the hobby.']]]);
       await reach(m, HILL.start, { r: 12, text: 'Drive to the <b>start line</b> on Kessler Street.', vehicle: car, as: 'arrive' });
       m.stopChatter();
-      const t0 = G.time;
+      let t0 = null; const go = m.failIf(() => { if (t0 === null && !P.controlLocked && !m.cineOn && m.data.racing) t0 = G.time; return false; }, ''); m.data.racing = false;
       const r = await race(m, car, { name: 'THE RIDGELINE CLIMB', start: HILL.start, cps: HILL.cps, rivals: [],
-        intro: async () => { await scene(m, async () => { m.carShot(car, 'passenger', { dur: 6 }); await m.say('DUTCH', 'Clock starts on green. Listen to me and not your instincts. Your instincts have never been up this hill.', { ch: dutch.ch }); }); },
+        intro: async () => { m.data.racing = true; await scene(m, async () => { m.carShot(car, 'passenger', { dur: 6 }); await m.say('DUTCH', 'Clock starts on green. Listen to me and not your instincts. Your instincts have never been up this hill.', { ch: dutch.ch }); }); },
         onCp: (i) => {
           if (i === 0) m.banter([['DUTCH', 'Left four into the climb. Don\'t lift! Don\'t you dare lift!']]);
           else if (i === 1) {
@@ -88,13 +88,13 @@ function defineSidewinder(S) {
           } else if (i === 3) m.banter([['DUTCH', 'Long right, keep it on the paint, the paint is your friend, the gravel is your ex-wife!']]);
           else if (i === 5) m.banter([['DUTCH', 'Last one! Square left, handbrake, now, now, now!']]);
         } });
-      const t = G.time - t0; void r;
+      const t = G.time - (t0 ?? G.time); void r; m.clearFail(go);
       m.fails.length = 0;
-      const beat1 = t < 161;
+      const beat1 = t < 64;
       await scene(m, async () => {
         m.carShot(car, 'windscreen', { dur: 8 });
-        G.hud.bigMessage(fmtTime(t), beat1 ? 'A NEW RECORD' : 'THE RECORD STANDS · 2:41', beat1 ? '#9fe38a' : '#ffd23d', 4);
-        if (beat1) { await m.say('DUTCH', 'Two thirty-something! Hotshoe! Two thirty-something! Do you know what you just did to me?', { ch: dutch.ch }); await m.say('VINCENT', 'Broke your record.'); await m.say('DUTCH', 'You gave me a reason to get a new one.', { ch: dutch.ch, expr: 'smile' }); }
+        G.hud.bigMessage(fmtTime(t), beat1 ? 'A NEW RECORD' : 'THE RECORD STANDS · 1:04', beat1 ? '#9fe38a' : '#ffd23d', 4);
+        if (beat1) { await m.say('DUTCH', 'Under! Hotshoe, we\'re under! Do you know what you just did to me?', { ch: dutch.ch }); await m.say('VINCENT', 'Broke your record.'); await m.say('DUTCH', 'You gave me a reason to get a new one.', { ch: dutch.ch, expr: 'smile' }); }
         else { await m.say('DUTCH', 'Ha! Still mine. Still mine, after forty years. You were close. You were so close I could smell it.', { ch: dutch.ch }); await m.say('VINCENT', 'What does it smell like?'); await m.say('DUTCH', 'Clutch.', { ch: dutch.ch, expr: 'smile' }); }
       }, { stop: true });
       S.flags.swRecord = beat1;
@@ -102,7 +102,7 @@ function defineSidewinder(S) {
     } }, { requires: ['halloran'], giver: DUTCH('flat on his back under a yellow Okami, talking to it', [['DUTCH', 'You! The man who brakes once. Come here, I want to look at your hands.']], { anim: 'kneel' }) });
 
   // ---------------------------------------------------------------- 2 · PINK SLIPS (rings you while you drive)
-  add({ id: 'sw_slips', title: 'Pink Slips', sub: 'Midtown', kind: 'side', story: true, passNote: 'Dutch still owns his shop. Kessler owns a bus pass.',
+  add({ id: 'sw_slips', title: 'Pink Slips', sub: 'Midtown', act: 'Sidewinder · a side story', passNote: 'Dutch still owns his shop. Kessler owns a bus pass.',
     onPass: () => S.after('sw_slips'), restart: backToShop,
     async run(m, opts) {
       const P = m.P;
@@ -180,7 +180,7 @@ function defineSidewinder(S) {
     } }, { requires: ['sw_retread'], giver: DUTCH('pacing in front of his shop on the phone, swearing in Dutch', [['DUTCH', 'Hotshoe. Don\'t be angry. Be fast first, then angry.']], { anim: 'phone' }) });
 
   // ---------------------------------------------------------------- 3 · REPOSSESSION
-  add({ id: 'sw_repo', title: 'Repossession', sub: 'Vista Heights', kind: 'side', story: true, passNote: 'The \'89 car is back in Eastbrook, under a tarp and a very old man.',
+  add({ id: 'sw_repo', title: 'Repossession', sub: 'Vista Heights', act: 'Sidewinder · a side story', passNote: 'The \'89 car is back in Eastbrook, under a tarp and a very old man.',
     onPass: () => S.after('sw_repo'), restart: backToShop,
     async run(m) {
       const P = m.P, T = G.interiors.T.collection, X = T.x0, Z = T.z0;
@@ -258,7 +258,7 @@ function defineSidewinder(S) {
     } }, { requires: ['sw_slips'], giver: DUTCH('polishing a photograph frame with his sleeve on the shop step', [['DUTCH', 'Hotshoe. Ever stolen anything that was already yours?']], { anim: 'idle' }) });
 
   // ---------------------------------------------------------------- 4 · THE LAST RUN (finale)
-  add({ id: 'sw_final', title: 'The Last Run', sub: 'Ridgeline Road', kind: 'side', story: true, passNote: 'The Comet is yours to drive. Dutch will drive for your crew.',
+  add({ id: 'sw_final', title: 'The Last Run', sub: 'Ridgeline Road', act: 'Sidewinder · a side story', passNote: 'The Comet is yours to drive. Dutch will drive for your crew.',
     onPass: () => { S.flags.dutchCrew = true; S.after('sw_final'); try { G.economy.garage.push({ type: 'tempest', color: 0xf0c828, name: 'The Comet', cls: 'Sports', bought: true }); } catch (e) { /* garage optional */ } },
     restart: backToShop,
     async run(m) {
@@ -350,7 +350,7 @@ function defineLowTide(S) {
   const DEZ = (scene, greet, o = {}) => ({ poi: STUDIO, glyph: 'Z', color: 0x78e0c8, who: 'Dez', fwd: 2.4, side: 2.2, look: 'dez', scene, greet, ...o });
 
   // ---------------------------------------------------------------- 1 · DEEP BACKGROUND
-  add({ id: 'lt_source', title: 'Deep Background', sub: 'The Narrows', kind: 'side', story: true, passNote: 'Bernadette Oyelaran is somewhere safe. Dez has an episode.',
+  add({ id: 'lt_source', title: 'Deep Background', sub: 'The Narrows', act: 'Low Tide · a side story', passNote: 'Bernadette Oyelaran is somewhere safe. Dez has an episode.',
     onPass: () => S.after('lt_source'), restart: backToStudio,
     async run(m) {
       const P = m.P, cb = POI.cabco;
@@ -422,7 +422,7 @@ function defineLowTide(S) {
     } }, { requires: ['bluewall'], giver: DEZ('recording himself on his phone outside the laundromat, doing three takes of the same sentence', [['DEZ', 'Oh! You\'re him. Can you say your name for the tape? No? Absolutely fine. Very mysterious.']], { anim: 'phone' }) });
 
   // ---------------------------------------------------------------- 2 · CHAIN OF CUSTODY (rings you while you drive)
-  add({ id: 'lt_chain', title: 'Chain of Custody', sub: 'The Narrows', kind: 'side', story: true, passNote: 'Bernie\'s boxes, out of a police van and into a podcast.',
+  add({ id: 'lt_chain', title: 'Chain of Custody', sub: 'The Narrows', act: 'Low Tide · a side story', passNote: 'Bernie\'s boxes, out of a police van and into a podcast.',
     onPass: () => S.after('lt_chain'), restart: backToStudio,
     async run(m, opts) {
       const P = m.P, pd = POI.pd2, pl = POI.plant;
@@ -488,7 +488,7 @@ function defineLowTide(S) {
     } }, { requires: ['lt_source'], giver: DEZ('on the phone on the laundromat step, chewing his thumbnail', [['DEZ', 'They took the boxes. They took ALL the boxes.']], { anim: 'phone' }) });
 
   // ---------------------------------------------------------------- 3 · DEAD DROP
-  add({ id: 'lt_drop', title: 'Dead Drop', sub: 'Harbor Road', kind: 'side', story: true, passNote: 'A photograph of the money changing hands on the quay.',
+  add({ id: 'lt_drop', title: 'Dead Drop', sub: 'Harbor Road', act: 'Low Tide · a side story', passNote: 'A photograph of the money changing hands on the quay.',
     onPass: () => S.after('lt_drop'), restart: backToStudio,
     async run(m) {
       const P = m.P, mp = POI.meridian, Q = { x: 2032, z: 720 };
@@ -515,7 +515,8 @@ function defineLowTide(S) {
       else m.banter([['VINCENT', 'Black bike. He rides like he\'s being paid by the corner.'], ['DEZ', 'Don\'t lose him. And don\'t get close. And don\'t lose him.', { fx: 'phone' }]]);
       const b = m.blip(cur.v, 'target', 'Courier', false); let far = 0, close = 0;
       m.objective('Tail the <u>courier</u> to the quay. Keep your distance.');
-      await m.until(() => { const d = dist2(P.x, P.z, cur.v.x, cur.v.z); if (d < 14) close += G.dt; else close = Math.max(0, close - G.dt); if (d > 120) far += G.dt; else far = Math.max(0, far - G.dt * 2); m.meter(d > 95 ? 'LOSING HIM' : 'TOO CLOSE', d > 95 ? Math.min(1, far / 7) : Math.min(1, close / 5), d > 95 ? '#7ad0ff' : '#ff5a3a', close > 2 || d > 95); if (close > 5) m.fail('The courier made you.'); if (far > 8) m.fail('You lost the courier.'); return arrived || dist2(cur.v.x, cur.v.z, Q.x - 18, Q.z) < 10; });
+      await m.until(() => { const d = dist2(P.x, P.z, cur.v.x, cur.v.z); if (d < 14) close += G.dt; else close = Math.max(0, close - G.dt); if (d > 120) far += G.dt; else far = Math.max(0, far - G.dt * 2); m.meter(d > 95 ? 'LOSING HIM' : 'TOO CLOSE', d > 95 ? Math.min(1, far / 7) : Math.min(1, close / 5), d > 95 ? '#7ad0ff' : '#ff5a3a', close > 2 || d > 95); return arrived || dist2(cur.v.x, cur.v.z, Q.x - 18, Q.z) < 10 || close > 5 || far > 8; });
+      if (close > 5) m.fail('The courier made you.'); if (far > 8) m.fail('You lost the courier.');
       m.meter(null); m.unblip(b); cur.drv.halt(99999);
       // the quay: a vantage point by the crane, a long lens, and a face
       const hm = m.ped({ x: Q.x - 14, z: Q.z + 3, yaw: -Math.PI / 2, kind: 'worker', role: 'story', name: 'Harbour man', invincible: true, anim: 'smoke' });
@@ -552,7 +553,7 @@ function defineLowTide(S) {
     } }, { requires: ['lt_chain'], giver: DEZ('pinning photographs to the laundromat noticeboard between the lost cats', [['DEZ', 'Vincent! How do you feel about birdwatching? Asking for a story.']], { anim: 'idle' }) });
 
   // ---------------------------------------------------------------- 4 · ON AIR (finale)
-  add({ id: 'lt_live', title: 'On Air', sub: 'Narrows 88.3', kind: 'side', story: true, passNote: 'Low Tide went out live on Narrows 88.3. Forty thousand listeners became four hundred thousand.',
+  add({ id: 'lt_live', title: 'On Air', sub: 'Narrows 88.3', act: 'Low Tide · a side story', passNote: 'Low Tide went out live on Narrows 88.3. Forty thousand listeners became four hundred thousand.',
     onPass: () => { S.flags.lowTide = true; S.after('lt_live'); }, restart: backToStudio,
     async run(m) {
       const P = m.P, T = G.interiors.T.roof, X = T.x0, Z = T.z0;

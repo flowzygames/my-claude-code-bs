@@ -18,19 +18,19 @@ const cyl = (mat, x, z, r0, r1, y0, y1, n, hex, m = 1.2) => A.builder.cyl(mat, x
 const beam = (mat, ax, ay, az, bx, by, bz, t, hex) => A.builder.beam(mat, ax, ay, az, bx, by, bz, t, C(hex));
 const col = (x0, z0, x1, z1, y0 = 0, y1 = 4, o) => G.col.addBox(x0, z0, x1, z1, y0, y1, o);
 // a wall along x at z (thickness t), with gaps [[a,b],...] for doorways; doorways get a lintel
-function wallX(x0, x1, z, h, hex, gaps = [], t = 0.3, lintel = 2.5) {
+function wallX(x0, x1, z, h, hex, gaps = [], t = 0.3, lintel = 2.5, mt = 'concrete') {
   let a = x0; const segs = [];
   for (const [g0, g1] of gaps.slice().sort((p, q) => p[0] - q[0])) { if (g0 > a) segs.push([a, g0]); a = g1; }
   if (a < x1) segs.push([a, x1]);
-  for (const [s0, s1] of segs) { A.builder.box('concrete', s0, 0, z - t / 2, s1, h, z + t / 2, { col: C(hex), tileW: 4, tileH: 4 }); col(s0, z - t / 2, s1, z + t / 2, 0, h + 0.5); }
-  for (const [g0, g1] of gaps) { if (lintel < h) A.builder.box('concrete', g0, lintel, z - t / 2, g1, h, z + t / 2, { col: C(hex), tileW: 4, tileH: 4 }); }
+  for (const [s0, s1] of segs) { A.builder.box(mt, s0, 0, z - t / 2, s1, h, z + t / 2, { col: C(hex), tileW: 4, tileH: 4 }); col(s0, z - t / 2, s1, z + t / 2, 0, h + 0.5); }
+  for (const [g0, g1] of gaps) { if (lintel < h) A.builder.box(mt, g0, lintel, z - t / 2, g1, h, z + t / 2, { col: C(hex), tileW: 4, tileH: 4 }); }
 }
-function wallZ(z0, z1, x, h, hex, gaps = [], t = 0.3, lintel = 2.5) {
+function wallZ(z0, z1, x, h, hex, gaps = [], t = 0.3, lintel = 2.5, mt = 'concrete') {
   let a = z0; const segs = [];
   for (const [g0, g1] of gaps.slice().sort((p, q) => p[0] - q[0])) { if (g0 > a) segs.push([a, g0]); a = g1; }
   if (a < z1) segs.push([a, z1]);
-  for (const [s0, s1] of segs) { A.builder.box('concrete', x - t / 2, 0, s0, x + t / 2, h, s1, { col: C(hex), tileW: 4, tileH: 4 }); col(x - t / 2, s0, x + t / 2, s1, 0, h + 0.5); }
-  for (const [g0, g1] of gaps) { if (lintel < h) A.builder.box('concrete', x - t / 2, lintel, g0, x + t / 2, h, g1, { col: C(hex), tileW: 4, tileH: 4 }); }
+  for (const [s0, s1] of segs) { A.builder.box(mt, x - t / 2, 0, s0, x + t / 2, h, s1, { col: C(hex), tileW: 4, tileH: 4 }); col(x - t / 2, s0, x + t / 2, s1, 0, h + 0.5); }
+  for (const [g0, g1] of gaps) { if (lintel < h) A.builder.box(mt, x - t / 2, lintel, g0, x + t / 2, h, g1, { col: C(hex), tileW: 4, tileH: 4 }); }
 }
 // a door frame (visual) around a gap in a wall
 function frameX(x0, x1, z, hex = 0x2a2c30, top = 2.5) { box(x0 - 0.12, 0, z - 0.2, x0, top + 0.1, z + 0.2, hex, false); box(x1, 0, z - 0.2, x1 + 0.12, top + 0.1, z + 0.2, hex, false); box(x0 - 0.12, top, z - 0.2, x1 + 0.12, top + 0.12, z + 0.2, hex, false); }
@@ -193,6 +193,11 @@ export function defineHeistInteriors(api) {
     wallX(x, x + w, z + 18, h, 0x7a8088, [[x + 15.5, x + 18.5]]); frameX(x + 15.5, x + 18.5, z + 18, 0x2a2c30, 2.6);
     glow(x + 15.5, 2.7, z + 17.82, x + 18.5, 2.9, z + 17.86, [3, 0.5, 0.3]);
     box(x + 4, 1.1, z + 17.8, x + 9, 2.3, z + 18.2, 0x9ab8c8, false, 'shiny', 0.6);
+    // the bay face of that wall: company sign, hazard stripes, a clock, safety posters
+    box(x + 20, 3.0, z + 18.15, x + 31, 4.3, z + 18.2, 0x1c2a3a, false); glow(x + 20.4, 3.45, z + 18.2, x + 30.6, 3.85, z + 18.24, [2.4, 2.6, 2.8]);
+    for (let k = 0; k < 34; k++) A.builder.box('flat', x + k, 0, z + 18.15, x + k + 0.5, 0.45, z + 18.19, { col: C(k % 2 ? 0x16161a : 0xd8b028, 1.3) });
+    A.picture('x', x + 11.2, x + 12.2, z + 18.15, 3.1, 4.1, 0xf0f0f0, 1); A.picture('x', x + 1.5, x + 3.1, z + 18.15, 1.3, 2.5, 0xc8202a, 1); A.picture('x', x + 21, x + 22.4, z + 18.15, 1.2, 2.4, 0x2a6a8a, 1);
+    box(x + 31.6, 0, z + 18.15, x + 33.4, 2.4, z + 18.4, 0x8a8e94, false, 'metal'); glow(x + 31.8, 2.45, z + 18.3, x + 33.2, 2.6, z + 18.42, [3, 0.4, 0.3]);
     // guard office (NW): monitors, desk, lockers
     wallZ(z, z + 18, x + 12, h, 0x7a8088, [[z + 8, z + 10]]); frameZ(z + 8, z + 10, x + 12);
     box(x + 0.4, 0, z + 0.4, x + 6.4, 0.85, z + 1.4, 0x3a3e44); for (let r = 0; r < 2; r++) for (let k = 0; k < 4; k++) { box(x + 0.6 + k * 1.45, 1.2 + r * 0.9, z + 0.25, x + 1.9 + k * 1.45, 2.0 + r * 0.9, z + 0.4, 0x101012, false); glow(x + 0.7 + k * 1.45, 1.28 + r * 0.9, z + 0.4, x + 1.8 + k * 1.45, 1.92 + r * 0.9, z + 0.44, [0.5 + (k % 2) * 0.4, 1.2, 1.0 + r * 0.6]); }
@@ -294,18 +299,18 @@ export function defineHeistInteriors(api) {
     b.box('flat', x + 1.2, 3.2, s0, x + w - 1.2, 3.5, s1, { col: C(0xf0f0f0, 1.25) }); b.box('flat', x + 1.8, 3.5, s0 + 1, x + w - 1.8, 5.6, s1 - 2, { col: C(0xf0f0f0, 1.25) }); glow(x + 1.8, 4.2, s1 - 2.05, x + w - 1.8, 5.0, s1 - 2.0, [1.6, 1.8, 2.0]);
     b.box('flat', x + 1.2, 0, s0, x + w - 1.2, 3.5, s0 + 0.2, { col: C(0xe8e8e8, 1.2) });
     for (const sx of [1.2, w - 1.4]) { b.box('flat', x + sx, 0, s0, x + sx + 0.2, 0.9, s1, { col: C(0xe8e8e8, 1.2) }); b.box('shiny', x + sx + 0.05, 0.9, s0, x + sx + 0.15, 3.2, s1, { col: C(0x3a5a7a, 0.7) }); col(x + sx, s0, x + sx + 0.2, s1, 0, 3.4); }
-    wallX(x + 1.2, x + w - 1.2, s1, 3.2, 0xe8e8e8, [[x + 6.4, x + 9.6]], 0.2, 2.4); b.box('shiny', x + 1.4, 0.9, s1 - 0.02, x + 6.4, 2.4, s1 + 0.02, { col: C(0x3a5a7a, 0.7) }); b.box('shiny', x + 9.6, 0.9, s1 - 0.02, x + w - 1.4, 2.4, s1 + 0.02, { col: C(0x3a5a7a, 0.7) });
+    wallX(x + 1.2, x + w - 1.2, s1, 3.2, 0xe8e8e8, [[x + 6.4, x + 9.6]], 0.2, 2.4, 'flat'); b.box('shiny', x + 1.4, 0.9, s1 - 0.02, x + 6.4, 2.4, s1 + 0.02, { col: C(0x3a5a7a, 0.7) }); b.box('shiny', x + 9.6, 0.9, s1 - 0.02, x + w - 1.4, 2.4, s1 + 0.02, { col: C(0x3a5a7a, 0.7) });
     flat('flat', x + 1.4, s0 + 0.2, x + w - 1.4, s1, 0.02, 0xd8ccb0, 2, 1.2);
     for (const [sx, sz, sw, sd] of [[2, 18, 0.9, 4], [11.4, 18, 0.9, 4], [5.5, 25, 4.5, 0.9]]) { box(x + sx, 0, z + sz, x + sx + sw, 0.45, z + sz + sd, 0xf0ece0); box(x + sx, 0.45, z + sz, x + sx + (sw < 1 ? 0.25 : sw), 0.95, z + sz + (sw < 1 ? sd : 0.25), 0xf0ece0, false); }
     box(x + 6.2, 0, z + 19, x + 9.8, 0.42, z + 21, 0x2a2018); box(x + 3.2, 0, z + 15, x + 5.2, 1.0, z + 16.4, 0xf4f4f4); box(x + 3.2, 1.0, z + 15.0, x + 5.2, 1.3, z + 15.3, 0xf4f4f4, false);
     box(x + 11, 0, z + 14.4, x + 14.6, 1.1, z + 15.4, 0x101014); glow(x + 11.1, 1.1, z + 14.5, x + 14.5, 1.14, z + 15.3, [0.6, 1.6, 2.6]);
     A.panel(x + 8, z + 18, 3.18, 3, 1.2, [2.2, 2.0, 1.7]); A.panel(x + 8, z + 25, 3.18, 3, 1.2, [2.2, 2.0, 1.7]);
     // forward: a passage and the owner's stateroom with the safe behind a painting
-    wallX(x + 1.2, x + w - 1.2, s0, 3.2, 0xe8e8e8, [[x + 7, x + 9]], 0.2, 2.4);
-    for (const sx of [3.2, w - 3.2]) { wallZ(z + 6, s0, x + sx, 3.2, 0xd8d0c0, [], 0.2); }
+    wallX(x + 1.2, x + w - 1.2, s0, 3.2, 0xe8e8e8, [[x + 7, x + 9]], 0.2, 2.4, 'flat');
+    for (const sx of [3.2, w - 3.2]) { wallZ(z + 6, s0, x + sx, 3.2, 0xd8d0c0, [], 0.2, 2.5, 'flat'); }
     b.box('flat', x + 3, 3.2, z + 1, x + w - 3, 3.4, s0, { col: C(0xf0f0f0, 1.25) });
-    wallX(x + 3.2, x + w - 3.2, z + 6, 3.2, 0xd8d0c0, [[x + 7, x + 9]], 0.2, 2.4); wallX(x + 3, x + w - 3, z + 1, 3.2, 0xd8d0c0, [], 0.2);
-    wallZ(z + 1, z + 6, x + 3.1, 3.2, 0xd8d0c0, [], 0.2); wallZ(z + 1, z + 6, x + w - 3.1, 3.2, 0xd8d0c0, [], 0.2);
+    wallX(x + 3.2, x + w - 3.2, z + 6, 3.2, 0xd8d0c0, [[x + 7, x + 9]], 0.2, 2.4, 'flat'); wallX(x + 3, x + w - 3, z + 1, 3.2, 0xd8d0c0, [], 0.2, 2.5, 'flat');
+    wallZ(z + 1, z + 6, x + 3.1, 3.2, 0xd8d0c0, [], 0.2, 2.5, 'flat'); wallZ(z + 1, z + 6, x + w - 3.1, 3.2, 0xd8d0c0, [], 0.2, 2.5, 'flat');
     flat('flat', x + 3.2, z + 1.1, x + w - 3.2, z + 6, 0.02, 0x2a3a5a, 2, 1.1);
     box(x + 9.2, 0, z + 1.2, x + 12.6, 0.55, z + 4, 0xf0ece0); box(x + 9.2, 0.55, z + 1.2, x + 12.6, 1.2, z + 1.5, 0x3a2a20, false);
     box(x + 3.4, 0, z + 1.2, x + 5.4, 0.8, z + 2.2, 0x3a2a20); chair(x + 4.4, z + 2.9, 0x5a1a2a);
