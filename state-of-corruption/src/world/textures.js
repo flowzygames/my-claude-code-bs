@@ -383,20 +383,30 @@ function makeDecals() {
   cell(15, () => { for (let i = 0; i < 46; i++) { ctx.save(); ctx.translate(cs * r.range(0.05, 0.95), cs * r.range(0.05, 0.95)); ctx.rotate(r.next() * 6.3); ctx.fillStyle = r.pick(['rgba(120,90,30,0.85)', 'rgba(150,110,40,0.85)', 'rgba(90,100,40,0.85)', 'rgba(130,70,30,0.85)']); ctx.beginPath(); ctx.ellipse(0, 0, cs * 0.022, cs * 0.011, 0, 0, 7); ctx.fill(); ctx.restore(); } });
   return tex(c, { repeat: false });
 }
-// Shop-window decals, 4 x 2 cells with alpha. Cells 0-3 glow at night.
+// Shop-window decals, 4 x 4 cells with alpha. Neon cells (0-3, 8-11, 13-15) glow at night; the others are stickers and posters.
 function makeShopDecals() {
-  const W = SIZE >= 512 ? 1024 : 512, H = W / 2, cw = W / 4, ch = H / 2, c = canvas(W, H), ctx = c.getContext('2d');
+  const W = SIZE >= 512 ? 1024 : 512, H = W, cw = W / 4, ch = H / 4, c = canvas(W, H), ctx = c.getContext('2d');
   const cell = (i, fn) => { ctx.save(); ctx.translate((i % 4) * cw, Math.floor(i / 4) * ch); fn(); ctx.restore(); };
-  const neon = (t, col, size = 0.5) => { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${ch * size}px "Trebuchet MS",Verdana,sans-serif`; ctx.shadowColor = col; ctx.shadowBlur = cw * 0.08; ctx.strokeStyle = col; ctx.lineWidth = cw * 0.02; ctx.lineJoin = 'round'; ctx.strokeRect(cw * 0.1, ch * 0.18, cw * 0.8, ch * 0.64); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, ch / 2 + 2); ctx.fillStyle = col; ctx.globalAlpha = 0.6; ctx.fillText(t, cw / 2, ch / 2 + 2); ctx.globalAlpha = 1; ctx.shadowBlur = 0; };
+  const neon = (t, col, size = 0.5, box = true) => { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${ch * size}px "Trebuchet MS",Verdana,sans-serif`; ctx.shadowColor = col; ctx.shadowBlur = cw * 0.08; ctx.strokeStyle = col; ctx.lineWidth = cw * 0.02; ctx.lineJoin = 'round'; if (box) ctx.strokeRect(cw * 0.1, ch * 0.18, cw * 0.8, ch * 0.64); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, ch / 2 + 2); ctx.fillStyle = col; ctx.globalAlpha = 0.6; ctx.fillText(t, cw / 2, ch / 2 + 2); ctx.globalAlpha = 1; ctx.shadowBlur = 0; };
+  const fit = (t, size, font) => { let fs = ch * size; ctx.font = `bold ${fs}px ${font}`; while (ctx.measureText(t).width > cw * 0.74 && fs > 8) { fs -= 2; ctx.font = `bold ${fs}px ${font}`; } return fs; };
+  const neonFit = (t, col) => { fit(t, 0.42, '"Trebuchet MS",Verdana,sans-serif'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.shadowColor = col; ctx.shadowBlur = cw * 0.07; ctx.strokeStyle = col; ctx.lineWidth = cw * 0.018; ctx.strokeRect(cw * 0.06, ch * 0.2, cw * 0.88, ch * 0.6); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, ch / 2 + 2); ctx.fillStyle = col; ctx.globalAlpha = 0.6; ctx.fillText(t, cw / 2, ch / 2 + 2); ctx.globalAlpha = 1; ctx.shadowBlur = 0; };
   cell(0, () => neon('OPEN', '#ff3b4e'));
   cell(1, () => neon('24 HR', '#3df0ff', 0.42));
   cell(2, () => neon('ATM', '#6dff7a'));
   cell(3, () => neon('BAR', '#ffb03d'));
-  const tag = (t, bg, fg, size = 0.46) => { ctx.fillStyle = bg; ctx.fillRect(cw * 0.08, ch * 0.16, cw * 0.84, ch * 0.68); ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${ch * size}px Impact,"Arial Black",sans-serif`; ctx.fillText(t, cw / 2, ch / 2 + 2); };
+  const tag = (t, bg, fg, size = 0.46) => { ctx.fillStyle = bg; ctx.fillRect(cw * 0.08, ch * 0.16, cw * 0.84, ch * 0.68); ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; fit(t, size, 'Impact,"Arial Black",sans-serif'); ctx.fillText(t, cw / 2, ch / 2 + 2); };
   cell(4, () => tag('SALE', '#d8261c', '#fff'));
   cell(5, () => tag('50% OFF', '#ffd23d', '#16161a', 0.36));
   cell(6, () => tag('NEW', '#1c6ad8', '#fff'));
-  cell(7, () => { ctx.fillStyle = '#f4f0e6'; ctx.fillRect(cw * 0.2, ch * 0.1, cw * 0.6, ch * 0.8); ctx.fillStyle = '#16161a'; for (let i = 0; i < 6; i++) ctx.fillRect(cw * 0.26, ch * (0.2 + i * 0.11), cw * (0.48 - (i % 3) * 0.08), ch * 0.045); });
+  cell(7, () => { ctx.fillStyle = '#f4f0e6'; ctx.fillRect(cw * 0.2, ch * 0.1, cw * 0.6, ch * 0.8); ctx.fillStyle = '#16161a'; ctx.fillRect(cw * 0.3, ch * 0.16, cw * 0.4, ch * 0.08); for (let i = 0; i < 6; i++) ctx.fillRect(cw * 0.26, ch * (0.32 + i * 0.09), cw * (0.48 - (i % 3) * 0.08), ch * 0.04); });
+  cell(8, () => neonFit('COLD BEER', '#3db8ff'));
+  cell(9, () => neonFit('LOTTO', '#ffd23d'));
+  cell(10, () => neonFit('WE BUY GOLD', '#ffcf5a'));
+  cell(11, () => neonFit('TATTOO', '#ff3df0'));
+  cell(12, () => { tag('WASH & FOLD', '#2a7ad8', '#fff', 0.3); });
+  cell(13, () => neonFit('CUTS', '#ff4040'));
+  cell(14, () => neonFit('RX', '#4dff7a'));
+  cell(15, () => neonFit('ESPRESSO', '#ffb46a'));
   return tex(c, { repeat: false });
 }
 // Foliage / bark: left half leaf clumps, right half bark. Neutral so vertex colours pick the species.
@@ -418,31 +428,31 @@ function makeFoliage() {
   return tex(c, { repeat: false });
 }
 
-// ---------------------------------------------------------------- signs atlas (5 x 21 cells, each 4:1)
+// ---------------------------------------------------------------- signs atlas (6 x 24 cells, each 4:1)
 const SIGN_STYLES = [
   ['#ff3d6e', '#1a0812'], ['#3df0ff', '#06141c'], ['#ffd23d', '#1a1404'], ['#7dff6a', '#07160a'], ['#ff8a3d', '#1c0e04'],
   ['#c98bff', '#12081c'], ['#ffffff', '#101014'], ['#ff5a4a', '#f2ead8'], ['#1a3a6a', '#e8e4d8'], ['#fff3d0', '#7a1c1c'],
   ['#f4f0e6', '#1f4a3a'], ['#16161a', '#f0c030'], ['#ffffff', '#b8261c'], ['#f8e8c0', '#2a2018'],
 ];
 function makeSigns(names) {
-  const W = 2048, H = 2048, cw = 384, ch = 96, c = canvas(W, H), ctx = c.getContext('2d'), r = new RNG(77);
+  const W = SIZE >= 512 ? 2048 : 1024, H = W, cw = W / 6, ch = H / 24, c = canvas(W, H), ctx = c.getContext('2d'), r = new RNG(77), k = W / 2048;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   const fonts = ['"Bebas Neue","Arial Narrow",Impact,sans-serif', 'Georgia,"Times New Roman",serif', '"Trebuchet MS",Verdana,sans-serif', '"Courier New",monospace', 'Impact,"Arial Black",sans-serif'];
   names.forEach((n, idx) => {
-    if (idx >= 105) return;
-    const col = idx % 5, row = Math.floor(idx / 5), x = col * cw, y = row * ch;
+    if (idx >= 144) return;
+    const col = idx % 6, row = Math.floor(idx / 6), x = col * cw, y = row * ch;
     const name = n.name, st = n.style || r.pick(SIGN_STYLES);
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, cw, ch); ctx.clip();
     const bg = ctx.createLinearGradient(0, y, 0, y + ch); bg.addColorStop(0, st[1]); bg.addColorStop(1, st[1]);
     ctx.fillStyle = bg; ctx.fillRect(x, y, cw, ch);
     ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(x, y, cw, ch * 0.45);
-    ctx.strokeStyle = st[0]; ctx.globalAlpha = 0.7; ctx.lineWidth = 3; ctx.shadowColor = st[0]; ctx.shadowBlur = 8; ctx.strokeRect(x + 7, y + 7, cw - 14, ch - 14); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
-    let fs = 60; const font = n.font ?? r.pick(fonts);
+    ctx.strokeStyle = st[0]; ctx.globalAlpha = 0.7; ctx.lineWidth = 3 * k; ctx.shadowColor = st[0]; ctx.shadowBlur = 8 * k; ctx.strokeRect(x + 6 * k, y + 6 * k, cw - 12 * k, ch - 12 * k); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    let fs = 54 * k; const font = n.font ?? r.pick(fonts);
     ctx.font = `bold ${fs}px ${font}`;
-    while (ctx.measureText(name).width > cw - 40 && fs > 16) { fs -= 4; ctx.font = `bold ${fs}px ${font}`; }
+    while (ctx.measureText(name).width > cw - 34 * k && fs > 12 * k) { fs -= 3 * k; ctx.font = `bold ${fs}px ${font}`; }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.shadowColor = st[0]; ctx.shadowBlur = 18; ctx.fillStyle = st[0];
-    ctx.fillText(name, x + cw / 2, y + ch / 2 + 3); ctx.shadowBlur = 5; ctx.fillText(name, x + cw / 2, y + ch / 2 + 3);
+    ctx.shadowColor = st[0]; ctx.shadowBlur = 16 * k; ctx.fillStyle = st[0];
+    ctx.fillText(name, x + cw / 2, y + ch / 2 + 3 * k); ctx.shadowBlur = 5 * k; ctx.fillText(name, x + cw / 2, y + ch / 2 + 3 * k);
     ctx.restore();
     SIGN_UV[name] = { u0: x / W, u1: (x + cw) / W, v0: 1 - (y + ch) / H, v1: 1 - y / H };
   });
@@ -590,12 +600,89 @@ export function initTextures(renderer, quality) {
   T('textures', t0);
 }
 
+// Fictional businesses by the kind of shop they are (the kind picks what the window shows; see facade.js SHOP_KINDS).
+export const SHOP_NAMES = {
+  store: ['DAILY MART'], diner: ['STARLITE DINER', 'SUNNY SIDE GRILL'],
+  cafe: ['CAFE AURA', 'ESPRESSO', 'DONUTS', 'BAYSIDE BAGELS', 'GRIND HOUSE', 'DAILY CRUMB'],
+  jeweller: ['GILT & GEM', 'LUXE TIME', 'GOLD COAST JEWELRY'], pawn: ['PAWN & LOAN', 'CASH 4 GOLD', 'GOLDEN HOCK', 'SECOND CHANCE PAWN'],
+  tattoo: ['TATTOO', 'INK & IRON', 'BLACK ANCHOR INK'], laundromat: ['LAVANDERIA', 'SUDS CITY', 'SPIN CYCLE'],
+  liquor: ['LUCKY 8 LIQUOR', 'BOTTLE KING', 'HARBOR SPIRITS', 'CORNER CORK'], bodega: ['BODEGA', 'MINI MART', 'DELI', 'FISH MARKET'],
+  clothes: ['THREADS', 'DENIM DEPOT', 'KICKS', 'BOUTIQUE NOVA', 'SURF SHACK'], bar: ['COCKTAILS', 'THE TIDE POOL', 'LAST CALL', 'SALT & LIME', 'THE BRASS RAIL'],
+  barber: ['BARBER', 'CLEAN CUTS', 'KINGS BARBER'], pharmacy: ['FARMACIA', 'CITY DRUG', 'WELLCARE PHARMACY'],
+  electronics: ['ELECTRONICS', 'CELL REPAIR', 'PIXEL PLANET', 'FONE ZONE'],
+  restaurant: ['EL REY TACOS', 'GOLDEN WOK', "BIG TONY'S PIZZA", 'SUSHI KO', 'PHO SAIGON', 'BURGER BARN', 'NOODLE BAR', 'CURRY HOUSE'],
+  books: ['BOOKS', 'VINYL VAULT', 'PAGE TURNER', 'COMIC CRYPT'], florist: ['FLORIST', 'PETAL & STEM'], gym: ['IRON TEMPLE GYM', 'PULSE FITNESS'],
+  arcade: ['ORBIT ARCADE', 'PIXEL PALACE'], office: ['CHECK CASHING', 'BAIL BONDS', 'BANK OF VALENCIA', 'TAX & NOTARY', 'TRAVEL AGENCY', 'BAYVIEW REALTY'],
+  lobby: ['HOTEL MIRAMAR', 'MOTEL', 'CINEMA'], hardware: ['HARDWARE', 'DISCOUNT TIRES', 'BOLT & NUT'], salon: ['NAILS', 'SALON BELLA', 'LASH LOUNGE'],
+};
+export const SIGN_KIND = {}; // sign text -> shop kind
+for (const k in SHOP_NAMES) for (const n of SHOP_NAMES[k]) SIGN_KIND[n] = k;
+// fictional companies whose names crown the towers
+export const TOWER_LOGOS = ['HALCYON', 'VANTAGE BANK', 'NORTHWIND', 'ORIEL GROUP', 'CASTELLAN TRUST', 'BAYVIEW CAPITAL', 'SOLANO', 'KESTREL'];
 export function buildSignAtlas(poiNames) {
-  const generic = ['LUCKY 8 LIQUOR', 'PAWN & LOAN', 'EL REY TACOS', 'NAILS', 'CHECK CASHING', 'BODEGA', 'LAVANDERIA', 'GOLDEN WOK', 'BARBER', 'VINYL VAULT', 'MOTEL', 'FARMACIA', 'TATTOO', 'BAIL BONDS', "BIG TONY'S PIZZA", 'CAFE AURA', 'SUSHI KO', 'BANK OF VALENCIA', 'HOTEL MIRAMAR', 'IRON TEMPLE GYM', 'ORBIT ARCADE', 'BOOKS', 'FLORIST', 'ELECTRONICS', 'HARDWARE', 'DONUTS', 'BAYSIDE BAGELS', 'PHO SAIGON', 'CASH 4 GOLD', 'DISCOUNT TIRES', 'MINI MART', 'CELL REPAIR', 'FISH MARKET', 'DELI', 'ESPRESSO', 'COCKTAILS', 'CINEMA'];
-  const list = poiNames.map((n) => ({ name: n })).concat(generic.map((n) => ({ name: n })));
-  // fixed looks for story locations
+  const generic = [];
+  for (const k in SHOP_NAMES) for (const n of SHOP_NAMES[k]) generic.push(n);
+  const seen = new Set(), list = [];
+  for (const n of [...poiNames, ...generic, ...TOWER_LOGOS]) { if (seen.has(n)) continue; seen.add(n); list.push({ name: n }); }
+  // fixed looks for story locations and the tower crowns
   const fix = { "ROSA'S DINER": ['#ff5a4a', '#f2ead8'], 'CLUB ELYSIUM': ['#ff3df0', '#12041c'], 'CROSS AUTO': ['#ffd23d', '#12233a'], 'MERIDIAN': ['#d8b46a', '#0a0c10'], 'QUIKSTOP 24/7': ['#ffffff', '#1a7a44'], 'IRON SIGHTS': ['#ffb03d', '#161412'], 'APEX MOTORS': ['#ff3838', '#0c0c0e'], 'WRENCH WORKS': ['#ff8a3d', '#16100a'], 'NEON LOTUS': ['#3df0ff', '#1a0624'], 'THE RUSTY ANCHOR': ['#ffc98a', '#1c1008'] };
-  for (const l of list) { if (fix[l.name]) { l.style = fix[l.name]; l.font = '"Bebas Neue","Arial Narrow",Impact,sans-serif'; } if (l.name.startsWith('PVPD')) { l.style = ['#ffffff', '#14284a']; } if (/CLINIC|GENERAL|MEDICAL/.test(l.name)) l.style = ['#e03030', '#f4f4f0']; }
+  const logo = [['#ffffff', '#0c1018'], ['#9fd8ff', '#06101a'], ['#ffd88a', '#120c04'], ['#ff6a5a', '#0c0606']];
+  for (const l of list) { if (fix[l.name]) { l.style = fix[l.name]; l.font = '"Bebas Neue","Arial Narrow",Impact,sans-serif'; } if (l.name.startsWith('PVPD')) { l.style = ['#ffffff', '#14284a']; } if (/CLINIC|GENERAL|MEDICAL/.test(l.name)) l.style = ['#e03030', '#f4f4f0']; const li = TOWER_LOGOS.indexOf(l.name); if (li >= 0) { l.style = logo[li % 4]; l.font = '"Trebuchet MS",Verdana,sans-serif'; } }
   GENERIC_SIGNS.length = 0; generic.forEach((g) => GENERIC_SIGNS.push(g));
   TEX.signs = makeSigns(list);
+}
+
+// ---------------------------------------------------------------- interiors (painted on first use by interiors.js)
+// Neutral surfaces tinted per room by vertex colour, plus painted window views (city / sea, day / night).
+export function makeInteriorTextures() {
+  if (TEX.int) return TEX.int;
+  const t0 = performance.now(), I = {}, S = Math.max(256, Math.min(SIZE, 1024));
+  const paint = (seed, fn, nrm = 0, size = S) => { const c = canvas(size, size), ctx = c.getContext('2d'), r = new RNG(seed); fn(ctx, size, r); const t = tex(c); if (nrm) t.userData.normal = normalFrom(c, nrm); return t; };
+  // 4 x 4 tiles per texture with grout; checker alternates black and white
+  const tiles = (checker) => (ctx, s, r) => {
+    const n = 4, ts = s / n, g = Math.max(1, s / 256);
+    ctx.fillStyle = 'rgb(120,120,116)'; ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const dk = checker && (i + j) % 2; const v = dk ? 26 + r.int(0, 10) : 222 + r.int(-10, 8); ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + (v - (dk ? 0 : 4)) + ')'; ctx.fillRect(i * ts + g, j * ts + g, ts - 2 * g, ts - 2 * g); }
+    ctx.save(); ctx.globalCompositeOperation = 'source-atop'; speckle(ctx, s, s, s * s / 40, r, 0.06); blotches(ctx, s, s, 6, r, 'rgba(0,0,0,A)', s * 0.25, 0.06); ctx.restore();
+    for (let i = 0; i < 4; i++) { ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 0.8 * g; ctx.beginPath(); let x = r.next() * s, y = r.next() * s; ctx.moveTo(x, y); for (let k = 0; k < 5; k++) { x += r.range(-14, 14) * g; y += r.range(-14, 14) * g; ctx.lineTo(x, y); } ctx.stroke(); }
+  };
+  I.tile = paint(301, tiles(false), 1.6); I.checker = paint(302, tiles(true), 1.6);
+  I.carpet = paint(303, (ctx, s, r) => { ctx.fillStyle = 'rgb(150,150,150)'; ctx.fillRect(0, 0, s, s); for (let i = 0; i < s * s / 3; i++) { const v = 110 + r.int(0, 90); ctx.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.5)'; ctx.fillRect(r.next() * s, r.next() * s, 1.5, 1.5); } ctx.strokeStyle = 'rgba(0,0,0,0.08)'; ctx.lineWidth = s / 128; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(0, k * s / 4); ctx.lineTo(s, k * s / 4); ctx.moveTo(k * s / 4, 0); ctx.lineTo(k * s / 4, s); ctx.stroke(); } blotches(ctx, s, s, 10, r, 'rgba(0,0,0,A)', s * 0.2, 0.06); }, 0.9);
+  I.plaster = paint(304, (ctx, s, r) => { ctx.fillStyle = 'rgb(214,212,206)'; ctx.fillRect(0, 0, s, s); blotches(ctx, s, s, 30, r, 'rgba(0,0,0,A)', s * 0.18, 0.035); blotches(ctx, s, s, 30, r, 'rgba(255,255,255,A)', s * 0.18, 0.05); speckle(ctx, s, s, s * s / 30, r, 0.05); for (let i = 0; i < 3; i++) { ctx.strokeStyle = 'rgba(60,50,40,0.12)'; ctx.lineWidth = 1; ctx.beginPath(); let x = r.next() * s, y = r.next() * s; ctx.moveTo(x, y); for (let k = 0; k < 6; k++) { x += r.range(-10, 10); y += r.range(4, 16); ctx.lineTo(x, y); } ctx.stroke(); } }, 0.8);
+  I.wallpaper = paint(305, (ctx, s, r) => { ctx.fillStyle = 'rgb(222,214,196)'; ctx.fillRect(0, 0, s, s); const n = 8, sw = s / n; for (let i = 0; i < n; i++) { ctx.fillStyle = i % 2 ? 'rgba(150,120,90,0.16)' : 'rgba(255,255,255,0.08)'; ctx.fillRect(i * sw, 0, sw * 0.5, s); } ctx.fillStyle = 'rgba(140,100,80,0.22)'; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = (i + 0.75) * sw, y = (j + 0.5 + (i % 2) * 0.5) * sw; ctx.beginPath(); ctx.ellipse(x, y, sw * 0.12, sw * 0.2, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(x, y - sw * 0.25, sw * 0.05, sw * 0.08, 0, 0, 7); ctx.fill(); } blotches(ctx, s, s, 12, r, 'rgba(90,70,40,A)', s * 0.2, 0.06); });
+  I.ceiling = paint(306, (ctx, s, r) => { ctx.fillStyle = 'rgb(226,224,218)'; ctx.fillRect(0, 0, s, s); speckle(ctx, s, s, s * s / 8, r, 0.12, false, true); ctx.fillStyle = 'rgb(180,180,176)'; const n = 2, ts = s / n, g = Math.max(2, s / 128); for (let k = 0; k <= n; k++) { ctx.fillRect(k * ts - g / 2, 0, g, s); ctx.fillRect(0, k * ts - g / 2, s, g); } blotches(ctx, s, s, 3, r, 'rgba(150,120,60,A)', s * 0.1, 0.08); }, 1.0);
+  I.marble = paint(307, (ctx, s, r) => { ctx.fillStyle = 'rgb(232,230,226)'; ctx.fillRect(0, 0, s, s); blotches(ctx, s, s, 20, r, 'rgba(120,120,125,A)', s * 0.3, 0.05); for (let i = 0; i < 14; i++) { ctx.strokeStyle = 'rgba(90,90,100,' + (0.12 + r.next() * 0.25) + ')'; ctx.lineWidth = 0.6 + r.next() * 2; ctx.beginPath(); let x = r.next() * s, y = 0; ctx.moveTo(x, y); while (y < s) { x += r.range(-18, 18); y += r.range(8, 26); ctx.lineTo(x, y); } ctx.stroke(); } ctx.strokeStyle = 'rgba(60,60,60,0.35)'; ctx.lineWidth = Math.max(1, s / 300); ctx.strokeRect(0, 0, s, s); }, 1.0);
+  I.wood = paint(308, (ctx, s, r) => { const n = 6, pw = s / n; for (let i = 0; i < n; i++) { const v = 150 + r.int(-30, 25); ctx.fillStyle = 'rgb(' + v + ',' + (v * 0.74 | 0) + ',' + (v * 0.5 | 0) + ')'; ctx.fillRect(i * pw, 0, pw, s); for (let k = 0; k < 40; k++) { ctx.fillStyle = 'rgba(60,36,18,' + (0.05 + r.next() * 0.12) + ')'; ctx.fillRect(i * pw + r.next() * pw, 0, 1 + r.next() * 2, s); } ctx.fillStyle = 'rgba(30,18,8,0.7)'; ctx.fillRect(i * pw, 0, Math.max(1, s / 300), s); const cut = r.next() * s; ctx.fillRect(i * pw, cut, pw, Math.max(1, s / 300)); } blotches(ctx, s, s, 10, r, 'rgba(0,0,0,A)', s * 0.15, 0.06); }, 1.2);
+  // window views: 2:1, u spans 32 m of wall
+  const view = (night, sea) => {
+    const W = Math.min(1024, S * 2), H = W / 2, c = canvas(W, H), ctx = c.getContext('2d'), r = new RNG(sea ? 410 : 400);
+    const sk = ctx.createLinearGradient(0, 0, 0, H);
+    if (night) { sk.addColorStop(0, '#05070f'); sk.addColorStop(0.55, '#141a30'); sk.addColorStop(0.7, '#3a2a3a'); sk.addColorStop(1, '#0a0a10'); } else { sk.addColorStop(0, '#5a8ccc'); sk.addColorStop(0.6, '#a8c8e4'); sk.addColorStop(1, '#d8dcdc'); }
+    ctx.fillStyle = sk; ctx.fillRect(0, 0, W, H);
+    const hz = H * (sea ? 0.6 : 0.72);
+    if (sea) {
+      const sg = ctx.createLinearGradient(0, hz, 0, H); if (night) { sg.addColorStop(0, '#0c1424'); sg.addColorStop(1, '#03060c'); } else { sg.addColorStop(0, '#5f8fb0'); sg.addColorStop(1, '#2a5a7a'); }
+      ctx.fillStyle = sg; ctx.fillRect(0, hz, W, H - hz);
+      for (let i = 0; i < 260; i++) { ctx.fillStyle = night ? 'rgba(160,170,220,0.18)' : 'rgba(255,255,255,0.35)'; const y = hz + Math.pow(r.next(), 2) * (H - hz); ctx.fillRect(r.next() * W, y, 4 + r.next() * 14, 1); }
+      for (let i = 0; i < 4; i++) { const x = r.next() * W, y = hz + 4 + r.next() * 12; ctx.fillStyle = night ? '#ffd890' : '#f4f4f0'; ctx.fillRect(x, y, 6, 2); }
+      if (!night) for (let i = 0; i < 6; i++) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(r.next() * W, H * r.range(0.1, 0.4), W * r.range(0.04, 0.1), H * 0.025, 0, 0, 7); ctx.fill(); }
+    } else {
+      for (let layer = 0; layer < 3; layer++) {
+        const base = hz + layer * H * 0.06, n = 22 + layer * 10;
+        for (let i = 0; i < n; i++) {
+          const bw = W * r.range(0.025, 0.07) * (1 + layer * 0.3), x = r.next() * W, bh = H * r.range(0.12, 0.55) * (1 - layer * 0.18);
+          const v = night ? 10 + layer * 6 : 200 - layer * 22 + r.int(-14, 14);
+          ctx.fillStyle = night ? 'rgb(' + v + ',' + (v + 2) + ',' + (v + 8) + ')' : 'rgb(' + (v - 10) + ',' + (v - 2) + ',' + (v + 12) + ')'; ctx.fillRect(x, base - bh, bw, bh + H);
+          const wr = Math.max(2, W / 400), rows = Math.floor(bh / (wr * 3)), cols = Math.floor(bw / (wr * 2.5));
+          for (let a = 0; a < cols; a++) for (let b = 0; b < rows; b++) { const lit = night ? r.chance(0.28) : r.chance(0.5); if (!lit) continue; ctx.fillStyle = night ? (r.chance(0.8) ? 'rgba(255,214,150,0.85)' : 'rgba(190,220,255,0.8)') : 'rgba(' + (90 + layer * 10) + ',' + (115 + layer * 10) + ',' + (140 + layer * 8) + ',0.75)'; ctx.fillRect(x + a * wr * 2.5 + wr * 0.6, base - bh + b * wr * 3 + wr, wr * 1.3, wr * 1.6); }
+          if (night && bh > H * 0.4 && r.chance(0.5)) { ctx.fillStyle = '#ff3020'; ctx.fillRect(x + bw / 2 - 1, base - bh - 3, 3, 3); }
+        }
+      }
+      ctx.fillStyle = night ? '#07080c' : '#9aa0a6'; ctx.fillRect(0, hz + H * 0.17, W, H);
+    }
+    return tex(c, { repeat: true });
+  };
+  I.viewDay = view(false, false); I.viewNight = view(true, false); I.seaDay = view(false, true); I.seaNight = view(true, true);
+  T('interior textures', t0);
+  return (TEX.int = I);
 }
