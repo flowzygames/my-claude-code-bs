@@ -396,10 +396,10 @@ export class Ped {
     this.health -= amount; this.ch.hitT = 0.25;
     const byPlayer = from === G.player || from === 'player';
     if (this.health <= 0) { this.die(from, kind, dx, dz); return; }
-    if (kind === 'melee' || kind === 'car') { this.ch.anim = 'stagger'; this.ch.actionT = 0; this.stagT = 0.45; this.vx += dx * 3; this.vz += dz * 3; this.windT = 0; }
+    if (kind === 'melee' || kind === 'car') { if (!this.ch._rag) { this.ch.anim = 'stagger'; this.ch.actionT = 0; this.stagT = 0.45; this.vx += dx * 3; this.vz += dz * 3; } this.windT = 0; }
     else if (kind === 'bullet') { // a hit makes anyone flinch and duck
       this.suppT = Math.max(this.suppT, rand(1.2, 2.2)); this.fireT = Math.max(this.fireT, 0.45);
-      if (!this.vehicle && chance(0.55)) { this.ch.anim = 'stagger'; this.ch.actionT = 0; this.stagT = 0.22; }
+      if (!this.vehicle && !this.ch._rag && chance(0.55)) { this.ch.anim = 'stagger'; this.ch.actionT = 0; this.stagT = 0.22; }
     }
     if (byPlayer) {
       if (this.onAlert) { const f = this.onAlert; this.onAlert = null; f(this); }
@@ -479,7 +479,8 @@ export class Ped {
     const byPlayer = v.isPlayer;
     const dmg = (s - 2) * 7 * clamp(v.mass, 0.6, 3);
     const nx = G.vehicles.hitNx, nz = G.vehicles.hitNz;
-    this.launch(v.vx * 0.75 + nx * 3, clamp(s * 0.28, 2, 7), v.vz * 0.75 + nz * 3);
+    const phys = this.ch.carHit ? this.ch.carHit(v, s, nx, nz) : false;
+    if (phys) this._leaveAct(); else this.launch(v.vx * 0.75 + nx * 3, clamp(s * 0.28, 2, 7), v.vz * 0.75 + nz * 3);
     if (G.audio) G.audio.playAt('bodyHit', this.x, this.y + 1, this.z, clamp(s / 14, 0.4, 1));
     if (G.particles) G.particles.burst('puff', this.x, this.y + 1, this.z, 4, 2);
     this.damage(dmg, byPlayer ? G.player : v.driver, 'car', nx, nz);
@@ -512,6 +513,11 @@ export class Ped {
     const ch = this.ch, P = G.player;
     this.stateT += dt; if (this.barkT > 0) this.barkT -= dt; if (this.diveCd > 0) this.diveCd -= dt; if (this.dodgeCd > 0) this.dodgeCd -= dt; if (this.scareT > 0) this.scareT -= dt; if (this.tackleCd > 0) this.tackleCd -= dt;
     if (this.vehicle) { const v = this.vehicle; this.x = v.x; this.y = v.y; this.z = v.z; this.yaw = v.yaw; if (!this.hidden) { ch.x = v.x - Math.sin(v.yaw) * 0.32; ch.z = v.z - Math.cos(v.yaw) * 0.32; ch.y = v.y + 0.28; ch.yaw = v.yaw; ch.anim = this.dead ? 'dead' : 'ride'; } else { ch.x = this.x; ch.z = this.z; ch.y = this.y; } if (this.dead) this.deadT += dt; return; }
+    if (ch.physBusy && !this.dead) { // charphys.js owns the body: follow it, and pick the AI up again once it is back on its feet
+      const r = ch.ragdollPos(); if (r) { this.x = r.x; this.z = r.z; this.y = r.y; if (r.yaw !== undefined) this.yaw = r.yaw; }
+      this.vx = this.vz = this.vy = 0; this.air = false; this.downT = 0; this.stagT = 0; this._phys = true; return;
+    }
+    if (this._phys) { this._phys = false; if (!this.dead && this.role === 'civ' && this.state !== 'attack') this.flee(P.x, P.z); }
     if (this.ch.ragdoll && (this.air || this.dead || this.downT > 0)) { const r = this.ch.ragdollPos(); if (r) { this.x = r.x; this.z = r.z; } }
     if (this.air && this.ch.ragdolling) { // the ragdoll carries the body; land when it does
       this.x = this.ch._rag.x; this.z = this.ch._rag.z; this.y = Math.max(M.groundHeight(this.x, this.z), M.WATER_Y - 1.4);
