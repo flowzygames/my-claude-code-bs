@@ -50,7 +50,7 @@ export class Decals {
     mat.customProgramCacheKey = () => 'decals-v1';
     this.mesh = new THREE.InstancedMesh(geo, mat, CAP); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(this.mesh);
     this.list = []; this.nV = 0; this.puddles = [];
-    this._tm = new THREE.Mesh(); this._ray = new THREE.Raycaster(); this._hits = [];
+    this._tm = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); this._tm.matrixAutoUpdate = false; this._ray = new THREE.Raycaster(); this._hits = [];
   }
   get count() { return this.list.length; }
   // kind: DK id. (x,y,z) point, (nx,ny,nz) surface normal. o: { size, life, v (vehicle), alpha, roll }
@@ -75,7 +75,7 @@ export class Decals {
     const tm = this._tm; this._carMatrix(v, tm.matrixWorld); const R = this._ray; R.set(_p.set(ox, oy, oz), _n.set(dx, dy, dz)); R.far = maxT;
     let best = null;
     for (const k of ['body', 'glass']) {
-      const g = geo[k]; if (!g) continue; tm.geometry = g; tm.material = null; this._hits.length = 0;
+      const g = geo[k]; if (!g) continue; tm.geometry = g; this._hits.length = 0;
       if (!g.boundingSphere) g.computeBoundingSphere();
       tm.raycast(R, this._hits);
       for (const h of this._hits) if (!best || h.distance < best.t) { _n.copy(h.face.normal).transformDirection(tm.matrixWorld); best = { t: h.distance, x: h.point.x, y: h.point.y, z: h.point.z, nx: _n.x, ny: _n.y, nz: _n.z, glass: k === 'glass' }; }

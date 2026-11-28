@@ -238,6 +238,9 @@ export class Combat {
     st.laserOn = !!w.laser && !P.inVehicle && !P.sprinting && P.state === 'foot';
     V.update(dt, P.ch, st);
     this.views.left(P.ch, this.cur === 'sticky' && this._viewShow && (this._stickies() || (it && it.ammo > 0)) ? 'detonator' : null);
+    // a hot barrel smokes for a moment after a long burst
+    this.heat = Math.max(0, (this.heat || 0) - dt * 0.35);
+    if (this.heat > 0.6 && G.time - this.lastFireT > 0.25 && V.valid && G.particles) { this._hsT = (this._hsT || 0) - dt; if (this._hsT <= 0) { this._hsT = 0.07; G.particles.spawn('muzzleSmoke', V.muzzle.x, V.muzzle.y, V.muzzle.z, rand(-0.1, 0.1), rand(0.3, 0.6), rand(-0.1, 0.1), 0.5 + Math.min(1, this.heat - 0.6)); } }
     // a lit rag on the molotov in your hand
     if (this.cur === 'molotov' && V.valid && V.model && V.model.anchors.tip && G.particles) { this._ragT = (this._ragT || 0) - dt; if (this._ragT <= 0) { this._ragT = 0.05; const tp = V.model.anchors.tip; _v.set(tp[0], tp[1], tp[2]).applyMatrix4(V.root.matrix); G.particles.spawn('fire', _v.x, _v.y, _v.z, rand(-0.1, 0.1), rand(0.4, 0.9), rand(-0.1, 0.1), 0.22); } }
     this.views.post(dt);
@@ -369,7 +372,7 @@ export class Combat {
     // spray: rounds in quick succession walk the recoil pattern
     if (G.time - this.lastFireT > w.rate * 2.2 + 0.14) { this.sprayN = 0; this.rpPhase = rand(-0.6, 0.6); } else this.sprayN++;
     this.lastFireT = G.time;
-    this.views.player.fired(w); this._eject(P, w);
+    this.views.player.fired(w); this._eject(P, w); if (w.auto && !w.supp) this.heat = Math.min(2, (this.heat || 0) + (w.cls === 'heavy' ? 0.06 : 0.035));
     if (w.proj) { this._launch(P, w, mzx, mzy, mzz, _dir); this._afterShot(P, w); return; }
     if (w.stun) { this._stunShot(P, w, ox, oy, oz, startT, mzx, mzy, mzz); this._afterShot(P, w); return; }
     const n = w.pellets || 1, aimed = P.aiming && G.input.down('aim');
@@ -454,8 +457,9 @@ export class Combat {
         break;
       }
       // world: walls, floors, the ground
-      const surf = this._surface(r, ex, ey, ez);
+      this._lastShop = null; const surf = this._surface(r, ex, ey, ez);
       this._impact(surf, ex, ey, ez, r.nx, r.ny, r.nz, w, quiet, byPlayer);
+      if (surf === 'glass' && this._lastShop) this._shopPane(this._lastShop, ex, ey, ez);
       if (!r.ground && r.box && pen > 0.2) { const th = boxExit(r.box, ex, ey, ez, dx, dy, dz); if (th < pen * 0.32) { pen -= th / 0.32 + 0.1; dmgK *= 0.65; t0 += r.t + th + 0.02; this._impact(surf, ex + dx * th, ey + dy * th, ez + dz * th, dx, dy, dz, w, true, byPlayer); continue; } }
       break;
     }
@@ -495,8 +499,17 @@ export class Combat {
   _shopGlass(x, y, z, nx, nz) {
     if (!G.shops || !G.shops.nearby) return false; const gy = groundHeight(x, z); if (y - gy < 0.3 || y - gy > 2.9) return false;
     const L = G.shops.nearby(x, z, 12, _pr2);
-    for (const e of L) { const rx = x - e.x, rz = z - e.z, dep = rx * e.dirX + rz * e.dirZ, lat = Math.abs(rx * e.dirZ - rz * e.dirX); if (dep > -0.7 && dep < 0.5 && lat < 5.5 && lat > 0.9 && nx * e.dirX + nz * e.dirZ > 0.6) return true; }
+    for (const e of L) { const rx = x - e.x, rz = z - e.z, dep = rx * e.dirX + rz * e.dirZ, lat = Math.abs(rx * e.dirZ - rz * e.dirX); if (dep > -0.7 && dep < 0.5 && lat < 5.5 && lat > 0.9 && nx * e.dirX + nz * e.dirZ > 0.6) { if ((e['_gh' + Math.round((x * e.dirZ - z * e.dirX) / 1.8)] || 0) >= 4) return false; this._lastShop = e; return true; } }
     return false;
+  }
+  // a shop window takes a few rounds, then comes down in a sheet
+  _shopPane(e, x, y, z) {
+    const k = Math.round((x * e.dirZ - z * e.dirX) / 1.8), key = '_gh' + k; e[key] = (e[key] || 0) + 1;
+    if (e[key] !== 4) return;
+    if (G.particles) { G.particles.burst('glass', x, y, z, 36, 5); G.particles.burst('glass', x, y + 0.8, z, 20, 3); }
+    if (G.audio) { G.audio.playAt('glass', x, y, z, 1); G.audio.playAt('crash', x, y, z, 0.35); }
+    if (this.decals) for (const d of this.decals.list) if (d.k === DK.glass && !d.v && (d.x - x) ** 2 + (d.z - z) ** 2 < 2.5 * 2.5) d.life = Math.min(d.life, d.t + 0.15);
+    if (G.peds) G.peds.alarm(x, z, 25, 'gunfire', G.player);
   }
   _shootLight(p, x, y, z) {
     if (G.props && p.glow) { G.props.killGlow(p.glow); p.glow = null; }

@@ -56,6 +56,13 @@ export class Destruction {
     }
     return best;
   }
+  repair(v) {
+    const wd = v.wd; if (!wd) return;
+    for (let i = 0; i < wd.tyre.length; i++) { wd.tyre[i] = 'ok'; wd.tyreHP[i] = v.s.armored ? 3 : 1; wd.shred[i] = 0; v.wheelGrip[i] = 1; if (v.setTyre) v.setTyre(i, 'ok'); }
+    wd.engine = 1; wd.leak = 0; wd.leakT = 0; wd.tankFire = false; wd.glass = 0; wd.glassBroken = false; v.glassBroken = false; wd.swerve = null; wd.minHp = v.health; wd.detached = false;
+    v.tyrePull = 0; v.tyreTop = 1; v.tyreRoll = 0; v.tyrePitch = 0; if (!v.engineOn && !v.inWater) v.engineOn = true;
+    if (G.decals) G.decals.removeFor(v);
+  }
   // ---- a bullet reached a tyre
   hitTyre(v, i, dmg, by, x, y, z) {
     const wd = this.st(v); if (wd.tyre[i] !== 'ok') { if (G.particles) G.particles.burst('spark', x, y, z, 3, 3); return; }
@@ -203,7 +210,7 @@ export class Destruction {
       const touching = T.cy + minY <= gh; if (touching) T.cy = gh - minY; const imp = touching ? -T.vy : 0;
       if (touching && T.vy < 0) T.vy = imp > 3.2 ? imp * 0.26 : 0;
       // contact friction (sliding metal on tarmac): slide slows, spin bleeds off, a rolling car keeps rolling with its sideways speed
-      { const sp = Math.hypot(v.vx, v.vz), dec = (5.5 + 1.6 * sp) * dt, k = sp > 1e-4 ? Math.max(0, sp - dec) / sp : 0; v.vx *= k; v.vz *= k; v.angVel *= Math.exp(-2.5 * dt); }
+      { const sp = Math.hypot(v.vx, v.vz), dec = (7.5 + 1.9 * sp) * dt, k = sp > 1e-4 ? Math.max(0, sp - dec) / sp : 0; v.vx *= k; v.vz *= k; v.angVel *= Math.exp(-2.5 * dt); }
       const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), vl = v.vx * fz - v.vz * fx, roll = -vl / Math.max(0.6, H * 0.55);
       T.wr = damp(T.wr, Math.abs(roll) > Math.abs(T.wr) * 0.6 && Math.abs(vl) > 2 ? roll : T.wr * 0.4, 2.4, dt); T.wp = damp(T.wp, 0, 3, dt);
       if (imp > 4) {
@@ -240,6 +247,9 @@ export class Destruction {
     for (let i = this.pending.length - 1; i >= 0; i--) { const q = this.pending[i]; q.t -= dt; if (q.t <= 0) { this.pending.splice(i, 1); if (!q.v.exploded && !q.v.removed) { q.v.health = 0; q.v.explode(); } } }
     for (const v of G.vehicles.list) {
       const wd = v.wd; if (!wd) continue;
+      // a repair (respray, the garage) puts everything back
+      wd.minHp = Math.min(wd.minHp ?? v.health, v.health);
+      if (!v.exploded && v.health >= v.maxHealth * 0.98 && v.health > wd.minHp + 100) { this.repair(v); continue; }
       const near = (v.x - cx) ** 2 + (v.z - cz) ** 2 < 140 * 140, spd = Math.hypot(v.vx, v.vz);
       // ---- tyres: grip, pull, top speed, sag, rim sparks, shredding
       let pull = 0, top = 1, sagR = 0, sagP = 0, bad = 0;
@@ -263,11 +273,14 @@ export class Destruction {
       if (S && !v.tumble) {
         S.t += dt; const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), vl = v.vx * fz - v.vz * fx, vf = v.vx * fx + v.vz * fz;
         if (!v.isPlayer) { const k = clamp(S.spd / 30, 0.5, 1.3) * Math.min(1, S.t / 0.18); v.yaw += S.side * 1.7 * k * dt; v.stunT = Math.max(v.stunT || 0, 0.9); v.steerIn = S.side * 0.4; }
-        const trip = Math.abs(vl) > (v.isPlayer ? 7 : 5.5) && Math.hypot(vl, vf) > 12 && v.onGround && (!v.isPlayer || Math.abs(v.steerIn) > 0.35);
+        // AI cars at highway speed always go over once the nose has swung (a pursuit cruiser that loses a front tyre rolls);
+        // the player's car trips when it is sliding sideways hard under steering
+        const dev = Math.abs(Math.atan2(vl, Math.max(1, Math.abs(vf)))), spd2 = Math.hypot(vl, vf);
+        const trip = v.onGround && (v.isPlayer ? Math.abs(vl) > 7 && spd2 > 12 && Math.abs(v.steerIn) > 0.35 : spd2 > 12 && (Math.abs(vl) > 5.5 || (S.spd > 19 && (dev > 0.38 || S.t > 0.62))));
         if (trip && v.s.kind !== 'bike') {
-          wd.swerve = null; const sp = Math.abs(vl);
-          if (G.phys && G.phys.impulse) { const up = v.mass * clamp(sp * 0.9, 4, 10); try { G.phys.impulse(v, 0, up, 0, v.x + Math.sign(vl) * fz * v.hw, v.y, v.z - Math.sign(vl) * fx * v.hw); } catch (e) { /* optional */ } }
-          else this.startTumble(v, { wr: -Math.sign(vl) * clamp(sp * 0.85, 4.5, 9.5), wp: rand(-0.4, 0.4), vy: 3.2 + sp * 0.22 });
+          wd.swerve = null; const sp = Math.max(Math.abs(vl), Math.min(9, 3 + spd2 * 0.16)), rs = Math.abs(vl) > 1.2 ? Math.sign(vl) : -S.side;
+          if (G.phys && G.phys.impulse) { const up = v.mass * clamp(sp * 0.9, 4, 10); try { G.phys.impulse(v, 0, up, 0, v.x + rs * fz * v.hw, v.y, v.z - rs * fx * v.hw); } catch (e) { /* optional */ } }
+          else this.startTumble(v, { wr: -rs * clamp(sp * 0.85, 4.5, 9.5), wp: rand(-0.4, 0.4), vy: 3.2 + sp * 0.22 });
           v.damage(v.maxHealth * 0.15, v.lastHitBy, false);
         } else if (S.t > S.dur) wd.swerve = null;
       }

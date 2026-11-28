@@ -100,7 +100,7 @@ export function openWorkshop(shops, I, price = (p) => p) {
   };
   ctl.tick = (dt, keys, pad) => {
     t += dt; if (!drag) { spin += dt; if (spin > 2.5) yaw += dt * 0.35; }
-    if (Math.floor(t * 30) !== Math.floor((t - dt) * 30)) draw();
+    if (Math.floor(t * 20) !== Math.floor((t - dt) * 20)) draw();
     const n = opts.length, step = (d) => { wi = (wi + d + list.length) % list.length; sel = 0; render(); if (G.audio) G.audio.play('tick', 0.3); };
     for (const k of keys) { const c = k.code; if (c === 'Escape' || c === 'Backspace') return ui._close(); if (c === 'KeyQ' || c === 'PageUp') step(-1); else if (c === 'KeyE' || c === 'Tab' || c === 'PageDown') step(1); else if (c === 'ArrowRight' || c === 'KeyD') { sel = Math.min(n - 1, sel + 1); render(); } else if (c === 'ArrowLeft' || c === 'KeyA') { sel = Math.max(0, sel - 1); render(); } else if (c === 'ArrowDown' || c === 'KeyS') { sel = Math.min(n - 1, sel + 3); render(); } else if (c === 'ArrowUp' || c === 'KeyW') { sel = Math.max(0, sel - 3); render(); } else if (c === 'Enter' || c === 'Space' || c === 'KeyF') { if (opts[sel]) act(opts[sel]); } }
     if (pad.hit('b')) return ui._close(); if (pad.hit('a') && opts[sel]) act(opts[sel]); if (pad.hit('rb')) step(1); if (pad.hit('lb')) step(-1);
