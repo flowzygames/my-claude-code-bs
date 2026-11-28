@@ -115,7 +115,7 @@ function play(C, tm, t, w, mir, legsToo, x) {
 // =====================================================================================================
 // damped spring toward target: s = [x, v]; f natural frequency (Hz), z damping ratio
 function spring(s, i, target, f, z, dt) {
-  const w = TAU * f; let n = dt > 0.02 ? 2 : 1; const h = dt / n;
+  const w = TAU * f; let n = Math.min(12, Math.ceil(dt * w / 0.45)) || 1; const h = dt / n; // substeps keep the integrator stable at any frame time
   while (n--) { const acc = -w * w * (s[i] - target) - 2 * z * w * s[i + 1]; s[i + 1] += acc * h; s[i] += s[i + 1] * h; }
   return s[i];
 }
@@ -300,7 +300,7 @@ export function animate(ch, dt) {
   const d2 = ch._d2 ?? 0, lod = ch.isPlayer || d2 < 17 * 17 ? 0 : d2 < 42 * 42 ? 1 : 2;
   if (lod > 0 && dt > 0 && !a.fresh) { a.skip += dt; const still = a.spd < 0.15 && !a.moving; if ((G.frame + a.id) % (lod === 1 ? (still ? 3 : 2) : still ? 8 : 5)) { a.lastRec = ch.recoil; a.lastHitT = ch.hitT; if (ch.talk > 0) ch.talk = Math.max(0, ch.talk - dt * 5); return; } dt = Math.min(0.1, a.skip); } else a.skip = 0;
   a.skip = 0;
-  if (G.animStats) { const S0 = G.animStats; S0.full++; S0.lod[lod]++; }
+  if (G.animStats) { const S0 = G.animStats; S0.full++; S0.lod[lod]++; } // test hook: full updates per LOD
   const lk = ch.look, h = lk.height || 1, T = G.time + a.r[0] * 50;
   a.h = h; a.X = ch.x; a.Y = ch.y; a.Z = ch.z; a.YAW = ch.yaw; // read once: hot helpers use these
   if (!(a.stN-- > 0) || ch.style !== a.stRef) { styleOf(ch, a); a.stN = 6; a.stRef = ch.style; }
@@ -1054,6 +1054,7 @@ function lookLayer(ch, a, t, dt, an, T) {
   }
   if (!L) { const sac = Math.sin(T * 0.37) * Math.sin(T * 0.21 + a.r[2] * 7); eyeX = (Math.abs(sac) > 0.6 ? Math.sign(sac) * 0.12 : 0) + a.eyeLead; }
   a.eyeX += (eyeX - a.eyeX) * (dt > 0 ? k1(16, dt) : 1); a.eyeY += (eyeY - a.eyeY) * (dt > 0 ? k1(16, dt) : 1);
+  if (!(a.eyeX === a.eyeX && a.eyeY === a.eyeY)) { a.eyeX = a.eyeY = 0; }
   ch._eyeX = a.eyeX; ch._eyeY = a.eyeY;
 }
 
@@ -1128,7 +1129,7 @@ function output(ch, a, t, p, dt, mode, hookSnap, lod, hipX, h) {
       const f = F[s]; toLocal(a, p, f.ex, f.ey, f.ez, _a3);
       const fyaw = wrapAngle(f.eyaw - a.YAW), fp = f.epsi;
       solveLeg(p, s, _a3[0], _a3[1], _a3[2], fyaw, fp, hipX);
-      if (G.animDebug) { const tx = _a3[0], ty = _a3[1], tz = _a3[2]; ankleFK(p, s, hipX, _c3); const res = Math.hypot(_c3[0] - tx, _c3[1] - ty, _c3[2] - tz); (a.dbg || (a.dbg = new Float32Array(4)))[s] = res; a.dbg[2 + s] = wrapAngle(fyaw - p[PYAW]); }
+      if (G.animDebug) { const tx = _a3[0], ty = _a3[1], tz = _a3[2]; ankleFK(p, s, hipX, _c3); const res = Math.hypot(_c3[0] - tx, _c3[1] - ty, _c3[2] - tz); (a.dbg || (a.dbg = new Float32Array(4)))[s] = res; a.dbg[2 + s] = wrapAngle(fyaw - p[PYAW]); } // test hook: IK residual and leg twist per foot
     }
     if (a.kickW > 0.01 && a.kick) { const w = a.kickW; p[RHP] = lerp(p[RHP], a.kick[0], w); p[RKN] = lerp(p[RKN], a.kick[1], w); p[RAN] = lerp(p[RAN], a.kick[2], w); F[1].st = 0; }
     for (const i of LEGS) { t[i] = p[i]; off[i] = 0; ov[i] = 0; }
@@ -1136,7 +1137,8 @@ function output(ch, a, t, p, dt, mode, hookSnap, lod, hipX, h) {
   // velocities for the next transition; NaN guard
   let bad = false;
   for (let i = 0; i < NPOSE; i++) { const v = p[i]; if (!(v === v) || Math.abs(v) > 50) { bad = true; break; } a.pv[i] = dt > 0 ? (v - prev[i]) / dt : 0; }
-  if (bad) { neutral(t, a, a.st, 0); p.set(t); off.fill(0); ov.fill(0); a.pv.fill(0); a.att = 0; }
+  if (bad && G.animDebug) { let i = 0; while (i < NPOSE && Number.isFinite(p[i]) && Math.abs(p[i]) <= 50) i++; console.log('NAN pose', ch.anim, 'channel', CHN[i], 'tgt', t[i], 'off', off[i], 'weapon', ch.weapon, 'mode', mode); }
+  if (bad) { a.eyeX = a.eyeY = 0; a.hY = a.hP = 0; neutral(t, a, a.st, 0); p.set(t); off.fill(0); ov.fill(0); a.pv.fill(0); a.att = 0; }
   a.outRR = p[RROLL];
   ch._footLock = mode === 1 && a.att ? 1 : 0; // the rig builds these feet level from yaw / pitch
   ch.snap = 16;
