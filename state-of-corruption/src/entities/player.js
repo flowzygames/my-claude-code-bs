@@ -7,17 +7,19 @@ import { groundHeight, WATER_Y, POI, surfaceAt, BOUNDS } from '../world/map.js';
 const _mv = { x: 0, y: 0 }, _p = { x: 0, z: 0 }, _d = { x: 0, z: 0 };
 
 export const OUTFITS = {
-  default: { name: 'Road-worn', shirt: 0x3a3f48, jacket: 0x2a2420, pants: 0x1c2230, shoes: 0x2a1c14, price: 0 },
-  street: { name: 'Narrows Native', shirt: 0xb8b0a0, jacket: 0x283848, pants: 0x1c1c22, shoes: 0xe8e8e8, price: 180, hat: 0x1c1c22 },
-  leather: { name: 'Wheelman', shirt: 0x101014, jacket: 0x3a1c14, pants: 0x2a3a5a, shoes: 0x18181a, price: 450 },
-  denim: { name: 'Blue Collar', shirt: 0xd8d0c0, jacket: 0x2a4a7a, pants: 0x3a4a6a, shoes: 0x5a3a26, price: 320 },
-  suit: { name: 'Crown District', shirt: 0xe8e8ec, jacket: 0x1c2030, pants: 0x1c2030, shoes: 0x101010, price: 2400, tie: true },
-  white: { name: 'Elysium VIP', shirt: 0x101014, jacket: 0xf0ece4, pants: 0xf0ece4, shoes: 0xe8e8e8, price: 3800 },
-  beach: { name: 'Azure Casual', shirt: 0x3df0d0, jacket: 0, pants: 0xd8c8a8, shoes: 0xe8e8e8, price: 260, sleeves: false, shorts: true },
-  track: { name: 'Midnight Runner', shirt: 0x101014, jacket: 0x8a1c1c, pants: 0x101014, shoes: 0xd82a2a, price: 600 },
-  kingpin: { name: 'Kingpin', shirt: 0x4a0a0a, jacket: 0x101014, pants: 0x101014, shoes: 0x101010, price: 9500, tie: true },
-  tactical: { name: 'Night Work', shirt: 0x15181c, jacket: 0x15181c, pants: 0x1a1e24, shoes: 0x101010, price: 1800, hat: 0x101214 },
+  default: { name: 'Road-worn', shirt: 0x3a3f48, jacket: 0x2a2420, pants: 0x1c2230, shoes: 0x2a1c14, price: 0, style: { jacketStyle: 'jacket' } },
+  street: { name: 'Narrows Native', shirt: 0xb8b0a0, jacket: 0x283848, pants: 0x1c1c22, shoes: 0xe8e8e8, price: 180, hat: 0x1c1c22, style: { jacketStyle: 'hoodie', hatStyle: 'beanie' } },
+  leather: { name: 'Wheelman', shirt: 0x101014, jacket: 0x3a1c14, pants: 0x2a3a5a, shoes: 0x18181a, price: 450, style: { jacketStyle: 'bomber', gloves: 0x18120c, boots: true } },
+  denim: { name: 'Blue Collar', shirt: 0xd8d0c0, jacket: 0x2a4a7a, pants: 0x3a4a6a, shoes: 0x5a3a26, price: 320, style: { jacketStyle: 'jacket', top: 'shirt', boots: true } },
+  suit: { name: 'Crown District', shirt: 0xe8e8ec, jacket: 0x1c2030, pants: 0x1c2030, shoes: 0x101010, price: 2400, tie: true, style: { jacketStyle: 'suit', top: 'shirt', watch: 0xc8ccd0, tieColor: 0x7a1c22 } },
+  white: { name: 'Elysium VIP', shirt: 0x101014, jacket: 0xf0ece4, pants: 0xf0ece4, shoes: 0xe8e8e8, price: 3800, style: { jacketStyle: 'suit', top: 'shirt', tucked: true, chain: 0xd8b040, watch: 0xd8b040 } },
+  beach: { name: 'Azure Casual', shirt: 0x3df0d0, jacket: 0, pants: 0xd8c8a8, shoes: 0xe8e8e8, price: 260, sleeves: false, shorts: true, style: { glasses: 'shades', top: 'shirt' } },
+  track: { name: 'Midnight Runner', shirt: 0x101014, jacket: 0x8a1c1c, pants: 0x101014, shoes: 0xd82a2a, price: 600, style: { jacketStyle: 'bomber' } },
+  kingpin: { name: 'Kingpin', shirt: 0x4a0a0a, jacket: 0x101014, pants: 0x101014, shoes: 0x101010, price: 9500, tie: true, style: { jacketStyle: 'coat', top: 'shirt', tieColor: 0x101014, chain: 0xd8b040, watch: 0xd8b040, glasses: 'shades', gloves: 0x101012 } },
+  tactical: { name: 'Night Work', shirt: 0x15181c, jacket: 0x15181c, pants: 0x1a1e24, shoes: 0x101010, price: 1800, hat: 0x101214, style: { jacketStyle: 'jacket', hatStyle: 'beanie', vest: 0x2a3038, gloves: 0x101214, boots: true, belt: 0x101012 } },
 };
+// optional look fields an outfit may set; cleared when changing clothes
+const OUTFIT_STYLE = { jacketStyle: undefined, hatStyle: undefined, top: undefined, tieColor: undefined, tucked: undefined, glasses: 0, vest: 0, gloves: 0, chain: 0, watch: 0, belt: 0, boots: false };
 
 export class Player {
   constructor() {
@@ -36,7 +38,7 @@ export class Player {
   get inVehicle() { return this.state === 'vehicle'; }
   get speed() { return this.inVehicle ? this.vehicle.speed : Math.hypot(this.vx, this.vz); }
   headY() { return this.y + 1.6; }
-  setOutfit(id) { const o = OUTFITS[id]; if (!o) return; this.outfit = id; const l = this.ch.look; l.shirt = o.shirt; l.jacket = o.jacket; l.pants = o.pants; l.shoes = o.shoes; l.hat = o.hat || 0; l.tie = !!o.tie; l.sleeves = o.sleeves !== false; l.shorts = !!o.shorts; }
+  setOutfit(id) { const o = OUTFITS[id]; if (!o) return; this.outfit = id; const l = this.ch.look; l.shirt = o.shirt; l.jacket = o.jacket; l.pants = o.pants; l.shoes = o.shoes; l.hat = o.hat || 0; l.tie = !!o.tie; l.sleeves = o.sleeves !== false; l.shorts = !!o.shorts; Object.assign(l, OUTFIT_STYLE, o.style); }
   teleport(x, z, yaw = this.yaw, y = null) {
     if (this.vehicle) this.leaveVehicle(true);
     this.x = x; this.z = z; this.y = y ?? groundHeight(x, z); this.yaw = yaw; this.vx = this.vz = this.vy = 0; this.state = 'foot'; this.onGround = true;
