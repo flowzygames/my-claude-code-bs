@@ -231,6 +231,7 @@ export class Vehicle {
     const vn = this.vx * nx + this.vz * nz;
     if (vn >= 0) return 0;
     const imp = -vn, tx = -nz, tz = nx;
+    if (this.isPlayer && G.audio && G.audio.scrape) G.audio.scrape(this, Math.abs(this.vx * tx + this.vz * tz));
     let vt = this.vx * tx + this.vz * tz;
     vt *= 1 - Math.min(0.45, imp * 0.03);
     const re = imp > 3 ? e : 0;

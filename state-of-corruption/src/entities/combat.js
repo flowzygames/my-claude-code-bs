@@ -161,6 +161,7 @@ export class Combat {
       if (r.kind === 'char') { const head = ey > r.obj.headY() - 0.2 && !r.obj.vehicle; r.obj.damage(w.dmg * (head ? 2.6 : 1) * rand(0.9, 1.1), P, 'bullet', dx / l, dz / l); if (head) this.stats.headshots++; anyHit = true; if (G.particles) G.particles.burst('blood', ex, ey, ez, 5, 2); if (G.hud) G.hud.hitMarker(r.obj.dead); }
       else if (r.kind === 'veh') { this._hitVehicle(r.obj, w.dmg, ex, ey, ez, 'player'); anyHit = true; }
       else if (r.kind === 'world') { if (G.particles) { G.particles.burst('puff', ex, ey, ez, 3, 1.5); G.particles.burst('spark', ex, ey, ez, 2, 3); } if (i === 0 && G.audio && Math.random() < 0.4) G.audio.playAt('ricochet', ex, ey, ez, 0.35); }
+      if (i < 2 && G.audio && G.audio.impact) G.audio.impact(r.kind === 'char' ? 'flesh' : r.kind === 'world' ? 'world' : null, ex, ey, ez);
     }
     if (anyHit) this.stats.hits++;
     if (G.particles) { G.particles.spawn('flash', mz.x, mz.y, mz.z, 0, 0, 0, w.pellets ? 1.5 : 1); G.particles.flash(mz.x, mz.y + 0.2, mz.z, 40, 0.06); }
@@ -257,7 +258,7 @@ export class Combat {
       } else {
         const mx = tx + rand(-1.6, 1.6), my = ty + rand(-0.9, 1.1), mzz = tz + rand(-1.6, 1.6);
         if (G.particles) { G.particles.tracer(mz.x, mz.y, mz.z, mx + (mx - mz.x) * 0.25, my, mzz + (mzz - mz.z) * 0.25, 1, 0.75, 0.4); if (Math.random() < 0.5) G.particles.burst('puff', mx, Math.max(groundHeight(mx, mzz) + 0.05, my - 1.1), mzz, 2, 1); }
-        if (target.isPlayer && G.audio && Math.random() < 0.35) G.audio.play('whiz', 0.35);
+        if (target.isPlayer && G.audio) { if (G.audio.bulletPass) G.audio.bulletPass(mz.x, mz.y, mz.z, mx, my, mzz); else if (Math.random() < 0.35) G.audio.play('whiz', 0.35); }
       }
     }
     if (npc.faction !== 'police') npc.criminal = true;
@@ -274,6 +275,7 @@ export class Combat {
     const h = G.col.raycast(mz.x, mz.y, mz.z, dx / l, dy / l, dz / l, l), t = h ? h.t : l;
     const hx = mz.x + dx / l * t, hy = mz.y + dy / l * t, hz = mz.z + dz / l * t;
     if (G.particles) { G.particles.spawn('flash', mz.x, mz.y, mz.z); G.particles.tracer(mz.x, mz.y, mz.z, hx, hy, hz, 1, 0.75, 0.4); if (h || Math.random() < 0.4) G.particles.burst('puff', hx, hy, hz, 2, 1); }
+    if (h && G.audio && G.audio.impact) G.audio.impact('world', hx, hy, hz, 0.6);
     if (npc.faction !== 'police') npc.criminal = true;
     G.peds.alarm(npc.x, npc.z, 45, 'gunfire', npc);
   }
