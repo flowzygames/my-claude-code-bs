@@ -246,6 +246,22 @@ export const BARKS = {
   clubDJ: ['Port Valencia, make some noise!', 'This one\'s for the night shift!', 'Hands up if you\'re still standing!', 'Last call is a lie, we play till four!'],
   vipBouncer: ['VIP. You\'re not it.', 'Bottle service or bye.', 'Rope stays up unless I say so.', 'Enjoy the VIP, Mr. Big Shot.'],
 
+  // ================================================================ homes and other buildings (buildings.js)
+  // ---- through a door you knocked on
+  doorAnswer: ['We don\'t want any!', 'Who is it? ...Hello?', 'If you\'re selling something, I have a dog.', 'Not now, I\'m in the bath!', 'Go away, Kevin.', 'Is that the plumber? You\'re three days late.', 'Mom! Somebody\'s at the door! ...MOM!'],
+  // ---- residents: woken up, catching you in their home, and with a gun on them
+  residentWake: ['Hnnh? Who\'s there?', 'Honey, did you hear that?', 'Is somebody in the kitchen?', 'Whoever you are, I have a bat! I don\'t have a bat!'],
+  residentConfront: ['Who are you?! Get out of my house!', 'I\'m calling the police! I\'m calling them right now!', 'That\'s my TV! Put down my TV!', 'Get out! GET OUT!', 'Hello, 911? There\'s a man in my living room!'],
+  residentCower: ['Take it! Take whatever you want!', 'Please, my kids are asleep upstairs.', 'Okay, okay. I didn\'t see your face.', 'The good stuff is in the bedroom. Just go.'],
+  // ---- the warehouse night guard
+  warehouseGuard: ['Hey! Who\'s in here?', 'Base, I\'ve got an intruder in bay two!', 'Freeze! Private property!', 'Nobody gets paid enough for this.'],
+  // ---- the church: the priest, the confessional, the poor box
+  churchPriest: ['Welcome, my son. Mind the third pew, it wobbles.', 'Light a candle. It helps more than you\'d think.', 'The confessional is open. I have the whole afternoon.', 'We\'re fixing the roof. Donations are welcome. So is a ladder.'],
+  confessor: ['Three Hail Marys and stop parking in the hydrant zone.', 'Son, I have heard worse. Not much worse.', 'God forgives. The PVPD is still thinking about it.', 'Go in peace. And maybe go somewhere else for a while.'],
+  churchTheft: ['That is the poor box. You are robbing the poor box.', 'I will pray for you. Loudly.', 'Put it back and we\'ll say no more about it. ...No? Fine.'],
+  // ---- the fire station
+  firefighter: ['You lost? Station\'s not a museum, pal.', 'Coffee\'s fresh. Don\'t touch the chief\'s mug.', 'That axe is for doors. Mostly.', 'If the bell rings, get out of the way.'],
+
   // ---- car dealer
   dealerSales: ['She runs like a dream. A dream with a check-engine light.', 'Low mileage. The odometer swears.', 'I\'ll throw in the floor mats. Some of them.', 'Congratulations. You\'ve made a decision.'],
 };

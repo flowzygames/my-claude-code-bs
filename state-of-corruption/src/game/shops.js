@@ -18,6 +18,8 @@ import { WEAPONS } from '../entities/combat.js';
 import { OUTFITS } from '../entities/player.js';
 import { randomLook } from '../entities/character.js';
 import { BARKS } from '../entities/peds.js';
+import { entranceShopKind } from './buildings.js';
+import { TOWER_LOGOS } from '../world/textures.js';
 import { RNG, clamp, rand, randInt, pick, chance, dist2, wrapAngle, fmtMoney, fmtTime } from '../util.js';
 
 const POI_SHOPS = { store1: 'store', store2: 'store', store3: 'store', store4: 'store', store5: 'store', gun1: 'gunshop', gun2: 'gunshop', gun3: 'gunshop', cloth1: 'clothes', cloth2: 'clothes', cloth3: 'clothes', jewel: 'jeweller', cafe: 'cafe', rosa: 'diner' };
@@ -69,6 +71,8 @@ export class Shops {
     };
     const ws = world.shopDoors || [], poiSeen = new Set(ws.filter((d) => d.poi).map((d) => d.poi));
     for (const d of ws) add({ ...d });
+    // office-block doors and tower lobbies are shops too: a security desk, turnstiles and the floors upstairs, or a hotel
+    for (const d of world.entrances || []) { const k = entranceShopKind(d); if (!k) continue; const r = new RNG(seedOf(d.id)); add({ ...d, kind: k, worldKind: k, entrance: true, name: k === 'hotel' ? r.pick(['HOTEL MIRAMAR', 'THE SEAFARER', 'CASA AZUL HOTEL', 'THE PALMS']) : d.kind === 'lobby' ? r.pick(TOWER_LOGOS) + ' TOWER' : r.int(100, 990) + ' ' + (M.streetAt(d.x + d.dirX * 8, d.z + d.dirZ * 8) || 'Exchange St').toUpperCase() }); }
     for (const id in POI_SHOPS) { if (poiSeen.has(id)) continue; const p = POI[id]; if (!p) continue; add({ id, x: p.door.x, z: p.door.z, dirX: p.dir.x, dirZ: p.dir.z, w: 1.9, kind: POI_SHOPS[id], name: titleCase(p.name), district: p.block && p.block.district ? p.block.district.id : null, buildingRect: { x0: p.rect.x0, z0: p.rect.z0, x1: p.rect.x1, z1: p.rect.z1 }, alley: null, poi: id }); }
   }
   _cell(x, z) { return Math.floor(x / CELL) + Math.floor(z / CELL) * 1000; }
@@ -242,7 +246,7 @@ export class Shops {
   // ================================================================ enter / leave
   enter(e, via = 'front', opts = {}) {
     this._ensure();
-    const P = G.player; if (G.interiors && G.interiors.cur) G.interiors.leave(true, true); if (this.cur) this.leave(true, true);
+    const P = G.player; if (G.interiors && G.interiors.cur) G.interiors.leave(true, true); if (G.buildings && G.buildings.cur) G.buildings.leave(true, true); if (this.cur) this.leave(true, true);
     if (P.inVehicle) P.leaveVehicle(true);
     const st = this.st(e); this._reopen(e, st); const pr = this.profile(e, st), K = KINDS[e.kind], open = this.isOpen(e), night = !open;
     const L = this.int.build(e, { sec: st.sec, camN: pr.camN });
@@ -826,6 +830,7 @@ export class Shops {
     this._keys(dt); this._regen(dt); this._looks(); this._policeTick(dt); this._lootTick(dt); if (G.venues) G.venues.update(dt);
     if (this._bi < this.list.length) this._indexBacks(60);
     if (this.cur) this._inside(dt); else { this._outside(dt); this._walkIn(dt); this._blipTick(dt); this._hudOut(); }
+    if (G.buildings) G.buildings.update(dt);
     if (this.bellAt) { if (G.time > this.bellAt.until) { this.bellAt = null; LOOPS.bell.set(false); } else if (!this.cur) LOOPS.bell.set(true, falloff(this.bellAt.x, 3, this.bellAt.z, 22) * 1.4); }
     const day = G.sky.dayCount; if (day !== this.lastDay) { if (this.lastDay >= 0 && P.items.has('burner')) setTimeout(() => this._tip(), 4000); this.lastDay = day; }
     for (let i = this.pend.length - 1; i >= 0; i--) { const q = this.pend[i]; if (abs() >= q.at) { this.pend.splice(i, 1); const e = this.byId.get(q.id); if (!e) continue; if (q.kind === 'tape') this.identify(e, 'the tape, found when they opened up'); else G.hud.notify('NEWS', `${e.name} was found cleaned out this morning. The PVPD has no suspects.`, 'info', 6); } }

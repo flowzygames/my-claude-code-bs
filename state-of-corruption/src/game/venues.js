@@ -5,6 +5,7 @@
 // alarm, the cameras, the safe and the back door; it calls in here on enter, every frame inside, and on leave.
 import * as THREE from 'three';
 import { G } from '../g.js';
+import * as M from '../world/map.js';
 import { KINDS, LOOT, CATALOG, cuisineOf, districtInfo } from './shopdata.js';
 import { props as VP } from '../world/venuefloor.js';
 import { BARKS } from '../entities/peds.js';
@@ -90,8 +91,11 @@ export class Venues {
     const n = peak ? r.int(4, 7) : r.int(1, 4);
     for (let k = 0; k < n; k++) { const d = 2.4 + k * 0.85, x = e.x + e.dirX * (out + 0.2) - tx * d, z = e.z + e.dirZ * (out + 0.2) - tz * d; if (G.col.pointBlocked(x, z, 0.3)) break; const p = G.peds.spawn({ x, z, yaw: Math.atan2(tx, tz), kind: r.pick(['club', 'club', 'beach', 'civ']), role: 'civ', faction: 'civ', state: 'stand', anim: r.pick(['idle', 'phone', 'smoke', 'talk']), persist: true }); p.idleAnim = p.ch.anim; p.queueClub = e.id; X.queue.push(p); }
     X.barkT = rand(3, 8);
+    // a red carpet, brass posts and a rope between the door and the queue
+    const K = this._kit || (this._kit = (() => { const g = new THREE.Group(); g.name = 'club door kit'; const brass = new THREE.MeshStandardMaterial({ color: 0xd8b040, roughness: 0.3, metalness: 1 }), rope = new THREE.MeshLambertMaterial({ color: 0x8a1420 }); const carpet = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.6), new THREE.MeshLambertMaterial({ color: 0x7a0a14 })); carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.03, 1.8); g.add(carpet); const postG = new THREE.CylinderGeometry(0.04, 0.05, 1.0, 8); postG.translate(0, 0.5, 0); const baseG = new THREE.CylinderGeometry(0.16, 0.16, 0.04, 12); for (let k = 0; k < 3; k++) { const p = new THREE.Mesh(postG, brass); p.position.set(1.0, 0, 0.6 + k * 1.4); g.add(p); const bb = new THREE.Mesh(baseG, brass); bb.position.set(1.0, 0.02, 0.6 + k * 1.4); g.add(bb); if (k < 2) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.4, 6), rope); r.rotation.x = Math.PI / 2; r.position.set(1.0, 0.86, 1.3 + k * 1.4); g.add(r); } } G.scene.add(g); return g; })());
+    K.position.set(e.x, M.groundHeight(e.x + e.dirX, e.z + e.dirZ), e.z); K.rotation.set(0, Math.atan2(e.dirX, e.dirZ), 0); K.visible = true;
   }
-  _clearExt() { const X = this.ext; if (X.bouncer && !X.bouncer.removed) G.peds.remove(X.bouncer); X.bouncer = null; for (const p of X.queue) if (!p.removed) G.peds.remove(p); X.queue.length = 0; }
+  _clearExt() { if (this._kit) this._kit.visible = false; const X = this.ext; if (X.bouncer && !X.bouncer.removed) G.peds.remove(X.bouncer); X.bouncer = null; for (const p of X.queue) if (!p.removed) G.peds.remove(p); X.queue.length = 0; }
   outsideTick(dt) {
     const X = this.ext, P = G.player; if (!X.club || P.interior) return;
     X.barkT = (X.barkT || 0) - dt; if (X.barkT <= 0) { X.barkT = rand(6, 12); const q = X.queue.find((p) => !p.dead && dist2(p.x, p.z, P.x, P.z) < 100); if (q && chance(0.6)) say(q, 'clubQueue'); else if (X.bouncer && dist2(X.bouncer.x, X.bouncer.z, P.x, P.z) < 64) say(X.bouncer, 'bouncerIdle'); }
@@ -126,7 +130,7 @@ export class Venues {
       default: break;
     }
     this._marks(I);
-    if (L.kind === 'club' && I.guard) { const v = V.spots.vipBouncer; if (v) { I.guard.teleport ? 0 : 0; I.guard.x = v.x; I.guard.z = v.z; I.guard.post = v; } }
+    if (L.kind === 'club' && I.guard) { const v = V.spots.vipBouncer; if (v) { I.guard.x = v.x; I.guard.z = v.z; I.guard.post = v; } }
     if (L.kind === 'club' && open && I.clerk) setTimeout(() => { if (G.shops.cur === I) say(I.clerk, 'clubBartender'); }, 2500);
   }
   _kinds(I) { const d = I.shop.district; return { CROWN: ['suit', 'civ'], AZURE: ['beach', 'club', 'civ'], NARROWS: ['poor', 'civ'], IRONSIDE: ['worker', 'poor'], DOCKS: ['worker'] }[d] || ['civ', 'civ', 'suit', 'poor']; }
@@ -271,7 +275,7 @@ export class Venues {
     const S = G.shops, E = G.economy, P = G.player, s = VT[v.type];
     const i = await S.ui.menu(I.shop.name.toUpperCase(), `${s.name} · ${s.cls || ''} · they\'ll have it out front in a minute`, [{ label: `Buy it — ${fmtMoney(v.price)}`, hint: P.money < v.price ? 'not enough cash' : 'it goes in your garage', disabled: P.money < v.price || (E.garage && E.garage.length >= 8) }, { label: 'Just looking', hint: '' }]);
     if (i !== 0 || S.cur !== I) return; E.spend(v.price); v.sold = true; say(I.clerk, 'dealerSales', true);
-    const e = I.shop, pk = S.park(e); const car = G.vehicles.spawn(v.type, pk.x, pk.z, pk.yaw, { owner: 'player', persist: true, color: v.color }); if (car && E.garage) E.garage.push({ type: v.type, color: v.color, bought: true });
+    const e = I.shop, pk = S.park(e); const car = G.vehicles.spawn(v.type, pk.x, pk.z, pk.yaw, { color: v.color, owner: 'player', persist: true, parked: true, garage: true, stolenOk: true }); if (car && E.garage) E.garage.push({ type: v.type, color: v.color, name: s.name, cls: s.cls, ref: car, bought: true }); E.addRep(8);
     G.hud.notify('NEW CAR', `The ${s.name} is parked outside ${e.name}. Yours.`, 'money', 6);
   }
   // ---- the arcade: one token, one game of NEON RUN; tickets buy prizes at the counter
@@ -368,7 +372,7 @@ export class Venues {
     else if (i === 1) this._channel(I, 'CUTTING THE BARS', 9, () => this._gateOpen(I, 'cut'), null, true);
     else if (i === 2) { q.charge--; this._boom(I, I.L.v.vault.gate); this._gateOpen(I, 'charge'); }
   }
-  _gateOpen(I, how) { const st = I.v.vault, vt = I.L.v.vault; st.gate = 'open'; vt.gate.col.dead = true; const g = VP().gate; g.visible = how !== 'charge'; g.rotation.y = -1.4; g.position.x = vt.gate.x0 + 0.05; I.crime = true; if (G.audio) G.audio.play(how === 'cut' ? 'crowbar' : 'switch', 0.6); help(how === 'card' ? 'The gate buzzes open.' : 'The gate is open. <b>The vault door</b> is on the far wall.', 4); this._bigAlarm(I, how === 'card' ? 0.8 : 0.6); }
+  _gateOpen(I, how) { const st = I.v.vault, vt = I.L.v.vault; st.gate = 'open'; vt.gate.col.dead = true; const g = VP().gate; g.visible = how !== 'charge'; g.position.x = (vt.gate.x0 + vt.gate.x1) / 2 - 1.5; I.crime = true; if (G.audio) G.audio.play(how === 'cut' ? 'crowbar' : 'switch', 0.6); help(how === 'card' ? 'The gate buzzes open.' : 'The gate is open. <b>The vault door</b> is on the far wall.', 4); this._bigAlarm(I, how === 'card' ? 0.8 : 0.6); }
   async _vdoor(I) {
     const S = G.shops, st = I.v.vault, P = G.player, it = P.items, q = P.itemQty;
     if (st.drill && st.drill.jam) { this._channel(I, 'FREEING THE BIT', 1.2, () => { st.drill.jam = false; st.drill.next = rand(8, 14); }, null, true); return; }

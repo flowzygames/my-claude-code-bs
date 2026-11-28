@@ -110,6 +110,23 @@ function wallGaps(axis, a0, a1, at, t, H, gaps, hex, mat = 'flat') {
 // L: layout, A: free floor, wN: the partition (sales side), wO: the long wall away from the counter, wC: the counter-side
 // wall in front of the counter, c: counter geometry and shell, h: shared helpers from shopint (aisles, wallRun, behind)
 export function floor(kind, L, A, wN, wO, wC, c, h) {
+  const ok = floorKind(kind, L, A, wN, wO, wC, c, h); if (ok) clutter(kind, L, A, wN, wO, wC, c); return ok;
+}
+// the small things every room has: an exit sign over the door, smoke detectors and vents, switches and sockets, an
+// extinguisher by the staff door, a bin, a clock, a wet-floor sign now and then
+function clutter(kind, L, A, wN, wO, wC, c) {
+  const R = SI.R, { fdx, S0, D, W, H, sideX, inward } = c, dark = kind === 'club' || kind === 'arcade' || kind === 'cinema';
+  SI.deco(fdx - 0.32, 2.58, D - 0.14, fdx + 0.32, 2.8, D - 0.04, 0x1c1e22); SI.qz('shopGlow', fdx - 0.28, fdx + 0.28, 2.61, 2.77, D - 0.145, -1, UV.sign_exit, [1, 1, 1]);
+  for (let x = 2.5; x < W - 1; x += 5) for (let z = S0 + 2.5; z < D - 1; z += 5) { SI.cyl('flat', x, z, 0.07, 0.07, H - 0.04, H - 0.005, 8, 0xf0f0ec, false); SI.cyl('neon', x + 0.03, z, 0.008, 0.008, H - 0.045, H - 0.04, 4, [2.4, 0.2, 0.2], false); }
+  for (let k = 0; k < 3; k++) { const x = 1.5 + R.next() * (W - 3), z = S0 + 1.5 + R.next() * (D - S0 - 3); SI.deco(x - 0.3, H - 0.02, z - 0.3, x + 0.3, H - 0.005, z + 0.3, dark ? 0x2a2a30 : 0xd8d8d4); for (let j = 0; j < 5; j++) SI.deco(x - 0.25, H - 0.025, z - 0.25 + j * 0.11, x + 0.25, H - 0.02, z - 0.2 + j * 0.11, 0x5a5e64); }
+  const swx = fdx + (fdx > W / 2 ? 1.25 : -1.25); SI.deco(swx - 0.05, 1.25, D - 0.04, swx + 0.05, 1.4, D - 0.02, 0xf0f0ec); SI.deco(swx - 0.05, 0.3, D - 0.04, swx + 0.05, 0.4, D - 0.02, 0xf0f0ec);
+  if (wN.a1 - wN.a0 > 1.4) { const ex = wN.a1 - 0.5; SI.deco(ex - 0.06, 0.95, S0 + 0.02, ex + 0.06, 1.0, S0 + 0.12, 0x2a2a2e); SI.cyl('flat', ex, S0 + 0.12, 0.075, 0.075, 0.5, 1.05, 8, 0xc81c1c); SI.cyl('flat', ex, S0 + 0.12, 0.03, 0.03, 1.05, 1.15, 6, 0x1c1c1c); }
+  { const bx = fdx + (fdx > W / 2 ? -1.15 : 1.15), bz = D - 0.45; if (bx > 0.5 && bx < W - 0.5) { SI.cyl('flat', bx, bz, 0.2, 0.17, 0, 0.62, 10, dark ? 0x2a2a2e : 0x5a5e64); SI.addCol(bx - 0.2, bz - 0.2, bx + 0.2, bz + 0.2, 0, 0.62); } }
+  if (wC.a1 - wC.a0 > 1.5 && kind !== 'restaurant' && kind !== 'cinema') SI.wq('shopAtlas', wC.axis, wC.a1 - 0.6, wC.a1 - 0.25, 2.2, 2.55, wC.at + wC.n * 0.03, wC.n, UV.clock);
+  if (!dark && R.chance(0.3)) { const x = A.x0 + R.next() * (A.x1 - A.x0), z = A.z0 + R.next() * (A.z1 - A.z0); SI.B.rbox('flat', OX + x, OZ + z, 0.18, 0.02, 0, 0.62, R.range(0, 6), C(0xf0c828)); }
+  void sideX; void inward; void wO;
+}
+function floorKind(kind, L, A, wN, wO, wC, c, h) {
   const R = SI.R, { cx0, cx1, cz0, cz1, sideX, inward, left, accent, H, fdx, cType, S0, D, W } = c;
   const aw = A.x1 - A.x0, ad = A.z1 - A.z0, cxm = (A.x0 + A.x1) / 2, czm = (A.z0 + A.z1) / 2, V = L.v;
   const doorClear = (x) => Math.abs(x - fdx) > 1.25;
@@ -321,6 +338,8 @@ function towerLobby(L, A, wN, wO, wC, c) {
   for (let k = 0; k <= lanes; k++) { const x = ta + k * lw; SI.solid(x - 0.14, 0, tz - 0.5, x + 0.14, 1.0, tz + 0.5, 0x3a3e44, 'metal'); SI.glow(x - 0.15, 1.0, tz - 0.45, x + 0.15, 1.02, tz + 0.45, k % 2 ? [0.3, 2.4, 0.6] : [0.3, 2.4, 0.6]); }
   for (let k = 0; k < lanes; k++) { const x0 = ta + k * lw + 0.14, x1 = ta + (k + 1) * lw - 0.14; const col = SI.addCol(x0, tz - 0.05, x1, tz + 0.05, 0, 1.6, { noCam: true }); V.turn.push({ x: X((x0 + x1) / 2), z: Z(tz), w: x1 - x0, col }); }
   V.spots.turnstile = { x: X((ta + tb) / 2), z: Z(tz + 1.2), z0: Z(tz) };
+  // glass barriers close the gaps between the turnstiles and the walls
+  for (const [a, b] of inward > 0 ? [[0, ta], [tb, W]] : [[0, ta], [tb, W]]) if (b - a > 0.05) { SI.box('shopGlass', a, 0, tz - 0.03, b, 1.3, tz + 0.03, WHITE); SI.deco(a, 1.3, tz - 0.04, b, 1.34, tz + 0.04, 0x3a3e44, 'metal'); SI.addCol(a, tz - 0.05, b, tz + 0.05, 0, 1.6); }
   // elevators on the partition, behind the barrier
   const em = (wN.a0 + wN.a1) / 2; for (const e of [-1.6, 0, 1.6]) if (em + e > wN.a0 + 0.8 && em + e < wN.a1 - 0.8) elevatorDoor('x', em + e, S0, 1);
   vq(true, 'x', em - 1.0, em + 1.0, 2.9, 3.3, S0 + 0.02, 1, VUV.vs_lift); V.marks.push({ type: 'elevator', x: X(em), z: Z(S0 + 1.3), r: 1.6 });

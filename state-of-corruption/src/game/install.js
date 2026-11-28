@@ -15,6 +15,7 @@ import { Activities } from './activities.js';
 import { Save } from './save.js';
 import { Shops } from './shops.js';
 import { Venues } from './venues.js';
+import { Buildings } from './buildings.js';
 import { POI } from '../world/map.js';
 
 export function installGame() {
@@ -31,6 +32,7 @@ export function installGame() {
   G.interiors = new Interiors(G.scene);
   G.venues = new Venues(); // what happens inside restaurants, gyms, banks, hotels, clubs... (venues.js)
   G.shops = new Shops(G.scene); // every shop: buying, hold-ups, burglary (shops.js)
+  G.buildings = new Buildings(); // every other street door: homes, warehouses, the church, the fire station, the garage (buildings.js)
   G.story = new Story();
   G.activities = new Activities();
   G.save = new Save();
@@ -54,6 +56,7 @@ export function installGame() {
     mission(id) { return G.missions.start(id); },
     shop(id, via = 'front') { const e = G.shops.byId.get(id) || G.shops.list.find((s) => s.kind === id); if (e) G.shops.enter(e, via); return e; },
     // stand outside a shop of a kind (or id), facing its door; open = only one that is open now
+    bldg(kind, opts = {}) { const B = G.buildings, e = B.byId.get(kind) || B.list.find((b) => b.kind === kind && (opts.big === undefined || !!b.big === opts.big)); if (!e) return null; B.enter(e, opts); return e; },
     door(id, open = true) { const S = G.shops, e = S.byId.get(id) || S.list.find((s) => s.kind === id && (!open || S.isOpen(s))); if (!e) return null; const f = S.front(e); G.player.teleport(f.x, f.z, e.yaw + Math.PI); return e; },
   };
 }
