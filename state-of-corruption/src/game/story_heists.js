@@ -764,7 +764,8 @@ function defineCountingHouse(S) {
         m.clearFail(brain);
         await reach(m, { x: X + 19, z: Z + 7.8 }, { r: 1.4, text: 'Set Vale\'s charge on the <b>vault door</b>.', onFoot: true, color: 0xff5a3a });
         await scene(m, async () => {
-          m.pose(P, 'kneel'); m.frame('profile', P, null, { dur: 4 });
+          m.pose(P, 'kneel'); m.put(P, X + 18.2, Z + 7.6, Math.PI);
+          m.shot({ x: X + 22.6, y: 2.2, z: Z + 10.6 }, { x: X + 18.6, y: 1.1, z: Z + 7.2 }, { to: { x: X + 21.8, y: 1.9, z: Z + 9.8 }, dur: 5, fov: 38, sway: 0.4, light: P });
           await m.say('VALE', 'Two charges, on the hinge side. The hinge side, Mister Cross. I designed the other side to laugh at you.', { fx: 'phone' });
           m.pose(P, 'idle'); m.put(P, X + 16.6, Z + 12.4, 0);
           m.shot({ x: X + 14.4, y: 1.3, z: Z + 13.8 }, { x: X + 19, y: 1.8, z: Z + 6.8 }, { dur: 4, fov: 36, sway: 0.5, light: null });
