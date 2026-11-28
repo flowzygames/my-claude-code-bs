@@ -6,6 +6,7 @@ import { MATS } from '../world/city.js';
 import { POI, INTERIOR_X } from '../world/map.js';
 import { rand, pick, dist2 } from '../util.js';
 import { randomLook } from '../entities/character.js';
+import { defineHeistInteriors } from './interiors_heist.js'; // heist & side-story sets (x 13000+)
 
 const T = {}; // templates: kind -> {x0,z0,w,d,h, spawn, npcs, spots, lights, tint, level, music, noWeapons}
 let builder;
@@ -175,7 +176,7 @@ function define() {
 export class Interiors {
   constructor(scene) {
     MATS.winlight = MATS.winlight || new THREE.MeshBasicMaterial({ color: 0xcfe0f4 }); MATS.winlight.userData.noShadow = true; MATS.winlight.userData.noReceive = true;
-    builder = new Builder(); define();
+    builder = new Builder(); define(); defineHeistInteriors({ builder, T, C, room, box, glow, panel, counter, wainscot, win, picture, scene });
     const g = new THREE.Group(); g.name = 'interiors'; builder.build(MATS, g, { noShadow: true }); scene.add(g);
     this.T = T; this.cur = null; this.npcs = []; this.vehicles = []; this.doors = [];
     this.lights = []; for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(0xffffff, 0, 34, 1.6); scene.add(l); this.lights.push(l); }
