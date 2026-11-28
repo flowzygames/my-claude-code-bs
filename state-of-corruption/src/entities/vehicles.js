@@ -77,6 +77,7 @@ export class Vehicle {
     const s = this.s;
     this.age += dt;
     if (this.hornT > 0) this.hornT -= dt;
+    if (this.tumble && G.destruction && G.destruction.tumbleStep(this, dt)) return; // [destruction] a wreck rolling over (fallback until G.phys)
     if (!this.awake) { this.speed = 0; this.vf = 0; this.slip = 0; this.screech = 0; return; }
     let fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const surf = surfaceAt(this.x, this.z);
@@ -139,9 +140,9 @@ export class Vehicle {
         const ny = y0 + (gh - y0) * Math.min(1, dt * 26);
         this.y = ny + lift; this.lift = lift;
         this.groundVy = clamp(this.vf * (hF - hR) / s.wb, -4, 14);
-        const tp = Math.atan2(hF - hR, s.wb); this.pitch = damp(this.pitch, -tp, 14, dt);
+        const tp = Math.atan2(hF - hR, s.wb); this.pitch = damp(this.pitch, -tp + (this.tyrePitch || 0), 14, dt); // [destruction] tyrePitch/tyreRoll: a flat corner sits low
         const lx = fz, lz = -fx, hL = groundHeight(this.x + lx * this.hw * 0.8, this.z + lz * this.hw * 0.8), hRt = groundHeight(this.x - lx * this.hw * 0.8, this.z - lz * this.hw * 0.8);
-        this.roll = damp(this.roll, -clamp(Math.atan2(hRt - hL, this.hw * 1.6), -0.3, 0.3), 12, dt);
+        this.roll = damp(this.roll, -clamp(Math.atan2(hRt - hL, this.hw * 1.6), -0.3, 0.3) + (this.tyreRoll || 0), 12, dt);
         // kerbs and broken ground: a wheel that drops or climbs kicks the suspension
         if (this.isPlayer || this.speed > 3 && this._d2 !== undefined && this._d2 < 900) this._bumps(hF, hR, hL, hRt, dt); // traffic: visual only
         if (gh < WATER_Y - 0.15 && this.speed > 3 && G.particles && Math.random() < dt * 20) G.particles.burst('splash', this.x + fx * this.hl * 0.6, WATER_Y + 0.05, this.z + fz * this.hl * 0.6, 3, 3);
@@ -196,7 +197,7 @@ export class Vehicle {
     this.steer = damp(this.steer, tgt, Math.abs(tgt) > Math.abs(this.steer) && Math.sign(tgt) === Math.sign(this.steer || tgt) ? (this.isPlayer ? 6.5 : 9) : 11, h);
     // ---- longitudinal: engine, brakes, drag (same curves the traffic AI was tuned on)
     let acc = 0;
-    const top = s.top * (surf === 2 ? 0.6 : surf === 3 ? 0.75 : 1);
+    const top = s.top * (surf === 2 ? 0.6 : surf === 3 ? 0.75 : 1) * (this.tyreTop ?? 1); // [destruction] blown tyres cap the speed
     if (thr > 0) {
       if (vf < -0.8) acc = s.brake * thr;
       else { const r = clamp(vf / top, 0, 1.2); acc = s.accel * thr * Math.max(0, 1 - r * r * 0.92) * dmgK * (0.55 + 0.45 * mu); if (vf < 6) acc *= 0.82 + 0.18 * (vf / 6); }
@@ -218,6 +219,7 @@ export class Vehicle {
     const a = s.wb * 0.5, b = s.wb * 0.5, kz2 = (s.L * s.L + s.W * s.W) / 12 * (bike ? 0.8 : 1.15);
     const muTot = s.gripG * mu * (1 - stun * 0.45) * (this.tireBurst ? 0.7 : 1);
     let muF = muTot * 0.5 * (1 - wt), muR = muTot * 0.5 * (1 + wt);
+    const WG = this.wheelGrip; if (WG) { const gF = WG.length >= 4 ? (WG[0] + WG[1]) * 0.5 : WG[0], gR = WG.length >= 4 ? (WG[2] + WG[3]) * 0.5 : WG[WG.length - 1]; muF *= gF; muR *= gR; } // [destruction] per-wheel grip (0..1)
     // friction circle: drive and brake forces use up grip the corner would want
     const driveF = s.rwd ? 0 : 0.6, axAbs = Math.abs(acc);
     const axR = axAbs * (acc > 0 ? 1 - driveF : 0.4), axF = axAbs * (acc > 0 ? driveF : 0.6);
@@ -247,6 +249,7 @@ export class Vehicle {
     // player: light help while steering, more when the wheel is centred (the car straightens itself out of a slide)
     const assist = (this.isPlayer ? (hb && !bike ? 0 : (this.assistK ?? 1) * (Math.abs(steerIn) < 0.1 ? 3.2 : 1.8) * (bike ? 2.6 : 1)) * (1 - stun) : 9 * (1 - stun * 0.7)) * (this.parked ? 0 : 1);
     wAcc += (want - this.angVel) * assist;
+    if (this.tyrePull) wAcc += this.tyrePull * 2.4 * clamp(vf / 14, -1, 1.6); // [destruction] a flat tyre drags the car toward its side
     // at walking pace tyres don't slip: blend to rolling kinematics
     const lowK = clamp(1 - (spd - 1.5) / 3.5, 0, 1);
     this.angVel += wAcc * h;
@@ -270,6 +273,7 @@ export class Vehicle {
     const tgt = steerIn * steerMax;
     this.steer = damp(this.steer, tgt, Math.abs(tgt) > Math.abs(this.steer) ? 9 : 13, h);
     let yawRate = this.vf * Math.tan(this.steer) / s.wb;
+    if (this.tyrePull) yawRate += this.tyrePull * 0.32 * clamp(this.vf / 12, -1, 1.5); // [destruction] blown-tyre pull
     const hb = this.handbrake && spd > 2;
     let maxYaw = s.gripG * mu / Math.max(Math.abs(this.vf), 5);
     if (hb) { yawRate *= 1.45; maxYaw *= 1.7; }
@@ -279,7 +283,7 @@ export class Vehicle {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), lx = fz, lz = -fx;
     let vf = this.vx * fx + this.vz * fz, vl = this.vx * lx + this.vz * lz;
     let acc = 0;
-    const top = s.top * (surf === 2 ? 0.6 : surf === 3 ? 0.75 : 1);
+    const top = s.top * (surf === 2 ? 0.6 : surf === 3 ? 0.75 : 1) * (this.tyreTop ?? 1); // [destruction] speed cap on a flat
     if (thr > 0) {
       if (vf < -0.8) acc = s.brake * thr;
       else { const r = clamp(vf / top, 0, 1.2); acc = s.accel * thr * Math.max(0, 1 - r * r * 0.92) * dmgK * (0.55 + 0.45 * mu); if (vf < 6) acc *= 0.82 + 0.18 * (vf / 6); }

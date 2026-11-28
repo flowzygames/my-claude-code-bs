@@ -155,3 +155,11 @@ export const TEMPER = {
   sly: { rate: 0.9, empty: 0.9, label: 'presses the panic button' },
   hero: { rate: 0.75, empty: 0.9, label: 'goes for the shotgun' },
 };
+
+// ---- the gun store's stock, by counter tab (ids from entities/weapons.js). Ranks gate the heavier tiers.
+export const GUN_STOCK = {
+  side: ['knuckles', 'bat', 'golf', 'crowbar', 'knife', 'machete', 'stungun', 'pistol', 'pistol45', 'revolver', 'mpistol', 'sawnoff'],
+  long: ['smg', 'smg2', 'shotgun', 'autoshotgun', 'rifle', 'bullpup', 'battlerifle', 'marksman', 'sniper'],
+  heavy: ['lmg', 'gl', 'rpg', 'grenade', 'sticky', 'molotov', 'smoke', 'mine'],
+};
+export const GUN_ARMOR = { price: 450 };

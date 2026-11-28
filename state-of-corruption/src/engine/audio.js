@@ -327,20 +327,23 @@ export class GameAudio {
     if (s === 4 || groundHeight(x, z) < WATER_Y - 0.15) return 'fs_water';
     return 'fs_' + SURF[s];
   }
-  gun(kind, x, y, z, vol = 1) {
+  // o (optional): { rate: pitch of the whole report (heavier calibres lower), supp: suppressed (quiet, dull, no far echo) }
+  gun(kind, x, y, z, vol = 1, o = null) {
     if (!this.ready) return;
     kind = { pistol: 1, smg: 1, shotgun: 1, rifle: 1 }[kind] ? kind : 'pistol';
     const P = G.player, L = this.L, d = Math.hypot(x - L.x, y - L.y, z - L.z), own = P && Math.hypot(x - P.x, z - P.z) < 2.5;
-    if (d < 80) this._combatT = G.time;
-    const wet = this._wet ?? 0.4, farW = own ? 0 : smooth(25, 140, d), nearW = 1 - smooth(70, 260, d);
+    const rate = (o && o.rate) || 1, supp = !!(o && o.supp), pump = kind === 'shotgun' && rate > 0.8 && rate < 1.2;
+    if (d < 80 && !supp) this._combatT = G.time;
+    const wet = this._wet ?? 0.4, farW = own || supp ? 0 : smooth(25, 140, d), nearW = 1 - smooth(supp ? 20 : 70, supp ? 60 : 260, d);
     if (own) {
-      this._own('gun_' + kind, vol * 0.95, { rev: 1.1, vary: 0.035, bus: this.own });
+      if (supp) { this._own('gun_' + kind, vol * 0.3, { rev: 0.25, vary: 0.04, bus: this.own, rate: rate * 0.62 }); this._own('crack', 0.12, { rate: 0.7, vary: 0.1 }); this._own('dryfire', 0.5, { rate: 0.8, delay: 0.01 }); }
+      else this._own('gun_' + kind, vol * 0.95, { rev: 1.1, vary: 0.035, bus: this.own, rate });
       if (kind !== 'shotgun') this._own('casing', 0.22, { delay: rand(0.28, 0.5), vary: 0.1, pan: rand(0.1, 0.4) });
-      else { this._own('mech_shotgun', 0.55, { delay: 0.32, rev: 0.2 }); this._own('casing_shell', 0.25, { delay: 0.75, pan: 0.3 }); }
+      else if (pump) { this._own('mech_shotgun', 0.55, { delay: 0.32, rev: 0.2 }); this._own('casing_shell', 0.25, { delay: 0.75, pan: 0.3 }); }
     } else {
-      if (nearW > 0.01) this._spot('gun_' + kind, x, y, z, vol * 1.15 * nearW, { ref: 16, k: 1.25, rev: 0.9, vary: 0.04, sos: true });
-      if (farW > 0.01) this._spot('gunfar_' + kind, x, y, z, vol * 1.1 * farW, { ref: 45, k: 1.0, rev: 0.4 + wet * 0.4, occl: false, vary: 0.05, sos: true });
-      if (kind === 'shotgun' && d < 25) this._spot('mech_shotgun', x, y, z, 0.4, { ref: 4, delay: 0.32 });
+      if (nearW > 0.01) this._spot('gun_' + kind, x, y, z, vol * (supp ? 0.28 : 1.15) * nearW, { ref: supp ? 6 : 16, k: 1.25, rev: supp ? 0.3 : 0.9, vary: 0.04, sos: true, rate: supp ? rate * 0.62 : rate, lp: supp ? 1500 : 0 });
+      if (farW > 0.01) this._spot('gunfar_' + kind, x, y, z, vol * 1.1 * farW, { ref: 45, k: 1.0, rev: 0.4 + wet * 0.4, occl: false, vary: 0.05, sos: true, rate });
+      if (pump && d < 25) this._spot('mech_shotgun', x, y, z, 0.4, { ref: 4, delay: 0.32 });
     }
   }
   explosion(x, y, z) {
