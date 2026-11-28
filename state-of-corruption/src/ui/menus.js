@@ -6,6 +6,7 @@ import { drawMap, drawRoute, roadRoute, BLIP } from './hud.js';
 import { WEAPONS, WEAPON_ORDER } from '../entities/combat.js';
 import { OUTFITS } from '../entities/player.js';
 import { STATIONS } from '../engine/audio.js';
+import * as GL from './glyphs.js';
 
 const MAPB = { x0: -280, z0: -150, x1: 2340, z1: 2810 };
 const CONTROLS = [['Move', 'W A S D'], ['Look / aim', 'Mouse · Arrow keys'], ['Sprint (stamina)', 'Shift'], ['Jump · Vault · Handbrake', 'Space'], ['Dodge roll', 'Z · Space while aiming'], ['Take / leave cover', 'Q'], ['Enter / exit · Interact', 'F or E'], ['Fire · Punch (3-hit combo)', 'Left mouse'], ['Aim (hold or toggle)', 'Right mouse · X'], ['Reload', 'R'], ['Weapon wheel (slow motion)', 'Hold Tab'], ['Next weapon', 'Mouse wheel · 1–8'], ['Shoulder swap · Car camera', 'V'], ['Drive', 'W A S D / Arrows'], ['Wheelie (bike)', 'Shift'], ['Horn / Siren', 'H'], ['Radio station', 'T'], ['Look behind', 'C'], ['Phone', 'N'], ['Start side job', 'G'], ['Map', 'M'], ['Pause', 'Esc or P'], ['Skip dialogue', 'Enter / Backspace']];
@@ -43,11 +44,12 @@ export class Menus {
     const has = G.save && G.save.exists();
     const add = (label, fn, small = '', dis = false) => { const b = el('button', 'mi', label + (small ? `<small>${small}</small>` : ''), items); if (dis) b.disabled = true; b.onclick = fn; return b; };
     if (has) add('CONTINUE', () => { this.hideMain(); G.story.continueGame(); }, G.save.summary());
-    add('NEW GAME', () => { if (has && !this._confirmNew) { this._confirmNew = true; this.showMain(); return; } this._confirmNew = false; this.hideMain(); G.story.newGame(); }, has && this._confirmNew ? 'Overwrites your save — click again' : '');
+    const start = () => { this._confirmNew = false; if (G.padnav && G.padnav.confirmOpen) G.padnav._confirmDone(false); this.hideMain(); G.story.newGame(); };
+    add('NEW GAME', () => { if (!has || this._confirmNew) { start(); return; } this._confirmNew = true; if (!G.padnav) { this.showMain(); return; } G.padnav.confirm({ title: 'START A NEW GAME?', text: 'This overwrites your saved story: ' + G.save.summary() + '.', yes: 'Start over', no: 'Keep my save' }).then((ok) => { if (!this._confirmNew) return; this._confirmNew = false; if (ok) start(); }); }, has && this._confirmNew && !G.padnav ? 'Overwrites your save — click again' : ''); // confirmation dialog (padnav.js)
     add('SETTINGS', () => this.openPanel('settings', true));
     add('CONTROLS', () => this.openPanel('controls', true));
     add('CREDITS', () => this.openPanel('credits', true));
-    this.main.querySelector('.mm-hint').innerHTML = G.isTouch ? 'Touch controls enabled · Landscape recommended' : 'Keyboard + mouse · Gamepad supported';
+    this.main.querySelector('.mm-hint').innerHTML = G.padnav ? G.padnav.titleHint() : G.isTouch ? 'Touch controls enabled · Landscape recommended' : 'Keyboard + mouse · Gamepad supported'; // device-aware, with the embedded-page controller notice
     if (G.audio) G.audio.setMusic('menu');
   }
   hideMain() { this.main.classList.remove('on'); this.open = null; G.input.setUiMode(false); }
@@ -192,7 +194,7 @@ export class Menus {
     const slider = (label, key, min, max, step, fmt) => { const r = el('div', 'row', `<label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${s[key]}"><span class="val">${fmt(s[key])}</span>`, rows); const i = r.querySelector('input'); i.oninput = () => { s[key] = parseFloat(i.value); r.querySelector('.val').textContent = fmt(s[key]); if (G.audio) G.audio.applyVolumes(); }; };
     const seg = (label, key, opts, cb) => { const r = el('div', 'row', `<label>${label}</label><div class="seg"></div>`, rows); const sg = r.querySelector('.seg'); for (const [v, t] of opts) { const b = el('button', s[key] === v ? 'on' : '', t, sg); b.onclick = () => { s[key] = v; [...sg.children].forEach((c) => c.classList.remove('on')); b.classList.add('on'); if (cb) cb(v); }; } };
     const pct = (v) => Math.round(v * 100) + '%';
-    seg('Graphics quality', 'quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], () => { note.style.display = ''; });
+    seg('Graphics quality', 'quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['handheld', 'Handheld']], () => { note.style.display = ''; });
     const note = el('div', 'row', '<label style="color:var(--amber)">Quality changes apply after a restart.</label><button class="btn">Restart now</button>', rows); note.style.display = 'none'; note.querySelector('button').onclick = () => { G.save.saveSettings(); location.reload(); };
     slider('Master volume', 'master', 0, 1, 0.05, pct); slider('Music &amp; radio', 'music', 0, 1, 0.05, pct); slider('Effects', 'sfx', 0, 1, 0.05, pct); slider('Voices', 'voice', 0, 1, 0.05, pct);
     slider('Look sensitivity', 'sens', 0.3, 2.5, 0.05, (v) => v.toFixed(2) + '×');
@@ -200,16 +202,17 @@ export class Menus {
     slider('Field of view', 'fov', 50, 80, 1, (v) => Math.round(v) + '°');
     seg('Aim assist', 'aimAssist', [['auto', 'Auto'], ['off', 'Off'], ['light', 'Light'], ['strong', 'Strong']]);
     seg('Aim button', 'aimToggle', [[false, 'Hold'], [true, 'Toggle']]);
-    slider('Gamepad look speed', 'padSens', 0.4, 2, 0.05, (v) => v.toFixed(2) + '×');
     if (G.isTouch) slider('Touch look speed', 'touchSens', 0.4, 2.5, 0.05, (v) => v.toFixed(2) + '×');
     seg('Invert vertical look', 'invertY', [[false, 'Off'], [true, 'On']]); seg('Camera shake', 'shake', [[true, 'On'], [false, 'Off']]); seg('Car radio', 'radio', [[true, 'On'], [false, 'Off']]);
     el('div', 'row', `<label>Renderer</label><span class="val" style="min-width:0">${G.quality.name} · ${Math.round(G.fps)} fps · sim ${(G.perfStep || 0).toFixed(1)} ms</span>`, rows);
+    if (G.padnav) G.padnav.settingsRows(rows, { slider, seg }); // controller, rumble, sticks, remapping, handheld mode
   }
   _controls(pb) {
     let h = '<div class="keys">' + CONTROLS.map((c) => `<div><span>${c[0]}</span><b>${c[1]}</b></div>`).join('') + '</div>';
     h += '<h3 class="sec">Laptop trackpad</h3><p style="color:#cfd5dd;font:500 16px var(--body)">Arrow keys turn and tilt the camera on foot. Set Aim button to Toggle in Settings so a two-finger tap raises the gun; X aims and Ctrl or K fires. Aim assist Auto gives a light pull whenever the mouse is not captured.</p>';
     h += '<h3 class="sec">Touch</h3><p style="color:#cfd5dd;font:500 16px var(--body)">Left thumb moves and steers. Drag anywhere on the right to look. AIM toggles aiming, JUMP becomes ROLL while aiming, COVER snaps you to the nearest wall or car. Tap WPN for the next weapon or hold it for the wheel and slide toward a weapon.</p>';
-    h += '<h3 class="sec">Gamepad</h3><p style="color:#cfd5dd;font:500 16px var(--body)">Left stick move / steer · Right stick look · RT gas / fire · LT brake / aim · A jump / handbrake (roll while aiming) · RB cover / look behind · LB hold for weapon wheel · Y enter / exit · X next weapon · L3 sprint · Start pause.</p>';
+    h += GL.controlsHTML(); // the controller layout from the current bindings, in the connected pad's glyphs
+    if (G.padnav) h += G.padnav.noticeHTML();
     pb.innerHTML = h;
   }
   _credits(pb) { pb.innerHTML = `<div class="brief"><p class="q">STATE OF CORRUPTION is an original work. Port Valencia, its people, brands and radio stations are fictional.</p><p>Every building, vehicle, character, texture and sound in this game is generated procedurally at start-up — there are no image, model or audio files.</p><p>Rendered with three.js. Radio performed live by four tireless oscillators.</p><h3 class="sec">Stations</h3>${STATIONS.map((s) => `<p><b style="color:#7ad0ff">${s.name}</b> — ${s.tracks.join(' · ')}</p>`).join('')}</div>`; }
@@ -251,7 +254,7 @@ export class Menus {
   }
   failed(title, reason, onRetry, onQuit) {
     const r = this.result; r.className = 'result fail on'; this.resultT = 0; this.open = 'result'; G.paused = true; G.input.setUiMode(true); r.style.pointerEvents = 'auto';
-    r.innerHTML = `<div class="rband"><div class="rk">${title}</div><div class="rt">MISSION FAILED</div></div><div class="rn">${reason}</div><div class="rbtns"><button class="btn pri" data-a="r">Retry <kbd>Enter</kbd></button><button class="btn" data-a="q">Walk away <kbd>Esc</kbd></button></div>`;
+    r.innerHTML = `<div class="rband"><div class="rk">${title}</div><div class="rt">MISSION FAILED</div></div><div class="rn">${reason}</div><div class="rbtns"><button class="btn pri" data-a="r">Retry ${GL.live({ kbm: '[[key:Enter]]', pad: '', touch: '' })}</button><button class="btn" data-a="q">Walk away ${GL.live({ kbm: '[[key:Escape]]', pad: '[[B]]', touch: '' })}</button></div>`;
     if (G.audio) G.audio.play('fail', 0.6);
     const key = (e) => { if (e.code === 'Enter' || e.code === 'KeyR') { e.preventDefault(); e.stopImmediatePropagation(); done(onRetry); } else if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); done(onQuit); } };
     const done = (f) => { window.removeEventListener('keydown', key, true); r.classList.remove('on'); this.open = null; G.paused = false; G.input.setUiMode(false); f(); };

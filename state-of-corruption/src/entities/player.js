@@ -64,6 +64,7 @@ export class Player {
     if (G.hud) G.hud.damageFlash(clamp(amount / 30, 0.25, 1), from);
     if (G.audio && amount > 3) G.audio.play('hurt', clamp(amount / 40, 0.3, 1));
     if (G.cam) G.cam.shake(clamp(amount / 60, 0.08, 0.5));
+    if (G.rumble) G.rumble.hurt(amount); // controller rumble
     if (this.health <= 0) this.die(kind);
   }
   heal(a) { this.health = Math.min(this.maxHealth, this.health + a); }

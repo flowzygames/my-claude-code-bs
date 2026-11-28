@@ -39,7 +39,7 @@ export class Activities {
   }
   ledgersFound() { return this.ledger.size; } ledgerTotal() { return this.spots.length; } stuntsDone() { return this.stunts.size; }
   subAvailable() { const P = G.player; return P.inVehicle && (P.vehicle.type === 'cabbie') && (!G.missions.active || G.missions.active.id === 'taxi'); }
-  onEnterVehicle(v) { if (G.audio) G.audio.setMusic('radio'); if (v.type === 'cabbie' && !G.missions.active && G.story.has('welcome')) G.hud.help(G.input.lastDevice === 'touch' ? 'Tap JOB to start picking up fares.' : 'Press <kbd>G</kbd> to start picking up fares.', 6); if (G.hud && G.audio && G.settings.radio && G.audio.station < 4) G.hud.radioName(G.audio.ready ? ['VALENCIA FM 98.1', 'NARROWS 88.3', 'ELYSIUM 104.5', 'MIDNIGHT BAY 91.9'][G.audio.station] : '', G.audio.trackName()); }
+  onEnterVehicle(v) { if (G.audio) G.audio.setMusic('radio'); if (v.type === 'cabbie' && !G.missions.active && G.story.has('welcome')) G.hud.help({ kbm: 'Press [[key:KeyG]] to start picking up fares.', pad: 'Press [[car:sub]] to start picking up fares.', touch: 'Tap JOB to start picking up fares.' }, 6); if (G.hud && G.audio && G.settings.radio && G.audio.station < 4) G.hud.radioName(G.audio.ready ? ['VALENCIA FM 98.1', 'NARROWS 88.3', 'ELYSIUM 104.5', 'MIDNIGHT BAY 91.9'][G.audio.station] : '', G.audio.trackName()); }
   onExitVehicle() { if (G.audio && !G.player.interior) G.audio.setMusic('off'); }
   _ledgerSpots() {
     const P = POI;
@@ -204,6 +204,7 @@ export class Activities {
     if (!G.missions.active && this.subAvailable() && inp.hit('sub') && G.story.has('welcome')) G.missions.start('taxi');
     // radio
     if (P.inVehicle && inp.hit('radio') && G.audio) G.audio.nextStation(1);
+    if (P.inVehicle && inp.hit('radioPrev') && G.audio) G.audio.nextStation(-1); // pad: d-pad left
     if (P.inVehicle && inp.hit('camera')) G.cam.vehView = (G.cam.vehView + 1) % 2;
     // encounters
     if (this.enc) { this.enc.t += dt; let end = false; try { end = this.enc.tick(); } catch (err) { console.error(err); end = true; } if (end) this._endEncounter(); }

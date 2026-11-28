@@ -1,6 +1,7 @@
 // Weapons, shooting, melee, explosions and thrown grenades.
 import * as THREE from 'three';
 import { G } from '../g.js';
+import { padAimAssist } from '../engine/input.js';
 import { clamp, rand, rayCylinder, wrapAngle, dampAngle, chance } from '../util.js';
 import { groundHeight } from '../world/map.js';
 
@@ -51,7 +52,7 @@ export class Combat {
   _updateWheel(dt) {
     const inp = G.input, P = G.player;
     const held = inp.down('wheel') || (inp.t && inp.t.wheelHeld);
-    if (!this.wheelOpen) { if (held && !P.inVehicle) { this.wheelHoldT += dt; if (this.wheelHoldT > (inp.lastDevice === 'kbm' ? 0 : 0.12)) this.openWheel(); } else this.wheelHoldT = 0; return; }
+    if (!this.wheelOpen) { if (held && !P.inVehicle) { this.wheelHoldT += dt; if (this.wheelHoldT > (inp.lastDevice === 'kbm' ? 0 : inp.lastDevice === 'pad' ? 0.22 : 0.12)) this.openWheel(); /* pad: a tap under 0.22 s is next weapon (input.js) */ } else this.wheelHoldT = 0; return; }
     if (!held || P.dead || P.inVehicle || P.controlLocked) { this.closeWheel(!P.dead && !P.controlLocked); this.wheelHoldT = 0; return; }
     // pointing: mouse travel or the right stick picks a sector (0 = top, clockwise)
     inp.look(_wl, dt); this.wheelX = clamp(this.wheelX + _wl.x, -160, 160); this.wheelY = clamp(this.wheelY + _wl.y, -160, 160);
@@ -189,6 +190,7 @@ export class Combat {
     let mode = G.settings.aimAssist || 'auto';
     if (mode === 'auto') mode = inp.lastDevice === 'kbm' ? (inp.locked ? 'off' : 'light') : 'strong';
     if (mode === 'off') return;
+    if (inp.lastDevice === 'pad') { padAimAssist(this, P, w, fresh, mode); return; } // sticks: snap, slow-down and a gentle pull (input.js)
     const strong = mode === 'strong', cam = G.camera, rdt = Math.min(0.1, G.dt || 0.016);
     C.dir(_dir);
     const t = this._assistTarget(cam.position.x, cam.position.y, cam.position.z, _dir, Math.min(w.range, 75), fresh ? (strong ? 0.42 : 0.24) : (strong ? 0.2 : 0.1), true);
@@ -232,6 +234,7 @@ export class Combat {
     if (anyHit) this.stats.hits++;
     if (G.particles) { G.particles.spawn('flash', mz.x, mz.y, mz.z, 0, 0, 0, w.pellets ? 1.5 : 1); G.particles.flash(mz.x, mz.y + 0.2, mz.z, 40, 0.06); }
     if (G.audio) G.audio.gun(w.sound, P.x, P.y + 1.4, P.z, 1);
+    if (G.rumble) G.rumble.fire(w); // controller rumble per weapon class
     const steady = (P.aiming && G.input.down('aim') ? 0.75 : 1) * (P.crouched ? 0.8 : 1);
     C.recoil(w.kick * steady * (w.pellets ? 1.1 : 1.4), rand(-1, 1) * w.kick * 0.45 * steady); C.shake(w.pellets ? 0.26 : w.auto ? 0.05 : 0.09);
     this.bloom = Math.min(w.spread * 2.2, this.bloom + w.spread * (w.auto ? 0.28 : 0.5));
@@ -269,6 +272,7 @@ export class Combat {
     else if (r.kind === 'veh') this._hitVehicle(r.obj, w.dmg, r.x, r.y, r.z, 'player');
     else if (r.kind === 'world' && G.particles) G.particles.burst('spark', r.x, r.y, r.z, 3, 3);
     if (G.audio) G.audio.gun(w.sound, v.x, v.y + 1.2, v.z, 1);
+    if (G.rumble) G.rumble.fire(w);
     G.peds.alarm(P.x, P.z, 60, 'gunfire', P);
     if (G.police) G.police.crime('shooting', P.x, P.z);
   }
@@ -356,6 +360,7 @@ export class Combat {
   explosion(x, y, z, radius = 8, dmg = 220, by = null, source = null) {
     if (G.particles) G.particles.explosion(x, y, z, radius / 8);
     if (G.audio) G.audio.explosion(x, y, z);
+    if (G.rumble) G.rumble.explosion(x, z); // controller rumble, fading with distance
     const P = G.player, dp = Math.hypot(P.x - x, P.z - z);
     if (G.cam) G.cam.shake(clamp(1.3 - dp / 45, 0, 1.2));
     const fall = (d) => clamp(1 - d / radius, 0, 1);

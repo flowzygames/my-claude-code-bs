@@ -19,6 +19,7 @@ import { Peds } from './entities/peds.js';
 import { Traffic } from './entities/traffic.js';
 import { installGame } from './game/install.js';
 import { loadSettingsEarly } from './game/save.js';
+import { bootQuality } from './engine/handheld.js';
 
 let last = 0, fpsAcc = 0, fpsN = 0;
 G.fps = 60;
@@ -26,7 +27,10 @@ G.fps = 60;
 function boot() {
   loadSettingsEarly();
   try { const q = window.__QUALITY || new URLSearchParams(location.search).get('q'); if (q) G.settings.quality = q; } catch (e) { /* ignore */ }
+  // graphics on Auto on a handheld (Legion Go, Steam Deck): the Handheld preset for this session (handheld.js)
+  const qs = G.settings.quality, hq = bootQuality(); if (hq) G.settings.quality = hq;
   initRenderer();
+  G.settings.quality = qs;
   G.input = new Input(G.renderer.domElement);
   initTextures(G.renderer, G.quality);
   G.col = new Collision();

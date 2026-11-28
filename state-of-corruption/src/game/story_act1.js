@@ -4,7 +4,7 @@ import { G } from '../g.js';
 import { POI } from '../world/map.js';
 import { dist2 } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { cast, at, lane, face, kb, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, autopilot, scriptedHeli, rooftopGunman, flipCar, onSet, exterior, beat } from './storykit.js';
+import { cast, at, lane, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, autopilot, scriptedHeli, rooftopGunman, flipCar, onSet, exterior, beat } from './storykit.js';
 
 let introStage = 0; // checkpoint inside the prologue (survives a retry)
 
@@ -91,17 +91,17 @@ export function defineAct1(S) {
         const cops = scriptedCops(m, 2, 70); let air = null;
         const bail = m.failIf(() => P.vehicle !== car && dist2(P.x, P.z, car.x, car.z) > 25, 'You walked away from your crew.');
         m.chatter([
-          kb() ? 'Drive with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. Follow the <b>yellow line</b> on the radar.' : 'Steer with the left thumb. GAS and BRAKE are on the right. Follow the <b>yellow line</b> on the radar.',
+          { kbm: 'Drive with [[key:KeyW]][[key:KeyA]][[key:KeyS]][[key:KeyD]]. Follow the <b>yellow line</b> on the radar.', pad: 'Steer with [[LS]], [[car:gas]] gas, [[car:brake]] brake. Follow the <b>yellow line</b> on the radar.', touch: 'Steer with the left thumb. GAS and BRAKE are on the right. Follow the <b>yellow line</b> on the radar.' },
           3.5,
           [['SAINT', 'Ha! Listen to that! Four minutes, two bags, and the best wheelman on this coast!']],
           () => { air = scriptedHeli(m, () => P, { h: 44, r: 28, from: car.yaw + Math.PI }); },
           [['DEKE', 'They got a chopper up, Saint.'], ['SAINT', 'Let them film it. Vin! The docks. Halcyon. The clean car is waiting.']],
           4,
-          kb() ? '<kbd>Space</kbd> is the handbrake. Tap it going into a corner to swing the tail round.' : 'DRIFT pulls the handbrake. Tap it going into a corner to swing the tail round.',
+          { kbm: '[[key:Space]] is the handbrake. Tap it going into a corner to swing the tail round.', pad: '[[car:handbrake]] is the handbrake. Tap it going into a corner to swing the tail round.', touch: 'DRIFT pulls the handbrake. Tap it going into a corner to swing the tail round.' },
           2,
           [['DANNY', 'They knew. How did they know?'], ['SAINT', 'His first night out, and the kid is asking the right question.'], ['VINCENT', 'Danny. Seatbelt. Marcus, less sermon.']],
           6,
-          kb() ? 'Hold <kbd>C</kbd> to look behind you.' : 'Hold REAR to look behind you.',
+          { kbm: 'Hold [[key:KeyC]] to look behind you.', pad: 'Hold [[car:lookBack]] to look behind you.', touch: 'Hold REAR to look behind you.' },
           3,
           [['DANNY', 'Vin, I have to tell you something.'], ['VINCENT', 'Tell me when we\'re not doing ninety.'], ['SAINT', 'That\'s my boy. Eyes up, foot down. I love this. God help me, I love this.']],
           9,
@@ -254,7 +254,7 @@ export function defineAct1(S) {
           const bus = m.vehicle('metro', bx, bz, depot.parkYaw, { color: 0x2a6a9a }); bus.locked = true;
           await m.fade(0, 1.0);
         }
-        m.help(kb() ? 'Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. Hold <kbd>Shift</kbd> to sprint. Move the mouse to look.' : 'Left thumb moves. Drag the right side of the screen to look around.', 10);
+        m.help({ kbm: 'Move with [[key:KeyW]][[key:KeyA]][[key:KeyS]][[key:KeyD]]. Hold [[key:ShiftLeft]] to sprint. Move the mouse to look.', pad: 'Move with [[LS]] and look with [[RS]]. Click [[foot:sprint]] to sprint.', touch: 'Left thumb moves. Drag the right side of the screen to look around.' }, 10);
         await m.goTo(at(rp, 2.6), { r: 3.2, text: 'Walk to <b>Rosa\'s Diner</b>.', onFoot: true });
 
         // ---- the diner: Rosa is behind the counter; he takes the stool in front of her
@@ -289,7 +289,7 @@ export function defineAct1(S) {
         G.economy.earn(150, 'Rosa slipped you some cash');
         m.checkpoint(1, 'Rosa\'s Diner');
       }
-      m.help(kb() ? 'Stand next to any vehicle and press <kbd>F</kbd> to take it. Or walk — it\'s three blocks.' : 'Stand next to a vehicle and tap ENTER to take it. Or walk — it\'s three blocks.', 10);
+      m.help({ kbm: 'Stand next to any vehicle and press [[key:KeyF]] to take it. Or walk — it\'s three blocks.', pad: 'Stand next to any vehicle and press [[foot:action]] to take it. Or walk — it\'s three blocks.', touch: 'Stand next to a vehicle and tap ENTER to take it. Or walk — it\'s three blocks.' }, 10);
 
       // ---- Cross Auto
       let car = null;
@@ -319,7 +319,7 @@ export function defineAct1(S) {
         m.cine(false);
         deke.stand(animOr('arms', 'idle')); t1.idleAnim = null; t2.idleAnim = null; t1.attack(P); t2.attack(P); t2.showWeapon(true);
         m.radio('DEKE', 'Go on, then. Show the legend how we do customer service.', null);
-        m.help(kb() ? '<kbd>Left click</kbd> to throw punches. Stay close and keep swinging.' : 'Tap the red button to throw punches. Stay close.', 8);
+        m.help({ kbm: '[[key:LMB]] to throw punches. Stay close and keep swinging.', pad: '[[foot:fire]] to throw punches. Stay close and keep swinging.', touch: 'Tap the red button to throw punches. Stay close.' }, 8);
         await m.killAll([t1, t2], 'Deal with <u>Hale\'s men</u>.');
         // Deke bolts for his own car down the block: a short foot chase, if you want it
         const route = [at(gp, 4, 16), at(gp, 6.5, 42), at(gp, 4.5, 72)], dc = m.vehicle('mesa', route[2].x, route[2].z, gp.faceYaw + Math.PI / 2, { color: 0x101014 }); dc.locked = true;
@@ -328,7 +328,7 @@ export function defineAct1(S) {
         m.radio('DEKE', 'Keep it! Keep the car, legend! See how far you get in it!', null);
         const db = m.blip(deke, 'target', 'Deke', false);
         m.objective('<u>Deke</u> is running for his car. <b>Catch him</b> — or let him go and take the Brigand.');
-        m.help(kb() ? 'Hold <kbd>Shift</kbd> to sprint.' : 'Push the stick all the way to sprint.', 5);
+        m.help({ kbm: 'Hold [[key:ShiftLeft]] to sprint.', pad: 'Click [[foot:sprint]] to sprint.', touch: 'Push the stick all the way to sprint.' }, 5);
         await m.until(() => dist2(P.x, P.z, deke.x, deke.z) < 2.3 || leg >= route.length && deke.state !== 'goto' || P.vehicle === car, 30);
         m.unblip(db);
         if (dist2(P.x, P.z, deke.x, deke.z) < 2.6 && !P.inVehicle) {
@@ -342,7 +342,7 @@ export function defineAct1(S) {
           deke.stand('idle'); deke.goTo(route[2].x + 60, route[2].z + 40, true, (p) => G.peds.remove(p), 3);
           m.reward(300, 15); G.hud.toast('CAUGHT DEKE', '+$300', '#9fe38a', 2.5); S.flags.caughtDeke = true;
         } else if (!deke.removed) { deke.goTo(route[2].x + 60, route[2].z + 40, true, (p) => G.peds.remove(p), 3); }
-        m.help(kb() ? 'Drive with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. <kbd>Space</kbd> is the handbrake. <kbd>C</kbd> looks behind.' : 'Steer with the left thumb. GAS and BRAKE are on the right. DRIFT pulls the handbrake.', 12);
+        m.help({ kbm: 'Drive with [[key:KeyW]][[key:KeyA]][[key:KeyS]][[key:KeyD]]. [[key:Space]] is the handbrake. [[key:KeyC]] looks behind.', pad: '[[car:gas]] gas, [[car:brake]] brake, [[car:handbrake]] handbrake. [[car:lookBack]] looks behind.', touch: 'Steer with the left thumb. GAS and BRAKE are on the right. DRIFT pulls the handbrake.' }, 12);
         await m.enterVehicle(car, 'Take your father\'s <b>Brigand</b>.');
         car.owner = 'player';
         m.checkpoint(2, 'Your father\'s car');
@@ -411,7 +411,7 @@ export function defineAct1(S) {
         ]);
         m.armed = false;
         m.cine(false); G.combat.give('pistol', 48); G.hud.pickupText('P9 Pistol acquired');
-        m.help(kb() ? '<kbd>Q</kbd> or the mouse wheel switches weapons. Hold <kbd>Right mouse</kbd> to aim, <kbd>Left mouse</kbd> to fire, <kbd>R</kbd> to reload.' : 'WPN switches weapons. Hold the red button to fire — your aim snaps to the nearest threat.', 12);
+        m.help({ kbm: '[[key:Digit1]]–[[key:Digit8]] or the mouse wheel switches weapons. Hold [[key:RMB]] to aim, [[key:LMB]] to fire, [[key:KeyR]] to reload.', pad: 'Tap [[foot:wheel]] for the next weapon, hold it for the wheel. Hold [[foot:aim]] to aim, [[foot:fire]] to fire, [[foot:reload]] to reload.', touch: 'WPN switches weapons. Hold the red button to fire — your aim snaps to the nearest threat.' }, 12);
         // Tillman Street is a drive: if his own car is not close by, Jax lends him the shop runabout
         { const lv = P.lastVehicle; if (!lv || lv.removed || lv.dead || dist2(lv.x, lv.z, P.x, P.z) > 60) { const lp = at(jp, 7, -6); const loan = m.vehicle('calder', lp.x, lp.z, jp.faceYaw + Math.PI / 2, { color: 0x3a5a78 }); loan.locked = false; loan.owner = 'player'; m.banter([['JAX', 'Take the blue Calder out front. It\'s a loaner. Everything in here is a loaner, technically.']]); } }
         await m.goTo(unit, { r: 3, text: 'Search <b>unit 14</b> at U-Lock Storage.', onFoot: true });
