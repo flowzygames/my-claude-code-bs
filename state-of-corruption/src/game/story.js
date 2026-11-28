@@ -8,8 +8,9 @@ import { at, look } from './storykit.js';
 import { defineAct1 } from './story_act1.js';
 import { defineAct2 } from './story_act2.js';
 import { defineAct3 } from './story_act3.js';
+import { defineHeists } from './story_heists.js'; // the three heists and the two side stories
 
-const ORDER = ['welcome', 'threads', 'oldfriends', 'borrowed', 'papertrail', 'bluewall', 'dockside', 'halloran', 'glasstower', 'ashes', 'honor', 'keeper', 'letters', 'finale'];
+const ORDER = ['welcome', 'threads', 'oldfriends', 'borrowed', 'casing', 'armour', 'countinghouse', 'papertrail', 'bluewall', 'dockside', 'halloran', 'insideman', 'hotwork', 'deposit', 'glasstower', 'ashes', 'guestlist', 'tidewater', 'probablecause', 'honor', 'keeper', 'letters', 'finale'];
 const NEWS = {
   welcome: 'Brawl outside a Narrows garage; one vehicle reported stolen. Police have no leads.',
   threads: 'Gunfire at a Tillman Street storage lot. Witnesses describe "a very calm man".',
@@ -24,6 +25,24 @@ const NEWS = {
   honor: 'MAYOR ALDANE ABDUCTED from his motorcade. Chief Brandt promises "the full weight of this department".',
   keeper: 'Gun battle at Port Valencia International. Airport closed. Meridian: "No comment."',
   letters: 'Sources: a "catastrophic" leak is imminent at Meridian Development. Shares halted.',
+  // ---- heists and side stories (story_heists.js, story_side.js)
+  casing: 'Ironside residents report "a man photographing a fence" near the Corvane Armored depot. Police: "Not a crime."',
+  armour: 'Corvane Armored truck stolen from a Foundry Street Quikstop. A guard\'s burger was "also affected".',
+  countinghouse: 'Corvane Armored says "nothing of value" was taken in an overnight raid on its Ironside depot. Insurers puzzled.',
+  insideman: 'Meridian executive assistant reports a "warm phone". IT department "looking into it".',
+  hotwork: 'Thermal drill stolen from the Harbor Renewal site on Harbor Road. Meridian: "Construction will not be delayed."',
+  deposit: 'FIRST CALLOWAY TRUST ROBBED. Bank refuses to say which boxes were opened. Several clients "unavailable for comment".',
+  guestlist: 'Catering van hijacked on the eve of the Police Benevolent Gala. Canapes "recovered intact".',
+  tidewater: 'Gunfire on Azure Pier. Harbor master: "We have no idea why anyone would want our transformer."',
+  probablecause: 'Shots fired at Chief Brandt\'s charity gala aboard his yacht. The Chief "was not seasick", his office stresses.',
+  sw_retread: 'Ridgeline Road hillclimb record broken overnight by "an old Okami and a man shouting numbers".',
+  sw_slips: 'Street race for "pink slips" on the Crosstown. A tyre shop in Eastbrook has changed hands, then changed back.',
+  sw_repo: 'A vintage racing car has gone missing from a private collection in Vista Heights. The owner, a Meridian executive, is "devastated".',
+  sw_final: 'The Ridgeline Invitational ends in a protest. Lyle Whitcombe\'s lawyers dispute "every single corner".',
+  lt_source: 'Port Authority clerk in protective custody after a shooting at a Midtown parking garage.',
+  lt_chain: 'PVPD evidence van "misplaced" between the Ninth Precinct and the city incinerator.',
+  lt_drop: 'Gunfire at the Harbor Road quay. A courier\'s motorcycle was found in the bay.',
+  lt_live: 'Narrows 88.3 back on air after an armed raid on its transmitter. Station host: "We did not stop playing."',
 };
 
 export class Story {
@@ -288,5 +307,5 @@ export class Story {
   }
   quitToMenu() { G.missions.abort(); this.pending.length = 0; if (G.interiors) G.interiors.leave(true); setTimeout(() => { for (const v of G.vehicles.list.slice()) G.vehicles.removeVehicle(v); G.peds.clearAmbient(); this.startMenuScene(); G.hud.fadeNow(0); }, 50); }
 
-  _define() { defineAct1(this); defineAct2(this); defineAct3(this); }
+  _define() { defineAct1(this); defineAct2(this); defineAct3(this); defineHeists(this); }
 }

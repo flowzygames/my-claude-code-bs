@@ -8,6 +8,10 @@ import { groundHeight } from '../world/map.js';
 export const SPEAKERS = {
   VINCENT: '#e8e8e8', ROSA: '#ffd9a0', DANNY: '#9fe38a', SAINT: '#ff5a8a', JAX: '#ff9a3d', ELENA: '#7ad0ff', OKAFOR: '#5a9bff', PETROV: '#b8e06a', LANG: '#d8b46a', DEKE: '#ff6a5a', IZZY: '#c98bff', ALDANE: '#cfd6e0', BRANDT: '#8a9ab8', PRUITT: '#8a9ab8', KESSLER: '#ffb03d',
   THUG: '#ff6a5a', GUARD: '#ff6a5a', KOZAK: '#b8e06a', COP: '#5a9bff', DISPATCH: '#5a9bff', MEDIC: '#d0d0d0', NEWS: '#d0d0d0', VALET: '#d0d0d0',
+  // ---- heist & side-story cast (story_heists.js, story_side.js)
+  VALE: '#e8c070', LUCIA: '#8ab8e8', WES: '#f0d860', HOLLIS: '#a8c890', RUDY: '#ff8a7a', NEIL: '#c8c098', FISK: '#b0b8c8', PIP: '#f0a8b8',
+  DUTCH: '#ffb870', WHITCOMBE: '#c8a8e8', DEZ: '#78e0c8', BERNIE: '#e0c0a0', DEE: '#ffa0d0', MARSHAL: '#d0d0d0',
+  // ---- end heist & side-story cast
 };
 // casting notes for the voice recording
 export const VOICE_NOTES = {
@@ -34,6 +38,22 @@ export const VOICE_NOTES = {
   MEDIC: 'female, 30s, emergency room nurse; brisk, calm',
   NEWS: 'male, 40s, television news anchor; polished, neutral',
   VALET: 'male, early 20s, hotel valet in a waistcoat; outraged, voice cracking into a squeak',
+  // ---- heist & side-story cast (story_heists.js, story_side.js)
+  VALE: 'female, 63, retired vault engineer turned heist planner; precise, clipped, schoolmistress diction with a dry Mid-Atlantic finish; never hurries, never raises her voice, every joke delivered as a fact',
+  LUCIA: 'female, mid-40s, ex-paramedic getaway driver; low, even, unshakeable dispatch-radio calm; Italian-American, Port Valencia born; warmth she only shows in the last word of a sentence',
+  WES: 'male, 19, rideshare driver out of his depth; quick, breathy, upspeak, apologises mid-sentence; sweet, eager, panics in a whisper; Californian suburban',
+  HOLLIS: 'male, late 50s, ex-army armourer; huge deep bass, slow and gentle, soft Southern Black American cadence; wry, sad-eyed, never excited, sounds like he is reading to a child',
+  RUDY: 'male, early 30s, cheap hired gun; loud, fast, Puerto Rican New York-style street patter; braggart with a big heart, cracks into a squeal when hurt or thrilled',
+  NEIL: 'male, late 40s, fired City Hall IT contractor; nasal, sweaty, overconfident then instantly defensive; Midwestern, jargon used slightly wrong',
+  FISK: 'male, 30s, Victoria Lang\'s executive assistant; clipped private-school English accent, brittle, superior, frightened the moment he is off script',
+  PIP: 'female, early 20s, catering server; Irish, chatty, terrified and then indignant; fast',
+  DUTCH: 'male, mid-60s, washed-up three-time rally champion who sells tyres; big gravelly showman voice, Dutch accent worn smooth by forty years in America; tells every story too loud and with the wrong numbers; calls Vincent Hotshoe',
+  WHITCOMBE: 'male, mid-60s, Dutch\'s old co-driver, now a Meridian vice-president; plummy, soft, country-club American, smiling contempt; never says anything he could be quoted on',
+  DEZ: 'male, mid-30s, ex-TV weatherman turned muckraking podcaster; quick, nasal, neurotic, earnest; narrates his own life into a microphone; brave by accident',
+  BERNIE: 'female, 50s, Port Authority permit clerk turned source; Nigerian-British accent, tired, precise, darkly funny; a woman who has filled in every form in the building',
+  DEE: 'female, 60s, Auntie Dee of Narrows 88.3, the same voice as her radio links; warm, smoky, unhurried Caribbean-American lilt; nobody\'s fool',
+  MARSHAL: 'male, 50s, rally marshal on a loudhailer; flat, bored, officious',
+  // ---- end heist & side-story cast
 };
 class Abort extends Error { constructor(reason, fail) { super(reason); this.abort = true; this.fail = fail; this.reason = reason; } }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _ce = {}, _cl = {}, _ct = {};
