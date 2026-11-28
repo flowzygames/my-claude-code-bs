@@ -9,8 +9,8 @@ export class GameAudio {
   constructor() {
     this.ctx = null; this.ready = false; this.muted = false;
     this.station = 0; this.musicMode = 'off'; this.step = 0; this.nextT = 0; this.bar = 0; this.trackT = 0; this.track = 0;
-    this.voices = []; this.sirenOn = 0; this._last = {};
-    const unlock = () => { this.init(); if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); };
+    this.voices = []; this.sirenOn = 0; this._last = {}; this.chatT = 28; this.chatEnd = 0; this.duck = 1;
+    const unlock = () => { this.init(); if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); this._unmute(); };
     for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, unlock, { passive: true });
   }
   init() {
@@ -44,6 +44,20 @@ export class GameAudio {
     this.cricket = { o: c.createOscillator(), g: c.createGain(), l: c.createOscillator(), lg: c.createGain() };
     this.cricket.o.frequency.value = 4300; this.cricket.g.gain.value = 0; this.cricket.l.type = 'square'; this.cricket.l.frequency.value = 17; this.cricket.lg.gain.value = 0; this.cricket.l.connect(this.cricket.lg); this.cricket.lg.connect(this.cricket.g.gain); this.cricket.o.connect(this.cricket.g); this.cricket.g.connect(this.amb); this.cricket.o.start(); this.cricket.l.start();
     this.ready = true; this.applyVolumes();
+  }
+  // iPhones mute Web Audio while the ring switch is on silent; ask for the playback session and, as a fallback, keep a silent media element running
+  _unmute() {
+    if (this._unmuted) return; this._unmuted = true;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* not supported */ }
+    try {
+      const ua = navigator.userAgent || '', ios = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); if (!ios) return;
+      const n = 2000, b = new Uint8Array(44 + n), dv = new DataView(b.buffer), w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+      w(0, 'RIFF'); dv.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); w(36, 'data'); dv.setUint32(40, n, true); b.fill(128, 44);
+      let bin = ''; for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+      const a = document.createElement('audio'); a.setAttribute('x-webkit-airplay', 'deny'); a.loop = true; a.preload = 'auto'; a.src = 'data:audio/wav;base64,' + btoa(bin);
+      const go = () => { const p = a.play(); if (p && p.catch) p.catch(() => {}); }; go();
+      document.addEventListener('visibilitychange', () => { if (document.hidden) a.pause(); else go(); });
+    } catch (e) { /* stay with Web Audio alone */ }
   }
   applyVolumes() { if (!this.ready) return; const s = G.settings; this.master.gain.value = s.master; this.sfx.gain.value = s.sfx; this.amb.gain.value = s.sfx * 0.8; this.mus.gain.value = s.music * 0.55; }
 
@@ -175,6 +189,9 @@ export class GameAudio {
     set(this.wind.g.gain, paused || inside ? 0 : 0.012 + spd * 0.0016 + (id === 'BRIDGE' || id === 'HILLS' ? 0.03 : 0) + (sky ? sky.w.dark * 0.03 : 0), 0.3); set(this.wind.f.frequency, 380 + spd * 16, 0.3);
     set(this.rain.g.gain, paused ? 0 : rain * (inside ? 0.035 : 0.14), 0.5);
     const cr = !inside && !paused && night > 0.6 && rain < 0.1 && (id === 'VISTA' || id === 'EASTBROOK' || id === 'HILLS') ? 0.012 : 0; set(this.cricket.g.gain, cr, 0.6); set(this.cricket.lg.gain, cr, 0.6);
+    // dialogue ducks the music and the engine a little
+    const talk = G.voice && G.voice.speaking; this.duck = damp(this.duck, talk ? 0.38 : 1, 6, dt);
+    set(this.mus.gain, G.settings.music * 0.55 * this.duck, 0.05); if (talk) { set(this.eng.g.gain, (0.055 + (v ? Math.abs(v.throttle) * 0.07 + v.rpm * 0.03 : 0)) * 0.55, 0.06); }
     // radio / music
     this._music(dt);
   }
@@ -185,6 +202,7 @@ export class GameAudio {
     this.station = (this.station + dir + STATIONS.length + 1) % (STATIONS.length + 1);
     const off = this.station === STATIONS.length;
     if (G.hud) G.hud.radioName(off ? 'RADIO OFF' : STATIONS[this.station].name, off ? '' : this.trackName());
+    if (G.voice) G.voice.stopRadio(); this.chatEnd = 0; this.chatT = rand(14, 30);
     this.step = 0; this.bar = 0; if (this.ready) { this.nextT = this.ctx.currentTime + 0.25; this.play('switch', 0.5); this._noise(this.ctx.currentTime, 0.2, 'bandpass', 2000, 4000, 0.12, this.sfx, 0.6); }
   }
   trackName() { const s = STATIONS[this.station]; return s ? s.tracks[this.track % s.tracks.length] : ''; }
@@ -197,6 +215,13 @@ export class GameAudio {
     else if (mode === 'diner') { st = STATIONS[3]; vol = 0.35; cut = 2400; }
     else if (mode === 'radio' && G.settings.radio && this.station < STATIONS.length) { st = STATIONS[this.station]; vol = 0.8; cut = 7000; }
     this.musFilter.frequency.setTargetAtTime(cut, c.currentTime, 0.2);
+    // DJ links, commercials and news between songs on the car radio
+    const onAir = mode === 'radio' && st && !G.paused, V = G.voice;
+    if (V && G.radioShow) {
+      if (!onAir) { if (V.rad) V.stopRadio(); this.chatEnd = 0; }
+      else { this.chatT -= dt; if (this.chatT <= 0) { if (V.speaking || G.mode !== 'play') this.chatT = 6; else { const lines = G.radioShow.next(this.station, G.story), len = lines ? V.radio(lines) : 0; this.chatT = len > 0 ? len + rand(50, 85) : 25; this.chatEnd = len > 0 ? c.currentTime + len : 0; } } }
+      if (onAir && c.currentTime < this.chatEnd) vol *= 0.28;
+    }
     if (!st || G.paused && mode !== 'menu') return;
     this.trackT += dt; if (this.trackT > 100) { this.trackT = 0; this.track++; if (mode === 'radio' && G.hud && G.player.inVehicle) G.hud.radioName(st.name, this.trackName()); }
     const spb = 60 / st.bpm / 4;

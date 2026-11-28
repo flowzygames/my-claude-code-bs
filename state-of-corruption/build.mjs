@@ -24,7 +24,8 @@ function single() {
   fs.writeFileSync('dist/game.css', css);
   let html = fs.readFileSync('index.html', 'utf8');
   html = html.replace(/<link rel="stylesheet" href="dist\/game.css">/, () => `<style>\n${css}\n</style>`);
-  html = html.replace(/<script src="dist\/game.js"><\/script>/, () => `<script>\n${js.replace(/<\/script/g, '<\\/script')}\n</script>`);
+  // the single file sits in dist/, one level below the voice packs
+  html = html.replace(/<script src="dist\/game.js"><\/script>/, () => `<script>window.__VOICE_BASE = '../voice/';</script>\n<script>\n${js.replace(/<\/script/g, '<\\/script')}\n</script>`);
   fs.writeFileSync('dist/state-of-corruption.html', html);
   // page body for hosts that supply their own document skeleton (loads game.js from beside it)
   const page = `<title>State of Corruption</title>\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@500;600;700&display=swap">\n<style>\n${css}\n</style>\n<canvas id="game"></canvas>\n<div id="ui"></div>\n<script src="game.js"></script>\n`;

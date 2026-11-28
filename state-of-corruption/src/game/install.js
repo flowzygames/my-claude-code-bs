@@ -3,6 +3,8 @@ import { G } from '../g.js';
 import { Hud } from '../ui/hud.js';
 import { Menus } from '../ui/menus.js';
 import { GameAudio } from '../engine/audio.js';
+import { Voice } from '../engine/voice.js';
+import { RadioShow } from './radio.js';
 import { Markers, Pickups } from './markers.js';
 import { Police } from '../entities/police.js';
 import { Interiors } from './interiors.js';
@@ -17,6 +19,8 @@ export function installGame() {
   G.hud = new Hud();
   G.menus = new Menus();
   G.audio = new GameAudio();
+  G.voice = new Voice();
+  G.radioShow = new RadioShow();
   G.markers = new Markers(G.scene);
   G.pickups = new Pickups(G.scene);
   G.police = new Police(G.scene);

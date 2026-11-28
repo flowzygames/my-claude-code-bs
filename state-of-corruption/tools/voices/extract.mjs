@@ -1,0 +1,81 @@
+// Collects every spoken line in the game into tools/voices/script.json for recording.
+//   node tools/voices/extract.mjs
+// Dialogue is found in the source by shape: a call or array whose first two entries are string literals and whose
+// first entry is a speaker id from SPEAKERS (src/game/missions.js). Barks come from BARKS (src/entities/peds.js),
+// radio talk from src/game/radio.js.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as acorn from 'acorn';
+import * as walk from 'acorn-walk';
+import { vnorm, lineKey, barkKey } from '../../src/engine/vkey.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const parse = (f) => acorn.parse(read(f), { ecmaVersion: 'latest', sourceType: 'module' });
+const cast = JSON.parse(read('tools/voices/cast.json'));
+const NOT_SPEECH = new Set(['notify', 'objective', 'help', 'toast', 'radioName', 'titleCard', 'credit']);
+const str = (n) => n && n.type === 'Literal' && typeof n.value === 'string' ? n.value : n && n.type === 'TemplateLiteral' && n.expressions.length === 0 ? n.quasis[0].value.cooked : null;
+const prop = (o, name) => o.properties.find((p) => p.type === 'Property' && ((p.key.name || p.key.value) === name));
+
+// speaker ids and casting notes
+const speakers = new Set(), notes = {};
+walk.simple(parse('src/game/missions.js'), { VariableDeclarator(n) {
+  if (n.id.name === 'SPEAKERS' && n.init.type === 'ObjectExpression') for (const p of n.init.properties) speakers.add(p.key.name || p.key.value);
+  if (n.id.name === 'VOICE_NOTES' && n.init.type === 'ObjectExpression') for (const p of n.init.properties) notes[p.key.name || p.key.value] = str(p.value);
+} });
+for (const k of Object.keys(notes)) speakers.add(k);
+
+const items = [], seen = new Map(), warn = [];
+function add(kind, who, text, group, extra = {}) {
+  text = vnorm(text); if (!text) return;
+  const key = kind === 'bark' ? barkKey(who, text) : lineKey(who, text);
+  const prev = seen.get(key);
+  if (prev) { if (prev.who !== who || prev.text !== text) warn.push(`hash collision: ${who}|${text}  vs  ${prev.who}|${prev.text}`); return; }
+  const it = { key, kind, who, text, group, ...extra }; seen.set(key, it); items.push(it);
+}
+const missionOf = (anc) => { for (let i = anc.length - 1; i >= 0; i--) { const o = anc[i]; if (o.type !== 'ObjectExpression') continue; const id = prop(o, 'id'), v = id && str(id.value); if (v && (prop(o, 'run') || prop(o, 'title'))) return v; } return 'common'; };
+
+for (const f of ['src/game/story.js', 'src/game/missions.js', 'src/game/activities.js', 'src/game/interiors.js', 'src/game/economy.js', 'src/entities/police.js', 'src/entities/player.js']) {
+  if (!fs.existsSync(path.join(root, f))) continue;
+  walk.ancestor(parse(f), {
+    CallExpression(n, _s, anc) {
+      const name = n.callee.type === 'MemberExpression' ? n.callee.property.name : n.callee.name;
+      if (NOT_SPEECH.has(name)) return;
+      const a = str(n.arguments[0]), b = str(n.arguments[1]);
+      if (a && b && speakers.has(a)) add('line', a, b, missionOf(anc));
+      else if (a && speakers.has(a) && n.arguments[1] && n.arguments[1].type !== 'Literal' && /^(line|say|banter|phone|call)$/.test(name || '')) warn.push(`${f}: ${name}('${a}', …) has a non-literal text and cannot be recorded`);
+    },
+    ArrayExpression(n, _s, anc) {
+      if (n.elements.length < 2) return; const a = str(n.elements[0]), b = str(n.elements[1]);
+      if (a && b && speakers.has(a) && a === a.toUpperCase()) add('line', a, b, missionOf(anc));
+    },
+  });
+}
+
+// barks: BARKS = { category: ['...'] } — each category is recorded by the voices listed for it in cast.json
+let nb = 0;
+walk.simple(parse('src/entities/peds.js'), { VariableDeclarator(n) {
+  if (n.id.name !== 'BARKS' || !n.init || n.init.type !== 'ObjectExpression') return;
+  for (const p of n.init.properties) {
+    const cat = p.key.name || p.key.value; if (p.value.type !== 'ArrayExpression') continue;
+    const voices = cast.barkCategories[cat] || cast.barkCategories['*'];
+    if (!cast.barkCategories[cat]) warn.push(`bark category '${cat}' has no voices in cast.json (using default)`);
+    for (const e of p.value.elements) { const t = str(e); if (!t) continue; nb++; for (const v of voices) add('bark', v, t, 'common', (cast.megaCategories || []).includes(cat) ? { fx: 'mega' } : {}); }
+  }
+} });
+
+// radio
+const radio = await import(path.join(root, 'src/game/radio.js'));
+for (const dj of radio.DJS) for (const t of dj.lines) add('line', dj.id, t, 'radio');
+for (const ad of radio.ADS) for (const [w, t] of ad) add('line', w, t, 'radio');
+for (const n of radio.NEWS) for (const [w, t] of n.lines) add('line', w, t, 'radio');
+
+fs.writeFileSync(path.join(root, 'tools/voices/script.json'), JSON.stringify({ notes, items }, null, 1));
+const by = {}; for (const it of items) { const g = by[it.group] || (by[it.group] = { n: 0, c: 0 }); g.n++; g.c += it.text.length; }
+const whoN = {}; for (const it of items) if (it.kind === 'line') whoN[it.who] = (whoN[it.who] || 0) + 1;
+console.log('clips', items.length, '| bark texts', nb, '| est. minutes', (items.reduce((s, i) => s + i.text.length, 0) / 15 / 60).toFixed(1));
+console.log('groups', Object.entries(by).map(([g, v]) => `${g}:${v.n}`).join(' '));
+console.log('speakers', Object.entries(whoN).sort((a, b) => b[1] - a[1]).map(([w, n]) => `${w}:${n}`).join(' '));
+const uncast = Object.keys(whoN).filter((w) => !cast.speakers[w]); if (uncast.length) console.log('NOT CAST (default voice):', uncast.join(' '));
+for (const w of warn.slice(0, 30)) console.log('warn:', w);
