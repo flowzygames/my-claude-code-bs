@@ -402,15 +402,15 @@ function headSDF(x, y, z, H) {
   let d = ell(ax, y, z, 0, 0.091 - 0.003 * fem, -0.013, 0.0775 - 0.004 * fem + 0.003 * fat, 0.099 - 0.004 * fem, 0.097 - 0.004 * fem);
   if (y > 0.1) d = smin(d, ell(ax, y, z, 0, 0.13, -0.03, 0.07 - 0.004 * fem, 0.06, 0.08), 0.02); // fuller crown
   // face mass (maxilla and mandible), the dental arch around the mouth, jaw angles and chin
-  const jw = 0.034 - 0.003 * fem + 0.006 * H.jaw + 0.006 * fat;
+  const jw = 0.037 - 0.008 * fem + 0.006 * H.jaw + 0.004 * fat;
   d = smin(d, ell(ax, y, z, 0, 0.038 + 0.003 * fem, 0.012, 0.066 - 0.006 * fem + 0.004 * fat, 0.06 - 0.004 * fem, 0.076 - 0.004 * fem), 0.045);
-  if (near(ax, y, z, 0.042, 0.036, 0.048, 0.03, d, 0.025)) d = smin(d, ell(ax, y, z, 0.04, 0.038, 0.044, 0.023 + 0.005 * fat, 0.026, 0.028), 0.024); // cheeks
+  if (near(ax, y, z, 0.042, 0.036, 0.048, 0.03, d, 0.025)) d = smin(d, ell(ax, y, z, 0.04, 0.04, 0.044, 0.021 + 0.003 * fat, 0.025, 0.027), 0.022); // cheeks
   if (near(ax, y, z, 0, 0.016, 0.05, 0.045, d, 0.02)) d = smin(d, ell(ax, y, z, 0, 0.017, 0.05, 0.031 - 0.002 * fem, 0.026, 0.039), 0.02);
-  if (near(ax, y, z, jw, -0.002, -0.01, 0.05, d, 0.025)) d = smin(d, ell(ax, y, z, jw, -0.003, -0.01, 0.021 + 0.004 * fat, 0.029, 0.045), 0.025);
+  if (near(ax, y, z, jw, -0.002, -0.01, 0.05, d, 0.025)) d = smin(d, ell(ax, y, z, jw, -0.003 + 0.003 * fem, -0.01, 0.021 - 0.003 * fem + 0.004 * fat, 0.029 - 0.003 * fem, 0.045), 0.025);
   if (near(ax, y, z, 0, -0.016, 0.068, 0.025, d, 0.02)) d = smin(d, ell(ax, y, z, 0, -0.016 - 0.002 * H.jaw + 0.004 * fem, 0.067 - 0.004 * fem, 0.019 - 0.002 * fem + 0.004 * H.jaw, 0.018 - 0.002 * fem, 0.019), 0.022);
   // cheekbones; fuller cheeks on heavier faces
   if (near(ax, y, z, 0.05, 0.068, 0.046, 0.026, d, 0.02)) d = smin(d, ell(ax, y, z, 0.05 - 0.002 * fem, 0.068 + 0.003 * fem, 0.046 + 0.002 * fem, 0.022, 0.0135, 0.024), 0.02);
-  if (fat > 0.01 && near(ax, y, z, 0.042, 0.03, 0.05, 0.032, d, 0.03)) d = smin(d, ell(ax, y, z, 0.042, 0.03, 0.05, 0.03, 0.03, 0.03), 0.03 * fat + 0.001);
+  if (fat > 0.01 && near(ax, y, z, 0.042, 0.03, 0.05, 0.032, d, 0.03)) d = smin(d, ell(ax, y, z, 0.042, 0.03, 0.05, 0.026, 0.027, 0.027), 0.02 * fat + 0.001);
   // brow ridge
   if (near(ax, y, z, 0.025, 0.103, 0.07, 0.04, d, 0.018)) d = smin(d, capsule(ax, y, z, 0, 0.103, 0.076, 0.048, 0.102, 0.063, 0.011 - 0.003 * fem, 0.009 - 0.002 * fem), 0.018);
   // a soft hollow for the eye, then the lids: a shell just outside the eyeball
