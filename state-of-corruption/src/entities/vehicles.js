@@ -517,6 +517,7 @@ export class Vehicles {
     }
     this._near = []; this.onDestroyed = null;
     installPhysics();
+    try { G.vphys.warmup((t, x, z, yaw) => new Vehicle(t, x, z, yaw)); } catch (e) { console.warn('physics warmup', e); }
     G.propPhys = new PropPhysics(scene);
     G.vphys.extraPre.push((h) => G.propPhys.step(h));
   }

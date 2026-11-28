@@ -466,6 +466,15 @@ export class VehiclePhysics {
     this._syncOut(v, 1); v.onGround = true; v.vy = 0; v.lift = 0; v.bodyPitch = 0; v.bodyRoll = 0; v.pitchV = 0; v.rollV = 0;
   }
   remove(v) { if (v.ph && v.ph.on) this.makeKinematic(v); }
+  // run two throwaway cars into each other far outside the city during loading, so the step is compiled before play
+  // starts (the first rigid car otherwise costs a long frame)
+  warmup(make) {
+    const t0 = performance.now(), a = make('calder', 6000, 6000, Math.PI / 2), b = make('mesa', 6030, 6000.6, -Math.PI / 2);
+    for (const v of [a, b]) { v.driver = { warm: true }; v.ai = { isDriverAI: true }; this.makeDynamic(v); v.ph.body.vx = Math.sin(v.yaw) * 12; }
+    for (let i = 0; i < 360; i++) { for (const v of [a, b]) { v.throttle = 0.7; v.steerIn = Math.sin(i * 0.05) * 0.4; } this.world.step(STEP); this.world.report(); if (i % 2) { for (const v of this.dyn) this._syncOut(v, 1); this._impacts(); } }
+    this.remove(a); this.remove(b); this.ms = 0; this.msMax = 0; this.steps = 0;
+    return performance.now() - t0;
+  }
   _wantDyn(v, d2) {
     if (v.isPlayer || v.inWater || v.ph && v.ph.down) return true;
     if (v.hidden) return false;
