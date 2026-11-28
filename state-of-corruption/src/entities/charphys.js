@@ -342,7 +342,7 @@ function newRec(c) {
     x: c.x, y: c.y, z: c.z, yaw: c.yaw, t: 0, calm: 0, settle: 0, airT: 0, gcount: 0, torsoGround: false, landV: 0, impact: 0, maxV: 0,
     hits: [], kind: 'bullet', beh: 'limp', dead: false, rs: (c.variant || Math.random()) * 1e9 | 0, wound: null, woundB: -1, wounded: 0, faceUp: true, fallDir: [0, 1], spin: 0, seed: (c.variant ?? Math.random()) % 1,
     st: null, getup: null, lod: 0, drawnF: -1, budgetMs: 0, veh: [], vehHit: new Map(), lastGood: null, resets: 0, cheap: false, wantUp: false, upAt: 0, noUp: false, downT: 0,
-    nOth: 0, oth: null, mu: 0.75, linDamp: 0.05, angDamp: 0.6, gn: new Float64Array([0, 1, 0]), gHit: new Uint8Array(NBD), wHit: 0, boxes: null, props: new Float64Array(32), nprops: 0, ground: WORLD.ground,
+    nOth: 0, oth: null, waterY: -1e9, mu: 0.75, linDamp: 0.05, angDamp: 0.6, gn: new Float64Array([0, 1, 0]), gHit: new Uint8Array(NBD), wHit: 0, boxes: null, props: new Float64Array(32), nprops: 0, ground: WORLD.ground,
   };
 }
 
@@ -418,6 +418,10 @@ function substep(r, h, a, n, cheap) {
       continue;
     }
     S[o + V + 1] -= GRAV * S[o + GS] * h;
+    if (S[o + 1] < r.waterY) { // afloat: buoyancy (a body barely floats) and the drag of the water
+      const k = Math.min(1, (r.waterY - S[o + 1]) / 0.25); S[o + V + 1] += GRAV * (i <= HED ? 1.12 : 0.95) * k * h;
+      const d = Math.max(0, 1 - 2.5 * h); S[o + V] *= d; S[o + V + 1] *= d; S[o + V + 2] *= d; S[o + W] *= d; S[o + W + 1] *= d; S[o + W + 2] *= d;
+    }
     S[o] += S[o + V] * h; S[o + 1] += S[o + V + 1] * h; S[o + 2] += S[o + V + 2] * h;
     const wx = S[o + W] * h, wy = S[o + W + 1] * h, wz = S[o + W + 2] * h;
     if (wx !== 0 || wy !== 0 || wz !== 0) rotBy(S, o, wx, wy, wz);
@@ -677,6 +681,8 @@ function prepare(r, dt, world) {
     if (Math.hypot(E.vx, E.vz) > 10 && Math.abs(v.x - S[0]) < v.hl + 3 && Math.abs(v.z - S[2]) < v.hl + 3) fast = true;
   }
   r.fastVeh = fast;
+  // deep water under the body: it floats
+  const wy = G.map && G.map.WATER_Y; r.waterY = wy !== undefined && G.map.groundHeight && G.map.groundHeight(S[0], S[2]) < wy - 0.6 ? wy - 0.05 : -1e9;
   // ground slope under the pelvis (stairs read as their mean incline; walls of kerbs as flat)
   const px = S[0], pz = S[2], g0x = r.ground(px - 0.3, pz), g1x = r.ground(px + 0.3, pz), g0z = r.ground(px, pz - 0.3), g1z = r.ground(px, pz + 0.3);
   let gx = (g1x - g0x) / 0.6, gz = (g1z - g0z) / 0.6;
@@ -990,7 +996,7 @@ export class CharPhys {
     if (!c || !v) return false;
     const vs = Math.hypot(v.vx || 0, v.vz || 0);
     if (s < 5.4 && vs < 6.5) {
-      const r = this.hit(c, { kind: 'push', px: c.x, py: c.y + 0.7 * (c.look.height || 1), pz: c.z, dx: nx || (v.vx || 0) / (vs || 1), dy: 0, dz: nz || (v.vz || 0) / (vs || 1), J: 0, dv: Math.max(s, vs) * 0.85, spin: ((Math.random() - 0.5) * 3), veh: v });
+      const r = this.hit(c, { kind: 'push', px: c.x, py: c.y + 0.7 * (c.look.height || 1), pz: c.z, dx: nx || (v.vx || 0) / (vs || 1), dy: 0, dz: nz || (v.vz || 0) / (vs || 1), J: 0, dv: Math.max(s, vs) * 0.5, spin: ((Math.random() - 0.5) * 2.4), veh: v });
       return r ? 'stumble' : false;
     }
     if (!this.start(c, { kind: 'car', ix: 0, iy: 0, iz: 0, dead: c.anim === 'dead', veh: v })) return false;
@@ -1262,7 +1268,7 @@ export class CharPhys {
     }
     if (this._flinch) { this._flinch = false; return; }
     if (pv > 0.22 || leg >= 0 || Math.abs(spin) > 0.5 || head) {
-      const maxSteps = pv < 0.9 ? 3 : pv < 1.7 ? 2 : 1;
+      const maxSteps = pv < 0.9 ? 3 : pv < 1.7 ? 2 : 1 + (r.carV ? 1 : 0);
       this._enterStagger(r, pvx, pvz, { maxSteps, spin, leg, strength: leg >= 0 ? 0.7 : 1 });
     }
   }
@@ -1532,7 +1538,8 @@ export class CharPhys {
         P[LSR] = 0.5 + 0.8 * sd; P[RSR] = 0.5 + 0.8 * sd2; P[LSP] = (sd3 - 0.5) * 1.2; P[RSP] = (sd - 0.5) * 1.2; P[LEL] = 0.3 + 1.0 * sd2; P[REL] = 0.3 + 1.0 * sd3;
         P[LKN] = sd > 0.5 ? 0.9 * sd2 : 0.15; P[RKN] = sd <= 0.5 ? 0.9 * sd3 : 0.2; P[LHP] = P[LKN] * 0.5; P[RHP] = P[RKN] * 0.5; P[LHR] = 0.15 + 0.2 * sd3; P[RHR] = 0.15 + 0.2 * sd;
         P[HYAW] = (sd2 - 0.5) * 2.0; P[HROLL] = (sd3 - 0.5) * 0.6; P[SYAW] = (sd - 0.5) * 0.4; P[LAN] = P[RAN] = 0.5;
-        base = 0.01 + 0.03 * k; legs = 0.01 + 0.05 * k; arms = 0.006 + 0.06 * k; neck = 0.02 + 0.06 * k; damp = r.t < 1.5 ? 5 : 3;
+        const k2 = k * k; base = 0.01 + 0.04 * k2; legs = 0.012 + 0.1 * k2; arms = 0.006 + 0.14 * k2; neck = 0.02 + 0.08 * k2; damp = r.t < 1.5 ? 5 : 3;
+        r.splay = 0.45 + 0.35 * sd3;
       }
       r.curlL = r.curlR = 0.65; r.wristL = r.wristR = 0.45; r.mu = 0.9; r.angDamp = 1.2;
     } else if (r.mode === 'fall') {
@@ -1556,6 +1563,10 @@ export class CharPhys {
       if (r.wantUp && r.downT > r.minDown) { base = 0.35; arms = 0.45; }
     }
     relFromPose(P, r.JT);
+    if (r.splay && r.mode === 'dead') { // limp legs roll outward at the hip
+      qAxis(_t, 0, 0, 1, 0, r.splay); qmul(_q, 0, r.JT, J_HL * 4, _t, 0); r.JT.set(_q, J_HL * 4);
+      qAxis(_t, 0, 0, 1, 0, -r.splay * 0.85); qmul(_q, 0, r.JT, J_HR * 4, _t, 0); r.JT.set(_q, J_HR * 4);
+    }
     if (r.mode === 'fall' && !(r.airT > 0.18 && r.hAbove > 0.55 * h)) this._braceArms(r);
     if (r.mode === 'down' && r.writhe && r.woundB >= 0) this._clutch(r);
     for (let j = 0; j < NJ; j++) {
@@ -1592,7 +1603,7 @@ export class CharPhys {
       P[LHP] = 0.65 + 0.5 * Math.sin(a) * w; P[LKN] = 1.15 + 0.55 * Math.sin(a) * w; P[RHP] = 0.45 + 0.55 * Math.sin(a * 0.8 + 2) * w; P[RKN] = 0.95 + 0.6 * Math.sin(a * 0.8 + 2) * w;
       P[SPITCH] = 0.4 + 0.18 * Math.sin(a * 0.6); P[SYAW] = 0.4 * Math.sin(a * 0.45) * w; P[SROLL] = 0.3 * Math.sin(a * 0.5 + 1) * w;
       P[HPITCH] = (up ? 0.35 : -0.2) + 0.3 * Math.sin(a * 0.8); P[HYAW] = 0.6 * Math.sin(a * 0.4); P[HROLL] = 0.2 * Math.sin(a * 0.7);
-      P[LSP] = 0.5 + 0.4 * Math.sin(a * 1.1); P[LSR] = 0.6; P[LEL] = 0.9 + 0.3 * Math.sin(a * 1.3); P[RSP] = 0.5 + 0.4 * Math.cos(a * 0.9); P[RSR] = 0.6; P[REL] = 0.9;
+      P[LSP] = 0.15 + 0.2 * Math.sin(a * 1.1); P[LSR] = 0.75 + 0.2 * Math.sin(a * 0.7); P[LEL] = 0.7 + 0.4 * Math.sin(a * 1.3); P[RSP] = 0.15 + 0.2 * Math.cos(a * 0.9); P[RSR] = 0.75 + 0.2 * Math.cos(a * 0.6); P[REL] = 0.7 + 0.4 * Math.cos(a * 1.2);
       r.curlL = r.curlR = 0.9; r.wristL = r.wristR = 0.25;
       // face down: drag yourself away on the forearms
       if (!up && hurt < 0.8 && r.downT > 1.2) this._crawl(r, P, t, dt);
