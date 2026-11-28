@@ -72,7 +72,7 @@ function cityhall() {
   const cx = (b.x0 + b.x1) / 2, zS = b.z1 - 16, bd = B(cx, (b.z0 + b.z1) / 2);
   const stone = 0xd8d0bc, sc = lin(stone, 1.5);
   const R = { x0: cx - 30, z0: b.z0 + 12, x1: cx + 30, z1: zS };
-  C.building({ ...R, h: 16, style: 'office', tint: stone, r, block: b, roof: false });
+  C.building({ ...R, h: 16, style: 'stone', tint: stone, r, block: b, roof: false, dress: false, variant: 3 });
   bd.flat('roof', R.x0, R.z0, R.x1, R.z1, CURB + 16, 8, lin(0x8a8880));
   // portico
   bd.flat('concreteOv', cx - 18, zS, cx + 18, zS + 8, CURB + 0.03, 3, lin(0xd0ccc0, 1.3));
@@ -126,6 +126,13 @@ function park() {
     G.props.add(r.pick(['tree', 'tree', 'tree2', 'pine', 'bush']), x, z, r.range(0, 6.28), r.range(0.85, 1.35));
   }
   for (let k = -3; k <= 3; k++) { if (k === 0) continue; G.props.add('bench', cx + k * 20, cz - 2.6, 0); G.props.add('lampDeco', cx + k * 20 + 8, cz + 2.4, 0); }
+  const r2 = new RNG(8901);
+  for (let k = 0; k < 260; k++) {
+    const x = r2.range(b.x0 + 5, b.x1 - 5), z = r2.range(b.z0 + 5, b.z1 - 5);
+    if (Math.abs(z - cz) < 2.4 || Math.abs(x - cx) < 2.4 || Math.hypot(x - cx, z - cz) < 10.5 || Math.hypot(x - gx, z - cz) < 6.5 || Math.hypot(x - sx, z - cz) < 3) continue;
+    G.props.add(r2.pick(['tuft', 'tuft', 'tuft', 'flowers', 'flowers', 'rock', 'bush']), x, z, r2.range(0, 6.28), r2.range(0.8, 1.4));
+  }
+  for (const sg of [-1, 1]) for (let x = b.x0 + 10; x < b.x1 - 10; x += 2.0) { if (Math.abs(x - cx) < 11 || Math.abs(x - gx) < 7 || Math.abs(x - sx) < 4) continue; if (((x * 7) | 0) % 9 < 6) G.props.add('hedge', x, cz + sg * 2.9, 0, 1.05); }
   world.pickupSpots.push({ x: gx, z: cz, y: CURB + 0.5 });
 }
 
@@ -578,8 +585,10 @@ function coast() {
     const xs = [-24, -27, -50, -70, -90, -115, -160, -260];
     for (let k = 0; k < xs.length - 1; k++) {
       const xa = xs[k + 1], xb = xs[k], ya = Math.max(-5, M.groundHeight(xa, 900)), yb = M.groundHeight(xb, 900);
-      bd.quad('sand', xa, ya, z1, xb, yb, z1, xb, yb, z, xa, ya, z, 0, 1, 0, xa / 8, -z1 / 8, xb / 8, -z / 8);
+      const wetc = k === 2 ? 0.74 : k > 2 ? 0.62 : 1;
+      bd.quad('sand', xa, ya, z1, xb, yb, z1, xb, yb, z, xa, ya, z, 0, 1, 0, xa / 8, -z1 / 8, xb / 8, -z / 8, wetc, wetc * 0.98, wetc * 0.94);
     }
+    bd.quad('paint', -64.2, M.WATER_Y + 0.05, z1, -62.6, M.WATER_Y + 0.13, z1, -62.6, M.WATER_Y + 0.13, z, -64.2, M.WATER_Y + 0.05, z, 0, 1, 0, 0, 0, 1, 1, 1.5, 1.5, 1.5);
   }
   for (let z = 6; z < 1900; z += 17) {
     if (Math.abs(z - 950) < 14) continue;
@@ -589,6 +598,8 @@ function coast() {
     if (roll > 0.6) G.props.add('bench', -20, z + 5, -Math.PI / 2);
     if (roll > 0.8) G.props.add('trash', -12, z + 4, 0);
   }
+  // dune grass along the boardwalk, rocks and driftwood on the sand
+  { const r3 = new RNG(8951); for (let k = 0; k < 420; k++) { const z = r3.range(4, 1890); if (Math.abs(z - 950) < 16) continue; const roll = r3.next(); if (roll < 0.7) G.props.add('tuft', r3.range(-30.5, -26.5), z, r3.range(0, 6.28), r3.range(1.2, 2.0)); else if (roll < 0.9) G.props.add('rock', r3.range(-60, -28), z, r3.range(0, 6.28), r3.range(0.5, 1.3)); else G.props.add('bush', r3.range(-29.5, -27), z, r3.range(0, 6.28), r3.range(0.6, 0.9)); } }
   // beach life
   for (let k = 0; k < 150; k++) { const x = r.range(-58, -30), z = r.range(10, 1870); if (Math.abs(z - 950) < 16) continue; G.props.add('umbrella', x, z, r.range(0, 6.28), r.range(0.9, 1.15)); }
   for (let z = 180; z < 1900; z += 360) { // lifeguard towers
