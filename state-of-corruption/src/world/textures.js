@@ -1,4 +1,5 @@
 // Procedural canvas textures — every surface in Port Valencia is painted at boot. No image assets.
+// Wall, ground and roof materials come as albedo + generated normal maps; windows and shop fronts are drawn by the facade shader.
 import * as THREE from 'three';
 import { RNG } from '../util.js';
 import { ROAD_W } from './map.js';
@@ -7,9 +8,11 @@ export const TEX = {};
 export const SIGN_UV = {};      // name -> {u0,v0,u1,v1}
 export const GENERIC_SIGNS = [];
 export const BILLBOARD_COUNT = 8;
-let ANISO = 4, SIZE = 512;
+let ANISO = 4, SIZE = 512, HQ = true;
 
-function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+// CPU-backed canvases: these are painted once with thousands of tiny fills and some are read back for normal maps.
+function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c; }
+const T = (label, t0) => { if (typeof window !== 'undefined' && window.__TEST) console.log('[t] ' + label + ' ' + (performance.now() - t0).toFixed(0) + ' ms'); };
 function tex(c, { repeat = true, srgb = true, mip = true } = {}) {
   const t = new THREE.CanvasTexture(c);
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
@@ -18,6 +21,31 @@ function tex(c, { repeat = true, srgb = true, mip = true } = {}) {
   t.generateMipmaps = mip;
   t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
   return t;
+}
+// Tangent-space normal map from a height canvas (or from the luminance of an albedo canvas). Tiles.
+function normalFrom(src, strength = 2, opts = {}) {
+  if (!HQ) return null;
+  const w = src.width, h = src.height, d = src.getContext('2d').getImageData(0, 0, w, h).data;
+  const lum = new Float32Array(w * h);
+  for (let i = 0, k = 0; i < lum.length; i++, k += 4) lum[i] = (d[k] * 0.35 + d[k + 1] * 0.45 + d[k + 2] * 0.2) / 255;
+  if (opts.detail) { // subtract a wrapped box blur (two separable running sums)
+    const R = Math.max(2, Math.round(w / 100)), n = 2 * R + 1, tmp = new Float32Array(w * h), blur = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) { let s = 0; const o = y * w; for (let x = -R; x <= R; x++) s += lum[o + (x + w) % w]; for (let x = 0; x < w; x++) { tmp[o + x] = s / n; s += lum[o + (x + R + 1) % w] - lum[o + (x - R + w) % w]; } }
+    for (let x = 0; x < w; x++) { let s = 0; for (let y = -R; y <= R; y++) s += tmp[((y + h) % h) * w + x]; for (let y = 0; y < h; y++) { blur[y * w + x] = s / n; s += tmp[((y + R + 1) % h) * w + x] - tmp[((y - R + h) % h) * w + x]; } }
+    for (let i = 0; i < lum.length; i++) lum[i] -= blur[i];
+  }
+  const out = canvas(w, h), octx = out.getContext('2d'), img = octx.createImageData(w, h), o = img.data;
+  for (let y = 0; y < h; y++) {
+    const ym = ((y - 1 + h) % h) * w, yp = ((y + 1) % h) * w, y0 = y * w;
+    for (let x = 0; x < w; x++) {
+      const xm = (x - 1 + w) % w, xp = (x + 1) % w;
+      const dx = (lum[y0 + xp] - lum[y0 + xm]) * strength, dy = (lum[yp + x] - lum[ym + x]) * strength;
+      const l = 1 / Math.sqrt(dx * dx + dy * dy + 1), k = (y0 + x) * 4;
+      o[k] = (-dx * l * 0.5 + 0.5) * 255; o[k + 1] = (dy * l * 0.5 + 0.5) * 255; o[k + 2] = (l * 0.5 + 0.5) * 255; o[k + 3] = 255;
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  return tex(out, { srgb: false, repeat: opts.repeat !== false });
 }
 function speckle(ctx, w, h, n, r, a, light = true, dark = true) {
   for (let i = 0; i < n; i++) {
@@ -34,109 +62,160 @@ function blotches(ctx, w, h, n, r, color, maxR, alpha) {
     const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
     g.addColorStop(0, color.replace('A', (alpha * (0.4 + r.next() * 0.6)).toFixed(3)));
     g.addColorStop(1, color.replace('A', '0'));
-    ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-    // wrap for tiling
-    if (x < rad) { ctx.save(); ctx.translate(w, 0); ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); ctx.restore(); }
+    ctx.fillStyle = g;
+    // draw wrapped copies so the tile stays seamless
+    for (const ox of [0, x < rad ? w : x > w - rad ? -w : null]) { if (ox === null) continue; for (const oy of [0, y < rad ? h : y > h - rad ? -h : null]) { if (oy === null) continue; ctx.save(); ctx.translate(ox, oy); ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); ctx.restore(); } }
   }
 }
-function cracks(ctx, w, h, n, r, color) {
-  ctx.strokeStyle = color; ctx.lineWidth = 1;
+function cracks(ctx, w, h, n, r, color, lw = 1, step = 9) {
+  ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineJoin = 'round';
   for (let i = 0; i < n; i++) {
     let x = r.next() * w, y = r.next() * h, a = r.next() * 6.28;
     ctx.beginPath(); ctx.moveTo(x, y);
     const steps = 6 + r.int(0, 14);
-    for (let k = 0; k < steps; k++) { a += r.range(-0.7, 0.7); x += Math.cos(a) * 9; y += Math.sin(a) * 9; ctx.lineTo(x, y); }
+    for (let k = 0; k < steps; k++) {
+      a += r.range(-0.7, 0.7); x += Math.cos(a) * step; y += Math.sin(a) * step; ctx.lineTo(x, y);
+      if (r.chance(0.12)) { const a2 = a + r.range(-1.2, 1.2); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a2) * step * 1.6, y + Math.sin(a2) * step * 1.6); ctx.moveTo(x, y); }
+    }
     ctx.stroke();
   }
 }
 
-function asphaltBase(ctx, w, h, r, base = [44, 45, 48]) {
+// ---------------------------------------------------------------- ground
+function asphaltBase(ctx, w, h, r, base = [47, 48, 51]) {
+  const k = w / 512;
   ctx.fillStyle = `rgb(${base[0]},${base[1]},${base[2]})`; ctx.fillRect(0, 0, w, h);
-  blotches(ctx, w, h, 26, r, 'rgba(0,0,0,A)', w * 0.22, 0.25);
-  blotches(ctx, w, h, 16, r, 'rgba(120,120,125,A)', w * 0.18, 0.12);
-  speckle(ctx, w, h, w * h / 28, r, 0.16);
-  cracks(ctx, w, h, 5, r, 'rgba(10,10,12,0.5)');
+  blotches(ctx, w, h, 26, r, 'rgba(0,0,0,A)', w * 0.22, 0.26);
+  blotches(ctx, w, h, 16, r, 'rgba(128,128,134,A)', w * 0.18, 0.13);
+  // aggregate
+  speckle(ctx, w, h, w * h / 16, r, 0.11);
+  for (let i = 0; i < w * h / 900; i++) { const v = 70 + r.int(0, 60); ctx.fillStyle = `rgba(${v},${v},${v - 4},${0.12 + r.next() * 0.2})`; ctx.fillRect(r.next() * w, r.next() * h, 1.5 * k + r.next() * 1.5 * k, 1.5 * k + r.next() * 1.5 * k); }
+  // patch repairs: slightly darker rectangles with tar edges
+  for (let i = 0; i < 2; i++) {
+    const pw = r.range(0.12, 0.3) * w, ph = r.range(0.08, 0.2) * h, px = r.range(0, w - pw), py = r.range(0, h - ph);
+    ctx.fillStyle = `rgba(22,22,25,${r.range(0.2, 0.38)})`; ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = 'rgba(8,8,10,0.55)'; ctx.lineWidth = 2 * k; ctx.strokeRect(px, py, pw, ph);
+  }
+  cracks(ctx, w, h, 5, r, 'rgba(8,8,10,0.6)', Math.max(1, 1.3 * k), 9 * k);
+  // tar snakes sealing older cracks
+  cracks(ctx, w, h, 2, r, 'rgba(12,12,14,0.75)', 3 * k, 14 * k);
 }
-
 function makeAsphalt() {
   const c = canvas(SIZE, SIZE), ctx = c.getContext('2d'), r = new RNG(11);
   asphaltBase(ctx, SIZE, SIZE, r);
+  TEX.asphaltN = normalFrom(c, 2.0, { detail: true });
   return tex(c);
 }
-
+function wearPaint(ctx, w, h, r, amount) {
+  // scuffed, chipped paint: knock holes out of everything drawn so far in this layer
+  ctx.save(); ctx.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < w * h / 420 * amount; i++) { ctx.fillStyle = `rgba(0,0,0,${0.3 + r.next() * 0.5})`; const s = (1.5 + r.next() * 4) * w / 512; ctx.beginPath(); ctx.ellipse(r.next() * w, r.next() * h, s, s * (0.4 + r.next() * 0.6), r.next() * 3.1, 0, 7); ctx.fill(); }
+  for (let i = 0; i < 22 * amount; i++) { const x = r.next() * w, y = r.next() * h, rad = (4 + r.next() * 18) * w / 512; const g = ctx.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+  ctx.restore();
+}
 // Road texture: u across the road (0 = left edge when travelling "up" the texture), v along 12m.
 function makeRoadMid(cls) {
   const W = ROAD_W[cls], w = SIZE, h = SIZE / 2, ppm = w / W, r = new RNG(20 + cls);
   const c = canvas(w, h), ctx = c.getContext('2d');
   asphaltBase(ctx, w, h, r);
   const X = (m) => w / 2 + m * ppm;
-  // tire wear in lanes
   const lanes = cls === 1 ? [1.75] : cls === 2 ? [1.7, 5.1] : [2.75, 6.25, 9.75];
-  for (const l of lanes) for (const s of [-1, 1]) for (const tr of [-0.8, 0.8]) {
-    const g = ctx.createLinearGradient(X(s * l + tr) - ppm * 0.5, 0, X(s * l + tr) + ppm * 0.5, 0);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.16)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g; ctx.fillRect(X(s * l + tr) - ppm * 0.5, 0, ppm, h);
+  for (const l of lanes) for (const s of [-1, 1]) {
+    // polished wheel tracks, and an oil drip line down the lane centre
+    for (const tr of [-0.8, 0.8]) {
+      const g = ctx.createLinearGradient(X(s * l + tr) - ppm * 0.55, 0, X(s * l + tr) + ppm * 0.55, 0);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.2)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(X(s * l + tr) - ppm * 0.55, 0, ppm * 1.1, h);
+    }
+    for (let i = 0; i < 9; i++) { const x = X(s * l) + r.range(-0.25, 0.25) * ppm, y = r.next() * h, rad = r.range(2, 7) * w / 512; const g = ctx.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, 'rgba(6,6,8,0.5)'); g.addColorStop(1, 'rgba(6,6,8,0)'); ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
   }
+  // gutter grime along both curbs
+  for (const s of [0, 1]) { const g = ctx.createLinearGradient(s ? w : 0, 0, s ? w - ppm * 0.9 : ppm * 0.9, 0); g.addColorStop(0, 'rgba(18,16,12,0.5)'); g.addColorStop(1, 'rgba(18,16,12,0)'); ctx.fillStyle = g; ctx.fillRect(s ? w - ppm * 0.9 : 0, 0, ppm * 0.9, h); }
+  // paint on its own layer so it can be worn
+  const pc = canvas(w, h), p = pc.getContext('2d');
   const line = (m, wd, color, dash) => {
-    ctx.fillStyle = color;
+    p.fillStyle = color;
     const px = Math.max(2, wd * ppm);
-    if (dash) ctx.fillRect(X(m) - px / 2, h * 0.05, px, h * 0.28);
-    else ctx.fillRect(X(m) - px / 2, 0, px, h);
+    if (dash) p.fillRect(X(m) - px / 2, h * 0.05, px, h * 0.28);
+    else p.fillRect(X(m) - px / 2, 0, px, h);
   };
-  const Y = 'rgba(214,170,48,0.92)', Wt = 'rgba(225,225,220,0.9)', Wd = 'rgba(215,215,210,0.55)';
+  const Y = 'rgba(222,176,46,0.95)', Wt = 'rgba(232,232,226,0.95)', Wd = 'rgba(220,220,214,0.7)';
   if (cls === 1) { line(-0.14, 0.11, Y); line(0.14, 0.11, Y); line(-3.55, 0.09, Wd); line(3.55, 0.09, Wd); }
   else if (cls === 2) { line(-0.16, 0.12, Y); line(0.16, 0.12, Y); line(-3.4, 0.13, Wt, true); line(3.4, 0.13, Wt, true); line(-6.85, 0.09, Wd); line(6.85, 0.09, Wd); }
   else {
-    ctx.fillStyle = 'rgba(70,70,72,0.9)'; ctx.fillRect(X(-0.95), 0, 1.9 * ppm, h);
+    ctx.fillStyle = 'rgba(74,74,76,0.9)'; ctx.fillRect(X(-0.95), 0, 1.9 * ppm, h);
     line(-1.0, 0.13, Y); line(1.0, 0.13, Y);
-    ctx.strokeStyle = Y; ctx.lineWidth = 2;
-    for (let y = -h; y < h * 2; y += h / 4) { ctx.beginPath(); ctx.moveTo(X(-0.95), y); ctx.lineTo(X(0.95), y + 1.9 * ppm); ctx.stroke(); }
+    p.strokeStyle = Y; p.lineWidth = 2;
+    for (let y = -h; y < h * 2; y += h / 4) { p.beginPath(); p.moveTo(X(-0.95), y); p.lineTo(X(0.95), y + 1.9 * ppm); p.stroke(); }
     line(-4.5, 0.14, Wt, true); line(4.5, 0.14, Wt, true); line(-8.0, 0.14, Wt, true); line(8.0, 0.14, Wt, true);
     line(-11.6, 0.14, Wt); line(11.6, 0.14, Wt);
   }
-  // wear over paint
-  speckle(ctx, w, h, w * h / 60, r, 0.22, false, true);
+  wearPaint(p, w, h, r, cls === 1 ? 1.2 : 0.8);
+  ctx.drawImage(pc, 0, 0);
+  speckle(ctx, w, h, w * h / 70, r, 0.2, false, true);
   return tex(c);
 }
 
 // Cap texture: last 9m before an intersection. v=0 (canvas bottom) is the intersection edge.
-// u: 0 = left, 1 = right when facing the intersection (approach lanes are on the right half).
-function makeRoadCap(cls) {
-  const W = ROAD_W[cls], w = SIZE, h = SIZE / 2, ppm = w / W, ppmV = h / 9, r = new RNG(30 + cls);
+// u: 0 = left, 1 = right when facing the intersection (approach lanes are on the right half). variant 0 = zebra, 1 = twin-line crossing.
+function makeRoadCap(cls, variant = 0) {
+  const W = ROAD_W[cls], w = SIZE, h = SIZE / 2, ppm = w / W, ppmV = h / 9, r = new RNG(30 + cls + variant * 7);
   const c = canvas(w, h), ctx = c.getContext('2d');
   asphaltBase(ctx, w, h, r);
+  const pc = canvas(w, h), p = pc.getContext('2d');
   const X = (m) => w / 2 + m * ppm, Yv = (m) => h - m * ppmV;
-  const Yc = 'rgba(214,170,48,0.92)', Wt = 'rgba(228,228,222,0.92)';
-  // centre line down to the stop line
-  ctx.fillStyle = Yc;
+  const Yc = 'rgba(222,176,46,0.95)', Wt = 'rgba(234,234,228,0.95)';
+  p.fillStyle = Yc;
   const cw = Math.max(2, 0.12 * ppm), off = cls === 3 ? 1.0 : 0.15;
-  ctx.fillRect(X(-off) - cw / 2, 0, cw, Yv(4.6)); ctx.fillRect(X(off) - cw / 2, 0, cw, Yv(4.6));
-  if (cls === 3) { ctx.fillStyle = 'rgba(70,70,72,0.9)'; ctx.fillRect(X(-0.95), 0, 1.9 * ppm, Yv(4.6)); ctx.fillStyle = Yc; ctx.fillRect(X(-1) - cw / 2, 0, cw, Yv(4.6)); ctx.fillRect(X(1) - cw / 2, 0, cw, Yv(4.6)); }
+  p.fillRect(X(-off) - cw / 2, 0, cw, Yv(4.6)); p.fillRect(X(off) - cw / 2, 0, cw, Yv(4.6));
+  if (cls === 3) { ctx.fillStyle = 'rgba(74,74,76,0.9)'; ctx.fillRect(X(-0.95), 0, 1.9 * ppm, Yv(4.6)); p.fillStyle = Yc; p.fillRect(X(-1) - cw / 2, 0, cw, Yv(4.6)); p.fillRect(X(1) - cw / 2, 0, cw, Yv(4.6)); }
   // stop line across approach lanes (right half)
-  ctx.fillStyle = Wt; ctx.fillRect(X(off), Yv(5.0), X(W / 2 - 0.4) - X(off), 0.45 * ppmV);
-  // zebra crossing
-  const zw = 0.55;
-  for (let m = -W / 2 + 0.4; m < W / 2 - 0.4; m += zw * 2) ctx.fillRect(X(m), Yv(3.9), zw * ppm, 3.0 * ppmV);
-  // turn arrows for multi-lane roads
-  if (cls >= 2) {
-    ctx.fillStyle = 'rgba(228,228,222,0.75)';
-    const lanes = cls === 2 ? [1.7, 5.1] : [2.75, 6.25, 9.75];
-    for (const l of lanes) { const x = X(l), y = Yv(7.6); ctx.beginPath(); ctx.moveTo(x, y - 14); ctx.lineTo(x - 7, y - 4); ctx.lineTo(x - 2, y - 4); ctx.lineTo(x - 2, y + 14); ctx.lineTo(x + 2, y + 14); ctx.lineTo(x + 2, y - 4); ctx.lineTo(x + 7, y - 4); ctx.closePath(); ctx.fill(); }
+  p.fillStyle = Wt; p.fillRect(X(off), Yv(5.0), X(W / 2 - 0.4) - X(off), 0.45 * ppmV);
+  if (variant === 0) {
+    const zw = 0.55;
+    for (let m = -W / 2 + 0.4; m < W / 2 - 0.4; m += zw * 2) p.fillRect(X(m), Yv(3.9), zw * ppm, 3.0 * ppmV);
+  } else {
+    p.fillRect(X(-W / 2 + 0.3), Yv(3.9), (W - 0.6) * ppm, 0.3 * ppmV); p.fillRect(X(-W / 2 + 0.3), Yv(1.2), (W - 0.6) * ppm, 0.3 * ppmV);
+    p.fillStyle = 'rgba(234,234,228,0.5)'; for (let m = -W / 2 + 0.6; m < W / 2 - 0.6; m += 1.6) { p.save(); p.translate(X(m), Yv(2.4)); p.rotate(-0.6); p.fillRect(-0.12 * ppm, -1.2 * ppmV, 0.24 * ppm, 2.4 * ppmV); p.restore(); }
   }
-  speckle(ctx, w, h, w * h / 50, r, 0.25, false, true);
+  // lane edge lines and turn arrows for multi-lane roads
+  if (cls >= 2) {
+    p.fillStyle = 'rgba(234,234,228,0.85)';
+    const lanes = cls === 2 ? [1.7, 5.1] : [2.75, 6.25, 9.75];
+    lanes.forEach((l, i) => {
+      const x = X(l), y = Yv(7.4), k = w / 512;
+      p.beginPath(); p.moveTo(x, y - 15 * k); p.lineTo(x - 7 * k, y - 4 * k); p.lineTo(x - 2 * k, y - 4 * k); p.lineTo(x - 2 * k, y + 14 * k); p.lineTo(x + 2 * k, y + 14 * k); p.lineTo(x + 2 * k, y - 4 * k); p.lineTo(x + 7 * k, y - 4 * k); p.closePath(); p.fill();
+      if (i === lanes.length - 1 && variant === 0) { p.beginPath(); p.moveTo(x + 2 * k, y + 2 * k); p.lineTo(x + 12 * k, y - 3 * k); p.lineTo(x + 12 * k, y - 8 * k); p.lineTo(x + 20 * k, y); p.lineTo(x + 12 * k, y + 8 * k); p.lineTo(x + 12 * k, y + 3 * k); p.lineTo(x + 2 * k, y + 8 * k); p.closePath(); p.fill(); }
+    });
+    for (let i = 0; i < lanes.length; i++) { const m = cls === 2 ? 3.4 : (i === 0 ? 4.5 : 8.0); if (i === lanes.length - 1 && cls === 3) break; p.fillRect(X(m) - cw / 2, 0, cw, Yv(5.4)); if (cls === 2) break; }
+  }
+  wearPaint(p, w, h, r, 1.0 + variant * 0.6);
+  ctx.drawImage(pc, 0, 0);
+  // rubber and oil where cars wait at the line
+  for (let i = 0; i < 14; i++) { const x = X(r.range(0.6, W / 2 - 0.6)), y = Yv(r.range(5.4, 8.6)), rad = r.range(3, 10) * w / 512; const g = ctx.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, 'rgba(6,6,8,0.45)'); g.addColorStop(1, 'rgba(6,6,8,0)'); ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+  speckle(ctx, w, h, w * h / 60, r, 0.22, false, true);
   return tex(c, { repeat: false });
 }
 
 function makeSidewalk() {
-  const c = canvas(SIZE, SIZE), ctx = c.getContext('2d'), r = new RNG(41), s = SIZE;
-  ctx.fillStyle = 'rgb(150,149,144)'; ctx.fillRect(0, 0, s, s);
-  blotches(ctx, s, s, 30, r, 'rgba(0,0,0,A)', s * 0.2, 0.12);
+  const s = SIZE, c = canvas(s, s), ctx = c.getContext('2d'), r = new RNG(41), n = 3, cs = s / n, k = s / 512;
+  ctx.fillStyle = 'rgb(152,151,146)'; ctx.fillRect(0, 0, s, s);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = r.int(-9, 9); ctx.fillStyle = v > 0 ? `rgba(255,255,255,${v / 90})` : `rgba(0,0,0,${-v / 70})`; ctx.fillRect(i * cs, j * cs, cs, cs); }
+  blotches(ctx, s, s, 30, r, 'rgba(0,0,0,A)', s * 0.2, 0.13);
   blotches(ctx, s, s, 20, r, 'rgba(255,255,255,A)', s * 0.2, 0.1);
-  speckle(ctx, s, s, s * s / 22, r, 0.12);
-  ctx.strokeStyle = 'rgba(60,60,58,0.7)'; ctx.lineWidth = 2;
-  for (let i = 0; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * s / 2, 0); ctx.lineTo(i * s / 2, s); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i * s / 2); ctx.lineTo(s, i * s / 2); ctx.stroke(); }
-  for (let i = 0; i < 14; i++) { ctx.fillStyle = `rgba(30,30,30,${0.15 + r.next() * 0.25})`; ctx.beginPath(); ctx.arc(r.next() * s, r.next() * s, 1.5 + r.next() * 2.5, 0, 7); ctx.fill(); }
-  cracks(ctx, s, s, 3, r, 'rgba(40,40,40,0.4)');
+  speckle(ctx, s, s, s * s / 14, r, 0.13);
+  // broom finish
+  ctx.strokeStyle = 'rgba(0,0,0,0.035)'; ctx.lineWidth = 1; for (let y = 0; y < s; y += 3) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(s, y + 0.5); ctx.stroke(); }
+  // expansion joints, tooled edges
+  for (let i = 0; i <= n; i++) {
+    ctx.fillStyle = 'rgba(52,52,50,0.85)'; ctx.fillRect(i * cs - 1.5 * k, 0, 3 * k, s); ctx.fillRect(0, i * cs - 1.5 * k, s, 3 * k);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(i * cs + 1.5 * k, 0, 2 * k, s); ctx.fillRect(0, i * cs + 1.5 * k, s, 2 * k);
+  }
+  // gum, stains, cracks
+  for (let i = 0; i < 26; i++) { ctx.fillStyle = `rgba(30,30,30,${0.15 + r.next() * 0.3})`; ctx.beginPath(); ctx.arc(r.next() * s, r.next() * s, (1.2 + r.next() * 2.6) * k, 0, 7); ctx.fill(); }
+  blotches(ctx, s, s, 5, r, 'rgba(60,40,20,A)', s * 0.09, 0.22);
+  cracks(ctx, s, s, 4, r, 'rgba(36,36,36,0.55)', Math.max(1, k), 9 * k);
+  TEX.sidewalkN = normalFrom(c, 2.2, { detail: true });
   return tex(c);
 }
 
@@ -147,165 +226,203 @@ function makeNoiseTex(seed, base, opts = {}) {
   blotches(ctx, s, s, opts.blot ?? 24, r, 'rgba(255,255,255,A)', s * 0.25, opts.light ?? 0.12);
   speckle(ctx, s, s, s * s / (opts.density || 14), r, opts.amp ?? 0.14);
   if (opts.draw) opts.draw(ctx, s, r);
-  return tex(c);
+  const t = tex(c);
+  if (opts.normal) t.userData.normal = normalFrom(c, opts.normal * 1.3, { detail: true });
+  return t;
+}
+// Tiling value noise (R = large blobs, G = fine detail) used by shaders for puddles, damp and grime.
+function makeNoise() {
+  const s = 256, c = canvas(s, s), ctx = c.getContext('2d'), img = ctx.createImageData(s, s), d = img.data, r = new RNG(1234);
+  const oct = (n) => { const g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = r.next(); return (x, y) => { const fx = x / s * n, fy = y / s * n, x0 = Math.floor(fx), y0 = Math.floor(fy); let tx = fx - x0, ty = fy - y0; tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty); const a = g[(y0 % n) * n + (x0 % n)], b = g[(y0 % n) * n + ((x0 + 1) % n)], cc = g[((y0 + 1) % n) * n + (x0 % n)], dd = g[((y0 + 1) % n) * n + ((x0 + 1) % n)]; return a + (b - a) * tx + (cc - a) * ty + (a - b - cc + dd) * tx * ty; }; };
+  const o4 = oct(4), o8 = oct(8), o16 = oct(16), o32 = oct(32), o64 = oct(64);
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+    const k = (y * s + x) * 4;
+    d[k] = (o4(x, y) * 0.5 + o8(x, y) * 0.3 + o16(x, y) * 0.2) * 255;
+    d[k + 1] = (o16(x, y) * 0.4 + o32(x, y) * 0.35 + o64(x, y) * 0.25) * 255;
+    d[k + 2] = o8(x, y) * 255; d[k + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return tex(c, { srgb: false });
 }
 
-// ---- building facades. Each returns {map, emissive}. Tile = cols x rows cells.
-function facadePair(seed, cols, rows, paintCell, paintBase, litProb) {
-  const s = SIZE, c = canvas(s, s), ctx = c.getContext('2d'), e = canvas(s / 2, s / 2), ectx = e.getContext('2d'), r = new RNG(seed);
-  const cw = s / cols, ch = s / rows;
-  ctx.fillStyle = '#ccc'; ctx.fillRect(0, 0, s, s);
-  ectx.fillStyle = '#000'; ectx.fillRect(0, 0, s / 2, s / 2);
-  if (paintBase) paintBase(ctx, s, r);
-  ectx.save(); ectx.scale(0.5, 0.5);
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const lit = r.next() < litProb;
-    ctx.save(); ctx.translate(i * cw, j * ch); ectx.save(); ectx.translate(i * cw, j * ch);
-    paintCell(ctx, ectx, cw, ch, r, lit, i, j);
-    ctx.restore(); ectx.restore();
+// ---------------------------------------------------------------- wall materials (neutral, tinted per building by vertex colour)
+// Brick: alpha carries a mortar mask (bricks 1.0, joints ~0.55) so the shader can keep mortar grey under any tint.
+function makeBrickWall(seed, dirty) {
+  const s = SIZE, c = canvas(s, s), ctx = c.getContext('2d'), hc = canvas(s, s), h = hc.getContext('2d'), r = new RNG(seed);
+  const cols = 13, rows = 40, bw = s / cols, bh = s / rows, m = Math.max(1, s / 512 * 1.7);
+  ctx.fillStyle = 'rgba(206,202,194,0.55)'; ctx.fillRect(0, 0, s, s);
+  h.fillStyle = 'rgb(70,70,70)'; h.fillRect(0, 0, s, s);
+  for (let y = 0; y < rows; y++) for (let x = -1; x <= cols; x++) {
+    let v = 178 + r.int(-26, 30); if (r.chance(0.07)) v -= 44; if (dirty && r.chance(0.06)) v -= 30;
+    const px = x * bw + (y % 2) * bw / 2 + m / 2, py = y * bh + m / 2;
+    ctx.fillStyle = `rgb(${v},${v - 6 - r.int(0, 6)},${v - 12 - r.int(0, 8)})`;
+    ctx.fillRect(px, py, bw - m, bh - m);
+    const hv = 150 + r.int(-18, 30); h.fillStyle = `rgb(${hv},${hv},${hv})`; h.fillRect(px, py, bw - m, bh - m);
   }
-  ectx.restore();
-  return { map: tex(c), emissive: tex(e) };
-}
-const LIT_COLORS = ['#ffd9a0', '#ffe6bd', '#fff2d8', '#e4ecff', '#ffcf8a', '#ffe9c4'];
-function litFill(r) { return r.chance(0.08) ? '#9fc4ff' : r.pick(LIT_COLORS); }
-
-function makeGlass() {
-  return facadePair(101, 8, 8, (ctx, e, w, h, r, lit) => {
-    const v = 150 + r.int(-14, 14);
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, `rgb(${v + 40},${v + 44},${v + 48})`); g.addColorStop(0.75, `rgb(${v - 10},${v - 6},${v})`);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(60,64,70,0.9)'; ctx.fillRect(0, h * 0.8, w, h * 0.2); // spandrel
-    ctx.fillStyle = 'rgba(25,27,30,0.95)'; ctx.fillRect(0, 0, 2, h); ctx.fillRect(0, h - 2, w, 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(3, 2, w * 0.3, h * 0.76);
-    if (lit) { e.globalAlpha = 0.55 + r.next() * 0.45; e.fillStyle = litFill(r); e.fillRect(3, 2, w - 4, h * 0.76); e.globalAlpha = 1; if (r.chance(0.4)) { e.fillStyle = 'rgba(0,0,0,0.45)'; e.fillRect(3, 2, (w - 4) * r.range(0.2, 0.6), h * 0.76); } }
-  }, null, 0.34);
-}
-function makeOffice() {
-  return facadePair(102, 8, 8, (ctx, e, w, h, r, lit) => {
-    ctx.fillStyle = `rgb(${205 + r.int(-6, 6)},${205 + r.int(-6, 6)},${203 + r.int(-6, 6)})`; ctx.fillRect(0, 0, w, h);
-    const wy = h * 0.22, wh = h * 0.5;
-    const g = ctx.createLinearGradient(0, wy, 0, wy + wh); g.addColorStop(0, 'rgb(88,104,122)'); g.addColorStop(1, 'rgb(40,48,58)');
-    ctx.fillStyle = g; ctx.fillRect(3, wy, w - 6, wh);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, wy + wh, w, 3);
-    ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(0, h - 2, w, 2);
-    if (lit) { e.globalAlpha = 0.5 + r.next() * 0.5; e.fillStyle = r.chance(0.6) ? '#eef3ff' : litFill(r); e.fillRect(3, wy, w - 6, wh); e.globalAlpha = 1; }
-  }, (ctx, s, r) => { }, 0.26);
-}
-function makeApartment() {
-  return facadePair(103, 8, 8, (ctx, e, w, h, r, lit, i) => {
-    ctx.fillStyle = `rgb(${212 + r.int(-5, 5)},${210 + r.int(-5, 5)},${206 + r.int(-5, 5)})`; ctx.fillRect(0, 0, w, h);
-    const wx = w * 0.22, wy = h * 0.2, ww = w * 0.56, wh = h * 0.52;
-    ctx.fillStyle = 'rgb(236,236,232)'; ctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
-    const g = ctx.createLinearGradient(0, wy, 0, wy + wh); g.addColorStop(0, 'rgb(84,98,118)'); g.addColorStop(1, 'rgb(38,44,56)');
-    ctx.fillStyle = g; ctx.fillRect(wx, wy, ww, wh);
-    ctx.fillStyle = 'rgb(236,236,232)'; ctx.fillRect(wx + ww / 2 - 1, wy, 2, wh);
-    if (r.chance(0.35)) { ctx.fillStyle = 'rgba(220,210,190,0.55)'; ctx.fillRect(wx, wy, ww * r.range(0.25, 0.5), wh); }
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(wx - 3, wy + wh + 2, ww + 6, 3);
-    if (i % 4 === 1) { ctx.strokeStyle = 'rgba(40,40,44,0.9)'; ctx.lineWidth = 1.5; ctx.strokeRect(wx - 6, wy + wh * 0.55, ww + 12, wh * 0.5); for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.moveTo(wx - 6 + k * (ww + 12) / 5, wy + wh * 0.55); ctx.lineTo(wx - 6 + k * (ww + 12) / 5, wy + wh * 1.05); ctx.stroke(); } }
-    else if (r.chance(0.18)) { ctx.fillStyle = 'rgb(180,182,186)'; ctx.fillRect(wx + ww * 0.25, wy + wh + 5, ww * 0.5, h * 0.11); }
-    ctx.fillStyle = 'rgba(0,0,0,0.10)'; ctx.fillRect(0, h - 2, w, 2);
-    if (lit) { e.globalAlpha = 0.6 + r.next() * 0.4; e.fillStyle = litFill(r); e.fillRect(wx, wy, ww, wh); e.globalAlpha = 1; e.fillStyle = 'rgba(0,0,0,0.5)'; e.fillRect(wx + ww / 2 - 1, wy, 2, wh); if (r.chance(0.3)) e.fillRect(wx, wy, ww * 0.4, wh); }
-  }, null, 0.42);
-}
-function brickBase(ctx, s, r, dirty) {
-  ctx.fillStyle = 'rgb(196,186,180)'; ctx.fillRect(0, 0, s, s);
-  const bh = s / 64, bw = s / 24;
-  for (let y = 0; y < 64; y++) for (let x = -1; x < 25; x++) {
-    const v = 180 + r.int(-28, 26);
-    ctx.fillStyle = `rgb(${v},${v - 8},${v - 14})`;
-    ctx.fillRect(x * bw + (y % 2) * bw / 2 + 1, y * bh + 1, bw - 1.5, bh - 1.5);
-  }
+  ctx.save(); ctx.globalCompositeOperation = 'source-atop';
+  speckle(ctx, s, s, s * s / 30, r, 0.16);
+  blotches(ctx, s, s, 16, r, 'rgba(255,255,255,A)', s * 0.2, 0.08);
+  blotches(ctx, s, s, 12, r, 'rgba(0,0,0,A)', s * 0.22, dirty ? 0.2 : 0.07);
   if (dirty) {
-    blotches(ctx, s, s, 40, r, 'rgba(20,16,12,A)', s * 0.2, 0.35);
-    for (let i = 0; i < 30; i++) { const x = r.next() * s; const g = ctx.createLinearGradient(0, 0, 0, s * r.range(0.2, 0.6)); g.addColorStop(0, 'rgba(15,12,10,0.35)'); g.addColorStop(1, 'rgba(15,12,10,0)'); ctx.fillStyle = g; ctx.fillRect(x, 0, 3 + r.next() * 8, s * 0.6); }
+    for (let i = 0; i < 26; i++) { const x = r.next() * s, y0 = r.next() * s, len = s * r.range(0.15, 0.5); const g = ctx.createLinearGradient(0, y0, 0, y0 + len); g.addColorStop(0, 'rgba(15,12,10,0.34)'); g.addColorStop(1, 'rgba(15,12,10,0)'); ctx.fillStyle = g; ctx.fillRect(x, y0, 3 + r.next() * 9, len); }
+    blotches(ctx, s, s, 8, r, 'rgba(235,232,224,A)', s * 0.12, 0.22); // efflorescence
   }
+  ctx.restore();
+  speckle(h, s, s, s * s / 40, r, 0.12);
+  return { map: tex(c), normal: normalFrom(hc, 2.6) };
 }
-function makeBrick(dirty) {
-  return facadePair(dirty ? 105 : 104, 8, 8, (ctx, e, w, h, r, lit) => {
-    const wx = w * 0.25, wy = h * 0.2, ww = w * 0.5, wh = h * 0.55;
-    ctx.fillStyle = 'rgb(214,208,198)'; ctx.fillRect(wx - 3, wy - 5, ww + 6, 5); ctx.fillRect(wx - 4, wy + wh, ww + 8, 4);
-    const boarded = dirty && r.chance(0.22), broken = dirty && !boarded && r.chance(0.12);
-    if (boarded) {
-      ctx.fillStyle = 'rgb(120,96,70)'; ctx.fillRect(wx, wy, ww, wh);
-      ctx.strokeStyle = 'rgba(40,28,18,0.8)'; for (let k = 1; k < 5; k++) { ctx.beginPath(); ctx.moveTo(wx, wy + k * wh / 5); ctx.lineTo(wx + ww, wy + k * wh / 5 + r.range(-2, 2)); ctx.stroke(); }
-    } else {
-      const g = ctx.createLinearGradient(0, wy, 0, wy + wh); g.addColorStop(0, 'rgb(70,82,98)'); g.addColorStop(1, 'rgb(30,35,44)');
-      ctx.fillStyle = broken ? 'rgb(14,14,16)' : g; ctx.fillRect(wx, wy, ww, wh);
-      ctx.fillStyle = 'rgb(200,196,188)'; ctx.fillRect(wx, wy + wh * 0.48, ww, 2); ctx.fillRect(wx + ww / 2 - 1, wy, 2, wh);
-      if (lit && !broken) { e.globalAlpha = 0.5 + r.next() * 0.5; e.fillStyle = litFill(r); e.fillRect(wx, wy, ww, wh); e.globalAlpha = 1; e.fillStyle = 'rgba(0,0,0,0.5)'; e.fillRect(wx, wy + wh * 0.48, ww, 2); if (r.chance(0.35)) e.fillRect(wx, wy, ww, wh * 0.45); }
-    }
-  }, (ctx, s, r) => brickBase(ctx, s, r, dirty), dirty ? 0.24 : 0.4);
+function makeConcretePanel() {
+  const s = SIZE, c = canvas(s, s), ctx = c.getContext('2d'), r = new RNG(61), k = s / 512;
+  ctx.fillStyle = 'rgb(200,200,196)'; ctx.fillRect(0, 0, s, s);
+  blotches(ctx, s, s, 12, r, 'rgba(0,0,0,A)', s * 0.3, 0.05);
+  blotches(ctx, s, s, 8, r, 'rgba(255,255,255,A)', s * 0.3, 0.04);
+  speckle(ctx, s, s, s * s / 18, r, 0.1);
+  for (let i = 0; i < 260; i++) { ctx.fillStyle = `rgba(40,40,40,${0.12 + r.next() * 0.3})`; ctx.beginPath(); ctx.arc(r.next() * s, r.next() * s, (0.6 + r.next() * 1.4) * k, 0, 7); ctx.fill(); }
+  // panel joints (2 x 2 per tile) and form-tie holes
+  for (let i = 0; i <= 2; i++) { ctx.fillStyle = 'rgba(40,40,42,0.7)'; ctx.fillRect(i * s / 2 - 1.5 * k, 0, 3 * k, s); ctx.fillRect(0, i * s / 2 - 1.5 * k, s, 3 * k); ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(i * s / 2 + 1.5 * k, 0, 1.5 * k, s); ctx.fillRect(0, i * s / 2 + 1.5 * k, s, 1.5 * k); }
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) for (const [ox, oy] of [[0.2, 0.25], [0.8, 0.25], [0.2, 0.75], [0.8, 0.75]]) { ctx.fillStyle = 'rgba(30,30,32,0.55)'; ctx.beginPath(); ctx.arc((i + ox) * s / 2, (j + oy) * s / 2, 3 * k, 0, 7); ctx.fill(); }
+  // rain streaks from the joints
+  for (let i = 0; i < 22; i++) { const x = r.next() * s, y0 = r.pick([0, s / 2]) + 2, len = s * r.range(0.1, 0.4); const g = ctx.createLinearGradient(0, y0, 0, y0 + len); g.addColorStop(0, 'rgba(30,28,24,0.22)'); g.addColorStop(1, 'rgba(30,28,24,0)'); ctx.fillStyle = g; ctx.fillRect(x, y0, 2 + r.next() * 7, len); }
+  return { map: tex(c), normal: normalFrom(c, 2.0, { detail: true }) };
 }
-function makeIndustrial() {
-  return facadePair(106, 4, 4, (ctx, e, w, h, r, lit, i, j) => {
-    if (j % 4 !== 1) return;
-    const wx = w * 0.12, wy = h * 0.25, ww = w * 0.76, wh = h * 0.4;
-    ctx.fillStyle = 'rgb(60,66,70)'; ctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
-    for (let a = 0; a < 4; a++) for (let b = 0; b < 2; b++) { const v = 70 + r.int(-20, 40); ctx.fillStyle = `rgb(${v},${v + 8},${v + 14})`; ctx.fillRect(wx + a * ww / 4 + 1, wy + b * wh / 2 + 1, ww / 4 - 2, wh / 2 - 2); }
-    if (lit) { e.globalAlpha = 0.5; e.fillStyle = '#e8f0d8'; e.fillRect(wx, wy, ww, wh); e.globalAlpha = 1; }
-  }, (ctx, s, r) => {
-    ctx.fillStyle = 'rgb(190,192,194)'; ctx.fillRect(0, 0, s, s);
-    for (let x = 0; x < s; x += 8) { ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(x, 0, 3, s); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x + 4, 0, 2, s); }
-    for (let y = 0; y < s; y += s / 4) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(0, y, s, 2); }
-    for (let i = 0; i < 40; i++) { const x = r.next() * s, y = r.next() * s; const g = ctx.createLinearGradient(0, y, 0, y + s * 0.2); g.addColorStop(0, 'rgba(110,60,25,0.4)'); g.addColorStop(1, 'rgba(110,60,25,0)'); ctx.fillStyle = g; ctx.fillRect(x, y, 2 + r.next() * 5, s * 0.2); }
-    blotches(ctx, s, s, 20, r, 'rgba(0,0,0,A)', s * 0.2, 0.2);
-  }, 0.5);
+function makeStucco() {
+  const s = SIZE, c = canvas(s, s), ctx = c.getContext('2d'), r = new RNG(62), k = s / 512;
+  ctx.fillStyle = 'rgb(210,208,203)'; ctx.fillRect(0, 0, s, s);
+  blotches(ctx, s, s, 12, r, 'rgba(0,0,0,A)', s * 0.3, 0.05);
+  blotches(ctx, s, s, 12, r, 'rgba(255,255,255,A)', s * 0.3, 0.045);
+  speckle(ctx, s, s, s * s / 5, r, 0.09);
+  for (let i = 0; i < 500; i++) { ctx.fillStyle = `rgba(${r.chance(0.5) ? '255,255,255' : '0,0,0'},${0.02 + r.next() * 0.04})`; ctx.beginPath(); ctx.ellipse(r.next() * s, r.next() * s, (2 + r.next() * 5) * k, (1 + r.next() * 2) * k, r.next() * 3.1, 0, 7); ctx.fill(); }
+  cracks(ctx, s, s, 3, r, 'rgba(70,66,60,0.35)', Math.max(1, k), 10 * k);
+  for (let i = 0; i < 10; i++) { const x = r.next() * s, y0 = r.next() * s, len = s * r.range(0.1, 0.35); const g = ctx.createLinearGradient(0, y0, 0, y0 + len); g.addColorStop(0, 'rgba(40,34,28,0.16)'); g.addColorStop(1, 'rgba(40,34,28,0)'); ctx.fillStyle = g; ctx.fillRect(x, y0, 3 + r.next() * 8, len); }
+  return { map: tex(c), normal: normalFrom(c, 2.0, { detail: true }) };
 }
-function makeHouse() {
-  return facadePair(107, 4, 2, (ctx, e, w, h, r, lit, i, j) => {
-    const wx = w * 0.3, wy = h * 0.28, ww = w * 0.4, wh = h * 0.42;
-    ctx.fillStyle = 'rgb(245,245,240)'; ctx.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
-    const g = ctx.createLinearGradient(0, wy, 0, wy + wh); g.addColorStop(0, 'rgb(84,98,118)'); g.addColorStop(1, 'rgb(40,46,58)');
-    ctx.fillStyle = g; ctx.fillRect(wx, wy, ww, wh);
-    ctx.fillStyle = 'rgb(245,245,240)'; ctx.fillRect(wx + ww / 2 - 1, wy, 2, wh); ctx.fillRect(wx, wy + wh / 2 - 1, ww, 2);
-    ctx.fillStyle = 'rgba(70,80,90,0.9)'; ctx.fillRect(wx - w * 0.1, wy, w * 0.08, wh); ctx.fillRect(wx + ww + w * 0.02, wy, w * 0.08, wh);
-    if (lit) { e.globalAlpha = 0.6 + r.next() * 0.4; e.fillStyle = litFill(r); e.fillRect(wx, wy, ww, wh); e.globalAlpha = 1; e.fillStyle = 'rgba(0,0,0,0.5)'; e.fillRect(wx + ww / 2 - 1, wy, 2, wh); e.fillRect(wx, wy + wh / 2 - 1, ww, 2); }
-  }, (ctx, s, r) => {
-    ctx.fillStyle = 'rgb(214,212,206)'; ctx.fillRect(0, 0, s, s);
-    for (let y = 0; y < s; y += s / 28) { ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.fillRect(0, y, s, 2); ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(0, y + 2, s, 1); }
-    speckle(ctx, s, s, s * s / 40, r, 0.08);
-  }, 0.5);
-}
-// Storefront tile: 16m x 4.2m -> two shops
-function makeStorefront() {
-  const s = SIZE, c = canvas(s, s / 2), ctx = c.getContext('2d'), e = canvas(s / 2, s / 4), ectx = e.getContext('2d'), r = new RNG(108);
-  const H = s / 2;
-  ctx.fillStyle = 'rgb(70,70,74)'; ctx.fillRect(0, 0, s, H);
-  ectx.fillStyle = '#000'; ectx.fillRect(0, 0, s / 2, s / 4); ectx.scale(0.5, 0.5);
-  for (let k = 0; k < 4; k++) {
-    const x0 = k * s / 4, w = s / 4;
-    ctx.fillStyle = 'rgb(205,203,198)'; ctx.fillRect(x0, 0, w, H * 0.2); // transom / sign band
-    ctx.fillStyle = 'rgb(52,52,56)'; ctx.fillRect(x0, H * 0.2, w, H * 0.8);
-    // window
-    const door = k % 2 === 1;
-    const wx = x0 + w * 0.06, wy = H * 0.26, ww = w * (door ? 0.52 : 0.88), wh = H * 0.56;
-    const g = ctx.createLinearGradient(0, wy, 0, wy + wh); g.addColorStop(0, 'rgb(96,112,128)'); g.addColorStop(1, 'rgb(34,40,48)');
-    ctx.fillStyle = g; ctx.fillRect(wx, wy, ww, wh);
-    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.moveTo(wx, wy + wh); ctx.lineTo(wx + ww * 0.3, wy); ctx.lineTo(wx + ww * 0.5, wy); ctx.lineTo(wx + ww * 0.2, wy + wh); ctx.fill();
-    // displays
-    for (let d = 0; d < 4; d++) { ctx.fillStyle = `hsla(${r.int(0, 360)},45%,55%,0.5)`; ctx.fillRect(wx + 6 + d * ww / 4, wy + wh * 0.55, ww / 6, wh * 0.4); }
-    ectx.globalAlpha = 0.75; ectx.fillStyle = r.pick(['#fff0d0', '#eaf2ff', '#ffe0b0']); ectx.fillRect(wx, wy, ww, wh); ectx.globalAlpha = 1;
-    for (let d = 0; d < 4; d++) { ectx.fillStyle = 'rgba(0,0,0,0.35)'; ectx.fillRect(wx + 6 + d * ww / 4, wy + wh * 0.55, ww / 6, wh * 0.4); }
-    if (door) {
-      const dx = x0 + w * 0.64, dw = w * 0.28, dy = H * 0.24, dh = H * 0.76;
-      ctx.fillStyle = 'rgb(28,30,34)'; ctx.fillRect(dx - 3, dy - 3, dw + 6, dh + 3);
-      const g2 = ctx.createLinearGradient(0, dy, 0, dy + dh); g2.addColorStop(0, 'rgb(90,104,118)'); g2.addColorStop(1, 'rgb(40,46,54)');
-      ctx.fillStyle = g2; ctx.fillRect(dx, dy, dw, dh - 4);
-      ctx.fillStyle = 'rgb(200,200,200)'; ctx.fillRect(dx + dw * 0.8, dy + dh * 0.5, 4, 14);
-      ectx.globalAlpha = 0.5; ectx.fillStyle = '#fff0d0'; ectx.fillRect(dx, dy, dw, dh - 4); ectx.globalAlpha = 1;
-    }
-    ctx.fillStyle = 'rgb(40,40,44)'; ctx.fillRect(x0, H * 0.86, w, H * 0.14);
-    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x0, 0, 2, H);
+function makeSiding() {
+  const s = SIZE, c = canvas(s, s), ctx = c.getContext('2d'), hc = canvas(s, s), h = hc.getContext('2d'), r = new RNG(63), n = 15, bh = s / n;
+  ctx.fillStyle = 'rgb(214,212,206)'; ctx.fillRect(0, 0, s, s);
+  for (let i = 0; i < n; i++) {
+    const y = i * bh, g = ctx.createLinearGradient(0, y, 0, y + bh); g.addColorStop(0, 'rgba(255,255,255,0.16)'); g.addColorStop(0.75, 'rgba(0,0,0,0.02)'); g.addColorStop(1, 'rgba(0,0,0,0.38)');
+    ctx.fillStyle = g; ctx.fillRect(0, y, s, bh);
+    const hg = h.createLinearGradient(0, y, 0, y + bh); hg.addColorStop(0, 'rgb(90,90,90)'); hg.addColorStop(0.9, 'rgb(190,190,190)'); hg.addColorStop(1, 'rgb(60,60,60)'); h.fillStyle = hg; h.fillRect(0, y, s, bh);
+    // butt joints
+    for (let k = 0; k < 2; k++) { const x = r.next() * s; ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x, y, 1.5, bh); }
   }
-  return { map: tex(c), emissive: tex(e) };
+  speckle(ctx, s, s, s * s / 40, r, 0.07);
+  for (let i = 0; i < 300; i++) { ctx.fillStyle = 'rgba(0,0,0,0.05)'; ctx.fillRect(r.next() * s, r.next() * s, 10 + r.next() * 40, 1); }
+  return { map: tex(c), normal: normalFrom(hc, 2.4) };
+}
+function makeCorrugated() {
+  const s = SIZE, c = canvas(s, s), ctx = c.getContext('2d'), hc = canvas(s, s), h = hc.getContext('2d'), r = new RNG(64), n = 20, rw = s / n;
+  ctx.fillStyle = 'rgb(196,198,200)'; ctx.fillRect(0, 0, s, s);
+  for (let i = 0; i < n; i++) {
+    const x = i * rw, g = ctx.createLinearGradient(x, 0, x + rw, 0); g.addColorStop(0, 'rgba(0,0,0,0.26)'); g.addColorStop(0.35, 'rgba(255,255,255,0.16)'); g.addColorStop(0.65, 'rgba(255,255,255,0.05)'); g.addColorStop(1, 'rgba(0,0,0,0.26)');
+    ctx.fillStyle = g; ctx.fillRect(x, 0, rw, s);
+    const hg = h.createLinearGradient(x, 0, x + rw, 0); hg.addColorStop(0, 'rgb(60,60,60)'); hg.addColorStop(0.5, 'rgb(200,200,200)'); hg.addColorStop(1, 'rgb(60,60,60)'); h.fillStyle = hg; h.fillRect(x, 0, rw, s);
+  }
+  for (let j = 0; j < 4; j++) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(0, j * s / 4, s, 2); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(0, j * s / 4 + 2, s, 2); for (let i = 0; i < n; i += 2) { ctx.fillStyle = 'rgba(40,40,44,0.6)'; ctx.fillRect(i * rw + rw / 2 - 1, j * s / 4 + 7, 2.5, 2.5); } }
+  for (let i = 0; i < 46; i++) { const x = r.next() * s, y = r.next() * s, len = s * r.range(0.06, 0.24); const g = ctx.createLinearGradient(0, y, 0, y + len); g.addColorStop(0, 'rgba(120,62,24,0.42)'); g.addColorStop(1, 'rgba(120,62,24,0)'); ctx.fillStyle = g; ctx.fillRect(x, y, 2 + r.next() * 5, len); }
+  blotches(ctx, s, s, 20, r, 'rgba(0,0,0,A)', s * 0.2, 0.18);
+  return { map: tex(c), normal: normalFrom(hc, 2.2) };
+}
+function makeStoneBlocks() {
+  const s = SIZE, c = canvas(s, s), ctx = c.getContext('2d'), hc = canvas(s, s), h = hc.getContext('2d'), r = new RNG(65), rows = 6, bh = s / rows, k = s / 512;
+  ctx.fillStyle = 'rgb(150,148,142)'; ctx.fillRect(0, 0, s, s); h.fillStyle = 'rgb(50,50,50)'; h.fillRect(0, 0, s, s);
+  for (let j = 0; j < rows; j++) { const cols = 3; const bw = s / cols; for (let i = -1; i <= cols; i++) { const x = i * bw + (j % 2) * bw / 2 + 2 * k, y = j * bh + 2 * k, v = 205 + r.int(-12, 12); ctx.fillStyle = `rgb(${v},${v - 2},${v - 6})`; ctx.fillRect(x, y, bw - 4 * k, bh - 4 * k); h.fillStyle = 'rgb(190,190,190)'; h.fillRect(x + 2 * k, y + 2 * k, bw - 8 * k, bh - 8 * k); h.fillStyle = 'rgb(120,120,120)'; h.strokeStyle = 'rgb(120,120,120)'; h.lineWidth = 2 * k; h.strokeRect(x + k, y + k, bw - 6 * k, bh - 6 * k); } }
+  speckle(ctx, s, s, s * s / 12, r, 0.09);
+  blotches(ctx, s, s, 20, r, 'rgba(0,0,0,A)', s * 0.25, 0.1);
+  for (let i = 0; i < 14; i++) { const x = r.next() * s, y0 = Math.floor(r.next() * rows) * bh, len = bh * r.range(0.5, 1.6); const g = ctx.createLinearGradient(0, y0, 0, y0 + len); g.addColorStop(0, 'rgba(30,28,24,0.2)'); g.addColorStop(1, 'rgba(30,28,24,0)'); ctx.fillStyle = g; ctx.fillRect(x, y0, 3 + r.next() * 7, len); }
+  return { map: tex(c), normal: normalFrom(hc, 2.4) };
+}
+function makeShingles() {
+  const s = SIZE / 2, c = canvas(s, s), ctx = c.getContext('2d'), hc = canvas(s, s), h = hc.getContext('2d'), r = new RNG(66), rows = 12, rh = s / rows, cols = 8, cw = s / cols;
+  ctx.fillStyle = 'rgb(150,150,148)'; ctx.fillRect(0, 0, s, s);
+  for (let j = 0; j < rows; j++) for (let i = -1; i <= cols; i++) {
+    const x = i * cw + (j % 2) * cw / 2, y = j * rh, v = 168 + r.int(-22, 22);
+    ctx.fillStyle = `rgb(${v},${v},${v - 3})`; ctx.fillRect(x + 0.5, y, cw - 1, rh);
+    const g = ctx.createLinearGradient(0, y, 0, y + rh); g.addColorStop(0, 'rgba(0,0,0,0.3)'); g.addColorStop(0.25, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(255,255,255,0.08)'); ctx.fillStyle = g; ctx.fillRect(x, y, cw, rh);
+    const hg = h.createLinearGradient(0, y, 0, y + rh); hg.addColorStop(0, 'rgb(60,60,60)'); hg.addColorStop(0.2, 'rgb(130,130,130)'); hg.addColorStop(1, 'rgb(200,200,200)'); h.fillStyle = hg; h.fillRect(x + 0.5, y, cw - 1, rh);
+  }
+  speckle(ctx, s, s, s * s / 10, r, 0.12);
+  const t = tex(c); t.userData.normal = normalFrom(hc, 2.0); return t;
 }
 
-// ---- signs atlas (4 x 16 cells, each 4:1)
+// ---------------------------------------------------------------- decals
+// Road / sidewalk decal atlas, 4 x 4 cells with alpha.
+export const DECAL = { manhole: 0, grate: 1, oil: 2, patch: 3, cracks: 4, tar: 5, tactile: 6, cover: 7, bus: 8, slow: 9, arrow: 10, bike: 11, skid: 12, stain: 13, litter: 14, leaves: 15 };
+function makeDecals() {
+  const S = SIZE >= 512 ? 1024 : 512, cs = S / 4, c = canvas(S, S), ctx = c.getContext('2d'), r = new RNG(88), k = cs / 256;
+  const cell = (i, fn) => { ctx.save(); ctx.translate((i % 4) * cs, Math.floor(i / 4) * cs); ctx.beginPath(); ctx.rect(0, 0, cs, cs); ctx.clip(); fn(); ctx.restore(); };
+  const soft = (x, y, rad, col, a) => { const g = ctx.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, col.replace('A', a)); g.addColorStop(1, col.replace('A', '0')); ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); };
+  cell(0, () => { // manhole
+    const m = cs / 2; soft(m, m, cs * 0.5, 'rgba(10,10,12,A)', 0.5);
+    ctx.fillStyle = 'rgb(58,56,54)'; ctx.beginPath(); ctx.arc(m, m, cs * 0.4, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgb(84,80,74)'; ctx.beginPath(); ctx.arc(m, m, cs * 0.35, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,28,26,0.9)'; ctx.lineWidth = 5 * k;
+    for (let a = 0; a < 12; a++) { ctx.beginPath(); ctx.moveTo(m + Math.cos(a * 0.524) * cs * 0.1, m + Math.sin(a * 0.524) * cs * 0.1); ctx.lineTo(m + Math.cos(a * 0.524) * cs * 0.32, m + Math.sin(a * 0.524) * cs * 0.32); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(m, m, cs * 0.2, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(m, m, cs * 0.07, 0, 7); ctx.stroke();
+    ctx.fillStyle = 'rgba(120,70,30,0.25)'; ctx.beginPath(); ctx.arc(m + cs * 0.1, m - cs * 0.08, cs * 0.16, 0, 7); ctx.fill();
+  });
+  cell(1, () => { // storm drain grate
+    ctx.fillStyle = 'rgb(64,62,60)'; ctx.fillRect(cs * 0.12, cs * 0.3, cs * 0.76, cs * 0.4);
+    ctx.fillStyle = 'rgb(8,8,10)'; for (let i = 0; i < 7; i++) ctx.fillRect(cs * 0.17 + i * cs * 0.098, cs * 0.34, cs * 0.055, cs * 0.32);
+    ctx.strokeStyle = 'rgb(40,38,36)'; ctx.lineWidth = 4 * k; ctx.strokeRect(cs * 0.12, cs * 0.3, cs * 0.76, cs * 0.4);
+    soft(cs * 0.5, cs * 0.5, cs * 0.5, 'rgba(20,16,10,A)', 0.35);
+  });
+  cell(2, () => { for (let i = 0; i < 9; i++) soft(cs * r.range(0.3, 0.7), cs * r.range(0.3, 0.7), cs * r.range(0.08, 0.26), 'rgba(6,6,8,A)', 0.55); soft(cs * 0.5, cs * 0.5, cs * 0.16, 'rgba(60,40,90,A)', 0.2); });
+  cell(3, () => { ctx.fillStyle = 'rgba(24,24,27,0.36)'; ctx.fillRect(cs * 0.08, cs * 0.14, cs * 0.84, cs * 0.72); ctx.strokeStyle = 'rgba(6,6,8,0.5)'; ctx.lineWidth = 6 * k; ctx.strokeRect(cs * 0.08, cs * 0.14, cs * 0.84, cs * 0.72); for (let i = 0; i < 500; i++) { ctx.fillStyle = `rgba(${r.int(60, 120)},${r.int(60, 120)},${r.int(60, 120)},0.25)`; ctx.fillRect(cs * r.range(0.1, 0.9), cs * r.range(0.16, 0.84), 1.5, 1.5); } });
+  cell(4, () => { ctx.save(); cracks(ctx, cs, cs, 5, r, 'rgba(6,6,8,0.8)', 1.6 * k, 10 * k); ctx.restore(); });
+  cell(5, () => { ctx.save(); cracks(ctx, cs, cs, 3, r, 'rgba(8,8,10,0.85)', 5 * k, 16 * k); ctx.restore(); });
+  cell(6, () => { ctx.fillStyle = 'rgba(214,170,40,0.95)'; ctx.fillRect(cs * 0.06, cs * 0.06, cs * 0.88, cs * 0.88); ctx.fillStyle = 'rgba(160,120,20,0.8)'; for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(cs * (0.14 + i * 0.12), cs * (0.14 + j * 0.12), cs * 0.032, 0, 7); ctx.fill(); } ctx.fillStyle = 'rgba(255,240,170,0.6)'; for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(cs * (0.134 + i * 0.12), cs * (0.134 + j * 0.12), cs * 0.016, 0, 7); ctx.fill(); } soft(cs * 0.5, cs * 0.5, cs * 0.5, 'rgba(30,24,10,A)', 0.25); });
+  cell(7, () => { ctx.fillStyle = 'rgb(70,70,72)'; ctx.fillRect(cs * 0.18, cs * 0.18, cs * 0.64, cs * 0.64); ctx.strokeStyle = 'rgb(34,34,36)'; ctx.lineWidth = 5 * k; ctx.strokeRect(cs * 0.18, cs * 0.18, cs * 0.64, cs * 0.64); ctx.lineWidth = 2 * k; for (let i = 1; i < 6; i++) { ctx.beginPath(); ctx.moveTo(cs * 0.18, cs * (0.18 + i * 0.107)); ctx.lineTo(cs * 0.82, cs * (0.18 + i * 0.107)); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cs * (0.18 + i * 0.107), cs * 0.18); ctx.lineTo(cs * (0.18 + i * 0.107), cs * 0.82); ctx.stroke(); } });
+  const word = (i, t) => cell(i, () => { ctx.fillStyle = 'rgba(232,232,226,0.92)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.save(); ctx.translate(cs / 2, cs / 2); ctx.scale(0.62, 1.9); ctx.font = `bold ${cs * 0.4}px "Arial Narrow",Arial,sans-serif`; ctx.fillText(t, 0, 0); ctx.restore(); ctx.save(); ctx.globalCompositeOperation = 'destination-out'; for (let q = 0; q < 900; q++) { ctx.fillStyle = `rgba(0,0,0,${0.3 + r.next() * 0.5})`; ctx.fillRect(r.next() * cs, r.next() * cs, 1 + r.next() * 3, 1 + r.next() * 3); } ctx.restore(); });
+  word(8, 'BUS'); word(9, 'SLOW');
+  cell(10, () => { ctx.fillStyle = 'rgba(232,232,226,0.9)'; const m = cs / 2; ctx.beginPath(); ctx.moveTo(m, cs * 0.08); ctx.lineTo(m - cs * 0.18, cs * 0.34); ctx.lineTo(m - cs * 0.06, cs * 0.34); ctx.lineTo(m - cs * 0.06, cs * 0.92); ctx.lineTo(m + cs * 0.06, cs * 0.92); ctx.lineTo(m + cs * 0.06, cs * 0.34); ctx.lineTo(m + cs * 0.18, cs * 0.34); ctx.closePath(); ctx.fill(); });
+  cell(11, () => { ctx.strokeStyle = 'rgba(232,232,226,0.9)'; ctx.lineWidth = 9 * k; ctx.beginPath(); ctx.arc(cs * 0.3, cs * 0.62, cs * 0.15, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(cs * 0.7, cs * 0.62, cs * 0.15, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cs * 0.3, cs * 0.62); ctx.lineTo(cs * 0.46, cs * 0.36); ctx.lineTo(cs * 0.64, cs * 0.36); ctx.lineTo(cs * 0.7, cs * 0.62); ctx.moveTo(cs * 0.46, cs * 0.36); ctx.lineTo(cs * 0.52, cs * 0.62); ctx.lineTo(cs * 0.3, cs * 0.62); ctx.stroke(); });
+  cell(12, () => { for (const ox of [0.36, 0.62]) { const g = ctx.createLinearGradient(0, 0, 0, cs); g.addColorStop(0, 'rgba(5,5,6,0)'); g.addColorStop(0.3, 'rgba(5,5,6,0.6)'); g.addColorStop(0.85, 'rgba(5,5,6,0.45)'); g.addColorStop(1, 'rgba(5,5,6,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(cs * ox, 0); ctx.bezierCurveTo(cs * (ox + 0.12), cs * 0.4, cs * (ox - 0.1), cs * 0.7, cs * (ox + 0.04), cs); ctx.lineTo(cs * (ox + 0.1), cs); ctx.bezierCurveTo(cs * (ox - 0.04), cs * 0.7, cs * (ox + 0.18), cs * 0.4, cs * (ox + 0.06), 0); ctx.fill(); } });
+  cell(13, () => { for (let i = 0; i < 7; i++) soft(cs * r.range(0.25, 0.75), cs * r.range(0.25, 0.75), cs * r.range(0.14, 0.3), 'rgba(26,22,16,A)', 0.4); });
+  cell(14, () => { for (let i = 0; i < 16; i++) { ctx.save(); ctx.translate(cs * r.range(0.1, 0.9), cs * r.range(0.1, 0.9)); ctx.rotate(r.next() * 6.3); ctx.fillStyle = r.pick(['rgba(226,222,210,0.9)', 'rgba(200,190,160,0.9)', 'rgba(180,60,50,0.85)', 'rgba(60,110,170,0.85)', 'rgba(230,200,60,0.85)']); ctx.fillRect(0, 0, cs * r.range(0.03, 0.09), cs * r.range(0.02, 0.06)); ctx.restore(); } });
+  cell(15, () => { for (let i = 0; i < 46; i++) { ctx.save(); ctx.translate(cs * r.range(0.05, 0.95), cs * r.range(0.05, 0.95)); ctx.rotate(r.next() * 6.3); ctx.fillStyle = r.pick(['rgba(120,90,30,0.85)', 'rgba(150,110,40,0.85)', 'rgba(90,100,40,0.85)', 'rgba(130,70,30,0.85)']); ctx.beginPath(); ctx.ellipse(0, 0, cs * 0.022, cs * 0.011, 0, 0, 7); ctx.fill(); ctx.restore(); } });
+  return tex(c, { repeat: false });
+}
+// Shop-window decals, 4 x 2 cells with alpha. Cells 0-3 glow at night.
+function makeShopDecals() {
+  const W = SIZE >= 512 ? 1024 : 512, H = W / 2, cw = W / 4, ch = H / 2, c = canvas(W, H), ctx = c.getContext('2d');
+  const cell = (i, fn) => { ctx.save(); ctx.translate((i % 4) * cw, Math.floor(i / 4) * ch); fn(); ctx.restore(); };
+  const neon = (t, col, size = 0.5) => { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${ch * size}px "Trebuchet MS",Verdana,sans-serif`; ctx.shadowColor = col; ctx.shadowBlur = cw * 0.08; ctx.strokeStyle = col; ctx.lineWidth = cw * 0.02; ctx.lineJoin = 'round'; ctx.strokeRect(cw * 0.1, ch * 0.18, cw * 0.8, ch * 0.64); ctx.fillStyle = '#fff'; ctx.fillText(t, cw / 2, ch / 2 + 2); ctx.fillStyle = col; ctx.globalAlpha = 0.6; ctx.fillText(t, cw / 2, ch / 2 + 2); ctx.globalAlpha = 1; ctx.shadowBlur = 0; };
+  cell(0, () => neon('OPEN', '#ff3b4e'));
+  cell(1, () => neon('24 HR', '#3df0ff', 0.42));
+  cell(2, () => neon('ATM', '#6dff7a'));
+  cell(3, () => neon('BAR', '#ffb03d'));
+  const tag = (t, bg, fg, size = 0.46) => { ctx.fillStyle = bg; ctx.fillRect(cw * 0.08, ch * 0.16, cw * 0.84, ch * 0.68); ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${ch * size}px Impact,"Arial Black",sans-serif`; ctx.fillText(t, cw / 2, ch / 2 + 2); };
+  cell(4, () => tag('SALE', '#d8261c', '#fff'));
+  cell(5, () => tag('50% OFF', '#ffd23d', '#16161a', 0.36));
+  cell(6, () => tag('NEW', '#1c6ad8', '#fff'));
+  cell(7, () => { ctx.fillStyle = '#f4f0e6'; ctx.fillRect(cw * 0.2, ch * 0.1, cw * 0.6, ch * 0.8); ctx.fillStyle = '#16161a'; for (let i = 0; i < 6; i++) ctx.fillRect(cw * 0.26, ch * (0.2 + i * 0.11), cw * (0.48 - (i % 3) * 0.08), ch * 0.045); });
+  return tex(c, { repeat: false });
+}
+// Foliage / bark: left half leaf clumps, right half bark. Neutral so vertex colours pick the species.
+function makeFoliage() {
+  const S = SIZE, c = canvas(S, S / 2), ctx = c.getContext('2d'), r = new RNG(93), h = S / 2, w = S / 2;
+  ctx.fillStyle = 'rgb(118,122,112)'; ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < w * h / 26; i++) {
+    const v = 110 + r.int(0, 140), x = r.next() * w, y = r.next() * h, l = (2 + r.next() * 4) * S / 512;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(r.next() * 6.3); ctx.fillStyle = `rgba(${v - 8},${v},${v - 22},${0.5 + r.next() * 0.45})`; ctx.beginPath(); ctx.ellipse(0, 0, l, l * 0.45, 0, 0, 7); ctx.fill(); ctx.restore();
+  }
+  blotches(ctx, w, h, 22, r, 'rgba(0,0,0,A)', w * 0.2, 0.38);
+  blotches(ctx, w, h, 14, r, 'rgba(255,255,220,A)', w * 0.16, 0.2);
+  ctx.save(); ctx.translate(w, 0);
+  ctx.fillStyle = 'rgb(176,170,160)'; ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 90; i++) { const x = r.next() * w; ctx.fillStyle = `rgba(0,0,0,${0.1 + r.next() * 0.3})`; ctx.fillRect(x, 0, 1 + r.next() * 3, h); ctx.fillStyle = `rgba(255,255,255,${0.04 + r.next() * 0.1})`; ctx.fillRect(x + 3, 0, 1 + r.next() * 2, h); }
+  for (let i = 0; i < 200; i++) { ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(r.next() * w, r.next() * h, 2 + r.next() * 10, 1.5); }
+  ctx.fillStyle = '#fff'; ctx.fillRect(w * 0.78, h * 0.78, w * 0.22, h * 0.22); // plain corner for pots, posts and petals
+  ctx.restore();
+  return tex(c, { repeat: false });
+}
+
+// ---------------------------------------------------------------- signs atlas (5 x 21 cells, each 4:1)
 const SIGN_STYLES = [
   ['#ff3d6e', '#1a0812'], ['#3df0ff', '#06141c'], ['#ffd23d', '#1a1404'], ['#7dff6a', '#07160a'], ['#ff8a3d', '#1c0e04'],
   ['#c98bff', '#12081c'], ['#ffffff', '#101014'], ['#ff5a4a', '#f2ead8'], ['#1a3a6a', '#e8e4d8'], ['#fff3d0', '#7a1c1c'],
+  ['#f4f0e6', '#1f4a3a'], ['#16161a', '#f0c030'], ['#ffffff', '#b8261c'], ['#f8e8c0', '#2a2018'],
 ];
 function makeSigns(names) {
   const W = 2048, H = 2048, cw = 384, ch = 96, c = canvas(W, H), ctx = c.getContext('2d'), r = new RNG(77);
@@ -316,11 +433,13 @@ function makeSigns(names) {
     const col = idx % 5, row = Math.floor(idx / 5), x = col * cw, y = row * ch;
     const name = n.name, st = n.style || r.pick(SIGN_STYLES);
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, cw, ch); ctx.clip();
-    ctx.fillStyle = st[1]; ctx.fillRect(x, y, cw, ch);
-    ctx.strokeStyle = st[0]; ctx.globalAlpha = 0.55; ctx.lineWidth = 3; ctx.strokeRect(x + 6, y + 6, cw - 12, ch - 12); ctx.globalAlpha = 1;
+    const bg = ctx.createLinearGradient(0, y, 0, y + ch); bg.addColorStop(0, st[1]); bg.addColorStop(1, st[1]);
+    ctx.fillStyle = bg; ctx.fillRect(x, y, cw, ch);
+    ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(x, y, cw, ch * 0.45);
+    ctx.strokeStyle = st[0]; ctx.globalAlpha = 0.7; ctx.lineWidth = 3; ctx.shadowColor = st[0]; ctx.shadowBlur = 8; ctx.strokeRect(x + 7, y + 7, cw - 14, ch - 14); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
     let fs = 60; const font = n.font ?? r.pick(fonts);
     ctx.font = `bold ${fs}px ${font}`;
-    while (ctx.measureText(name).width > cw - 36 && fs > 16) { fs -= 4; ctx.font = `bold ${fs}px ${font}`; }
+    while (ctx.measureText(name).width > cw - 40 && fs > 16) { fs -= 4; ctx.font = `bold ${fs}px ${font}`; }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.shadowColor = st[0]; ctx.shadowBlur = 18; ctx.fillStyle = st[0];
     ctx.fillText(name, x + cw / 2, y + ch / 2 + 3); ctx.shadowBlur = 5; ctx.fillText(name, x + cw / 2, y + ch / 2 + 3);
@@ -432,29 +551,43 @@ function makeSmoke() {
 
 export function initTextures(renderer, quality) {
   ANISO = Math.min(quality.aniso, renderer.capabilities.getMaxAnisotropy());
-  SIZE = quality.tex;
+  SIZE = quality.tex; HQ = quality.level >= 1;
+  const t0 = performance.now();
+  TEX.noise = makeNoise();
   TEX.asphalt = makeAsphalt();
   TEX.roadMid = [null, makeRoadMid(1), makeRoadMid(2), makeRoadMid(3)];
   TEX.roadCap = [null, makeRoadCap(1), makeRoadCap(2), makeRoadCap(3)];
+  TEX.roadCapB = [null, makeRoadCap(1, 1), makeRoadCap(2, 1), makeRoadCap(3, 1)];
   TEX.sidewalk = makeSidewalk();
-  TEX.glass = makeGlass(); TEX.office = makeOffice(); TEX.apartment = makeApartment();
-  TEX.brick = makeBrick(false); TEX.oldbrick = makeBrick(true); TEX.industrial = makeIndustrial();
-  TEX.house = makeHouse(); TEX.storefront = makeStorefront();
-  TEX.roof = makeNoiseTex(50, [150, 150, 148], { amp: 0.25, density: 8 });
-  TEX.concrete = makeNoiseTex(51, [200, 200, 198], { amp: 0.1, draw: (ctx, s) => { ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1.5; ctx.strokeRect(0, 0, s, s); ctx.beginPath(); ctx.moveTo(0, s / 2); ctx.lineTo(s, s / 2); ctx.stroke(); } });
-  TEX.metal = makeNoiseTex(52, [210, 210, 210], { amp: 0.06, draw: (ctx, s, r) => { for (let x = 0; x < s; x += s / 16) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x, 0, s / 48, s); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x + s / 32, 0, s / 64, s); } for (let i = 0; i < 12; i++) { ctx.fillStyle = 'rgba(90,50,20,0.25)'; ctx.fillRect(r.next() * s, r.next() * s, 2 + r.next() * 4, 10 + r.next() * 40); } } });
-  TEX.grass = makeNoiseTex(53, [88, 122, 62], { amp: 0.22, density: 5, dark: 0.22, light: 0.14, draw: (ctx, s, r) => { for (let i = 0; i < 900; i++) { ctx.strokeStyle = `rgba(${40 + r.int(0, 70)},${90 + r.int(0, 70)},${30 + r.int(0, 30)},0.5)`; const x = r.next() * s, y = r.next() * s; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + r.range(-2, 2), y - r.range(2, 6)); ctx.stroke(); } } });
-  TEX.sand = makeNoiseTex(54, [222, 204, 160], { amp: 0.1, density: 6, draw: (ctx, s, r) => { ctx.strokeStyle = 'rgba(150,130,90,0.15)'; ctx.lineWidth = 2; for (let y = 0; y < s; y += 14) { ctx.beginPath(); for (let x = 0; x <= s; x += 8) ctx.lineTo(x, y + Math.sin(x * 0.05 + y) * 3); ctx.stroke(); } } });
-  TEX.dirt = makeNoiseTex(55, [128, 108, 84], { amp: 0.2, density: 6, dark: 0.25 });
-  TEX.wood = makeNoiseTex(56, [150, 118, 84], { amp: 0.1, draw: (ctx, s, r) => { for (let x = 0; x < s; x += s / 8) { ctx.fillStyle = `rgba(0,0,0,${0.05 + r.next() * 0.15})`; ctx.fillRect(x, 0, s / 8, s); ctx.fillStyle = 'rgba(30,20,10,0.7)'; ctx.fillRect(x, 0, 2, s); } for (let i = 0; i < 200; i++) { ctx.fillStyle = 'rgba(60,40,20,0.2)'; ctx.fillRect(r.next() * s, r.next() * s, 1, 10 + r.next() * 30); } } });
-  TEX.tarmac = makeNoiseTex(57, [72, 74, 78], { amp: 0.14, draw: (ctx, s) => { ctx.strokeStyle = 'rgba(20,20,22,0.6)'; ctx.lineWidth = 2; ctx.strokeRect(0, 0, s, s); } });
+  TEX.wall = { brick: makeBrickWall(104, false), oldbrick: makeBrickWall(105, true), panel: makeConcretePanel(), stucco: makeStucco(), siding: makeSiding(), corrugated: makeCorrugated(), stone: makeStoneBlocks() };
+  TEX.roof = makeNoiseTex(50, [150, 150, 148], { amp: 0.25, density: 6, normal: 1.6, draw: (ctx, s, r) => { ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(0, (i + 0.5) * s / 3); ctx.lineTo(s, (i + 0.5) * s / 3); ctx.stroke(); } blotches(ctx, s, s, 6, r, 'rgba(20,18,14,A)', s * 0.2, 0.3); } });
+  TEX.shingle = makeShingles();
+  TEX.concrete = makeNoiseTex(51, [200, 200, 198], { amp: 0.1, normal: 1.4, draw: (ctx, s, r) => { ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1.5; ctx.strokeRect(0, 0, s, s); ctx.beginPath(); ctx.moveTo(0, s / 2); ctx.lineTo(s, s / 2); ctx.stroke(); for (let i = 0; i < 120; i++) { ctx.fillStyle = `rgba(40,40,40,${0.1 + r.next() * 0.25})`; ctx.beginPath(); ctx.arc(r.next() * s, r.next() * s, 0.6 + r.next() * 1.2, 0, 7); ctx.fill(); } } });
+  TEX.metal = makeNoiseTex(52, [210, 210, 210], { amp: 0.06, normal: 1.6, draw: (ctx, s, r) => { for (let x = 0; x < s; x += s / 16) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x, 0, s / 48, s); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x + s / 32, 0, s / 64, s); } for (let i = 0; i < 12; i++) { ctx.fillStyle = 'rgba(90,50,20,0.25)'; ctx.fillRect(r.next() * s, r.next() * s, 2 + r.next() * 4, 10 + r.next() * 40); } } });
+  TEX.grass = makeNoiseTex(53, [84, 118, 58], { size: SIZE, amp: 0.2, density: 5, dark: 0.24, light: 0.14, normal: 1.2, draw: (ctx, s, r) => {
+    for (let i = 0; i < s * s / 60; i++) { ctx.strokeStyle = `rgba(${36 + r.int(0, 80)},${84 + r.int(0, 80)},${24 + r.int(0, 36)},0.55)`; ctx.lineWidth = 1 + r.next(); const x = r.next() * s, y = r.next() * s; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + r.range(-3, 3), y - r.range(3, 8)); ctx.stroke(); }
+    blotches(ctx, s, s, 9, r, 'rgba(150,140,70,A)', s * 0.12, 0.22); blotches(ctx, s, s, 8, r, 'rgba(30,60,20,A)', s * 0.16, 0.3);
+    for (let i = 0; i < 60; i++) { ctx.fillStyle = r.chance(0.5) ? 'rgba(240,240,220,0.7)' : 'rgba(240,210,70,0.7)'; ctx.fillRect(r.next() * s, r.next() * s, 1.5, 1.5); }
+  } });
+  TEX.sand = makeNoiseTex(54, [224, 206, 162], { size: SIZE, amp: 0.1, density: 5, normal: 1.6, draw: (ctx, s, r) => {
+    ctx.lineWidth = 2; for (let y = 0; y < s; y += 11) { ctx.strokeStyle = `rgba(150,128,88,${0.1 + r.next() * 0.12})`; ctx.beginPath(); const ph = r.next() * 6; for (let x = 0; x <= s; x += 8) ctx.lineTo(x, y + Math.sin(x / s * 6.283 * 3 + ph) * 3); ctx.stroke(); ctx.strokeStyle = 'rgba(255,248,220,0.1)'; ctx.beginPath(); for (let x = 0; x <= s; x += 8) ctx.lineTo(x, y + 3 + Math.sin(x / s * 6.283 * 3 + ph) * 3); ctx.stroke(); }
+    for (let i = 0; i < 70; i++) { ctx.fillStyle = `rgba(110,92,64,${0.2 + r.next() * 0.25})`; ctx.beginPath(); ctx.ellipse(r.next() * s, r.next() * s, 3 + r.next() * 3, 2 + r.next() * 2, r.next() * 3, 0, 7); ctx.fill(); }
+    for (let i = 0; i < 50; i++) { ctx.fillStyle = 'rgba(250,246,236,0.8)'; ctx.fillRect(r.next() * s, r.next() * s, 1.5, 1.5); }
+  } });
+  TEX.dirt = makeNoiseTex(55, [128, 108, 84], { amp: 0.2, density: 6, dark: 0.25, normal: 1.8, draw: (ctx, s, r) => { for (let i = 0; i < 90; i++) { ctx.fillStyle = `rgba(${90 + r.int(0, 60)},${86 + r.int(0, 50)},${76 + r.int(0, 40)},0.6)`; ctx.beginPath(); ctx.ellipse(r.next() * s, r.next() * s, 1 + r.next() * 3, 1 + r.next() * 2, r.next() * 3, 0, 7); ctx.fill(); } blotches(ctx, s, s, 6, r, 'rgba(70,90,40,A)', s * 0.12, 0.25); } });
+  TEX.wood = makeNoiseTex(56, [150, 118, 84], { amp: 0.1, normal: 1.8, draw: (ctx, s, r) => { for (let x = 0; x < s; x += s / 8) { ctx.fillStyle = `rgba(0,0,0,${0.05 + r.next() * 0.15})`; ctx.fillRect(x, 0, s / 8, s); ctx.fillStyle = 'rgba(30,20,10,0.75)'; ctx.fillRect(x, 0, 2, s); } for (let i = 0; i < 260; i++) { ctx.fillStyle = 'rgba(60,40,20,0.2)'; ctx.fillRect(r.next() * s, r.next() * s, 1, 10 + r.next() * 30); } for (let i = 0; i < 16; i++) { ctx.fillStyle = 'rgba(40,26,14,0.5)'; ctx.beginPath(); ctx.arc(r.next() * s, r.next() * s, 1.5, 0, 7); ctx.fill(); } } });
+  TEX.tarmac = makeNoiseTex(57, [72, 74, 78], { amp: 0.14, normal: 1.6, draw: (ctx, s, r) => { ctx.strokeStyle = 'rgba(20,20,22,0.6)'; ctx.lineWidth = 2; ctx.strokeRect(0, 0, s, s); cracks(ctx, s, s, 2, r, 'rgba(12,12,14,0.5)', 1, 8); blotches(ctx, s, s, 5, r, 'rgba(8,8,10,A)', s * 0.14, 0.35); } });
   TEX.storeSigns = null;
+  TEX.decals = makeDecals();
+  TEX.shopDecals = makeShopDecals();
+  TEX.foliage = makeFoliage();
   TEX.billboards = makeBillboards();
   TEX.graffiti = makeGraffiti();
   TEX.glow = radial(64, [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,0.55)'], [0.6, 'rgba(255,255,255,0.12)'], [1, 'rgba(255,255,255,0)']]);
   TEX.soft = radial(64, [[0, 'rgba(255,255,255,0.9)'], [0.5, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)']]);
   TEX.blob = radial(64, [[0, 'rgba(0,0,0,0.75)'], [0.55, 'rgba(0,0,0,0.45)'], [1, 'rgba(0,0,0,0)']]);
   TEX.smoke = makeSmoke();
+  T('textures', t0);
 }
 
 export function buildSignAtlas(poiNames) {

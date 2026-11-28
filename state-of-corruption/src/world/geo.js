@@ -2,12 +2,17 @@
 import * as THREE from 'three';
 
 class Bucket {
-  constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.i = []; this.v = 0; }
+  constructor(aux) { this.p = []; this.n = []; this.uv = []; this.c = []; this.i = []; this.v = 0; this.a = aux ? [] : null; }
 }
+const ZERO4 = [0, 0, 0, 0];
 
 export class Builder {
-  constructor() { this.buckets = new Map(); }
-  bucket(mat) { let b = this.buckets.get(mat); if (!b) { b = new Bucket(); this.buckets.set(mat, b); } return b; }
+  constructor() { this.buckets = new Map(); this.auxv = ZERO4; }
+  bucket(mat) { let b = this.buckets.get(mat); if (!b) { b = new Bucket(Builder.AUX.has(mat)); this.buckets.set(mat, b); } return b; }
+  // per-vertex vec4 passed to facade shaders (seed, cell width m, cell height m, variant). Only stored for materials listed in Builder.AUX.
+  setAux(a, b, c, d) { this.auxv = [a, b, c, d]; }
+  clearAux() { this.auxv = ZERO4; }
+  _aux(k, n) { const a = this.auxv, o = k.a; for (let i = 0; i < n; i++) o.push(a[0], a[1], a[2], a[3]); }
 
   // a,b,c,d counter-clockwise seen from the normal side. uv: a(u0,v0) b(u1,v0) c(u1,v1) d(u0,v1)
   quad(mat, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz, u0, v0, u1, v1, r = 1, g = 1, bl = 1) {
@@ -18,6 +23,7 @@ export class Builder {
     k.c.push(r, g, bl, r, g, bl, r, g, bl, r, g, bl);
     k.i.push(v, v + 1, v + 2, v, v + 2, v + 3);
     k.v += 4;
+    if (k.a) this._aux(k, 4);
   }
   tri(mat, ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz, r = 1, g = 1, bl = 1, ua = 0, va = 0, ub = 1, vb = 0, uc = 0.5, vc = 1) {
     const k = this.bucket(mat), v = k.v;
@@ -27,6 +33,7 @@ export class Builder {
     k.c.push(r, g, bl, r, g, bl, r, g, bl);
     k.i.push(v, v + 1, v + 2);
     k.v += 3;
+    if (k.a) this._aux(k, 3);
   }
   // Horizontal quad facing up. UVs in world space divided by `s` (or explicit).
   flat(mat, x0, z0, x1, z1, y, s = 4, col = WHITE, uv = null) {
@@ -39,7 +46,25 @@ export class Builder {
       k.uv.push(x0 / s, -z1 / s, x1 / s, -z1 / s, x1 / s, -z0 / s, x0 / s, -z0 / s);
       k.c.push(r, g, b, r, g, b, r, g, b, r, g, b);
       k.i.push(v, v + 1, v + 2, v, v + 2, v + 3); k.v += 4;
+      if (k.a) this._aux(k, 4);
     }
+  }
+  // Closed box (all six faces) — for ledges, canopies and anything seen from below.
+  slab(mat, x0, y0, z0, x1, y1, z1, col = WHITE, tile = 4) {
+    this.box(mat, x0, y0, z0, x1, y1, z1, { col, tileW: tile, tileH: tile, top: { s: tile, col } });
+    const [r, g, b] = col;
+    this.quad(mat, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0, x0 / tile, z0 / tile, x1 / tile, z1 / tile, r * 0.55, g * 0.55, b * 0.55);
+  }
+  // Thin vertical strip hanging below the line a->b (rails, wires, stair stringers). Use with a double-sided material.
+  ribbon(mat, ax, ay, az, bx, by, bz, h = 0.06, col = WHITE) {
+    const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1;
+    this.quad(mat, ax, ay - h, az, bx, by - h, bz, bx, by, bz, ax, ay, az, -dz / l, 0, dx / l, 0, 0, 1, 1, col[0], col[1], col[2]);
+  }
+  // Sloped quad between two horizontal edges (a->b low edge, c->d high edge given as b',a' order handled here). Used for awnings and canopies.
+  slope(mat, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, col = WHITE, u1 = 1, v1 = 1) {
+    const ux = bx - ax, uy = by - ay, uz = bz - az, vx = dx - ax, vy = dy - ay, vz = dz - az;
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    this.quad(mat, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz, 0, 0, u1, v1, col[0], col[1], col[2]);
   }
   // Vertical wall quad from (x0,z0) to (x1,z1), between y0 and y1; normal is to the right of the direction of travel.
   wall(mat, x0, z0, x1, z1, y0, y1, tileW = 24, tileH = 24, col = WHITE, uOff = 0, vOff = 0, uvExplicit = null) {
@@ -161,9 +186,10 @@ export class Builder {
       if (!mat) { console.warn('missing material', name); continue; }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(k.p), 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(k.n), 3));
+      { const src = k.n, nn = new Int8Array(src.length); for (let i = 0; i < src.length; i++) nn[i] = Math.round(src[i] * 127); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3, true)); }
       g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(k.uv), 2));
       g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(k.c), 3));
+      if (k.a) g.setAttribute('aux', new THREE.BufferAttribute(new Float32Array(k.a), 4));
       g.setIndex(k.v > 65535 ? new THREE.BufferAttribute(new Uint32Array(k.i), 1) : new THREE.BufferAttribute(new Uint16Array(k.i), 1));
       g.computeBoundingSphere(); g.computeBoundingBox();
       const m = new THREE.Mesh(g, mat);
@@ -176,6 +202,7 @@ export class Builder {
     }
   }
 }
+Builder.AUX = new Set();
 export const WHITE = [1, 1, 1];
 export function rgb(hex, mul = 1) { return [((hex >> 16) & 255) / 255 * mul, ((hex >> 8) & 255) / 255 * mul, (hex & 255) / 255 * mul]; }
 // vertex colours are linear; convert an sRGB hex to linear RGB triple
