@@ -298,7 +298,7 @@ export function animate(ch, dt) {
   if (ch._rag && !(ch._rag.out > 0)) { a.att = 0; a.lastRec = ch.recoil; a.lastHitT = ch.hitT; if (ch.talk > 0) ch.talk = Math.max(0, ch.talk - dt * 5); ch._footLock = 0; return; }
   // far away: animate at a lower rate
   const d2 = ch._d2 ?? 0, lod = ch.isPlayer || d2 < 17 * 17 ? 0 : d2 < 42 * 42 ? 1 : 2;
-  if (lod > 0 && dt > 0 && !a.fresh) { a.skip += dt; if ((G.frame + a.id) % (lod === 1 ? 2 : 5)) { a.lastRec = ch.recoil; a.lastHitT = ch.hitT; if (ch.talk > 0) ch.talk = Math.max(0, ch.talk - dt * 5); return; } dt = Math.min(0.1, a.skip); } else a.skip = 0;
+  if (lod > 0 && dt > 0 && !a.fresh) { a.skip += dt; const still = a.spd < 0.15 && !a.moving; if ((G.frame + a.id) % (lod === 1 ? (still ? 3 : 2) : still ? 8 : 5)) { a.lastRec = ch.recoil; a.lastHitT = ch.hitT; if (ch.talk > 0) ch.talk = Math.max(0, ch.talk - dt * 5); return; } dt = Math.min(0.1, a.skip); } else a.skip = 0;
   a.skip = 0;
   if (G.animStats) { const S0 = G.animStats; S0.full++; S0.lod[lod]++; }
   const lk = ch.look, h = lk.height || 1, T = G.time + a.r[0] * 50;
