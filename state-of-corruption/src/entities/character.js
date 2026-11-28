@@ -855,6 +855,7 @@ export class CharBatch {
         c.x = rg.x; c.z = rg.z;
       } else {
         this._skeleton(c, _R, D);
+        if (seat && c._eyeT > 0) { const H = Wb(BN.head), err = H[13] + H[5] * 0.085 - c._vy0 - c._eyeT; c._sdrop = clamp((c._sdrop || 0) + err * 0.5, 0, 0.09); }
         if (rg && rg.out > 0) { // blend from the last ragdoll pose into the animation
           const k = rg.out / rg.outT; for (let i = 0; i < NB * 16; i++) _W[i] += (rg.W[i] - _W[i]) * k;
           rg.out = Math.max(0, rg.out - dt); if (rg.out <= 0) c._rag = null;
@@ -915,7 +916,10 @@ export class CharBatch {
         // seat frame: hip point on the cushion; the root sits below it by the pose's hip height
         const e = _m4.elements; for (let i = 0; i < 16; i++) S[i] = e[i];
         const hipH = (c.pose[HIP] + 0.025) * h;
-        mT(S, S, seat[0], seat[1] - hipH + 0.03 * h, seat[2] - 0.03);
+        // eyes about 60% of the way up the side window (cars): a feedback drop measured from last frame's head
+        let eyeT = -1; if (!bike && g.kind === 'car' && g.steer) { const lo = g.steer[1] + 0.115, hi = (v.s.H || 1.4) - 0.145; if (hi > lo + 0.08) eyeT = lo + 0.6 * (hi - lo); }
+        c._eyeT = eyeT; c._vy0 = _m4.elements[13];
+        mT(S, S, seat[0], seat[1] - hipH + 0.03 * h - (eyeT > 0 ? c._sdrop || 0 : 0), seat[2] - 0.03);
         for (let i = 0; i < 12; i++) if ((i & 3) !== 3) S[i] *= h;
         c._seatF = G.frame; c._ikF = G.frame; c.x = S[12]; c.z = S[14]; c.y = S[13];
         // a soft glow from the dash, so faces still read through the glass at night
