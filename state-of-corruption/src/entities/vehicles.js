@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { G } from '../g.js';
 import { clamp, damp, sign, obbOverlap, closestOnObb, pick, rand, TAU } from '../util.js';
-import { VT, buildVehicleGeometry, wheelGeometry, occupantGeometry } from './vehicleTypes.js';
+import { VT, buildVehicleGeometry, wheelGeometry, occupantGeometry, hubGeometry, paintVehicleAtlas, paintTreadNormal } from './vehicleTypes.js';
 import { groundHeight, isWater, WATER_Y, surfaceAt } from '../world/map.js';
 import { TEX } from '../world/textures.js';
 
@@ -242,44 +242,186 @@ export class Vehicle {
   }
 }
 
-// ---- shading: one material covers paint, trim, lamps and interior. Per-vertex aM = (paint mask, lamp channel, shine);
-// per-instance aTint (rgb paint, a marker lamps), aLa/aLb/aLc lamp levels, aDm (front crush, rear crush, half length, burnt).
-const LAMP_GLSL = `
-  { float k = aM.y; float g = 0.0;
-    if (k > 0.5) {
-      if (k < 1.5) g = aLa.x; else if (k < 2.5) g = aLa.y; else if (k < 3.5) g = aLa.z; else if (k < 4.5) g = aLa.w;
-      else if (k < 5.5) g = aLb.x; else if (k < 6.5) g = aLb.y; else if (k < 7.5) g = aLb.z; else if (k < 8.5) g = aLb.w;
-      else if (k < 9.5) g = aLc.x; else if (k < 10.5) g = aLc.y; else if (k < 11.5) g = aLc.z; else if (k < 12.5) g = aTint.a; else g = aLc.w;
-    }
-    vGlow = g * (1.0 - aDm.w); }`;
-const CRUSH_GLSL = `
-  { float wf = smoothstep(aDm.z - 1.7, aDm.z - 0.1, position.z) * aDm.x, wr = smoothstep(aDm.z - 1.7, aDm.z - 0.1, -position.z) * aDm.y;
-    vehC = wf + wr; vehW = vehC + aDm.w * 0.3; vec3 q = position * 4.7;
-    vehN = vec3(sin(q.y * 1.7 + q.z * 2.3), sin(q.x * 2.1 + q.z * 1.3 + 1.7), sin(q.x * 1.9 + q.y * 2.7 + 0.5)); }`;
-function vehPatch(mat, mode) { // mode: 'body' | 'glass' | 'wheel'
+// ---- shading. One material per vehicle type and role, all sharing one program per role; each carries its type's dimensions.
+// Vertex aM = (paint mask, lamp channel, shine, part).  Body instances: aTint (paint rgb, metallic flake), aLs (lamp bits, indicator,
+// broken lamps, blink phase), aDm (front crush, rear crush, half length, burnt), aDn (corner dents FL FR RL RR), aSt (bonnet, boot,
+// front bumper hang, rear bumper hang), aPx (dirt, plate, char).  Glass: aDm, aDn, aGb (windscreen, rear, left, right breakage),
+// aGl (headlamp covers).  Wheels: aWf (flat tyre, burnt).  Hubs: aCal (caliper colour).  Parts: 1 bonnet, 2 boot, 3/4 bumpers,
+// 5 engine bay, 9 interior; glass parts are window ids.
+const VU = { uTime: { value: 0 }, uWet: { value: 0 } };
+const V_COMMON = `
+uniform float uTime; uniform vec4 uVa; uniform vec4 uVb; uniform vec4 uVc;
+vec3 vehHash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+float vehNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = vehHash3(vec3(i, 1.0)).x, b = vehHash3(vec3(i + vec2(1.0, 0.0), 1.0)).x, c = vehHash3(vec3(i + vec2(0.0, 1.0), 1.0)).x, d = vehHash3(vec3(i + vec2(1.0, 1.0), 1.0)).x; return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
+varying float vPaint; varying float vGlow; varying float vShine; varying float vPart; varying float vLampK; varying float vBroken; varying float vDirt; varying float vFlake; varying float vChar; varying float vGB;
+varying vec3 vObj; varying vec3 vObjN;
+`;
+const V_VERT = `
+attribute vec4 aM;
+#ifdef VEH_BODY
+attribute vec4 aTint; attribute vec4 aLs; attribute vec4 aDm; attribute vec4 aDn; attribute vec4 aSt; attribute vec4 aPx;
+#endif
+#ifdef VEH_GLASS
+attribute vec4 aDm; attribute vec4 aDn; attribute vec4 aGb; attribute vec4 aGl;
+#endif
+#ifdef VEH_WHEEL
+attribute vec4 aWf;
+#endif
+#ifdef VEH_HUB
+attribute vec3 aCal;
+#endif
+vec3 vehRotX(vec3 n, float a) { float c = cos(a), s = sin(a); return vec3(n.x, n.y * c - n.z * s, n.y * s + n.z * c); }
+#if defined(VEH_BODY) || defined(VEH_GLASS)
+float vehCorner(vec3 p, vec2 c, float amt, inout vec3 push) {
+  if (amt <= 0.0) return 0.0;
+  float d = length(vec2(p.x - c.x * uVa.y * 0.85, p.z - c.y * uVa.x * 0.95));
+  float w = amt * (1.0 - smoothstep(0.1, 1.2, d)) * smoothstep(0.05, 0.5, p.y);
+  push += w * vec3(-c.x * 0.1, -0.03, -c.y * 0.14);
+  return w;
+}
+void vehDeform(inout vec3 p, inout vec3 n) {
+#ifdef VEH_BODY
+  float part = aM.w;
+  if (part > 0.5 && part < 1.5 && aSt.x > 0.0) { float a = -aSt.x * 0.62; vec2 d = p.yz - uVa.zw; p.yz = uVa.zw + vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a)); n = vehRotX(n, a); }
+  else if (part > 1.5 && part < 2.5 && aSt.y > 0.0) { float a = aSt.y * 0.8; vec2 d = p.yz - uVb.xy; p.yz = uVb.xy + vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a)); n = vehRotX(n, a); }
+  else if (part > 2.5 && part < 4.5) { float h = part < 3.5 ? aSt.z : aSt.w; if (h != 0.0) { float sd = sign(h), a = abs(h), th = -sd * a * 0.3, c = cos(th), s = sin(th); vec2 pv = vec2(-sd * uVa.y, part < 3.5 ? uVc.y : uVc.z), d = p.xy - pv; p.xy = pv + vec2(d.x * c - d.y * s, d.x * s + d.y * c); p.y -= a * 0.03; p.z += sign(p.z) * a * 0.03; n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c); } }
+#endif
+  float hl = uVa.x, wf = smoothstep(hl - 1.7, hl - 0.1, p.z) * aDm.x, wr = smoothstep(hl - 1.7, hl - 0.1, -p.z) * aDm.y, crush = wf + wr;
+  vec3 push = vec3(0.0); float wd = vehCorner(p, vec2(1.0, 1.0), aDn.x, push) + vehCorner(p, vec2(-1.0, 1.0), aDn.y, push) + vehCorner(p, vec2(1.0, -1.0), aDn.z, push) + vehCorner(p, vec2(-1.0, -1.0), aDn.w, push);
+  float w = crush + wd + aDm.w * 0.3; vec3 q = p * 4.7, nz = vec3(sin(q.y * 1.7 + q.z * 2.3), sin(q.x * 2.1 + q.z * 1.3 + 1.7), sin(q.x * 1.9 + q.y * 2.7 + 0.5));
+  p += nz * 0.05 * w + push; p.z -= sign(p.z) * crush * 0.2 * (0.6 + 0.4 * sin(p.x * 4.3 + 1.0)); p.y -= crush * 0.03;
+  n = normalize(n + nz * w * 0.5);
+}
+#endif
+#ifdef VEH_BODY
+// lamp level from the instance's lamp bits: 1 lights, 2 brake, 4 reverse, 8 siren, 16 alive, 32 engine running
+float vehLamp(float k) {
+  int fl = int(aLs.x + 0.5), br = int(aLs.z + 0.5);
+  if ((fl & 16) == 0) return 0.0;
+  bool lights = (fl & 1) != 0, brake = (fl & 2) != 0, live = (fl & 32) != 0;
+  float blink = step(fract(uTime * 1.5 + aLs.w), 0.5), ind = aLs.y;
+  if (k < 2.5) { if ((br & (k < 1.5 ? 1 : 2)) != 0) { vBroken = 1.0; return 0.0; } return lights ? 5.0 : 0.0; }
+  if (k < 4.5) { if ((br & (k < 3.5 ? 4 : 8)) != 0) { vBroken = 1.0; return 0.0; } return brake ? 4.6 : lights ? 1.0 : 0.0; }
+  if (k < 6.5) { bool on = k < 5.5 ? ind > 0.5 : (ind < -0.5 || ind > 1.5); return on ? 4.0 * blink : 0.0; }
+  if (k < 7.5) return (fl & 4) != 0 ? 3.0 : 0.0;
+  if (k < 8.5) return brake ? 4.6 : 0.0;
+  if (k < 11.5) {
+    if ((fl & 8) == 0) return 0.0;
+    if (k > 10.5) return 6.0 * step(fract(uTime * 4.0 + aLs.w), 0.16);
+    float t = fract(uTime * 1.25 + aLs.w), red = k < 9.5 ? 1.0 : 0.0, hf = red > 0.5 ? step(t, 0.5) : step(0.5, t);
+    return 7.0 * hf * step(fract(t * 6.0), 0.6) * (0.55 + 0.45 * sin(uTime * 14.0 + position.x * (red > 0.5 ? 7.0 : -7.0)));
+  }
+  if (k < 12.5) return lights ? 1.3 : 0.0;
+  if (k < 13.5) return 1.5;
+  if (k < 14.5) return live ? (lights ? 2.2 : 3.2) : 0.0;
+  return live || lights ? 1.4 : 0.0;
+}
+#endif
+`;
+const V_MAIN = `
+  vPaint = aM.x; vShine = aM.z; vPart = aM.w; vLampK = aM.y; vGlow = 0.0; vBroken = 0.0; vDirt = 0.0; vFlake = 0.0; vChar = 0.0; vGB = 0.0; vObj = position; vObjN = normal;
+#ifdef VEH_BODY
+  vColor.rgb *= mix(vec3(1.0), aTint.rgb, aM.x); vFlake = aTint.w; vDirt = aPx.x; vChar = clamp(max(aDm.w, aPx.z), 0.0, 1.0); vPaint *= 1.0 - vChar;
+  if (aM.y > 0.5) vGlow = vehLamp(aM.y) * (1.0 - vChar);
+#endif
+#ifdef VEH_GLASS
+  vGB = vPart < 1.5 ? aGb.x : vPart < 2.5 ? aGb.y : vPart < 3.5 ? aGb.z : vPart < 4.5 ? aGb.w : vPart < 5.5 ? aGl.x : vPart < 6.5 ? aGl.y : 0.0; vChar = aDm.w;
+#endif
+#ifdef VEH_WHEEL
+  vChar = aWf.y; vPaint = 0.0;
+#endif
+#ifdef VEH_HUB
+  vColor.rgb *= mix(vec3(1.0), aCal, aM.x); vPaint = 0.0;
+#endif
+`;
+const F_DECL = `
+uniform float uWet;
+vec3 vehBump(vec3 p, vec3 n, float h) { vec3 sx = dFdx(p), sy = dFdy(p), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1); vec2 dh = vec2(dFdx(h), dFdy(h)); return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2)); }
+`;
+const F_COLOR = `
+  vec3 vehBase = diffuseColor.rgb; float vehExt = (vPart > 8.5 || (vPart > 4.5 && vPart < 5.5)) ? 0.0 : 1.0, vehDirtM = 0.0, vehWet = 0.0, vehCrack = 0.0;
+#ifdef VEH_GLASS
+  vehExt = 1.0;
+#endif
+#ifdef VEH_BODY
+  if (vBroken > 0.5) { diffuseColor.rgb *= 0.25; vehBase = vec3(0.0); }
+  { float wr = uVc.x, arch = max(1.0 - smoothstep(wr + 0.02, wr + 0.5, length(vec2(vObj.y - wr, vObj.z - uVb.z))), 1.0 - smoothstep(wr + 0.02, wr + 0.5, length(vec2(vObj.y - wr, vObj.z - uVb.w))));
+    float nz = vehNoise(vObj.xz * 2.2 + vObj.y * 1.5), st = vehNoise(vec2((vObj.z + vObj.x) * 38.0, vObj.y * 2.5));
+    vehDirtM = clamp(vDirt * (smoothstep(0.7, 0.1, vObj.y) * (0.7 + 0.3 * st) + arch * 0.75) * (0.6 + 0.5 * nz), 0.0, 1.0) * vehExt * step(vLampK, 0.5);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.21, 0.18, 0.14) * (0.85 + 0.3 * nz), vehDirtM * 0.85); }
+#endif
+  if (vChar > 0.0) { float c1 = vehNoise(vObj.xz * 4.0 + vObj.y * 3.0), c2 = vehNoise(vObj.zy * 13.0 + 3.0); vec3 soot = mix(vec3(0.01), vec3(0.07, 0.035, 0.018), smoothstep(0.5, 0.85, c1)); soot = mix(soot, vec3(0.13, 0.12, 0.11), smoothstep(0.75, 0.95, c2) * 0.7); diffuseColor.rgb = mix(diffuseColor.rgb, soot, clamp(vChar, 0.0, 1.0)); vehBase *= 1.0 - clamp(vChar, 0.0, 1.0); }
+  vehWet = uWet * vehExt * (1.0 - clamp(vChar, 0.0, 1.0));
+  diffuseColor.rgb *= 1.0 - vehWet * 0.3 * (1.0 - vPaint);
+#ifdef VEH_GLASS
+  if (vGB >= 0.999) discard;
+  if (vGB > 0.0) { vec3 an = abs(vObjN); vec2 pc = an.x > max(an.y, an.z) ? vObj.zy : an.y > an.z ? vObj.xz : vObj.xy; vec2 g = pc * mix(5.0, 11.0, vGB), gi = floor(g), gf = fract(g); float f1 = 8.0, f2 = 8.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), r = o + vehHash3(vec3(gi + o, vPart)).xy - gf; float d = dot(r, r); if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d; }
+    vehCrack = (1.0 - smoothstep(0.0, 0.06, sqrt(f2) - sqrt(f1))) * smoothstep(0.0, 0.25, vGB); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75), vehCrack); }
+#endif
+`;
+const F_NORMAL = `
+#ifdef VEH_HQ
+#ifdef VEH_BODY
+  if (vPaint > 0.5 && vFlake > 0.02) { float fw = length(fwidth(vObj)) * 240.0; vec3 fl = vehHash3(floor(vObj * 240.0)) - 0.5; normal = normalize(normal + fl * 0.16 * vFlake * (1.0 - smoothstep(0.35, 1.2, fw))); }
+#endif
+  if (vehWet > 0.02) { float near = 1.0 - smoothstep(6.0, 18.0, length(vViewPosition)); if (near > 0.0) {
+    float up = smoothstep(0.3, 0.7, vObjN.y), h = 0.0;
+    vec2 cell = vObj.xz * 34.0, ci = floor(cell), cf = fract(cell) - 0.5; vec3 hr = vehHash3(vec3(ci, 5.0)); vec2 o = (hr.xy - 0.5) * 0.4; float r = 0.14 + 0.2 * hr.z, d = length(cf - o);
+    h += up * step(0.3, hr.z) * sqrt(max(0.0, r * r - d * d)) * 2.5;
+    vec2 sc = vec2((vObj.x + vObj.z) * 60.0, vObj.y * 3.0 + uTime * 0.6); h += (1.0 - up) * smoothstep(0.62, 0.95, vehNoise(sc)) * smoothstep(0.4, 0.9, vehNoise(vec2(sc.x * 0.37, 1.0))) * 0.35;
+    normal = vehBump(-vViewPosition, normal, h * vehWet * near * 0.012); } }
+#endif
+`;
+function vehPatch(mat, mode, tu) { // mode: 'body' | 'glass' | 'wheel' | 'hub'
+  const std = !!mat.isMeshStandardMaterial;
+  mat.defines = { ...(mat.defines || {}), ['VEH_' + mode.toUpperCase()]: '', ...(G.quality.level >= 2 && std ? { VEH_HQ: '' } : {}), ...(mode === 'glass' && std ? { VEH_GLASS_PM: '' } : {}) };
   mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, VU, tu || {});
     let vs = sh.vertexShader, fs = sh.fragmentShader;
-    const decl = 'attribute vec3 aM;\n' + (mode === 'body' ? 'attribute vec4 aTint; attribute vec4 aLa; attribute vec4 aLb; attribute vec4 aLc; attribute vec4 aDm;\n' : mode === 'glass' ? 'attribute vec4 aDm;\n' : '') + 'varying float vPaint; varying float vGlow; varying float vShine; vec3 vehN; float vehW; float vehC;\n';
-    let col = '\n  vPaint = aM.x; vShine = aM.z; vGlow = 0.0; vehW = 0.0; vehC = 0.0; vehN = vec3(0.0);\n';
-    if (mode === 'body') col += '  vColor.rgb *= mix(vec3(1.0), aTint.rgb, aM.x); vColor.rgb *= mix(1.0, 0.05, aDm.w); vPaint *= 1.0 - aDm.w; vShine *= 1.0 - aDm.w * 0.9;\n' + LAMP_GLSL + CRUSH_GLSL;
-    else if (mode === 'glass') col += CRUSH_GLSL; else col += '  vPaint = 0.0;\n';
-    vs = vs.replace('#include <common>', '#include <common>\n' + decl).replace('#include <color_vertex>', '#include <color_vertex>' + col);
-    if (mode !== 'wheel') vs = vs.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  objectNormal = normalize(objectNormal + vehN * vehW * 0.5);')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += vehN * 0.055 * vehW; transformed.z -= sign(position.z) * vehC * 0.2 * (0.6 + 0.4 * sin(position.x * 4.3 + 1.0)); transformed.y -= vehC * 0.03;');
-    fs = fs.replace('#include <common>', '#include <common>\nvarying float vPaint; varying float vGlow; varying float vShine;');
-    if (mode === 'glass') {
-      fs = fs.replace('#include <opaque_fragment>', '  { float vfr = pow(1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0), 3.0); diffuseColor.a = mix(min(0.96, diffuseColor.a + vPaint), 0.97, vfr); }\n#include <opaque_fragment>');
-    } else {
-      fs = fs.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * vGlow;');
-      if (mat.isMeshStandardMaterial) fs = fs.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(mix(0.95, 0.08, vShine), roughnessFactor, vPaint);')
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix(vShine * vShine * 0.9, metalnessFactor, vPaint);')
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n  material.clearcoat *= vPaint;\n#endif');
-      else fs = fs.replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\n  specularStrength *= mix(vShine, 1.0, vPaint);');
-    }
+    vs = vs.replace('#include <common>', '#include <common>\n' + V_COMMON + V_VERT).replace('#include <color_vertex>', '#include <color_vertex>' + V_MAIN)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vec3 vehP = position;\n#if defined(VEH_BODY) || defined(VEH_GLASS)\n  vehDeform(vehP, objectNormal);\n#endif\n#ifdef VEH_WHEEL\n  if (aM.w > 0.5 && aWf.x > 0.0) { float r = length(position.yz); if (r > 0.76) { float rr = mix(r, 0.76 + (r - 0.76) * 0.25 + 0.02 * sin(atan(position.z, position.y) * 9.0), aWf.x); vehP.yz *= rr / r; vehP.x *= mix(1.0, 1.12, aWf.x); } }\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = vehP;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n#if defined(VEH_BODY) && defined(USE_MAP)\n  if (uv.y > 0.92 && uv.y < 0.986 && uv.x < 0.125) vMapUv.x += floor(aPx.y + 0.5) * 0.125;\n#endif');
+    fs = fs.replace('#include <common>', '#include <common>\n' + V_COMMON + F_DECL).replace('#include <color_fragment>', '#include <color_fragment>' + F_COLOR)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + F_NORMAL)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vehBase * vGlow;');
+    if (std) fs = fs.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  roughnessFactor = mix(mix(0.95, 0.08, vShine), mix(0.42, 0.3, vFlake), vPaint);
+  roughnessFactor = mix(roughnessFactor, 0.95, max(vehDirtM, clamp(vChar, 0.0, 1.0))); roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.3, vehWet);
+#ifdef VEH_GLASS
+  roughnessFactor = mix(0.04, 0.6, vehCrack);
+#endif`).replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+  metalnessFactor = mix(vShine * vShine * 0.9, 0.62 * vFlake, vPaint) * (1.0 - vehDirtM) * (1.0 - 0.7 * clamp(vChar, 0.0, 1.0));
+#ifdef VEH_GLASS
+  metalnessFactor = 0.0;
+#endif`).replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+#ifdef USE_CLEARCOAT
+  material.clearcoat *= vPaint * (1.0 - vehDirtM * 0.85); material.clearcoat = max(material.clearcoat, vehWet * 0.7); material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.02, vehWet);
+#endif`);
+    else fs = fs.replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\n  specularStrength *= mix(vShine, 1.0, vPaint);');
+    if (mode === 'glass') fs = fs.replace('#include <opaque_fragment>', `#ifdef VEH_GLASS_PM
+  { float vfr = pow(1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0), 3.0), a = mix(clamp((vPart > 4.5 ? 0.06 : 0.55) + vPaint, 0.0, 0.97), 0.95, vfr); a = max(a, vehCrack * 0.85);
+    gl_FragColor = vec4(totalDiffuse * a * (vPart > 4.5 ? 0.15 : 1.0) + totalSpecular * (vPart > 4.5 ? 1.3 : 2.0) + totalEmissiveRadiance, a); }
+#else
+  { float vfr = pow(1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0), 3.0); diffuseColor.a = max(mix(min(0.96, diffuseColor.a + vPaint), 0.97, vfr), vehCrack * 0.9); }
+#include <opaque_fragment>
+#endif`);
     sh.vertexShader = vs; sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'veh-' + mode;
+  mat.customProgramCacheKey = () => 'veh2-' + mode;
   return mat;
+}
+// material for one role; tu: the type's uniforms (shared by its LODs)
+function vehMaterial(mode, tex, tu) {
+  const Q = G.quality, env = !!Q.env;
+  let m;
+  if (mode === 'glass') m = env ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.05, transparent: true, depthWrite: true, envMapIntensity: 1.5, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })
+    : new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 220, specular: 0xbbbbbb, transparent: true, opacity: 0.66, depthWrite: false });
+  else if (!env) m = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 120, specular: 0xa0a0a0, map: tex.atlas });
+  else if (mode === 'body' && Q.level >= 2) m = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.045, envMapIntensity: 1.25, map: tex.atlas });
+  else m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.3, envMapIntensity: 1.2, map: tex.atlas, ...(mode === 'wheel' && Q.level >= 1 ? { normalMap: tex.tread, normalScale: new THREE.Vector2(0.9, 0.9) } : {}) });
+  return vehPatch(m, mode, tu);
 }
 function beamTexture() { // low-beam pattern: bright near the car (top of the canvas), fading out ahead, two lobes
   const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
@@ -295,31 +437,42 @@ const GLOWS = MAXV * 8, OCC = 72;
 export class Vehicles {
   constructor(scene) {
     this.scene = scene; this.list = []; this.byType = {}; this.geo = {};
-    const Q = G.quality, env = !!Q.env, sh = !!Q.shadows;
-    this.lodDist = Q.level >= 2 ? 70 : Q.level === 1 ? 52 : 38; this.maxHi = Q.level >= 2 ? 22 : Q.level === 1 ? 14 : 9;
-    // paint + everything opaque
-    this.paintMat = vehPatch(!env ? new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 120, specular: 0xa0a0a0 })
-      : Q.level >= 2 ? new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.32, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.07, envMapIntensity: 1.2 })
-        : new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.42, roughness: 0.22, envMapIntensity: 1.25 }), 'body');
-    this.detailMat = this.paintMat;
-    this.glassMat = vehPatch(env ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.09, transparent: true, opacity: 0.64, depthWrite: false, envMapIntensity: 3.2 })
-      : new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 220, specular: 0xbbbbbb, transparent: true, opacity: 0.66, depthWrite: false }), 'glass');
-    this.wheelMat = vehPatch(env ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.5, roughness: 0.4 }) : new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0x777777 }), 'wheel');
-    const mk = (geo, mat, cap, mode) => {
+    const Q = G.quality, sh = !!Q.shadows, ultra = Q.level >= 3;
+    // near tier: the hero model on High/Ultra (built on demand), the mid model on Medium/Low; then mid (High+) and far tiers
+    this.heroLOD = Q.level >= 2;
+    this.lodDist = ultra ? 42 : Q.level >= 2 ? 28 : Q.level === 1 ? 52 : 38; this.maxHi = ultra ? 14 : Q.level >= 2 ? 8 : Q.level === 1 ? 14 : 9;
+    this.midDist = ultra ? 120 : 90;
+    // decal atlas (plates, emblems, grilles, instruments, LED cells, tyre lettering) and the tyre tread normal map
+    const tex = this.tex = {};
+    { const t = tex.atlas = new THREE.CanvasTexture(paintVehicleAtlas()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(Q.aniso || 4, 8); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; }
+    { const t = tex.tread = new THREE.CanvasTexture(paintTreadNormal()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.channel = 1; t.anisotropy = Math.min(Q.aniso || 4, 8); }
+    this.wheelMat = vehMaterial('wheel', tex); this.hubMat = vehMaterial('hub', tex);
+    const mk = this._mk = (geo, mat, cap, mode, add = true) => {
       const im = new THREE.InstancedMesh(geo, mat, cap); im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      if (mode !== 'wheel') { im.userData.dm = A4(cap); geo.setAttribute('aDm', im.userData.dm); }
-      if (mode === 'body') { for (const k of ['aTint', 'aLa', 'aLb', 'aLc']) { const a = A4(cap); geo.setAttribute(k, a); im.userData[k] = a; } im.castShadow = sh; im.receiveShadow = true; }
-      else if (mode === 'glass') im.renderOrder = 2; else im.castShadow = sh;
-      scene.add(im); return im;
+      const at = mode === 'body' ? ['aTint', 'aLs', 'aDm', 'aDn', 'aSt', 'aPx'] : mode === 'glass' ? ['aDm', 'aDn', 'aGb', 'aGl'] : mode === 'wheel' ? ['aWf'] : [];
+      for (const k of at) { const a = A4(cap); geo.setAttribute(k, a); im.userData[k] = a; }
+      if (mode === 'hub') { const a = A3(cap); geo.setAttribute('aCal', a); im.userData.aCal = a; }
+      im.userData.dm = im.userData.aDm; im.userData.mode = mode;
+      if (mode === 'body') { im.castShadow = sh; im.receiveShadow = true; } else if (mode === 'glass') im.renderOrder = 2; else if (mode === 'wheel') im.castShadow = sh;
+      if (add) scene.add(im); return im;
     };
-    this.tris = 0;
+    // hero cars cast their shadow through the mid model on a layer only the shadow camera sees
+    this.shadowLayer = 5; this._shadowCamDone = false; this._shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false });
+    this.tris = 0; this._heroQ = [];
     for (const id in VT) {
-      const g0 = this.geo[id] = buildVehicleGeometry(id, 0), g1 = buildVehicleGeometry(id, 1); this.tris += g0.tris;
-      this.byType[id] = { hi: mk(g0.body, this.paintMat, CAP, 'body'), glass: g0.glass ? mk(g0.glass, this.glassMat, CAP, 'glass') : null, lo: mk(g1.body, this.paintMat, CAP, 'body'), nh: 0, ng: 0, nl: 0, lod: g1 };
-      g0.wheelKey = g0.rim + (g0.rimDark ? 'd' : '');
+      const s = VT[id], g1 = this.geo[id] = buildVehicleGeometry(id, 1), g2 = buildVehicleGeometry(id, 2); this.tris += g1.tris;
+      const h = g1.hinge, tu = { uVa: { value: new THREE.Vector4(s.hl, s.hw, h[0], h[1]) }, uVb: { value: new THREE.Vector4(h[2], h[3], g1.axles[0], g1.axles[1]) }, uVc: { value: new THREE.Vector4(s.wr, g1.bumpY[0], g1.bumpY[1], 0) } };
+      const bodyMat = vehMaterial('body', tex, tu), glassMat = vehMaterial('glass', tex, tu);
+      const bt = this.byType[id] = { tu, bodyMat, glassMat, hi: null, glass: null, mid: null, midGlass: null, lo: mk(g2.body, bodyMat, CAP, 'body'), shadow: null, nh: 0, ng: 0, nm: 0, nmg: 0, nl: 0, ns: 0, lod: g2, hero: null };
+      if (this.heroLOD) {
+        bt.mid = mk(g1.body, bodyMat, CAP, 'body'); bt.midGlass = g1.glass ? mk(g1.glass, glassMat, CAP, 'glass') : null;
+        if (sh) { bt.shadow = new THREE.InstancedMesh(g1.body, this._shadowMat, CAP); bt.shadow.count = 0; bt.shadow.frustumCulled = false; bt.shadow.castShadow = true; bt.shadow.instanceMatrix.setUsage(THREE.DynamicDrawUsage); bt.shadow.layers.set(this.shadowLayer); scene.add(bt.shadow); }
+      } else { bt.hi = mk(g1.body, bodyMat, CAP, 'body'); bt.glass = g1.glass ? mk(g1.glass, glassMat, CAP, 'glass') : null; }
+      g1.wheelKey = g1.rim + (g1.rimDark ? 'd' : '');
     }
+    this.hubs = this.heroLOD ? mk(hubGeometry(), this.hubMat, 160, 'hub') : null;
     // wheels: one instanced mesh per rim design in use, plus a distant one
-    this.wheelSets = {}; for (const id in this.geo) { const g = this.geo[id]; if (!this.wheelSets[g.wheelKey]) this.wheelSets[g.wheelKey] = { im: mk(wheelGeometry(g.rim, g.rimDark), this.wheelMat, 160, 'wheel'), n: 0 }; }
+    this.wheelSets = {}; for (const id in this.geo) { const g = this.geo[id]; if (!this.wheelSets[g.wheelKey]) this.wheelSets[g.wheelKey] = { im: mk(wheelGeometry(g.rim, g.rimDark, this.heroLOD), this.wheelMat, 160, 'wheel'), n: 0 }; }
     this.wheelSets.lod = { im: mk(wheelGeometry(5), this.wheelMat, MAXV * 4, 'wheel'), n: 0 }; this.wheelSets.lod.im.castShadow = false;
     // seated occupants seen through the glass
     { const og = occupantGeometry(); this.occSkin = A3(OCC); this.occShirt = A3(OCC); this.occHair = A3(OCC); og.setAttribute('aSkin', this.occSkin); og.setAttribute('aShirt', this.occShirt); og.setAttribute('aHair', this.occHair);
@@ -490,43 +643,56 @@ export class Vehicles {
   }
   render(dt, cam) {
     const sky = G.sky, night = sky ? sky.lampsOn : 0, T = G.time, Q = G.quality;
-    const cx = cam.position.x, cz = cam.position.z, far2 = (Q.far * 0.75) ** 2, lod2 = this.lodDist * this.lodDist, L = this.list;
-    for (const id in this.byType) { const bt = this.byType[id]; bt.nh = bt.ng = bt.nl = 0; }
+    const cx = cam.position.x, cz = cam.position.z, far2 = (Q.far * 0.75) ** 2, lod2 = this.lodDist * this.lodDist, mid2 = this.midDist * this.midDist, L = this.list;
+    for (const id in this.byType) { const bt = this.byType[id]; bt.nh = bt.ng = bt.nm = bt.nmg = bt.nl = bt.ns = 0; }
     for (const k in this.wheelSets) this.wheelSets[k].n = 0;
-    this.gn = 0; this.on = 0; let bn = 0, tn = 0, sn = 0;
+    this.gn = 0; this.on = 0; this.hn = 0; let bn = 0, tn = 0, sn = 0, wantHero = null;
+    VU.uTime.value = T; VU.uWet.value = sky && !sky.interior ? sky.wetness || 0 : 0;
+    if (!this._shadowCamDone) this._shadowCam();
     // nearest vehicles get the full model
     const near = this._near; near.length = 0;
     for (let i = 0; i < L.length; i++) { const v = L[i]; v._d2 = (v.x - cx) ** 2 + (v.z - cz) ** 2; v._hi = false; if (v._d2 < lod2 && !v.hidden) near.push(v); }
     if (near.length > this.maxHi) near.sort(byDist);
     for (let i = 0; i < near.length && i < this.maxHi; i++) near[i]._hi = true;
-    const dayDim = 0.3 + 0.7 * night, blinkOn = (T * 1.5) % 1 < 0.5;
+    const dayDim = 0.3 + 0.7 * night;
     for (let i = 0; i < L.length; i++) {
       const v = L[i], bt = this.byType[v.type], d2 = v._d2;
       if (d2 > far2 || v.hidden) continue;
-      const hi = (v._hi || v.isPlayer) && bt.nh < CAP; if (!hi && bt.nl >= CAP) continue;
-      const g = this.geo[v.type], s = v.s, bike = s.kind === 'bike';
+      const nearT = v._hi || v.isPlayer; if (nearT && this.heroLOD && !bt.hi && !wantHero) wantHero = v.type;
+      const hi = nearT && !!bt.hi && bt.nh < CAP, mid = !hi && !!bt.mid && (nearT || d2 < mid2) && bt.nm < CAP; if (!hi && !mid && bt.nl >= CAP) continue;
+      const g = this.geo[v.type], s = v.s, bike = s.kind === 'bike', vs = this._vis(v, dt);
       // chassis matrix (ground pitch/roll) and body matrix (adds weight transfer and suspension heave)
       _e.set(v.pitch, v.yaw, v.roll); _q.setFromEuler(_e); _p.set(v.x, v.y, v.z); _s.set(1, 1, 1); _m.compose(_p, _q, _s);
       const lt = v.landedT !== undefined ? T - v.landedT : 9, heave = (lt < 0.8 ? -0.07 * Math.exp(-6 * lt) * Math.cos(17 * lt) : 0) + (v.onGround ? 0 : 0.04);
       _e.set(v.pitch + v.bodyPitch, v.yaw, v.roll + v.bodyRoll); _q.setFromEuler(_e);
-      _s.set(1, v.exploded ? 0.86 : 1, 1); _p.set(v.x, v.y + (v.exploded ? -0.06 : heave), v.z); _m2.compose(_p, _q, _s);
+      _s.set(1, v.exploded ? 0.86 : 1, 1); _p.set(v.x, v.y + (v.exploded ? -0.06 : heave) - (v.tireBurst && !bike ? s.wr * 0.16 : 0), v.z); _m2.compose(_p, _q, _s);
       if (bike) _m.copy(_m2);
-      // ---- lamp state
+      // ---- lamp state: the shader works out each lamp from these bits (blink and siren phases match the glow sprites)
       const alive = !v.dead && !v.exploded, on = v.lights && alive, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
-      const brokeF = v.crushF > 0.55 ? (v.crushF > 0.9 ? 3 : 1 + (v.id & 1)) : 0, brokeR = v.crushR > 0.6 ? (v.crushR > 0.92 ? 3 : 1 + (v.id & 1)) : 0;
-      const hL = on && !(brokeF & 1) ? 5 : 0, hR = on && !(brokeF & 2) ? 5 : 0, tl = alive ? (v.braking ? 4.6 : on ? 1.0 : 0) : 0, tL = brokeR & 1 ? 0 : tl, tR = brokeR & 2 ? 0 : tl;
-      let ind = v.indicator; // set by a driver: 1 left, -1 right, 2 hazards, 0 off; left undefined it is guessed from the steering
+      const brokeF = (vs.dent[0] > 0.45 || v.crushF > 0.85 ? 1 : 0) | (vs.dent[1] > 0.45 || v.crushF > 0.85 ? 2 : 0), brokeR = (vs.dent[2] > 0.5 || v.crushR > 0.9 ? 1 : 0) | (vs.dent[3] > 0.5 || v.crushR > 0.9 ? 2 : 0);
+      if (brokeF & ~vs.bf && G.particles && d2 < 80 * 80) for (let j = 0; j < 2; j++) if ((brokeF & ~vs.bf) >> j & 1 && g.head[j]) { const l = g.head[j]; _p.set(l[0], l[1], l[2]).applyMatrix4(_m2); G.particles.burst('glass', _p.x, _p.y, _p.z, 7, 2.5); }
+      vs.bf = brokeF;
+      const tl = alive ? (v.braking ? 4.6 : on ? 1.0 : 0) : 0;
+      let ind = v.hazard ? 2 : v.indicator; // set by a driver: 1 left, -1 right, 2 hazards, 0 off; left undefined it is guessed from the steering
       if (ind === undefined) { if (!alive || !v.driver || v.parked) ind = 0; else { if (Math.abs(v.steer) > 0.1 && v.speed < 13 && v.speed > 0.6) { v._ind = v.steer > 0 ? 1 : -1; v._indT = 0.8; } else if (v._indT > 0) { v._indT -= dt; if (v._indT <= 0) v._ind = 0; } ind = v._ind || 0; } }
-      const bl = alive && blinkOn ? 4 : 0, iL = ind > 0 ? bl : 0, iR = ind < 0 || ind === 2 ? bl : 0, rev = alive && v.vf < -0.4 && v.throttle < 0 ? 3 : 0;
-      let sA = 0, sB = 0, sC = 0; if (v.siren && alive) { const ph = Math.floor(T * 7 + v.id * 0.5) % 4; sA = ph < 2 ? 7 : 0; sB = ph >= 2 ? 7 : 0; sC = (Math.floor(T * 14 + v.id) & 3) === 0 ? 5 : 0; }
+      const bl = alive && ((T * 1.5 + vs.seed) % 1) < 0.5 ? 4 : 0, rev = alive && v.vf < -0.4 && v.throttle < 0;
+      let sA = 0, sB = 0; if (v.siren && alive) { const t = (T * 1.25 + vs.seed) % 1, fl = (t * 6) % 1 < 0.6; sA = t < 0.5 && fl ? 7 : 0; sB = t >= 0.5 && fl ? 7 : 0; }
       // ---- body instance
-      _c.setHex(v.color); const hp = v.health / v.maxHealth; _c.multiplyScalar(1 - (1 - hp) * 0.28);
-      const mesh = hi ? bt.hi : bt.lo, n = hi ? bt.nh++ : bt.nl++, u = mesh.userData, o = n * 4;
+      _c.setHex(v.color); const hp = v.health / v.maxHealth; _c.multiplyScalar(1 - (1 - hp) * 0.2);
+      const mesh = hi ? bt.hi : mid ? bt.mid : bt.lo, n = hi ? bt.nh++ : mid ? bt.nm++ : bt.nl++, u = mesh.userData, o = n * 4;
       mesh.setMatrixAt(n, _m2);
-      let a = u.aTint.array; a[o] = _c.r; a[o + 1] = _c.g; a[o + 2] = _c.b; a[o + 3] = on ? 1.3 : 0;
-      a = u.aLa.array; a[o] = hL; a[o + 1] = hR; a[o + 2] = tL; a[o + 3] = tR;
-      a = u.aLb.array; a[o] = iL; a[o + 1] = iR; a[o + 2] = rev; a[o + 3] = alive && v.braking ? 4.6 : 0;
-      a = u.aLc.array; a[o] = sA; a[o + 1] = sB; a[o + 2] = sC; a[o + 3] = alive ? 1.5 : 0;
+      const bits = (on ? 1 : 0) | (alive && v.braking ? 2 : 0) | (rev ? 4 : 0) | (v.siren && alive ? 8 : 0) | (alive ? 16 : 0) | (alive && v.engineOn && v.driver ? 32 : 0);
+      let a = u.aTint.array; a[o] = _c.r; a[o + 1] = _c.g; a[o + 2] = _c.b; a[o + 3] = vs.flake;
+      a = u.aLs.array; a[o] = bits; a[o + 1] = ind; a[o + 2] = brokeF | (brokeR << 2); a[o + 3] = vs.seed;
+      a = u.aDn.array; a[o] = vs.dent[0]; a[o + 1] = vs.dent[1]; a[o + 2] = vs.dent[2]; a[o + 3] = vs.dent[3];
+      a = u.aSt.array; a[o] = vs.hoodA; a[o + 1] = vs.bootA; a[o + 2] = vs.bumpF; a[o + 3] = vs.bumpR;
+      a = u.aPx.array; a[o] = Math.min(1, vs.dirt0 + v.dist / 40000); a[o + 1] = vs.plate; a[o + 2] = v.burning > 0 ? Math.min(0.75, v.burning / 5.5 * 0.75) : 0; a[o + 3] = 0;
+      vs.lens[0] = brokeF & 1 ? 1 : 0; vs.lens[1] = brokeF & 2 ? 1 : 0;
+      if (hi && bt.glass && !v.exploded && bt.ng < CAP) this._glass(bt.glass, bt.ng, vs);
+      if (hi && bt.shadow && bt.ns < CAP) bt.shadow.setMatrixAt(bt.ns++, _m2);
+      if (mid && bt.midGlass && !v.exploded && bt.nmg < CAP) { const k = bt.nmg++, ga = bt.midGlass.userData.dm.array, go = k * 4; bt.midGlass.setMatrixAt(k, _m2); ga[go] = v.crushF; ga[go + 1] = v.crushR; ga[go + 2] = v.hl; ga[go + 3] = 0; this._glass(bt.midGlass, k, vs); }
+      // steam from a holed radiator; the engine-fire smoke below 55% health is Vehicles.update's
+      if (alive && G.particles && d2 < 70 * 70 && (vs.hoodA > 0.15 || v.crushF > 0.4) && hp >= 0.55) { vs.steam -= dt; if (vs.steam <= 0) { vs.steam = 0.22; const k = s.kind === 'bike' ? 0.2 : v.hl * 0.62; G.particles.spawn('smoke', v.x + fx * k + rand(-0.3, 0.3), v.y + s.H * 0.62, v.z + fz * k + rand(-0.3, 0.3), v.vx * 0.3 + rand(-0.2, 0.2), rand(0.8, 1.4), v.vz * 0.3 + rand(-0.2, 0.2)); } }
       a = u.dm.array; a[o] = v.crushF; a[o + 1] = v.crushR; a[o + 2] = v.hl; a[o + 3] = v.char > 0 ? 1 : 0;
       if (hi && bt.glass && !v.exploded && bt.ng < CAP) { const k = bt.ng++, ga = bt.glass.userData.dm.array, go = k * 4; bt.glass.setMatrixAt(k, _m2); ga[go] = v.crushF; ga[go + 1] = v.crushR; ga[go + 2] = v.hl; ga[go + 3] = 0; }
       // ---- occupants
@@ -537,13 +703,17 @@ export class Vehicles {
       // ---- wheels
       if (d2 < 200 * 200) {
         const ws = hi ? this.wheelSets[g.wheelKey] : this.wheelSets.lod, W = ws.im.instanceMatrix.array, cap = ws.im.instanceMatrix.count, ww = g.wheelW, r = s.wr, drop = v.onGround ? 0 : Math.min(0.08, (v.airTime || 0) * 0.5), spin = v.wheelSpin % TAU;
+        const flat = (v.tireBurst && !bike) || v.exploded ? 1 : 0, wy = flat ? r * 0.84 : r, WF = ws.im.userData.aWf.array, hubs = hi && !bike && this.hubs, HB = hubs ? hubs.instanceMatrix.array : null;
+        if (hubs) _c2.setHex(g.caliper);
         for (let k = 0; k < g.wheels.length; k++) {
           if (ws.n >= cap) break; const w = g.wheels[k];
-          _m3.makeTranslation(w[0], r - drop, w[1]); _m3.premultiply(_m);
+          _m3.makeTranslation(w[0], wy - drop, w[1]); _m3.premultiply(_m);
           if (w[2] && v.steer !== 0) { _m2b.makeRotationY(v.steer); _m3.multiply(_m2b); }
+          if (hubs && this.hn < 160) { const e = _m3.elements, q = this.hn * 16, ca = hubs.userData.aCal.array, c3 = this.hn * 3; HB[q] = e[0] * ww; HB[q + 1] = e[1] * ww; HB[q + 2] = e[2] * ww; HB[q + 3] = 0; HB[q + 4] = e[4] * r; HB[q + 5] = e[5] * r; HB[q + 6] = e[6] * r; HB[q + 7] = 0; HB[q + 8] = e[8] * r; HB[q + 9] = e[9] * r; HB[q + 10] = e[10] * r; HB[q + 11] = 0; HB[q + 12] = e[12]; HB[q + 13] = e[13]; HB[q + 14] = e[14]; HB[q + 15] = 1; ca[c3] = _c2.r; ca[c3 + 1] = _c2.g; ca[c3 + 2] = _c2.b; this.hn++; }
           _m2b.makeRotationX(spin); _m3.multiply(_m2b);
           const e = _m3.elements, q = ws.n * 16;
           W[q] = e[0] * ww; W[q + 1] = e[1] * ww; W[q + 2] = e[2] * ww; W[q + 3] = 0; W[q + 4] = e[4] * r; W[q + 5] = e[5] * r; W[q + 6] = e[6] * r; W[q + 7] = 0; W[q + 8] = e[8] * r; W[q + 9] = e[9] * r; W[q + 10] = e[10] * r; W[q + 11] = 0; W[q + 12] = e[12]; W[q + 13] = e[13]; W[q + 14] = e[14]; W[q + 15] = 1;
+          WF[ws.n * 4] = flat; WF[ws.n * 4 + 1] = v.exploded ? 1 : 0;
           ws.n++;
         }
       }
@@ -565,10 +735,12 @@ export class Vehicles {
     }
     for (const id in this.byType) {
       const bt = this.byType[id];
-      bt.hi.count = bt.nh; if (bt.nh) { bt.hi.instanceMatrix.needsUpdate = true; const u = bt.hi.userData; u.aTint.needsUpdate = u.aLa.needsUpdate = u.aLb.needsUpdate = u.aLc.needsUpdate = u.dm.needsUpdate = true; }
-      bt.lo.count = bt.nl; if (bt.nl) { bt.lo.instanceMatrix.needsUpdate = true; const u = bt.lo.userData; u.aTint.needsUpdate = u.aLa.needsUpdate = u.aLb.needsUpdate = u.aLc.needsUpdate = u.dm.needsUpdate = true; }
-      if (bt.glass) { bt.glass.count = bt.ng; if (bt.ng) { bt.glass.instanceMatrix.needsUpdate = true; bt.glass.userData.dm.needsUpdate = true; } }
+      flush(bt.hi, bt.nh); flush(bt.mid, bt.nm); flush(bt.lo, bt.nl); flush(bt.glass, bt.ng); flush(bt.midGlass, bt.nmg);
+      if (bt.shadow) { bt.shadow.count = bt.ns; if (bt.ns) bt.shadow.instanceMatrix.needsUpdate = true; }
     }
+    for (const k in this.wheelSets) { const ws = this.wheelSets[k]; if (ws.n) ws.im.userData.aWf.needsUpdate = true; }
+    flush(this.hubs, this.hn);
+    if (wantHero) this._buildHero(wantHero); // at most one hero model per frame, for a type a near car is waiting on
     for (const k in this.wheelSets) { const ws = this.wheelSets[k]; ws.im.count = ws.n; if (ws.n) ws.im.instanceMatrix.needsUpdate = true; }
     this.occ.count = this.on; if (this.on) { this.occ.instanceMatrix.needsUpdate = true; this.occSkin.needsUpdate = this.occShirt.needsUpdate = this.occHair.needsUpdate = true; }
     const gg = this.glows.geometry; gg.setDrawRange(0, this.gn); if (this.gn) { gg.attributes.position.needsUpdate = true; gg.attributes.color.needsUpdate = true; gg.attributes.size.needsUpdate = true; }
@@ -577,6 +749,30 @@ export class Vehicles {
     this.beams.count = bn; if (bn) this.beams.instanceMatrix.needsUpdate = true; this.beamMat.opacity = (0.26 + wet * 0.2) * night;
     this.tails.count = tn; if (tn) this.tails.instanceMatrix.needsUpdate = true; this.tailMat.opacity = (0.04 + wet * 0.03) * night; // additive in HDR: keep it a faint wash, bloom does the rest
     if (this.blobs) { this.blobs.count = sn; this.blobs.instanceMatrix.needsUpdate = true; }
+  }
+  // per-vehicle visual state: paint finish, plate, dirt and the damage the body shows (kept apart from the physics)
+  _vis(v, dt) {
+    let s = v.vis;
+    if (!s) { const h = (Math.imul(v.id, 2654435761) >>> 0) / 4294967296; s = v.vis = { dent: [0, 0, 0, 0], hood: 0, boot: 0, hoodA: 0, bootA: 0, bumpF: 0, bumpR: 0, glass: [0, 0, 0, 0], lens: [0, 0], seed: (v.id * 0.618) % 1, plate: v.id % 8, dirt0: Math.pow(h, 1.8) * 0.5, flake: 0, flakeC: -1, steam: 0, bf: 0, wreck: false }; }
+    if (s.flakeC !== v.color) { const st = v.s; s.flakeC = v.color; s.flake = st.taxi || st.police || st.armored || st.bus || v.type === 'medic' || v.type === 'atlas' ? 0 : (Math.imul(v.color | 0, 2246822519) >>> 0) % 10 < 6 ? 0.85 : 0; }
+    if (v.exploded && !s.wreck) { s.wreck = true; s.hood = Math.max(s.hood, 0.6 + Math.random() * 0.4); s.boot = Math.max(s.boot, 0.3 + Math.random() * 0.4); s.bumpF = s.bumpF || (Math.random() < 0.5 ? 0.7 : -0.7); s.bumpR = s.bumpR || (Math.random() < 0.5 ? 0.5 : -0.5); for (let i = 0; i < 4; i++) s.dent[i] = Math.min(1, s.dent[i] + 0.35); s.glass.fill(1); }
+    else if (!v.exploded && v.health >= v.maxHealth && !v.crushF && !v.crushR && (s.hood || s.boot || s.bumpF || s.bumpR || s.dent[0] + s.dent[1] + s.dent[2] + s.dent[3] + s.glass[0] + s.glass[1] + s.glass[2] + s.glass[3] > 0)) { // repaired
+      s.dent.fill(0); s.glass.fill(0); s.hood = s.boot = s.hoodA = s.bootA = s.bumpF = s.bumpR = 0; s.wreck = false; }
+    const k = Math.min(1, dt * 9); s.hoodA += (s.hood - s.hoodA) * k; s.bootA += (s.boot - s.bootA) * k;
+    return s;
+  }
+  _glass(m, k, s) { const U = m.userData, o = k * 4; let a = U.aDn.array; a[o] = s.dent[0]; a[o + 1] = s.dent[1]; a[o + 2] = s.dent[2]; a[o + 3] = s.dent[3]; a = U.aGb.array; a[o] = s.glass[0]; a[o + 1] = s.glass[1]; a[o + 2] = s.glass[2]; a[o + 3] = s.glass[3]; a = U.aGl.array; a[o] = s.lens[0]; a[o + 1] = s.lens[1]; a[o + 2] = 0; a[o + 3] = 0; }
+  _buildHero(id) {
+    const bt = this.byType[id]; if (bt.hi) return;
+    const t0 = performance.now(), g0 = bt.hero = buildVehicleGeometry(id, 0); this.heroMs = (this.heroMs || 0) + performance.now() - t0;
+    bt.hi = this._mk(g0.body, bt.bodyMat, CAP, 'body'); if (bt.shadow) bt.hi.castShadow = false;
+    bt.glass = g0.glass ? this._mk(g0.glass, bt.glassMat, CAP, 'glass') : null;
+  }
+  // let the sun's shadow camera see the layer that carries hero cars' low-detail shadow casters
+  _shadowCam() {
+    if (!G.quality.shadows) { this._shadowCamDone = true; return; }
+    this.scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow && !this._shadowCamDone) { o.shadow.camera.layers.enable(this.shadowLayer); this._shadowCamDone = true; } });
+    if (!this._shadowCamDone && (this._scTries = (this._scTries || 0) + 1) > 20) { this._shadowCamDone = true; for (const id in this.byType) { const bt = this.byType[id]; if (bt.shadow) { bt.shadow.removeFromParent(); bt.shadow = null; } if (bt.hi) bt.hi.castShadow = true; } }
   }
 }
 const byDist = (a, b) => a._d2 - b._d2;
@@ -594,3 +790,27 @@ function rayObbLocal(ox, oy, oz, dx, dy, dz, v) {
   return tmin;
 }
 void isWater;
+
+function flush(m, c) { if (!m) return; m.count = c; if (!c) return; m.instanceMatrix.needsUpdate = true; const u = m.userData; for (const k in u) { const a = u[k]; if (a && a.isBufferAttribute) a.needsUpdate = true; } }
+
+// Visible damage. A wrapper around Vehicle.impact records where the body was struck: corner dents, a bonnet or boot torn open,
+// a bumper hanging off one end and windows that crack and then go. Purely visual; physics and health are untouched.
+const _impact = Vehicle.prototype.impact;
+Vehicle.prototype.impact = function (imp, cx, cz, other) { if (imp >= 4 && !this.invincible && !this.exploded) dentAt(this, imp, cx, cz); return _impact.call(this, imp, cx, cz, other); };
+function dentAt(v, imp, cx, cz) {
+  if (v.s.kind === 'bike') return;
+  const s = G.vehicles && G.vehicles._vis ? G.vehicles._vis(v, 0) : null; if (!s) return;
+  const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), dx = cx - v.x, dz = cz - v.z, lf = dx * fx + dz * fz, ll = dx * fz - dz * fx;
+  const k = Math.min(0.5, (imp - 3) * 0.028) * (v.s.armored ? 0.35 : 1), front = lf > 0, left = ll > 0, side = Math.abs(lf) < v.hl * 0.45;
+  const add = (i, a) => { s.dent[i] = Math.min(1, s.dent[i] + a); };
+  if (side) { add(left ? 0 : 1, k * 0.6); add(left ? 2 : 3, k * 0.6); } else { const i = (front ? 0 : 2) + (left ? 0 : 1); add(i, k); add(i ^ 1, k * 0.3); }
+  if (!side && imp > 9) {
+    if (front && (s.dent[0] + s.dent[1] > 0.75 || v.crushF > 0.42)) s.hood = Math.min(1, Math.max(s.hood, 0.35) + Math.random() * 0.35);
+    if (!front && (s.dent[2] + s.dent[3] > 0.8 || v.crushR > 0.45)) s.boot = Math.min(1, Math.max(s.boot, 0.3) + Math.random() * 0.4);
+  }
+  if (!side && imp > 7) { const key = front ? 'bumpF' : 'bumpR'; s[key] = (left ? 1 : -1) * Math.min(1, Math.abs(s[key]) + (imp - 6) * 0.045); }
+  // windows: crack, then shatter into the street
+  const win = side ? (left ? 2 : 3) : front ? 0 : 1, before = s.glass[win];
+  if (imp > 8) s.glass[win] = Math.min(1, s.glass[win] + (imp - 7) * (imp > 22 ? 0.2 : 0.045));
+  if (before < 1 && s.glass[win] >= 1 && G.particles) { const lf2 = win === 0 ? v.hl * 0.25 : win === 1 ? -v.hl * 0.45 : 0, ll2 = win === 2 ? v.hw : win === 3 ? -v.hw : 0; G.particles.burst('glass', v.x + fx * lf2 + fz * ll2, v.y + v.s.H * 0.72, v.z + fz * lf2 - fx * ll2, 16, 3.2); }
+}
