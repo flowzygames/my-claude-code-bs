@@ -5,7 +5,9 @@
 //                                              rolls vehicles, throws props, ragdolls peds (opts.peds === false skips
 //                                              them; opts.skip = a vehicle to leave alone).
 //   G.phys.query(x, z, r)                       nearby car / prop boxes (pose, extents, velocities, mass) + static boxes.
-//   G.phys.pedHit(ped, v, closing, nx, nz)      a car hitting a person (momentum both ways, ch.startRagdoll kind 'car').
+//   G.phys.pedHit(ped, v, closing, nx, nz)      a car hitting a person: the car takes the bump; returns {vx,vy,vz, opts,
+//                                              over}; the caller launches the person, then ch.startRagdoll(opts)
+//                                              (kind 'car', speed, bumperH, bonnetH, over, vehicle).
 //   G.phys.flip(v, {side, up, push, turns})     a scripted flip that physics lands.
 //   G.phys.dynamic(v), bodyOf(t), setVelocity(t, ...), velocityAt(t, x,y,z), stats()
 // Per vehicle: v.q (THREE.Quaternion, interpolated chassis orientation) with v.yaw / v.pitch / v.roll (Euler YXZ);
@@ -92,8 +94,8 @@ export function installPhysics() {
         for (const p of G.peds.list) {
           if (p.vehicle || p.removed) continue; const d = Math.hypot(p.x - x, p.z - z); if (d > radius) continue;
           const f = 1 - d / radius, dx = (p.x - x) / (d || 1), dz = (p.z - z) / (d || 1), J = PED_MASS * 11 * f;
-          if (p.ch && p.ch.startRagdoll) p.ch.startRagdoll({ ix: dx * J, iy: PED_MASS * 6 * f, iz: dz * J, px: p.x - dx * 0.2, py: (p.y || 0) + 0.9, pz: p.z - dz * 0.2, kind: 'explosion' });
           if (p.launch) p.launch(dx * 11 * f, 6 * f, dz * 11 * f);
+          if (p.ch && p.ch.startRagdoll) p.ch.startRagdoll({ ix: dx * J, iy: PED_MASS * 6 * f, iz: dz * J, px: p.x - dx * 0.2, py: (p.y || 0) + 0.9, pz: p.z - dz * 0.2, kind: 'explosion' });
         }
       }
     },
@@ -136,16 +138,16 @@ export function installPhysics() {
       v.awake = true; v.parked = false; v.lastHitT = G.time;
     },
     // A car meets a person. closing: speed of the car's surface toward them; (nx, nz): horizontal, away from the car.
-    // The person takes the car's momentum (over the bonnet for a low front, thrown ahead of a tall one) through
-    // ch.startRagdoll({ ix,iy,iz, px,py,pz, kind:'car', speed, bumperH, bonnetH, over, vehicle }), and the car feels it.
-    // Returns the launch velocity { vx, vy, vz } for the person's own ballistic state.
+    // The person takes the car's momentum (over the bonnet for a low front, thrown ahead of a tall one) and the car
+    // feels it. Returns { vx, vy, vz } for the person's own ballistic state and opts for the caller to pass to
+    // ch.startRagdoll({ ix,iy,iz, px,py,pz, kind:'car', speed, bumperH, bonnetH, over, vehicle }) after launching them.
     pedHit(p, v, closing, nx, nz) {
       const s = v.s, hh = bumperHeights(s), gy = p.y || 0, m = PED_MASS;
       const cv = carVelAt(v, p.x, gy + Math.min(hh.bumper, 0.9), p.z, _cv);
       const spd = Math.hypot(cv.x, cv.z) || closing;
       const over = hh.bonnet < 1.05 && s.kind !== 'bike';
       let vx, vy, vz;
-      if (over) { const k = clamp(0.62 + spd * 0.004, 0.62, 0.8); vx = cv.x * k + nx * 1.2; vz = cv.z * k + nz * 1.2; vy = clamp(1.2 + spd * (spd > 16 ? 0.3 : 0.17), 1.5, 9); }
+      if (over) { const k = clamp(0.62 + spd * 0.004, 0.62, 0.8); vx = cv.x * k + nx * 1.2; vz = cv.z * k + nz * 1.2; vy = clamp(1.6 + spd * 0.22, 1.8, 9); }
       else { const k = clamp(1.05 + spd * 0.005, 1.05, 1.25); vx = cv.x * k + nx * 0.6; vz = cv.z * k + nz * 0.6; vy = clamp(0.6 + spd * 0.06, 0.6, 3); }
       const ix = m * (vx - (p.vx || 0)), iy = m * vy, iz = m * (vz - (p.vz || 0));
       const opts = { ix, iy, iz, px: p.x - nx * 0.15, py: gy + (over ? Math.min(hh.bumper, 0.75) : Math.min(hh.bonnet, 1.2)), pz: p.z - nz * 0.15, kind: 'car', speed: spd, bumperH: hh.bumper, bonnetH: hh.bonnet, over, vehicle: v };
@@ -155,7 +157,6 @@ export function installPhysics() {
         if (over && spd > 6) b.applyImpulse(0, -m * 2.2, 0, b.x + b.r2 * 0.6, b.y + 0.5, b.z + b.r8 * 0.6);
       } else { const k = 1 / (s.mass * 1000); v.vx -= ix * k; v.vz -= iz * k; }
       if (v.isPlayer && G.cam) G.cam.shake(clamp(spd / 40, 0.12, 0.45));
-      if (p.ch && p.ch.startRagdoll) p.ch.startRagdoll(opts);
       return { vx, vy, vz, opts, over };
     },
     stats() { const w = vp.world; return { ms: vp.ms, msLast: vp.msLast, msMax: vp.msMax, steps: vp.steps, frameSteps: vp.frameSteps, bodies: w.bodies.length, awake: w.stats.awake, contacts: w.stats.contacts, nan: w.stats.nan, dynamicVehicles: vp.dyn.length }; },
