@@ -4,7 +4,7 @@
 import { G } from '../g.js';
 import { POI } from '../world/map.js';
 import { clamp, rand, TAU } from '../util.js';
-import { at } from './storykit.js';
+import { at, look } from './storykit.js';
 import { defineAct1 } from './story_act1.js';
 import { defineAct2 } from './story_act2.js';
 import { defineAct3 } from './story_act3.js';
@@ -29,7 +29,7 @@ const NEWS = {
 export class Story {
   constructor() {
     this.done = new Set(); this.flags = {}; this.trust = { saint: 0, okafor: 0, petrov: 0, rosa: 10 }; this.givers = [];
-    this.pending = []; this.reactT = 0;
+    this.pending = []; this.reactT = 0; this.castT = 0; this.cast = null; this.extraReq = {};
     this._define(); this._givers();
     G.missions.ambient = (dt) => this._ambient(dt);
   }
@@ -53,7 +53,7 @@ export class Story {
       case 'reckoning': return h('letters') && this.flags.ending === 'revenge' && !h('finale');
       case 'crown': return h('letters') && this.flags.ending === 'power' && !h('finale');
       case 'daylight': return h('letters') && this.flags.ending === 'redemption' && !h('finale');
-      default: return false;
+      default: return this.extraReq[id] ? !!this.extraReq[id]() : false;
     }
   }
   recap() {
@@ -96,8 +96,20 @@ export class Story {
     if (a('daylight')) l.push('Meet Okafor at the Valencia Ledger before sunrise. <b>[!]</b>');
     return l.length ? l.join('<br>') : 'The city is yours to roam. Buy property, run jobs, find the last ledger pages.';
   }
+  // ---- more missions from other files (heists, side stories). Call from a defineX(S) function run by _define():
+  //   S.addMission({ id, title, sub, act, kind, run(m, opts), restart(), onPass: () => S.after(id) },
+  //                { requires: ['papertrail'] or () => boolean, giver: { poi, glyph, color, who, fwd, side } })
+  // The mission unlocks when `requires` is met, gets a giver marker with an explicit prompt, and is counted done by S.after(id).
+  addMission(def, o = {}) {
+    const d = G.missions.define(def), req = o.requires;
+    this.extraReq[d.id] = typeof req === 'function' ? req : () => (req || []).every((x) => this.done.has(x));
+    if (o.giver) { const g = o.giver; this.giver(d.id, g.poi, g.glyph || '?', g.color ?? 0xffd23d, g.who || 'them', g.fwd, g.side); }
+    return d;
+  }
+  // a mission-giver marker in front of a place: talk to `who` to start mission `id` while it is available
+  giver(id, poi, glyph, color, who, fwd = 2.4, side = 0) { const p = at(poi, fwd, side); return G.markers.add({ x: p.x, z: p.z, r: 1.9, color, style: 'pillar', when: () => this.available(id) && !G.missions.busy && G.mode === 'play' && !this.pending.some((q) => q.start === id), prompt: () => `Talk to ${who} — start “${G.missions.defs.get(id).title}”`, onUse: () => { G.missions.start(id); }, blip: { type: 'mission', glyph, color: '#' + color.toString(16).padStart(6, '0'), far: true }, name: who }); }
   _givers() {
-    const add = (id, poi, glyph, color, who, fwd = 2.4, side = 0) => { const p = at(poi, fwd, side); G.markers.add({ x: p.x, z: p.z, r: 1.9, color, style: 'pillar', when: () => this.available(id) && !G.missions.busy && G.mode === 'play' && !this.pending.some((q) => q.start === id), prompt: () => `Talk to ${who} — start “${G.missions.defs.get(id).title}”`, onUse: () => { G.missions.start(id); }, blip: { type: 'mission', glyph, color: '#' + color.toString(16).padStart(6, '0'), far: true }, name: who }); };
+    const add = (id, poi, glyph, color, who, fwd, side) => this.giver(id, poi, glyph, color, who, fwd, side);
     add('threads', POI.jax, 'J', 0xff9a3d, 'Jax'); add('borrowed', POI.jax, 'J', 0xff9a3d, 'Jax');
     add('oldfriends', POI.elysium, 'S', 0xff5a8a, 'Saint'); add('halloran', POI.elysium, 'S', 0xff5a8a, 'Saint');
     add('papertrail', POI.ledger, 'E', 0x7ad0ff, 'Elena'); add('glasstower', POI.rosa, 'E', 0x7ad0ff, 'Elena');
@@ -129,6 +141,8 @@ export class Story {
       else if (q.news) { const n = this.flags.news || (this.flags.news = []); n.push(['VALENCIA LEDGER', q.news]); if (n.length > 8) n.shift(); G.hud.notify('VALENCIA LEDGER', q.news, 'info', 9); }
       else G.hud.notify(q.from, q.body, 'msg', 10);
     }
+    // people you know, out in front of their places
+    this.castT -= dt; if (this.castT <= 0) { this.castT = 1; try { this._castTick(); } catch (e) { console.error(e); } }
     // the city notices what you do
     this.reactT -= dt; if (this.reactT > 0 || busy) return; this.reactT = 3;
     const f = this.flags, h = (x) => this.done.has(x);
@@ -147,7 +161,9 @@ export class Story {
       case 'welcome':
         this.call('JAX', [['JAX', 'Hello? Is this the brother? Don\'t hang up. It\'s Jax. Danny\'s Jax.'], ['JAX', 'Word is a ghost just ate breakfast at Rosa\'s.'], ['VINCENT', 'Word travels.'], ['JAX', 'It\'s the Narrows, man. Word is the only thing that does.'], ['JAX', 'Come by Wrench Works, in Ironside. I\'m holding something of Danny\'s and I am way too nervous to keep holding it.']], 9, 'Come by Wrench Works in Ironside. It\'s about Danny.');
         break;
-      case 'threads': this.text('Unknown number', 'Vin. Five years is too long between brothers. Elysium, tonight. Wear something that isn\'t denim. — S', 8); break;
+      case 'threads':
+        this.call('ROSA', [['ROSA', 'Jax called me. He says you were in a gunfight. In Ironside. Before lunch.'], ['VINCENT', 'It was after lunch.'], ['ROSA', 'Come and eat dinner, then. Before the next one.']], 6, 'Come and eat dinner. Before the next one.');
+        this.text('Unknown number', 'Vin. Five years is too long between brothers. Elysium, tonight. Wear something that isn\'t denim. — S', 30); break;
       case 'oldfriends':
         this.call('IZZY', [['IZZY', 'This is a friend of Jax. No names on this line.'], ['IZZY', 'Your brother\'s laptop is half open. One name is on every page. Elena Reyes. Valencia Ledger.'], ['IZZY', 'She has been calling a dead number for three weeks. Go be the number.'], ['VINCENT', 'Who is this?'], ['IZZY', 'I literally just said no names.']], 9, 'One name all over the laptop: ELENA REYES, Valencia Ledger.');
         if (f.skimmed) this.text('Unknown number', 'Deke counted the stones twice. He is bad at arithmetic, so I counted too. Call it a signing bonus. Don\'t do it again. — S', 40);
@@ -164,17 +180,70 @@ export class Story {
         else if (f.truck === 'okafor') this.call('PETROV', [['PETROV', 'You gave my truck to the police.'], ['PETROV', 'I knew your father. He would be ashamed. I am only disappointed. It is worse.']], 9, 'You gave my truck to the police. I am disappointed.');
         else this.call('PETROV', [['PETROV', 'So. The mechanic\'s son is a thief.'], ['PETROV', 'Good. Thieves I understand.']], 9, 'So. The mechanic\'s son is a thief. Good.');
         break;
-      case 'halloran': if (f.raceWon) this.text('Kessler', 'rematch. any time. you got lucky on the bridge.', 10); break;
+      case 'halloran': if (f.raceWon) this.text('Kessler', 'rematch. any time. you got lucky on the bridge.', 10); else this.text('Kessler', 'told you. you brake early. see you around, grandpa.', 10); break;
       case 'glasstower': this.chain('ashes', 5.5); break;
       case 'ashes':
         if (this.trust.petrov > -30) this.call('PETROV', [['PETROV', 'Wheelman. I heard about the diner. Bring your people to the Anchor.'], ['PETROV', 'Nobody shoots at my bar. They tried once, in ninety-four. We still have the boat.']], 8, 'Bring your people to the Rusty Anchor.');
         else this.call('OKAFOR', [['OKAFOR', 'Cross. I have put the reporter somewhere Brandt will not look. The back room of the Rusty Anchor.'], ['OKAFOR', 'Petrov owes me a favour. Do not ask.']], 8, 'Elena is in the back room of the Rusty Anchor.');
         this.text('Elena', 'She\'s out of surgery. Her first words were "did he eat."', 40);
+        if (f.jax === 'gone') this.text('Jax', 'we\'re on the bus. she\'s asleep. tell rosa i\'m sorry. tell her i ate.', 70);
         break;
-      case 'honor': this.text('Elena', 'Aldane\'s abduction is all over the scanner. Brandt is calling you a domestic terrorist. Congratulations?', 9); break;
+      case 'honor':
+        if (f.mayor === 'okafor') this.call('OKAFOR', [['OKAFOR', 'I have your Mayor. He has asked for a lawyer, a blanket, and a list of countries without extradition. In that order.'], ['VINCENT', 'Is he talking?'], ['OKAFOR', 'Cross, he has not stopped.']], 8, 'I have your Mayor. He has not stopped talking.');
+        else if (f.mayor === 'petrov') this.call('PETROV', [['PETROV', 'The Mayor is on my boat. He is seasick, and he is singing. Both are very bad.']], 8, 'The Mayor is on my boat. He is singing.');
+        this.text('Elena', 'Aldane\'s abduction is all over the scanner. Brandt is calling you a domestic terrorist. Congratulations?', 30); break;
       case 'keeper': this.text('Rosa', 'The nurse let me have the phone. Is he with you. Is he eating. Bring him here so I can hit him.', 12); break;
       default: break;
     }
+  }
+
+  // ---------------------------------------------------------------- the cast, out in the world between missions
+  // People you know hang around their places when they have nothing for you. Walk up and they talk: a short voiced
+  // exchange that changes with the story. Each set plays once, then the last one repeats.
+  _castDefs() {
+    const h = (x) => this.done.has(x), f = this.flags, T = this.trust;
+    return [
+      { id: 'jax', poi: POI.jax, fwd: 1.4, side: 3.2, look: 'jax', name: 'Jax', anim: 'kneel', color: 0xff9a3d,
+        when: () => h('threads') && f.jax !== 'gone' && !this.available('borrowed') && !this.available('threads'),
+        sets: () => h('finale') ? [[['JAX', 'You know what this garage needs? A sign. A real one. With your dad\'s name on it.'], ['VINCENT', 'Paint it the right blue this time.']]]
+          : h('ashes') ? [[['JAX', 'I\'m working on the thing. The heavy thing. Don\'t ask what it weighs. I don\'t know what it weighs.'], ['VINCENT', 'Is Rosa talking to you?'], ['JAX', 'She sent soup. With a note. The note said, this is not forgiveness. It is soup.']]]
+          : h('borrowed') ? [[['JAX', 'The Brigand is purring. I mean actually purring. I put my ear on the hood and cried a little.'], ['VINCENT', 'Don\'t put your face on my car.']], [['JAX', 'Tony with the hammer came by. I paid him. He looked so disappointed.']]]
+          : [[['JAX', 'Izzy says the laptop is eating her alive. She loves it. She hasn\'t blinked since Tuesday.'], ['VINCENT', 'Tell her to blink.']]] },
+      { id: 'petrov', poi: POI.anchor, fwd: 2.6, side: -3.4, look: 'petrov', name: 'Petrov', anim: 'smoke', color: 0xb8e06a,
+        when: () => h('dockside') && T.petrov > -30 && !this.available('honor') && !this.available('keeper') && !this.available('letters'),
+        sets: () => h('keeper') ? [[['PETROV', 'Your brother is a good boy. Too good. It is a family weakness. You have it also, only smaller.']]]
+          : h('halloran') ? [[['PETROV', 'I hear you raced on my bridge. It is not my bridge. But I hear it.']], [['PETROV', 'Wheelman. Sit. Drink. A man who does not drink with Petrov is either a policeman or a fish.'], ['VINCENT', 'I\'m driving.'], ['PETROV', 'Fish, then.']]]
+          : [[['PETROV', 'Wheelman. Sit. Drink. A man who does not drink with Petrov is either a policeman or a fish.'], ['VINCENT', 'I\'m driving.'], ['PETROV', 'Fish, then.']]] },
+      { id: 'rosa', poi: POI.rosa, fwd: 1.8, side: -4.2, look: 'rosa', name: 'Rosa', anim: 'idle', color: 0xffd9a0,
+        when: () => (h('welcome') && !h('glasstower')) || h('finale'),
+        sets: () => h('finale') ? [[['ROSA', 'The floor is new. The bullet holes I kept. A diner needs a story.']]]
+          : h('papertrail') ? [[['ROSA', 'The reporter girl eats like a bird and talks like a parrot. I like her. Don\'t tell her.']], [['ROSA', 'You eat today? Don\'t lie to me. I can see your belt.'], ['VINCENT', 'I ate.'], ['ROSA', 'A cigarette is not food, mijo.']]]
+          : [[['ROSA', 'You eat today? Don\'t lie to me. I can see your belt.'], ['VINCENT', 'I ate.'], ['ROSA', 'A cigarette is not food, mijo.']]] },
+      { id: 'okafor', poi: POI.cafe, fwd: 1.8, side: 3.4, look: 'okafor', name: 'Okafor', anim: 'phone', color: 0x5a9bff,
+        when: () => h('bluewall') && T.okafor >= 0 && !h('keeper') && !this.available('keeper'),
+        sets: () => h('honor') && f.mayor === 'okafor' ? [[['OKAFOR', 'The Mayor called me four times last night. He wanted to know if custody has a gym.']]]
+          : [[['OKAFOR', 'Cross. I am off duty, which means I am only half a cop. Do not test which half.'], ['VINCENT', 'Coffee any good?'], ['OKAFOR', 'It is terrible. That is why nobody from headquarters comes here.']]] },
+    ];
+  }
+  _castTick() {
+    const P = G.player, free = G.mode === 'play' && !G.missions.busy && !P.interior && this.done.has('welcome');
+    if (!this.cast) this.cast = this._castDefs().map((d) => ({ ...d, ped: null, mk: null, said: 0, key: '' }));
+    for (const d of this.cast) {
+      const p = at(d.poi, d.fwd, d.side), near = free && Math.hypot(P.x - p.x, P.z - p.z) < 70 && d.when();
+      if (near && !d.ped) {
+        d.ped = G.peds.spawn({ x: p.x, z: p.z, yaw: d.poi.faceYaw, look: look(d.look), name: d.name, persist: true, invincible: true, state: 'stand', role: 'story', anim: d.anim, noFlee: true });
+        d.ped.idleAnim = d.anim;
+        d.mk = G.markers.add({ x: p.x + d.poi.dir.x * 1.2, z: p.z + d.poi.dir.z * 1.2, r: 1.5, color: d.color, style: 'door', when: () => !G.missions.busy && G.mode === 'play' && !!d.ped, prompt: () => `Talk to ${d.name}`, onUse: () => this._castTalk(d) });
+      } else if (!near && d.ped && !d.talking) { G.peds.remove(d.ped); G.markers.remove(d.mk); d.ped = null; d.mk = null; }
+    }
+  }
+  _castTalk(d) {
+    if (d.talking || G.missions.talking || !d.ped) return;
+    const sets = d.sets(), key = sets.map((s) => s[0][1]).join('|'); if (key !== d.key) { d.key = key; d.said = 0; }
+    const lines = sets[Math.min(d.said, sets.length - 1)]; d.said++;
+    const ped = d.ped, P = G.player; d.talking = true;
+    ped.faceTarget = P; ped.stand('talk'); ped.faceTarget = P; if (ped.ch) { ped.ch.lookAt = { x: P.x, y: P.y + 1.7, z: P.z }; ped.ch.gest = 'talk'; }
+    G.missions.chat(lines).then(() => { d.talking = false; if (!ped.removed) { ped.stand(d.anim); ped.faceTarget = null; if (ped.ch) { ped.ch.gest = ''; ped.ch.lookAt = null; } } });
   }
 
   // ---------------------------------------------------------------- game flow
@@ -189,7 +258,8 @@ export class Story {
   _resetWorld() {
     G.preUpdate = null; G.sky.timeScale = 1 / 60; G.sky.locked = false; G.police.disabled = false; G.police.clear();
     const P = G.player; P.controlLocked = false; P.godMode = false; P.ch.visible = true; P.autoMove = null; P.idleAnim = null; G.cam.endCine(); G.hud.setCinema(false);
-    this.pending.length = 0; G.missions.flushChat();
+    this.pending.length = 0; G.missions.flushChat(); G.missions.cps = {};
+    if (this.cast) for (const d of this.cast) { if (d.ped && !d.ped.removed) G.peds.remove(d.ped); if (d.mk) G.markers.remove(d.mk); } this.cast = null;
     for (const v of G.vehicles.list.slice()) { if (!v.garage) G.vehicles.removeVehicle(v); } G.peds.clearAmbient(); G.traffic.parked.clear();
   }
   async newGame() {
