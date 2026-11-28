@@ -542,6 +542,7 @@ export class Combat {
     const D = this.decals; if (!D || !near) return;
     if (kind === 'flesh') { if (Math.random() < 0.22) { const gy = groundHeight(x, z); if (y - gy < 2.2) D.add(DK.blood, x + rand(-0.5, 0.5), gy, z + rand(-0.5, 0.5), 0, 1, 0, { size: rand(0.2, 0.4), alpha: 0.75, life: 60 }); } return; }
     if (kind === 'water' || kind === 'tyre' || kind === 'dirt' && Math.random() < 0.6) return;
+    if (veh && kind === 'glass' && veh.vis) return; // the vehicle draws its own cracked windows
     const k = kind === 'metal' ? DK.metal : kind === 'wood' ? DK.wood : kind === 'glass' ? DK.glass : DK.concrete;
     const size = (k === DK.glass ? 0.26 : k === DK.concrete ? 0.12 : 0.085) * cal * rand(0.85, 1.15);
     D.add(k, x, y, z, nx, ny, nz, { size, v: veh, life: veh ? 200 : 110, alpha: kind === 'dirt' ? 0.5 : 1 });
@@ -549,7 +550,7 @@ export class Combat {
     if (byPlayer && w.supp && G.peds) G.peds.alarm(x, z, 4.5, 'gunfire', G.player);
   }
   _hitVehicle(v, dmg, x, y, z, by, w = WEAPONS.pistol, dx = 0, dy = 0, dz = 0, glass) {
-    v.damage(dmg * 1.1, by, true); v.wake(); if (by) v.lastHitBy = by;
+    v.damage(dmg * 1.1 * ((v.tune && v.tune.armour) ?? 1), by, true); v.wake(); if (by) v.lastHitBy = by; // mod-shop armour multiplier
     const surf = this.dest.bullet(v, x, y, z, dmg, w, by, glass);
     const d = v.driver; // rounds reach the driver through the glass
     if (d && d !== 'player' && y > v.y + v.s.H * 0.55 && Math.random() < 0.45) { d.damage(dmg * 0.9, by === 'player' ? G.player : null, 'bullet', dx, dz); }

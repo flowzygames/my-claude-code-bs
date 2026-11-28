@@ -36,7 +36,7 @@ function add(kind, who, text, group, extra = {}) {
 }
 const missionOf = (anc, fallback = 'common') => { for (let i = anc.length - 1; i >= 0; i--) { const o = anc[i]; if (o.type !== 'ObjectExpression') continue; const id = prop(o, 'id'), v = id && str(id.value); if (v && (prop(o, 'run') || prop(o, 'title'))) return v; } return fallback; };
 
-for (const f of ['src/game/story_act1.js', 'src/game/story_act2.js', 'src/game/story_act3.js', 'src/game/story.js', 'src/game/storykit.js', 'src/game/missions.js', 'src/game/activities.js', 'src/game/interiors.js', 'src/game/economy.js', 'src/entities/police.js', 'src/entities/player.js']) {
+for (const f of ['src/game/story_act1.js', 'src/game/story_act2.js', 'src/game/story_act3.js', 'src/game/story_heists.js', 'src/game/story_side.js', 'src/game/story.js', 'src/game/storykit.js', 'src/game/missions.js', 'src/game/activities.js', 'src/game/interiors.js', 'src/game/economy.js', 'src/entities/police.js', 'src/entities/player.js']) {
   const fallback = f.endsWith('/story.js') ? 'calls' : 'common'; // between-mission phone calls are preloaded as their own pack
   if (!fs.existsSync(path.join(root, f))) continue;
   walk.ancestor(parse(f), {
@@ -62,7 +62,7 @@ walk.simple(parse('src/entities/peds.js'), { VariableDeclarator(n) {
     const cat = p.key.name || p.key.value; if (p.value.type !== 'ArrayExpression') continue;
     const voices = cast.barkCategories[cat] || cast.barkCategories['*'];
     if (!cast.barkCategories[cat]) warn.push(`bark category '${cat}' has no voices in cast.json (using default)`);
-    for (const e of p.value.elements) { const t = str(e); if (!t) continue; nb++; for (const v of voices) add('bark', v, t, 'bk_' + v, (cast.megaCategories || []).includes(cat) ? { fx: 'mega' } : {}); } // one pack per bark voice, loaded as that voice is first heard
+    for (const e of p.value.elements) { const t = str(e); if (!t) continue; nb++; for (const v of voices) add('bark', v, t, 'bk_' + v, { cat, ...((cast.megaCategories || []).includes(cat) ? { fx: 'mega' } : {}) }); } // one pack per bark voice, loaded as that voice is first heard
   }
 } });
 

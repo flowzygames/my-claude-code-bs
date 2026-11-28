@@ -60,12 +60,12 @@ export class Destruction {
     const wd = v.wd; if (!wd) return;
     for (let i = 0; i < wd.tyre.length; i++) { wd.tyre[i] = 'ok'; wd.tyreHP[i] = v.s.armored ? 3 : 1; wd.shred[i] = 0; v.wheelGrip[i] = 1; if (v.setTyre) v.setTyre(i, 'ok'); }
     wd.engine = 1; wd.leak = 0; wd.leakT = 0; wd.tankFire = false; wd.glass = 0; wd.glassBroken = false; v.glassBroken = false; wd.swerve = null; wd.minHp = v.health; wd.detached = false;
-    v.tyrePull = 0; v.tyreTop = 1; v.tyreRoll = 0; v.tyrePitch = 0; if (!v.engineOn && !v.inWater) v.engineOn = true;
+    v.tyrePull = 0; v.tyreTop = 1; v.tyreRoll = 0; v.tyrePitch = 0; if (!v.engineOn && !v.inWater) v.engineOn = true; if (v.tumble) { v.tumble = null; v.q = null; v.roll = v.pitch = 0; }
     if (G.decals) G.decals.removeFor(v);
   }
   // ---- a bullet reached a tyre
   hitTyre(v, i, dmg, by, x, y, z) {
-    const wd = this.st(v); if (wd.tyre[i] !== 'ok') { if (G.particles) G.particles.burst('spark', x, y, z, 3, 3); return; }
+    const wd = this.st(v); if (wd.tyre[i] !== 'ok' || (v.tune && v.tune.bulletproofTyres)) { if (G.particles) G.particles.burst('spark', x, y, z, 3, 3); return; } // run-flats from the mod shop shrug it off
     wd.tyreHP[i] -= dmg >= 12 ? 1 : 0.5; if (wd.tyreHP[i] > 0) { if (G.particles) G.particles.burst('tire', x, y, z, 1, 1); return; }
     this.blowTyre(v, i, by);
   }
@@ -89,6 +89,15 @@ export class Destruction {
     if (v.exploded) return 'metal';
     const glass = glassHit ?? (ly > H * 0.6 && Math.abs(lf) < v.hl * 0.75);
     if (glass) {
+      // the vehicle system draws each window cracking (0..1) and gone (1): front, rear, left, right
+      const vs = G.vehicles._vis ? G.vehicles._vis(v, 0) : null, win = Math.abs(ll) / v.hw > Math.abs(lf) / v.hl ? (ll > 0 ? 2 : 3) : lf > 0 ? 0 : 1;
+      if (vs && vs.glass) {
+        const was = vs.glass[win]; if (was >= 1) return 'metal';
+        vs.glass[win] = Math.min(1, was + (w && w.pellets ? 0.22 : w && w.dmg > 60 ? 1 : 0.34));
+        if (vs.glass[win] >= 1) { if (G.particles) G.particles.burst('glass', x, y, z, 14, 3.5); if (G.audio) G.audio.playAt('glass', x, y, z, 0.8); }
+        wd.glassBroken = vs.glass[0] >= 1 && vs.glass[1] >= 1 && vs.glass[2] >= 1 && vs.glass[3] >= 1; v.glassBroken = wd.glassBroken;
+        return 'glass';
+      }
       wd.glass++;
       if (!wd.glassBroken && (wd.glass >= (w && w.pellets ? 2 : 4) || (w && w.dmg > 60))) this.shatter(v, x, y, z);
       return wd.glassBroken ? 'metal' : 'glass';
@@ -105,7 +114,7 @@ export class Destruction {
   }
   shatter(v, x, y, z) {
     const wd = this.st(v); if (wd.glassBroken) return; wd.glassBroken = true; v.glassBroken = true;
-    if (v.shatterGlass) v.shatterGlass();
+    const vs = G.vehicles._vis ? G.vehicles._vis(v, 0) : null; if (vs && vs.glass) vs.glass.fill(1);
     if (G.particles) { G.particles.burst('glass', x, y, z, 16, 4); G.particles.burst('glass', v.x, v.y + v.s.H * 0.8, v.z, 10, 3); }
     if (G.audio) G.audio.playAt('glass', x, y, z, 0.9);
     if (G.decals) G.decals.clearGlassFor(v);
@@ -129,7 +138,7 @@ export class Destruction {
       const d = Math.hypot(v.x - x, v.z - z); if (d > radius + v.hl) continue;
       const f = v === source ? 1 : fall(Math.max(0, d - v.hl * 0.5)); if (f <= 0) continue;
       v.wake(); const wd = this.st(v);
-      if (v !== source) v.damage(dmg * 3.2 * f, by, false);
+      if (v !== source) v.damage(dmg * 3.2 * f * ((v.tune && v.tune.armour) ?? 1), by, false); // mod-shop armour scales what gets through
       if (f > 0.18) this.shatter(v, v.x, v.y + v.s.H * 0.7, v.z);
       // tyres pop in a big blast
       for (let i = 0; i < wd.tyre.length; i++) if (wd.tyre[i] === 'ok' && Math.random() < f * 0.7) { wd.tyre[i] = 'flat'; v.wheelGrip[i] = GRIP.flat; if (v.setTyre) v.setTyre(i, 'flat'); }
@@ -139,7 +148,7 @@ export class Destruction {
         else if (f > 0.22) { if (wd.leak <= 0) wd.leak = 0.5; this.igniteTank(v); }
       }
       // panels off and a launch; the physics engine does the motion when it exists
-      if (f > 0.42 || v === source) this.detachParts(v, x, y, z, f);
+      if (f > 0.42 || (v === source && !v.detach)) this.detachParts(v, x, y, z, f);
       if (!G.phys) {
         const ux = (v.x - x) / (d || 1), uz = (v.z - z) / (d || 1), m = Math.sqrt(v.mass), k = (v === source ? 3 : 13 * f) / m;
         v.vx += ux * k; v.vz += uz * k; v.angVel += rand(-1.6, 1.6) * f;
@@ -156,15 +165,17 @@ export class Destruction {
   // doors, bonnet and boot: through the vehicle system when it can, otherwise loose panels from our pool
   detachParts(v, x, y, z, f) {
     const wd = this.st(v); if (wd.detached) return; wd.detached = true; this.stats.detached++;
-    const parts = v.s.kind === 'bike' ? [] : ['bonnet', 'door_l', 'door_r', 'boot'];
+    const v2 = !!v.detach, parts = v.s.kind === 'bike' ? [] : v2 ? ['bonnet', 'doorL', 'doorR', 'bumperF', 'bumperR'] : ['bonnet', 'doorL', 'doorR', 'boot'];
     for (const part of parts) {
       if (v === G.player.vehicle && part !== 'bonnet') continue;
-      if (!chance(part === 'bonnet' ? 0.95 : 0.6 * Math.max(f, 0.5))) continue;
-      const lz = part === 'bonnet' ? v.hl * 0.6 : part === 'boot' ? -v.hl * 0.7 : 0.15, lx = part === 'door_l' ? v.hw : part === 'door_r' ? -v.hw : 0;
-      const p = v.local(lx, lz, { x: 0, z: 0 }), py = v.y + v.s.H * (part.startsWith('door') ? 0.5 : 0.78);
+      // the side facing the blast loses its door; the bonnet goes up in anything big
+      const lz = part === 'bonnet' || part === 'bumperF' ? v.hl * 0.6 : part === 'boot' || part === 'bumperR' ? -v.hl * 0.7 : 0.15, lx = part === 'doorL' ? v.hw : part === 'doorR' ? -v.hw : 0;
+      const pp = v.local(lx, lz, { x: 0, z: 0 }), facing = (x - pp.x) * (pp.x - v.x) + (z - pp.z) * (pp.z - v.z) > 0;
+      if (!chance(part === 'bonnet' ? 0.85 * f + 0.15 : (facing ? 0.75 : 0.25) * f)) continue;
+      const p = pp, py = v.y + v.s.H * (part.startsWith('door') ? 0.5 : 0.78);
       const ux = p.x - x, uz = p.z - z, ul = Math.hypot(ux, uz) || 1, sp = 8 + 10 * f;
       const imp = { x: ux / ul * sp, y: rand(6, 11) * f + 3, z: uz / ul * sp };
-      if (v.detach) { try { v.detach(part, imp); continue; } catch (e) { /* fall through to our panels */ } }
+      if (v2) { try { v.detach(part, imp); continue; } catch (e) { /* fall through to our panels */ } }
       const P = this.panels[this.pi++ % this.panels.length], m = P.m;
       const door = part.startsWith('door');
       m.scale.set(door ? 0.06 : v.hw * 1.6, door ? v.s.H * 0.42 : 0.05, door ? v.hl * 0.55 : v.hl * 0.42);
@@ -172,6 +183,8 @@ export class Destruction {
       _c.setHex(v.color); _c.multiplyScalar(0.35); m.material.color.copy(_c); m.visible = true;
       P.vx = imp.x + v.vx * 0.5; P.vy = imp.y; P.vz = imp.z + v.vz * 0.5; P.wx = rand(-8, 8); P.wy = rand(-5, 5); P.wz = rand(-8, 8); P.t = 30; P.rest = false;
     }
+    // a big enough blast tears a wheel off the corner nearest to it
+    if (v2 && v.loseWheel && f > 0.7 && v !== G.player.vehicle && chance(0.35)) { const wd2 = this.st(v); let bi = 0, bd = Infinity; (wd2.wheels || []).forEach((w, i) => { const p = v.local(w[0], w[1], { x: 0, z: 0 }), d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; bi = i; } }); const p = v.local((wd2.wheels[bi] || [0, 0])[0], (wd2.wheels[bi] || [0, 0])[1], { x: 0, z: 0 }), ul = Math.hypot(p.x - x, p.z - z) || 1; if (v.loseWheel(bi, { x: (p.x - x) / ul * 6, y: 4 + 4 * f, z: (p.z - z) / ul * 6 })) { wd2.tyre[bi] = 'gone'; v.wheelGrip[bi] = 0.1; } }
   }
   // ---- tumbling wrecks (fallback until the physics engine exists)
   startTumble(v, o = {}) {
@@ -230,14 +243,14 @@ export class Destruction {
           v.roll = tr; v.pitch = 0; T.settled = true; T.rolls = T.total / (Math.PI * 2); this.rolls += T.rolls; this.lastRolls = T.rolls;
           const k = ((Math.round(tr / (Math.PI / 2)) % 4) + 4) % 4;
           T.face = k === 0 ? 'wheels' : k === 2 ? 'roof' : 'side';
-          if (k === 0) { v.tumble = null; v.onGround = true; v.angVel = 0; this._place(v, T); return false; }
+          if (k === 0) { v.tumble = null; v.q = null; v.onGround = true; v.angVel = 0; this._place(v, T); return false; }
           T.flipped = true; v.engineOn = false; if (v.ai && v.ai.onDestroyed && !v.exploded) { /* a flipped car is out of the chase */ v.ai.stuck = true; }
         }
       }
     }
     this._place(v, T);
     v._collideWorld();
-    v.qActive = true; if (!v.q) v.q = new THREE.Quaternion(); v.q.setFromEuler(_e.set(v.pitch, v.yaw, v.roll));
+    if (!v.q) v.q = new THREE.Quaternion(); v.q.setFromEuler(_e.set(v.pitch, v.yaw, v.roll)); // the vehicle system draws v.q when set
     return true;
   }
   _place(v, T) { const R = this._R(v); _v.set(0, v.s.H * 0.5, 0).applyMatrix4(R); v.x = T.cx - _v.x; v.y = T.cy - _v.y; v.z = T.cz - _v.z; }

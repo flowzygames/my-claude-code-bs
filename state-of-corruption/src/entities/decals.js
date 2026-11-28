@@ -68,7 +68,7 @@ export class Decals {
     }
     L.push(d); return d;
   }
-  _carMatrix(v, out) { _e.set(v.pitch + (v.bodyPitch || 0), v.yaw, v.roll + (v.bodyRoll || 0)); if (v.q && v.qActive) _q2.copy(v.q); else _q2.setFromEuler(_e); return out.compose(_p.set(v.x, v.y, v.z), _q2, _s.set(1, 1, 1)); }
+  _carMatrix(v, out) { _e.set(v.pitch + (v.bodyPitch || 0), v.yaw, v.roll + (v.bodyRoll || 0)); if (v.q) _q2.copy(v.q); else _q2.setFromEuler(_e); return out.compose(_p.set(v.x, v.y, v.z), _q2, _s.set(1, 1, 1)); }
   // precise hit on a car's real body (or glass) mesh: { x, y, z, nx, ny, nz, glass } or null
   carSurface(v, ox, oy, oz, dx, dy, dz, maxT) {
     const geo = G.vehicles && G.vehicles.geo && G.vehicles.geo[v.type]; if (!geo || !geo.body) return null;

@@ -399,7 +399,7 @@ export class GameAudio {
     else if (uy < -0.01) { const tg = (groundHeight(ex, ez) - sy) / uy; if (tg > 0 && tg < l + 40) this.impact('world', sx + ux * tg, groundHeight(sx + ux * tg, sz + uz * tg), sz + uz * tg, 0.7); }
   }
   // vehicle scraping a wall (vehicles.js _bounce): speed along the wall in m/s
-  scrape(v, speed) { if (v && v === (G.player && G.player.vehicle)) { this.pv.scrT = G.time; this.pv.scrA = Math.max(this.pv.scrA || 0, clamp(speed / 14, 0, 1)); } }
+  scrape(v, speed) { if (this.pv && v && v === (G.player && G.player.vehicle)) { this.pv.scrT = G.time; this.pv.scrA = Math.max(this.pv.scrA || 0, clamp(speed / 14, 0, 1)); } }
   sting(kind = 'low') {
     if (!this.ready) return; const t = this.ctx.currentTime; if (t - this._stingT < 0.4) return; this._stingT = t;
     try { playSting(this, kind, this.stingBus); } catch (e) { /* audio is optional */ }
