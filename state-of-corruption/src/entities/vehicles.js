@@ -11,6 +11,9 @@ const GEAR_F = [0, 0.17, 0.33, 0.52, 0.74, 1.02];
 const _o = { nx: 0, nz: 0, depth: 0 }, _cp = { x: 0, z: 0, inside: false, lf: 0, lr: 0 };
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4(), _m2b = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color(), _c2 = new THREE.Color();
 let NEXT_ID = 1;
+// lateral tyre force: linear up to the peak slip angle, then a sliding plateau a little below it
+// (so a drift holds, and grip comes back as the car straightens)
+function tyre(al, m, pk) { const x = Math.abs(al) / pk; const f = x < 1 ? x : x < 1.6 ? 1 - (x - 1) * 0.18 : 0.89; return -Math.sign(al) * f * m; }
 
 export class Vehicle {
   constructor(type, x, z, yaw, color) {
@@ -29,6 +32,7 @@ export class Vehicle {
     this.inWater = false; this.waterT = 0; this.lastHitT = -10; this.lastHitBy = null; this.stuckT = 0; this.removeT = 0;
     this.hw = s.hw; this.hl = s.hl; this.mass = s.mass; this.smokeT = 0; this.engineOn = true; this.tireBurst = 0;
     this.age = 0; this.dist = 0; this.wantedCrime = false; this.groundVy = 0; this.stillT = 0;
+    this.pitchV = 0; this.rollV = 0; this.stunT = 0; this.lift = 0; this.wheelie = 0; this.ax = 0; this.lockT = 0;
   }
   get fx() { return Math.sin(this.yaw); }
   get fz() { return Math.cos(this.yaw); }
@@ -63,6 +67,9 @@ export class Vehicle {
     if (G.audio) G.audio.playAt(imp > 9 ? 'crash' : 'bump', cx, this.y + 0.6, cz, clamp(imp / 18, 0.15, 1));
     if (G.particles && imp > 5) { G.particles.burst('spark', cx, this.y + 0.6, cz, Math.min(14, 3 + imp * 0.6), 5); if (imp > 10) G.particles.burst('debris', cx, this.y + 0.7, cz, 6, 6); }
     if (this.isPlayer && G.cam) G.cam.shake(clamp(imp / 30, 0.05, 0.7));
+    // a hard hit unsettles the chassis: less grip, no stability help, so the car spins and slides for a moment
+    const st0 = this.isPlayer || (other && other.isPlayer) ? 7 : 11; // AI-on-AI scrapes shouldn't turn into pile-ups
+    if (imp > st0) { this.stunT = Math.max(this.stunT || 0, clamp((imp - st0 + 1) * 0.07, 0, 1.3)); this.rollV += (Math.random() - 0.5) * clamp(imp * 0.05, 0, 1); this.pitchV += clamp(imp * 0.03, 0, 0.6) * (lf > 0 ? 1 : -1); }
     if (this.ai && this.ai.onHit) this.ai.onHit(imp, other);
   }
 
@@ -74,91 +81,75 @@ export class Vehicle {
     let fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const surf = surfaceAt(this.x, this.z);
     const wet = G.sky ? G.sky.wetness : 0;
-    let mu = (surf === 2 ? 0.62 : surf === 3 ? 0.72 : 1) * (1 - wet * 0.2);
-    let thr = this.engineOn && !this.dead ? this.throttle : 0, steerIn = this.dead ? 0 : this.steerIn;
+    const mu = (surf === 2 ? 0.62 : surf === 3 ? 0.72 : 1) * (1 - wet * 0.18);
+    let thr = this.engineOn && !this.dead ? this.throttle : 0;
+    const steerIn = this.dead ? 0 : this.steerIn;
     const dmgK = this.health < this.maxHealth * 0.3 ? 0.62 : this.health < this.maxHealth * 0.55 ? 0.85 : 1;
     if (this.inWater) { thr = 0; }
     this.speed = Math.hypot(this.vx, this.vz);
+    if (this.stunT > 0) this.stunT -= dt;
 
     if (this.onGround && !this.inWater) {
-      // ---- steering & yaw
-      const spd = this.speed;
-      const steerMax = s.steer / (1 + (spd / 21) * (spd / 21));
-      const tgt = steerIn * steerMax;
-      this.steer = damp(this.steer, tgt, Math.abs(tgt) > Math.abs(this.steer) ? 9 : 13, dt);
-      let yawRate = this.vf * Math.tan(this.steer) / s.wb;
-      const hb = this.handbrake && spd > 2;
-      let maxYaw = s.gripG * mu / Math.max(Math.abs(this.vf), 5);
-      if (hb) { yawRate *= 1.45; maxYaw *= 1.7; }
-      yawRate = clamp(yawRate, -maxYaw, maxYaw);
-      this.angVel = damp(this.angVel, yawRate, hb ? 6 : 11, dt);
-      this.yaw += this.angVel * dt;
+      // the player's car runs at a fine fixed step (tyre forces are stiff); traffic needs less
+      if (this.isPlayer) { const n = Math.min(8, Math.ceil(dt / (1 / 120))), h = dt / n; for (let i = 0; i < n; i++) this._drive(h, thr, steerIn, mu, surf, dmgK); }
+      else this._driveKin(dt, thr, steerIn, mu, surf, dmgK); // traffic keeps the handling its AI was tuned on
       fx = Math.sin(this.yaw); fz = Math.cos(this.yaw);
-      const lx = fz, lz = -fx; // left
-      let vf = this.vx * fx + this.vz * fz, vl = this.vx * lx + this.vz * lz;
-      // ---- longitudinal
-      let acc = 0;
-      const top = s.top * (surf === 2 ? 0.6 : surf === 3 ? 0.75 : 1);
-      if (thr > 0) {
-        if (vf < -0.8) acc = s.brake * thr;
-        else { const r = clamp(vf / top, 0, 1.2); acc = s.accel * thr * Math.max(0, 1 - r * r * 0.92) * dmgK * (0.55 + 0.45 * mu); if (vf < 6) acc *= 0.82 + 0.18 * (vf / 6); }
-      } else if (thr < 0) {
-        if (vf > 0.8) acc = s.brake * thr * mu;
-        else { const r = clamp(-vf / (s.top * 0.3), 0, 1); acc = s.accel * 0.75 * thr * (1 - r * r) * dmgK; }
-      }
-      if (this.brakeIn > 0 && Math.abs(vf) > 0.05) acc -= sign(vf) * s.brake * this.brakeIn * mu;
-      acc -= vf * Math.abs(vf) * s.drag;
-      acc -= sign(vf) * (thr === 0 ? 1.5 : 0.25) * Math.min(1, Math.abs(vf));
-      if (this.handbrake) acc -= sign(vf) * s.brake * 0.5 * Math.min(1, Math.abs(vf) * 0.5);
-      if (this.parked) acc -= sign(vf) * 8 * Math.min(1, Math.abs(vf));
-      this.braking = (thr < 0 && vf > 0.8) || (thr > 0 && vf < -0.8) || this.brakeIn > 0.1 || this.handbrake;
-      const nvf = vf + acc * dt;
-      if ((thr === 0 || this.parked) && Math.abs(nvf) < 0.12) vf = 0; else vf = nvf;
-      // ---- lateral grip
-      let grip = s.grip * mu;
-      const aslip = Math.abs(vl);
-      let sliding = false;
-      if (hb) { grip *= 0.2; sliding = true; }
-      else if (aslip > s.slip) { grip *= 0.42; sliding = true; }
-      if (s.rwd && thr > 0.7 && Math.abs(this.steer) > steerMax * 0.55 && spd > 4 && spd < 26) { grip *= 0.6; }
-      if (this.parked) grip = 12;
-      vl *= Math.exp(-grip * dt);
-      this.slip = aslip; this.vl = vl;
+      const vf = this.vf, spd = this.speed;
+      // ---- visual body: pitch (squat / dive) and roll on springs, so the car settles with a little overshoot
+      const bike = s.kind === 'bike';
+      const K = bike ? 90 : 120, C = bike ? 9 : 7.5;
+      const soft = clamp(0.75 + (s.H - 1.3) * 0.55 + (s.kind === 'box' ? 0.15 : 0), 0.6, 1.5); // tall vans and SUVs wallow, supercars sit flat
+      let pT = clamp(-this.ax * (bike ? 0.004 : 0.0045 * soft), -0.06, 0.06);
+      // motorbike wheelie: full throttle off the line lifts the front wheel
+      if (bike) { const wh = this.throttle > 0.85 && vf > 1.5 && vf < 17 && this.ax > 4 && !this.handbrake ? clamp((17 - vf) / 12, 0, 1) * (this.wheelieIn ? 0.46 : 0.07) : 0; this.wheelie = damp(this.wheelie || 0, wh, wh > (this.wheelie || 0) ? 2.2 : 4, dt); pT -= this.wheelie; }
+      this.pitchV += ((pT - this.bodyPitch) * K - this.pitchV * C) * dt; this.bodyPitch += this.pitchV * dt;
+      const lat = vf * this.angVel; // centripetal acceleration (left turn positive)
+      const rT = bike ? clamp(-Math.atan2(lat, 9.81) * 0.8, -0.62, 0.62) : clamp(lat * 0.0052 * soft, -0.11, 0.11);
+      if (bike) this.bodyRoll = damp(this.bodyRoll, rT, 7, dt);
+      else { this.rollV += ((rT - this.bodyRoll) * 95 - this.rollV * 7) * dt; this.bodyRoll += this.rollV * dt; }
+      this.bodyPitch = clamp(this.bodyPitch, -0.6, 0.15); this.bodyRoll = clamp(this.bodyRoll, -0.75, 0.75);
       const spin = s.rwd && thr > 0.9 && vf >= 0 && vf < 5 && s.accel > 9;
-      this.screech = damp(this.screech, (sliding && aslip > 2.2) || spin || (this.braking && this.brakeIn > 0.9 && spd > 14) ? clamp(aslip / 8 + (spin ? 0.6 : 0), 0.25, 1) : 0, 12, dt);
-      this.vx = fx * vf + lx * vl; this.vz = fz * vf + lz * vl; this.vf = vf;
-      // visual body dynamics
-      this.bodyRoll = damp(this.bodyRoll, clamp(this.angVel * vf * 0.0042, -0.085, 0.085) * (s.kind === 'bike' ? -6 : 1), 6, dt);
-      this.bodyPitch = damp(this.bodyPitch, clamp(-acc * 0.0035, -0.045, 0.05), 6, dt);
       this.wheelSpin += (spin ? 30 : vf / s.wr) * dt;
+      // tyre noise: real slide angle, hard braking, wheelspin
+      const sl = Math.abs(this.vl), sliding = sl > s.slip * 0.55 || (this.handbrake && spd > 4);
+      this.screech = damp(this.screech, sliding && sl > 1.6 || spin || (this.braking && this.brakeIn > 0.9 && spd > 14) || (this.lockT > 0 && spd > 8) ? clamp(sl / 7 + (spin ? 0.6 : 0) + (this.lockT > 0 ? 0.4 : 0), 0.25, 1) : 0, 12, dt);
+      this.slip = sl;
       if (thr === 0 && this.steerIn === 0 && spd < 0.02 && Math.abs(this.angVel) < 0.01 && !this.isPlayer && !this.ai) { this.stillT = (this.stillT || 0) + dt; if (this.stillT > 1.5) { this.awake = false; this.vx = this.vz = 0; } } else this.stillT = 0;
     } else {
       this.yaw += this.angVel * dt; this.angVel *= Math.exp(-0.4 * dt);
       this.vf = this.vx * fx + this.vz * fz; this.screech = 0; this.braking = false;
       this.wheelSpin += (thr > 0 ? 40 : this.vf / s.wr) * dt;
       if (this.inWater) { const k = Math.exp(-2.2 * dt); this.vx *= k; this.vz *= k; }
+      // in the air: the body pitches with the throttle a touch (rev = nose up), like a game should
+      if (!this.inWater) { this.bodyPitch = damp(this.bodyPitch, clamp(-thr * 0.05, -0.05, 0.05), 3, dt); this.pitchV = 0; this.rollV = 0; this.bodyRoll = damp(this.bodyRoll, 0, 3, dt); }
+      this.x += this.vx * dt; this.z += this.vz * dt;
     }
-    // ---- integrate
-    this.x += this.vx * dt; this.z += this.vz * dt; this.dist += this.speed * dt;
+    this.dist += this.speed * dt;
+    fx = Math.sin(this.yaw); fz = Math.cos(this.yaw);
     // ---- ground following / flight
     const hF = groundHeight(this.x + fx * s.wb * 0.5, this.z + fz * s.wb * 0.5), hR = groundHeight(this.x - fx * s.wb * 0.5, this.z - fz * s.wb * 0.5);
     const gh = Math.max((hF + hR) / 2, Math.min(hF, hR));
     const water = gh < WATER_Y - 0.9; // deep enough to flood the engine
+    const lift = s.kind === 'bike' ? Math.max(0, Math.sin(-this.bodyPitch) * s.wb * 0.5) : 0; // a wheelie pivots on the rear tyre
     if (this.onGround) {
-      if (gh < this.y - 0.42) {
+      const y0 = this.y - (this.lift || 0);
+      if (gh < y0 - 0.42) {
         this.onGround = false; this.vy = this.groundVy; this.airTime = 0; this.jumpFrom = { x: this.x, z: this.z };
       } else {
-        this.y += (gh - this.y) * Math.min(1, dt * 26);
+        const ny = y0 + (gh - y0) * Math.min(1, dt * 26);
+        this.y = ny + lift; this.lift = lift;
         this.groundVy = clamp(this.vf * (hF - hR) / s.wb, -4, 14);
         const tp = Math.atan2(hF - hR, s.wb); this.pitch = damp(this.pitch, -tp, 14, dt);
         const lx = fz, lz = -fx, hL = groundHeight(this.x + lx * this.hw * 0.8, this.z + lz * this.hw * 0.8), hRt = groundHeight(this.x - lx * this.hw * 0.8, this.z - lz * this.hw * 0.8);
         this.roll = damp(this.roll, -clamp(Math.atan2(hRt - hL, this.hw * 1.6), -0.3, 0.3), 12, dt);
+        // kerbs and broken ground: a wheel that drops or climbs kicks the suspension
+        if (this.isPlayer || this.speed > 3 && this._d2 !== undefined && this._d2 < 900) this._bumps(hF, hR, hL, hRt, dt); // traffic: visual only
         if (gh < WATER_Y - 0.15 && this.speed > 3 && G.particles && Math.random() < dt * 20) G.particles.burst('splash', this.x + fx * this.hl * 0.6, WATER_Y + 0.05, this.z + fz * this.hl * 0.6, 3, 3);
         if (gh < WATER_Y - 0.15) { const k = Math.exp(-1.2 * dt); this.vx *= k; this.vz *= k; }
       }
       if (water) this.enterWater();
     } else {
-      this.vy -= 21 * dt; this.y += this.vy * dt; this.airTime += dt;
+      this.vy -= 21 * dt; this.y += this.vy * dt; this.airTime += dt; this.lift = 0;
       this.pitch = damp(this.pitch, 0.12, 0.8, dt);
       if (water && this.y <= WATER_Y) {
         if (!this.inWater) this.enterWater();
@@ -168,7 +159,9 @@ export class Vehicle {
         this.y = gh; const imp = -this.vy; this.vy = 0; this.onGround = true; this.lastAir = this.airTime; this.landedT = G.time;
         if (imp > 7.5) { this.impact((imp - 4) * 1.1, this.x, this.z, null); }
         else if (imp > 3 && G.audio) G.audio.playAt('bump', this.x, this.y, this.z, clamp(imp / 12, 0.2, 0.8));
-        this.bodyPitch = clamp(imp * 0.012, 0, 0.08);
+        // landing compression: the nose dips on the springs and bounces back
+        this.pitchV += clamp(imp * 0.09, 0, 1.4) * (this.pitch > 0.05 ? 1 : 0.6); this.rollV += (Math.random() - 0.5) * clamp(imp * 0.03, 0, 0.4);
+        if (this.airTime > 0.6 && imp > 5) this.stunT = Math.max(this.stunT || 0, 0.25); // a big landing unsettles the car
         this.inWater = false;
       }
     }
@@ -180,10 +173,157 @@ export class Vehicle {
     let g = 1; while (g < 5 && av > GEAR_F[g] * top * 0.96) g++;
     this.gear = g;
     const lo = GEAR_F[g - 1] * top * 0.8, hi = GEAR_F[g] * top;
-    this.rpm = damp(this.rpm, clamp(0.22 + 0.78 * (av - lo) / (hi - lo), 0.18, 1) * (0.75 + 0.25 * Math.abs(thr)) + (!this.onGround && thr > 0 ? 0.3 : 0), 7, dt);
+    this.rpm = damp(this.rpm, clamp(0.22 + 0.78 * (av - lo) / (hi - lo), 0.18, 1) * (0.75 + 0.25 * Math.abs(thr)) + (!this.onGround && thr > 0 ? 0.3 : 0) + (this.screech > 0.5 && thr > 0.5 ? 0.12 : 0), 7, dt);
     // ---- damage states
     if (this.burning > 0 && !this.exploded) { this.burning += dt; if (this.burning > 5.5) this.explode(); }
     if (this.removeT > 0) { this.removeT -= dt; if (this.removeT <= 0) this.remove = true; }
+  }
+  // One driving step on the ground: a two-axle tyre model with weight transfer and friction circles.
+  // The player gets the raw car (drifts, countersteer, power oversteer on rear-drive cars); traffic and the AI get
+  // a stability system that holds the yaw rate near what the steering asks for, so their lane-following stays tidy.
+  _drive(h, thr, steerIn, mu, surf, dmgK) {
+    const s = this.s, bike = s.kind === 'bike';
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), lx = fz, lz = -fx; // lx,lz = left
+    let vf = this.vx * fx + this.vz * fz, vl = this.vx * lx + this.vz * lz;
+    const spd = Math.hypot(vf, vl), avf = Math.abs(vf);
+    const stun = this.stunT > 0 ? clamp(this.stunT / 0.8, 0, 1) : 0;
+    const hb = this.handbrake && spd > 1.5;
+    // ---- steering: speed-sensitive lock, a rate-limited rack, and extra lock while the tail is out (so you can catch it)
+    const beta = avf > 2 ? Math.atan2(vl, avf) : 0;
+    let steerMax = s.steer / (1 + (spd / (bike ? 26 : 20)) * (spd / (bike ? 26 : 20)) * 1.15);
+    steerMax = Math.max(steerMax, Math.min(s.steer * 0.85, Math.abs(beta) * 0.9 + 0.04));
+    const tgt = steerIn * steerMax;
+    this.steer = damp(this.steer, tgt, Math.abs(tgt) > Math.abs(this.steer) && Math.sign(tgt) === Math.sign(this.steer || tgt) ? (this.isPlayer ? 6.5 : 9) : 11, h);
+    // ---- longitudinal: engine, brakes, drag (same curves the traffic AI was tuned on)
+    let acc = 0;
+    const top = s.top * (surf === 2 ? 0.6 : surf === 3 ? 0.75 : 1);
+    if (thr > 0) {
+      if (vf < -0.8) acc = s.brake * thr;
+      else { const r = clamp(vf / top, 0, 1.2); acc = s.accel * thr * Math.max(0, 1 - r * r * 0.92) * dmgK * (0.55 + 0.45 * mu); if (vf < 6) acc *= 0.82 + 0.18 * (vf / 6); }
+    } else if (thr < 0) {
+      if (vf > 0.8) acc = s.brake * thr * mu;
+      else { const r = clamp(-vf / (s.top * 0.3), 0, 1); acc = s.accel * 0.75 * thr * (1 - r * r) * dmgK; }
+    }
+    const braking = (thr < 0 && vf > 0.8) || (thr > 0 && vf < -0.8);
+    if (this.brakeIn > 0 && avf > 0.05) acc -= Math.sign(vf) * s.brake * this.brakeIn * mu;
+    acc -= vf * Math.abs(vf) * s.drag;
+    acc -= Math.sign(vf) * (thr === 0 ? 1.5 : 0.25) * Math.min(1, avf);
+    if (hb) acc -= Math.sign(vf) * s.brake * 0.42 * Math.min(1, avf * 0.5);
+    if (this.parked) acc -= Math.sign(vf) * 8 * Math.min(1, avf);
+    this.braking = braking || this.brakeIn > 0.1 || this.handbrake;
+    // weight transfer: braking loads the nose, acceleration the tail (also drives the body pitch)
+    this.ax = damp(this.ax || 0, acc, 10, h);
+    const wt = clamp(this.ax / 9.81 * 0.42, -0.32, 0.32); // + = rearward
+    // ---- tyres
+    const a = s.wb * 0.5, b = s.wb * 0.5, kz2 = (s.L * s.L + s.W * s.W) / 12 * (bike ? 0.8 : 1.15);
+    const muTot = s.gripG * mu * (1 - stun * 0.45) * (this.tireBurst ? 0.7 : 1);
+    let muF = muTot * 0.5 * (1 - wt), muR = muTot * 0.5 * (1 + wt);
+    // friction circle: drive and brake forces use up grip the corner would want
+    const driveF = s.rwd ? 0 : 0.6, axAbs = Math.abs(acc);
+    const axR = axAbs * (acc > 0 ? 1 - driveF : 0.4), axF = axAbs * (acc > 0 ? driveF : 0.6);
+    muR = Math.sqrt(Math.max(muR * muR * 0.05, muR * muR - axR * axR * 0.25));
+    muF = Math.sqrt(Math.max(muF * muF * 0.05, muF * muF - axF * axF * 0.25));
+    if (hb) muR *= bike ? 0.78 : 0.36 + clamp((s.wb - 2.5) * 0.1, -0.05, 0.08) * -1; // rear wheels locked: the tail comes round (a bike just scrubs)
+    if (this.parked) { muF *= 2; muR *= 2; }
+    let fyF = 0, fyR = 0;
+    if (spd > 0.3) {
+      const vfa = Math.max(avf, 2.5), dir = vf >= 0 ? 1 : -1;
+      const aF = Math.atan2(vl + this.angVel * a, vfa) - this.steer * dir, aR = Math.atan2(vl - this.angVel * b, vfa);
+      const pkF = 0.13, pkR = bike ? 0.13 : 0.11;
+      fyF = tyre(aF, muF, pkF); fyR = tyre(aR, muR, pkR);
+      // never apply more sideways impulse than it takes to stop that axle sliding (keeps a coarse step stable)
+      const mF = 1 / (1 + a * a / kz2), mR = 1 / (1 + b * b / kz2);
+      const vF = vl + this.angVel * a, vR = vl - this.angVel * b;
+      if (Math.abs(fyF * h) > Math.abs(vF) * mF * 1.1 && fyF * vF < 0) fyF = -vF * mF * 1.1 / h;
+      if (Math.abs(fyR * h) > Math.abs(vR) * mR * 1.1 && fyR * vR < 0) fyR = -vR * mR * 1.1 / h;
+    }
+    const cs = Math.cos(this.steer), sn = Math.sin(this.steer);
+    // lateral and yaw from the tyres; the front force also has a component along the car
+    const ay = fyF * cs + fyR, axTy = -fyF * sn;
+    let wAcc = (a * fyF * cs - b * fyR) / kz2;
+    // ---- stability: AI cars track the steering; the player gets a light touch (none on the handbrake or when stunned)
+    const yawK = vf * Math.tan(this.steer) / s.wb, maxYaw = muTot / Math.max(avf, 5);
+    const want = clamp(yawK, -maxYaw, maxYaw);
+    // player: light help while steering, more when the wheel is centred (the car straightens itself out of a slide)
+    const assist = (this.isPlayer ? (hb && !bike ? 0 : (this.assistK ?? 1) * (Math.abs(steerIn) < 0.1 ? 3.2 : 1.8) * (bike ? 2.6 : 1)) * (1 - stun) : 9 * (1 - stun * 0.7)) * (this.parked ? 0 : 1);
+    wAcc += (want - this.angVel) * assist;
+    // at walking pace tyres don't slip: blend to rolling kinematics
+    const lowK = clamp(1 - (spd - 1.5) / 3.5, 0, 1);
+    this.angVel += wAcc * h;
+    if (lowK > 0) { this.angVel += (yawK - this.angVel) * Math.min(1, lowK * 14 * h); vl *= 1 - Math.min(1, lowK * 10 * h); }
+    // integrate in the world frame (the rotation terms come for free)
+    const nvf = vf + (acc + axTy) * h;
+    vf = ((thr === 0 || this.parked) && Math.abs(nvf) < 0.12 && Math.abs(vf) < 0.5) ? 0 : nvf;
+    vl += ay * h;
+    this.vx = fx * vf + lx * vl; this.vz = fz * vf + lz * vl;
+    this.yaw += this.angVel * h;
+    this.x += this.vx * h; this.z += this.vz * h;
+    this.angVel *= Math.exp(-(spd < 0.5 ? 8 : 0.25) * h);
+    this.vf = vf; this.vl = vl; this.speed = Math.hypot(this.vx, this.vz);
+    this.lockT = braking && thr < -0.9 && avf > 12 ? 0.1 : Math.max(0, (this.lockT || 0) - h);
+  }
+  // AI and parked cars: the original kinematic handling (yaw follows the steering within the grip limit, lateral slip
+  // decays), plus the crash stun so a hard hit still spins them.
+  _driveKin(h, thr, steerIn, mu, surf, dmgK) {
+    const s = this.s, spd = this.speed, stun = this.stunT > 0 ? clamp(this.stunT / 0.8, 0, 1) : 0;
+    const steerMax = s.steer / (1 + (spd / 21) * (spd / 21));
+    const tgt = steerIn * steerMax;
+    this.steer = damp(this.steer, tgt, Math.abs(tgt) > Math.abs(this.steer) ? 9 : 13, h);
+    let yawRate = this.vf * Math.tan(this.steer) / s.wb;
+    const hb = this.handbrake && spd > 2;
+    let maxYaw = s.gripG * mu / Math.max(Math.abs(this.vf), 5);
+    if (hb) { yawRate *= 1.45; maxYaw *= 1.7; }
+    yawRate = clamp(yawRate, -maxYaw, maxYaw);
+    this.angVel = damp(this.angVel, yawRate, (hb ? 6 : 11) * (1 - stun * 0.8), h);
+    this.yaw += this.angVel * h;
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), lx = fz, lz = -fx;
+    let vf = this.vx * fx + this.vz * fz, vl = this.vx * lx + this.vz * lz;
+    let acc = 0;
+    const top = s.top * (surf === 2 ? 0.6 : surf === 3 ? 0.75 : 1);
+    if (thr > 0) {
+      if (vf < -0.8) acc = s.brake * thr;
+      else { const r = clamp(vf / top, 0, 1.2); acc = s.accel * thr * Math.max(0, 1 - r * r * 0.92) * dmgK * (0.55 + 0.45 * mu); if (vf < 6) acc *= 0.82 + 0.18 * (vf / 6); }
+    } else if (thr < 0) {
+      if (vf > 0.8) acc = s.brake * thr * mu;
+      else { const r = clamp(-vf / (s.top * 0.3), 0, 1); acc = s.accel * 0.75 * thr * (1 - r * r) * dmgK; }
+    }
+    if (this.brakeIn > 0 && Math.abs(vf) > 0.05) acc -= Math.sign(vf) * s.brake * this.brakeIn * mu;
+    acc -= vf * Math.abs(vf) * s.drag;
+    acc -= Math.sign(vf) * (thr === 0 ? 1.5 : 0.25) * Math.min(1, Math.abs(vf));
+    if (this.handbrake) acc -= Math.sign(vf) * s.brake * 0.5 * Math.min(1, Math.abs(vf) * 0.5);
+    if (this.parked) acc -= Math.sign(vf) * 8 * Math.min(1, Math.abs(vf));
+    this.braking = (thr < 0 && vf > 0.8) || (thr > 0 && vf < -0.8) || this.brakeIn > 0.1 || this.handbrake;
+    const nvf = vf + acc * h;
+    if ((thr === 0 || this.parked) && Math.abs(nvf) < 0.12) vf = 0; else vf = nvf;
+    let grip = s.grip * mu * (1 - stun * 0.6);
+    const aslip = Math.abs(vl);
+    if (hb) grip *= 0.2; else if (aslip > s.slip) grip *= 0.42;
+    if (s.rwd && thr > 0.7 && Math.abs(this.steer) > steerMax * 0.55 && spd > 4 && spd < 26) grip *= 0.6;
+    if (this.parked) grip = 12;
+    vl *= Math.exp(-grip * h);
+    this.vx = fx * vf + lx * vl; this.vz = fz * vf + lz * vl; this.vf = vf; this.vl = vl;
+    this.ax = damp(this.ax || 0, acc, 10, h);
+    this.x += this.vx * h; this.z += this.vz * h; this.speed = Math.hypot(this.vx, this.vz);
+    this.lockT = 0;
+  }
+  // suspension kicks from kerbs and rough ground (player's car and cars close to it)
+  _bumps(hF, hR, hL, hRt, dt) {
+    const p = this._bh || (this._bh = [hF, hR, hL, hRt]);
+    const dF = hF - p[0], dR = hR - p[1], dL = hL - p[2], dRt = hRt - p[3];
+    p[0] = hF; p[1] = hR; p[2] = hL; p[3] = hRt;
+    const k = clamp(this.speed / 14, 0.3, 1.6);
+    const m = Math.max(Math.abs(dF), Math.abs(dR), Math.abs(dL), Math.abs(dRt));
+    if (m > 0.06 && m < 0.6) {
+      this.pitchV += (dF - dR) * -9 * k; this.rollV += (dL - dRt) * 7 * k;
+      if (m > 0.1 && this.speed > 4 && this.isPlayer) {
+        if (G.time - (this._bumpT || 0) > 0.25) { this._bumpT = G.time; this.landedT = G.time; this.lastAir = 0; if (G.audio) G.audio.playAt('bump', this.x, this.y, this.z, clamp(m * 2.2 * k, 0.15, 0.6)); if (this.isPlayer && G.cam) { G.cam.shake(clamp(m * k * 0.9, 0.05, 0.3)); G.cam.punch(0, -m * 0.5, 0); } }
+        const loss = clamp(m * 0.05 * k, 0, 0.04); this.vx *= 1 - loss; this.vz *= 1 - loss;
+      }
+    }
+    // texture of the surface: cobbles, dirt and grass buzz through the body at speed
+    const surf = surfaceAt(this.x, this.z), rough = surf === 2 ? 1 : surf === 3 ? 0.6 : 0.12;
+    if (this.speed > 3) { const r = rough * clamp(this.speed / 25, 0, 1) * 0.6; this.pitchV += (Math.random() - 0.5) * r; this.rollV += (Math.random() - 0.5) * r; }
+    void dt;
   }
   enterWater() {
     if (this.inWater) return; this.inWater = true; this.onGround = false; this.waterT = 0;
@@ -231,6 +371,7 @@ export class Vehicle {
     const vn = this.vx * nx + this.vz * nz;
     if (vn >= 0) return 0;
     const imp = -vn, tx = -nz, tz = nx;
+    if (this.isPlayer && G.audio && G.audio.scrape) G.audio.scrape(this, Math.abs(this.vx * tx + this.vz * tz));
     let vt = this.vx * tx + this.vz * tz;
     vt *= 1 - Math.min(0.45, imp * 0.03);
     const re = imp > 3 ? e : 0;
@@ -465,8 +606,9 @@ export class Vehicles {
         a.vx += jimp * ia * nx; a.vz += jimp * ia * nz; b.vx -= jimp * ib * nx; b.vz -= jimp * ib * nz;
         const imp = -vr;
         const rax = cx - a.x, raz = cz - a.z, rbx = cx - b.x, rbz = cz - b.z;
-        a.angVel += clamp((raz * nx - rax * nz) * imp * 0.035 * ib / tot * 2, -2.5, 2.5);
-        b.angVel -= clamp((rbz * nx - rbx * nz) * imp * 0.035 * ia / tot * 2, -2.5, 2.5);
+        const pk = a.isPlayer || b.isPlayer ? 0.045 : 0.035, pc = a.isPlayer || b.isPlayer ? 3.2 : 2.5; // hits involving the player spin cars harder
+        a.angVel += clamp((raz * nx - rax * nz) * imp * pk * ib / tot * 2, -pc, pc);
+        b.angVel -= clamp((rbz * nx - rbx * nz) * imp * pk * ia / tot * 2, -pc, pc);
         if (!a.awake) a.wake(); if (!b.awake) b.wake();
         a.awake = true; b.awake = true;
         a.impact(imp * (ib / tot) * 1.6, cx, cz, b); b.impact(imp * (ia / tot) * 1.6, cx, cz, a);

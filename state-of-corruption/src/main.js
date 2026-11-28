@@ -91,6 +91,7 @@ function step(dt) {
   if (G.activities) G.activities.update(dt);
   if (G.economy) G.economy.update(dt);
   if (G.interiors) G.interiors.update(dt);
+  if (G.shops) G.shops.update(dt);
   if (G.pickups) G.pickups.update(dt);
   if (G.markers) G.markers.update(dt);
   G.cam.update(dt);
