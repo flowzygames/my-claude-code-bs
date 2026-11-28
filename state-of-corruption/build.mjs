@@ -28,7 +28,7 @@ function single() {
   html = html.replace(/<script src="dist\/game.js"><\/script>/, () => `<script>window.__VOICE_BASE = '../voice/';</script>\n<script>\n${js.replace(/<\/script/g, '<\\/script')}\n</script>`);
   fs.writeFileSync('dist/state-of-corruption.html', html);
   // page body for hosts that supply their own document skeleton (loads game.js from beside it)
-  const page = `<title>State of Corruption</title>\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@500;600;700&display=swap">\n<style>\n${css}\n</style>\n<canvas id="game"></canvas>\n<div id="ui"></div>\n<script src="game.js"></script>\n`;
+  const page = `<title>State of Corruption</title>\n<link rel="artifact-thumbnail" href="thumb.jpg">\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@500;600;700&display=swap">\n<style>\n${css}\n</style>\n<canvas id="game"></canvas>\n<div id="ui"></div>\n<script src="game.js"></script>\n`;
   fs.writeFileSync('dist/page.html', page);
   console.log('single-file build:', (html.length / 1024).toFixed(0) + ' KB');
 }
