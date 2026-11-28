@@ -91,7 +91,9 @@ class VPhys {
     this.w = [];
     if (S.bike) { this.w.push(new Wheel(0, 0, S.zf - S.comZ, true, S), new Wheel(1, 0, S.zr - S.comZ, false, S)); }
     else for (let i = 0; i < 4; i++) this.w.push(new Wheel(i, i & 1 ? -S.wx : S.wx, (i < 2 ? S.zf : S.zr) - S.comZ, i < 2, S));
-    this.dF = [0, 0, 0, 0];
+    this.dF = [0, 0, 0, 0]; this.tsA = this.w.map(() => 0); this.gone = this.w.map(() => 0);
+    // mod-shop tuning (v.tune multipliers, read every step): power, grip, brake, suspension, shift speed, top speed
+    this.tPow = 1; this.tGrip = 1; this.tBrake = 1; this.tSusp = 1; this.tShift = 1; this.tTop = 1; this.rideDrop = 0;
     this.gear = 1; this.shiftT = 0; this.lockT = 0; this.x = 0.2; this.rev = false; this.nGround = 0; this.airT = 0; this.wasAir = false; this.lean = 0; this.down = false; this.downT = 0;
     this.prevVy = 0; this.waterT = 0; this.landV = 0; this.contactT = -9; this.lastHit = 0; this.skidT = 0; this.spinVis = 0;
     // per-step scratch (declared here so the object keeps one shape)
@@ -119,7 +121,7 @@ function driveShare(S, W) { return S.drive === 'a' ? (W.front ? 0.35 : 0.65) * 0
 // tyre grip multiplier: surface, rain, crash stun, tyre damage, and load sensitivity (a loaded tyre grips proportionally less)
 function gripOf(ph, S, W, wetK, stun) {
   const surf = W.surf, base = surf === 2 ? 0.66 : surf === 3 ? 0.74 : surf === 4 ? 0.4 : 1;
-  let m = base * wetK * (1 - stun * 0.55);
+  let m = base * wetK * (1 - stun * 0.55) * ph.tGrip;
   const wg = ph.wg; if (wg) { const g = wg[W.i]; if (g !== undefined) m *= g; }
   const ts = ph.ts ? ph.ts[W.i] || 0 : 0; if (ts) m *= ts >= 2 ? 0.3 : 0.5; else if (ph.burst) m *= 0.7;
   const N0 = W.static; if (N0 > 0) { const k = 1 - S.loadSens * (W.N / N0 - 1); m *= k < 0.7 ? 0.7 : k > 1.12 ? 1.12 : k; }
@@ -145,7 +147,16 @@ function gather(ph, h) {
   ph.hasDriver = !!v.driver && ph.alive && !ph.down; ph.driverless = !v.driver && !ph.isP;
   ph.parked = !!v.parked; ph.handbrake = !!v.handbrake; ph.engineOn = !!v.engineOn; ph.inWater = !!v.inWater;
   ph.dmgK = v.health < v.maxHealth * 0.3 ? 0.62 : v.health < v.maxHealth * 0.55 ? 0.85 : 1;
-  ph.assistK = v.assistK ?? 1; ph.wheelieIn = !!v.wheelieIn; ph.wg = v.wheelGrip || null; ph.ts = v.tyreState || null; ph.burst = !!v.tireBurst;
+  ph.assistK = v.assistK ?? 1; ph.wheelieIn = !!v.wheelieIn; ph.wg = v.wheelGrip || null; ph.burst = !!v.tireBurst;
+  // tyre damage: the worse of the weapons' v.tyreState and the body's v.vis.tyre (v.setTyre); a wheel that came off
+  // (v.loseWheel) leaves its corner on the chassis
+  { const ts = v.tyreState, vis = v.vis, vt = vis ? vis.tyre : null, vg = vis && !S.bike ? vis.wgone : null; let any = 0;
+    for (let i = 0; i < ph.w.length; i++) { const a = ts ? ts[i] || 0 : 0, c = vt ? vt[i] || 0 : 0; ph.tsA[i] = a > c ? a : c; any |= ph.tsA[i]; ph.gone[i] = vg ? vg[i] || 0 : 0; }
+    ph.ts = any ? ph.tsA : null; }
+  const tu = v.tune;
+  if (tu) { ph.tPow = clamp(+tu.power || 1, 0.4, 2.5); ph.tGrip = clamp(+tu.grip || 1, 0.5, 1.8); ph.tBrake = clamp(+tu.brake || 1, 0.4, 2.5); ph.tSusp = clamp(+tu.susp || 1, 0.5, 2); ph.tShift = clamp(+tu.gearShift || 1, 0.3, 4); ph.tTop = clamp(+tu.topSpeed || 1, 0.6, 1.6); }
+  else { ph.tPow = ph.tGrip = ph.tBrake = ph.tSusp = ph.tShift = ph.tTop = 1; }
+  ph.rideDrop = S.bike ? 0 : clamp((ph.tSusp - 1) * 0.12, -0.04, 0.05); // stiffer sits lower
   let thr = ph.alive && ph.engineOn && !ph.inWater && ph.hasDriver ? +v.throttle || 0 : 0;
   ph.rawThr = +v.throttle || 0; ph.steerIn = ph.hasDriver ? +v.steerIn || 0 : 0;
   ph.hb = (ph.handbrake && (ph.hasDriver || ph.driverless)) || (ph.parked && !v.driver);
@@ -177,22 +188,22 @@ function drivetrain(ph, h) {
   else { const i0 = S.drive === 'r' ? 2 : 0, i1 = S.drive === 'f' ? 2 : 4; for (let i = i0; i < i1; i++) { wv += W[i].vlong + W[i].spinV; gv += W[i].vlong; nd++; } wv /= nd; gv /= nd; }
   ph.nd = nd;
   let driveF = 0;
-  const G0 = S.gears, top = s.top;
+  const G0 = S.gears, top = s.top * ph.tTop, P = S.P * ph.tPow * ph.tTop;
   if (thr < 0) {
-    ph.rev = true; const vr = Math.max(0, -wv), tr = top * 0.3; driveF = thr * S.P / (0.85 * G0[0] * top) * 0.75 * (vr < tr ? 1 - (vr / tr) * (vr / tr) : 0); ph.x = clamp(vr / (G0[0] * top), 0.15, 1);
+    ph.rev = true; const vr = Math.max(0, -wv), tr = top * 0.3; driveF = thr * P / (0.85 * G0[0] * top) * 0.75 * (vr < tr ? 1 - (vr / tr) * (vr / tr) : 0); ph.x = clamp(vr / (G0[0] * top), 0.15, 1);
   } else {
     ph.rev = false;
     let g = ph.gear; const xg = Math.abs(gv) / (G0[g - 1] * top), xw = Math.abs(wv) / (G0[g - 1] * top);
     if (ph.shiftT > 0) ph.shiftT -= h; if (ph.lockT > 0) ph.lockT -= h;
     if (ph.shiftT <= 0 && ph.lockT <= 0) {
-      if (g < G0.length && (xg > 0.95 || xw > 0.97 && xg > 0.62 && thr > 0.05)) { ph.gear = g + 1; ph.shiftT = S.shiftT; ph.lockT = 0.7; }
-      else if (g > 1) { const xl = Math.abs(gv) / (G0[g - 2] * top); if (xl < 0.8 && (xg < 0.4 || ph.brake > 0.2 && xl < 0.72)) { ph.gear = g - 1; ph.shiftT = S.shiftT * 0.4; ph.lockT = 0.45; } }
+      if (g < G0.length && (xg > 0.95 || xw > 0.97 && xg > 0.62 && thr > 0.05)) { ph.gear = g + 1; ph.shiftT = S.shiftT / ph.tShift; ph.lockT = 0.7; }
+      else if (g > 1) { const xl = Math.abs(gv) / (G0[g - 2] * top); if (xl < 0.8 && (xg < 0.4 || ph.brake > 0.2 && xl < 0.72)) { ph.gear = g - 1; ph.shiftT = S.shiftT * 0.4 / ph.tShift; ph.lockT = 0.45; } }
     }
     g = ph.gear; const x = Math.abs(wv) / (G0[g - 1] * top);
     ph.vGear = G0[g - 1] * top;
     const launch = thr > 0.05 && g === 1 ? 0.28 + 0.32 * thr : 0.15; // the clutch slips off the line
     const xe = Math.max(x, launch);
-    if (thr > 0 && ph.shiftT <= 0 && x < 1.0) driveF = thr * S.P / (0.85 * G0[g - 1] * top) * torque(xe) * ph.dmgK;
+    if (thr > 0 && ph.shiftT <= 0 && x < 1.0) driveF = thr * P / (0.85 * G0[g - 1] * top) * torque(xe) * ph.dmgK;
     ph.x = thr > 0.05 ? Math.max(xe, x) : Math.max(x, 0.12);
   }
   if (!ph.engineOn || !ph.alive) { driveF = 0; ph.x = 0; }
@@ -206,17 +217,18 @@ function suspension(ph, h) {
   const ax = ph.ax, ay = ph.ay, az = ph.az, Ux = ph.Ux, Uy = ph.Uy, Uz = ph.Uz, fx = ph.fx, fy = ph.fy, fz = ph.fz, st = ph.steer;
   let nG = 0, nearStep = false, maxX = 0;
   const tiltOk = Uy > 0.35; ph.tiltOk = tiltOk;
+  const rd = ph.rideDrop, kS = ph.tSusp, cS = Math.sqrt(kS); // tuning: ride height and spring / damper rates
   const tn = Math.tan(st);
   for (let i = 0; i < W.length; i++) {
-    const w = W[i], tsv = ph.ts ? ph.ts[i] || 0 : 0, r = w.r * (tsv ? (tsv >= 2 ? 0.55 : 0.72) : 1);
+    const w = W[i], tsv = ph.ts ? ph.ts[i] || 0 : 0, r = ph.gone[i] ? w.r * 0.42 : w.r * (tsv ? (tsv >= 2 ? 0.7 : 0.84) : 1); // a lost wheel: the corner rides on its hub
     w.xp = w.x; w.was = w.contact; w.contact = false; w.N = 0;
     // steer angle per wheel (Ackermann on the front axle)
     if (w.front && !bike) { if (Math.abs(tn) > 1e-4) { const R = S.wb / tn; w.steer = Math.atan(S.wb / (R - (w.lx > 0 ? 1 : -1) * S.track / 2)); } else w.steer = 0; }
     else w.steer = w.front ? st : 0;
     // hub at rest, in world space
-    const ly = w.r - S.cgH;
+    const ly = w.r + rd - S.cgH;
     const hx = b.x + ax * w.lx + Ux * ly + fx * w.lz, hy = b.y + ay * w.lx + Uy * ly + fy * w.lz, hz = b.z + az * w.lx + Uz * ly + fz * w.lz;
-    if (!tiltOk) { w.x = -S.droop; w.yRender = w.r - S.droop; w.spinV *= 0.98; continue; }
+    if (!tiltOk) { w.x = -S.droop; w.yRender = w.r + rd - S.droop; w.spinV *= 0.98; continue; }
     const cs = Math.cos(w.steer), sn = Math.sin(w.steer);
     let dx = ax * sn + fx * cs, dz = az * sn + fz * cs; { const l = Math.sqrt(dx * dx + dz * dz) || 1; dx /= l; dz /= l; }
     w.hdx = dx; w.hdz = dz;
@@ -233,7 +245,7 @@ function suspension(ph, h) {
     // a tyre sliding sideways into a kerb cannot climb it: it stays on the low side and trips (see tyres())
     if (w.tripT > 0 && gb > w.gPrev + 0.05) { yreq -= gb - w.gPrev; gb = w.gPrev; bk = 0; } else w.gPrev = gb;
     const sx = (hy - yreq) / Uy; // extension below the rest position
-    if (sx > S.droop) { w.x = -S.droop; w.yRender = w.r - S.droop; w.spinV *= Math.exp(-1.5 * h); continue; }
+    if (sx > S.droop) { w.x = -S.droop; w.yRender = w.r + rd - S.droop; w.spinV *= Math.exp(-1.5 * h); continue; }
     let xc = -sx; if (xc > S.bump) xc = S.bump; w.x = xc; if (xc > maxX) maxX = xc;
     w.contact = true; nG++;
     // contact point and normal (on a kerb edge the normal leans back toward the hub)
@@ -242,22 +254,23 @@ function suspension(ph, h) {
     if (bk !== 0) { nx = hx - cx; ny = (hy - Uy * sx) - cy; nz = hz - cz; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l; }
     w.cx = cx; w.cy = cy; w.cz = cz; w.nx = nx; w.ny = ny; w.nz = nz;
     if (--w.surfT <= 0) { w.surfT = 6; w.surf = surfaceAt(cx, cz); }
-    w.yRender = w.r + xc;
+    w.yRender = w.r + rd + xc;
     // compression rate: step to step while the tyre stays down (kerbs, bumps); on first touch from the hub's own speed,
     // so a landing loads the springs without a one-step spike
     let xdot;
     if (w.was) xdot = clamp((w.x - w.xp) / h, -6, 6);
     else { const rx = hx - b.x, ry = hy - b.y, rz = hz - b.z, hvx = b.vx + b.wy * rz - b.wz * ry, hvy = b.vy + b.wz * rx - b.wx * rz, hvz = b.vz + b.wx * ry - b.wy * rx; xdot = clamp(-(hvx * Ux + hvy * Uy + hvz * Uz), -6, 9); }
     const excess = -sx - S.bump;
-    let F = w.static + w.k * w.x + (xdot > 0 ? w.c : w.c * 1.45) * xdot;
-    if (excess > 0) F += w.k * 4 * Math.min(excess, 0.15) + w.c * 1.5 * Math.max(0, xdot);
+    const k = w.k * kS, c = w.c * cS;
+    let F = w.static + k * w.x + (xdot > 0 ? c : c * 1.45) * xdot;
+    if (excess > 0) F += k * 4 * Math.min(excess, 0.15) + c * 1.5 * Math.max(0, xdot);
     // a tyre on the ground keeps some load through fast rebound (the unsprung mass follows the road), fading out as the
     // wheel reaches full droop
     const floor = w.static * 0.25 * clamp((w.x + S.droop) / S.droop, 0, 1);
     w.Fs = clamp(F, floor, w.static * 14);
   }
   // anti-roll bars
-  if (!bike) for (let a = 0; a < 2; a++) { const L = W[a * 2], R = W[a * 2 + 1], k = (a === 0 ? 1.0 : S.drive === 'f' ? 0.75 : 0.55) * L.k * (S.tall ? 0.75 : 1), d = (L.x - R.x) * k; if (L.contact) L.Fs += d; if (R.contact) R.Fs -= d; }
+  if (!bike) for (let a = 0; a < 2; a++) { const L = W[a * 2], R = W[a * 2 + 1], k = (a === 0 ? 1.0 : S.drive === 'f' ? 0.75 : 0.55) * L.k * kS * (S.tall ? 0.75 : 1), d = (L.x - R.x) * k; if (L.contact) L.Fs += d; if (R.contact) R.Fs -= d; }
   let sumN = 0; for (let i = 0; i < W.length; i++) { const w = W[i]; w.N = w.contact ? Math.max(0, w.Fs) : 0; sumN += w.N; }
   ph.nGround = nG; ph.nearStep = nearStep; ph.maxX = maxX; ph.sumN = sumN;
 }
@@ -298,12 +311,14 @@ function tyres(ph, h) {
     const mL = b.effMass(cx, cy, cz, lx, ly, lz) * (bike ? 0.9 : 0.5), mX = b.effMass(cx, cy, cz, dx, dy, dz) * (bike ? 0.9 : 0.5);
     let Fx = 0, Fy = 0;
     const isRear = !w.front, drv = isDriven(S, w), sgl = vlong < 0 ? -1 : 1;
-    const wantBrake = brake * S.brakeF * (w.front ? S.brakeBias * (bike ? ph.stopK : 1) : 1 - S.brakeBias) * (bike ? 1 : 0.5);
+    const wantBrake = brake * S.brakeF * ph.tBrake * (w.front ? S.brakeBias * (bike ? ph.stopK : 1) : 1 - S.brakeBias) * (bike ? 1 : 0.5);
     // an empty parked car has its wheels locked (pushing it drags the tyres); a handbrake drags the rear axle
-    const locked = lockable && avl > 0.05, hbDrag = hb && isRear && !locked && avl > 0.6;
+    // a lost wheel's hub scrapes the road (metal on asphalt, any direction)
+    const gone = ph.gone[i], locked = gone || (lockable && avl > 0.05), hbDrag = hb && isRear && !locked && avl > 0.6;
     if (locked) {
-      w.locked = true; const sv = Math.sqrt(vlong * vlong + vlat * vlat) || 1, f = mu * S.muLat * S.slide * N * (bike ? 0.9 : 1);
-      Fx = -vlong / sv * f; Fy = -vlat / sv * f; w.sliding = sv; w.spinV = -vlong;
+      w.locked = true; const sv = Math.sqrt(vlong * vlong + vlat * vlat) || 1e-6, f = gone ? 0.45 * N : mu * S.muLat * S.slide * N * (bike ? 0.9 : 1);
+      const kf = gone ? Math.min(f / sv, (mX < mL ? mX : mL) / h) : f / sv; // (at a crawl it holds rather than jitters)
+      Fx = -vlong * kf; Fy = -vlat * kf; w.sliding = sv; w.spinV = -vlong;
     } else {
       // lateral: slip angle on the Pacejka-like curve
       const vref = avl > 3 ? avl : 3, alpha = Math.atan2(vlat, vref), xs = Math.abs(alpha) / (w.front ? S.apkF : S.apkR);
@@ -362,7 +377,7 @@ function chassis(ph, h) {
   // yaw is about the body's up axis (for a leaning bike, the upright frame's: the lean is the rider's)
   const ux = bike ? ph.Ux : ph.ux, uy = bike ? ph.Uy : ph.uy, uz = bike ? ph.Uz : ph.uz, fx = ph.fx, fy = ph.fy, fz = ph.fz, ex = ph.ex, ey = ph.ey, ez = ph.ez, vf = ph.vf, avf = Math.abs(vf), stun = ph.stun;
   const sp2 = b.vx * b.vx + b.vy * b.vy + b.vz * b.vz;
-  if (sp2 > 1) { const d = S.cd * Math.sqrt(sp2) * (ph.inWater ? 0 : 1); b.fx -= b.vx * d; b.fy -= b.vy * d; b.fz -= b.vz * d; if (nG) { const dn = S.cl * vf * vf; b.fx -= ux * dn; b.fy -= uy * dn; b.fz -= uz * dn; } }
+  if (sp2 > 1) { const d = S.cd / (ph.tTop * ph.tTop) * Math.sqrt(sp2) * (ph.inWater ? 0 : 1); b.fx -= b.vx * d; b.fy -= b.vy * d; b.fz -= b.vz * d; if (nG) { const dn = S.cl * vf * vf; b.fx -= ux * dn; b.fy -= uy * dn; b.fz -= uz * dn; } }
   const lowK = clamp(1 - (ph.spd - 1.2) / 2.5, 0, 1);
   const wyb = b.wx * ux + b.wy * uy + b.wz * uz; // yaw rate about the body's up axis
   if (nG >= (bike ? 1 : 3) && ph.tiltOk) {

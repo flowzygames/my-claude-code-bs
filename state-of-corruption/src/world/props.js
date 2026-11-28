@@ -102,6 +102,9 @@ function makeGeos(lo) {
   g.barrel = mergeGeometries([cyl(0.29, 0.29, 0.88, 0, 0.44, 0, 0x2a5a8a, 8), cyl(0.31, 0.31, 0.06, 0, 0.45, 0, 0x1c3a5a, 8)]);
   const pal = []; for (let k = 0; k < 4; k++) { pal.push(box(1.2, 0.03, 1.0, 0, 0.135 + k * 0.15, 0, 0x9a7a4a)); pal.push(box(1.1, 0.1, 0.12, 0, 0.07 + k * 0.15, -0.4, 0x7a5e38)); pal.push(box(1.1, 0.1, 0.12, 0, 0.07 + k * 0.15, 0.4, 0x7a5e38)); }
   g.pallet = mergeGeometries(pal);
+  // A-frame sandwich board: two chalkboards leaning together
+  { const side = (sg) => { const f = colored(new THREE.BoxGeometry(0.62, 0.98, 0.03), 0x3a2a1c), p = colored(new THREE.BoxGeometry(0.5, 0.66, 0.012), 0x1c2a24); p.translate(0, 0.04, 0.02 * sg); const lines = []; for (let k = 0; k < 4; k++) { const l = colored(new THREE.BoxGeometry(0.18 + (k * 7 % 5) * 0.05, 0.025, 0.004), k === 0 ? 0xf0c840 : 0xe8e8e0); l.translate(-0.06 + (k % 2) * 0.04, 0.26 - k * 0.12, 0.028 * sg); lines.push(l); } const m = mergeGeometries([f, p, ...lines]); m.translate(0, 0.49, 0); m.rotateX(-sg * 0.24); m.translate(0, 0, sg * 0.23); return m; };
+    g.aframe = mergeGeometries([side(1), side(-1)]); }
   // ---- vegetation (drawn with the foliage material; uvs pick leaves, bark or plain from the atlas)
   const TRUNK = 0x5a4634;
   if (lo) {
@@ -113,6 +116,11 @@ function makeGeos(lo) {
     g.tree2 = mergeGeometries([cyl(0.13, 0.22, 2.6, 0, 1.3, 0, TRUNK, 7, BARK), limb(0, 2.3, 0, 0.5, 3.4, 0.2, 0.1, 0.05, TRUNK, 5, BARK), limb(0, 2.3, 0, -0.5, 3.5, -0.2, 0.1, 0.05, TRUNK, 5, BARK),
       blob(1.6, 0, 3.8, 0, 0x5f9040, 1.15), blob(1.3, 0.35, 5.0, 0.2, 0x6ea048, 1.05), blob(1.0, -0.4, 5.7, -0.3, 0x78aa4e, 1.0)]);
   }
+  // broad oak and slim cypress for parks and gardens
+  g.oak = lo ? mergeGeometries([cyl(0.22, 0.34, 2.8, 0, 1.4, 0, TRUNK, 5, BARK), blob(2.8, 0, 4.6, 0, 0x3f6a30, 0.62, 0, 0.12), blob(2.0, 1.6, 4.4, 0.8, 0x4a7a38, 0.6, 0, 0.12)])
+    : mergeGeometries([cyl(0.24, 0.38, 2.7, 0, 1.35, 0, TRUNK, 7, BARK), limb(0, 2.3, 0, 1.8, 3.8, 0.6, 0.18, 0.09, TRUNK, 5, BARK), limb(0, 2.4, 0, -1.6, 3.9, -0.9, 0.17, 0.08, TRUNK, 5, BARK), limb(0, 2.5, 0, 0.3, 4.0, 1.7, 0.15, 0.07, TRUNK, 5, BARK),
+      blob(2.4, 0, 4.9, 0, 0x3f6a30, 0.6), blob(2.0, 2.0, 4.5, 0.7, 0x4a7a38, 0.6), blob(1.9, -1.9, 4.6, -0.9, 0x365e2c, 0.6), blob(1.7, 0.4, 4.4, 2.0, 0x52823c, 0.6), blob(1.6, -0.6, 4.4, -2.0, 0x3a6630, 0.6), blob(1.6, 0.6, 5.8, 0.3, 0x5a8a40, 0.55)]);
+  g.cypress = mergeGeometries([cyl(0.1, 0.16, 1.2, 0, 0.6, 0, TRUNK, 5, BARK), blob(0.75, 0, 2.2, 0, 0x2e5230, 1.7, lo ? 0 : 1, 0.16), blob(0.62, 0, 3.8, 0, 0x335a34, 1.6, 0, 0.16), blob(0.42, 0, 5.1, 0, 0x3a6238, 1.5, 0, 0.16)]);
   const cone = (r, h, y, hex) => { const q = new THREE.ConeGeometry(r, h, lo ? 6 : 9, 1, true); q.translate(0, y, 0); const c = colored(q, hex, LEAF), p = c.attributes.position, col = c.attributes.color; for (let i = 0; i < p.count; i++) { const t = (p.getY(i) - (y - h / 2)) / h, sh = 0.55 + 0.6 * t; col.setXYZ(i, col.getX(i) * sh, col.getY(i) * sh, col.getZ(i) * sh); } return c; };
   g.pine = mergeGeometries([cyl(0.12, 0.22, 2.2, 0, 1.1, 0, TRUNK, lo ? 5 : 7, BARK), cone(2.0, 2.8, 2.9, 0x2c5236), cone(1.6, 2.6, 4.4, 0x33603e), cone(1.2, 2.4, 5.8, 0x3a6c46), cone(0.75, 2.0, 7.1, 0x437a50)]);
   g.bush = lo ? mergeGeometries([blob(0.85, 0, 0.5, 0, 0x447236, 0.75, 0, 0.14), blob(0.6, 0.6, 0.42, 0.2, 0x4f8040, 0.75, 0, 0.14)]) : mergeGeometries([blob(0.8, 0, 0.5, 0, 0x447236, 0.75, 1, 0.22), blob(0.6, 0.65, 0.42, 0.2, 0x4f8040, 0.75, 0, 0.2), blob(0.55, -0.5, 0.4, -0.35, 0x3a6630, 0.75, 0, 0.2)]);
@@ -156,19 +164,20 @@ export const PROP_DEFS = {
   sign: { r: 0.12, breakable: true, speed: 3, mass: 0.15 }, busstop: { r: 1.4, breakable: true, speed: 9, mass: 0.9 },
   dumpster: { r: 1.1, breakable: true, speed: 9, mass: 1.2 }, crate: { r: 0.6, breakable: true, speed: 3, mass: 0.3 },
   fence: { r: 0, breakable: true, speed: 0, mass: 0.2, noCollide: true, carOnly: true }, umbrella: { r: 0.15, breakable: true, speed: 1, mass: 0.1 },
-  tree: { r: 0.35, breakable: false, leaf: 1 }, tree2: { r: 0.3, breakable: false, leaf: 1 }, pine: { r: 0.3, breakable: false, leaf: 1 }, palm: { r: 0.3, breakable: false, leaf: 2 },
+  tree: { r: 0.35, breakable: false, leaf: 1 }, oak: { r: 0.4, breakable: false, leaf: 1 }, cypress: { r: 0.2, breakable: false, leaf: 1 }, tree2: { r: 0.3, breakable: false, leaf: 1 }, pine: { r: 0.3, breakable: false, leaf: 1 }, palm: { r: 0.3, breakable: false, leaf: 2 },
   bush: { r: 0.5, breakable: false, noCollide: true, leaf: 1 },
   // added street furniture and planting
   streetSign: { r: 0.1, breakable: true, speed: 3, mass: 0.15 }, bollard: { r: 0.12, breakable: true, speed: 5, mass: 0.4 },
   bikerack: { r: 0.5, breakable: true, speed: 4, mass: 0.3 }, cafeTable: { r: 0.6, breakable: true, speed: 2, mass: 0.15 },
   cart: { r: 0.95, breakable: true, speed: 6, mass: 0.8 }, scaffold: { r: 0, breakable: false, noCollide: true },
+  aframe: { r: 0.32, breakable: true, speed: 1.5, mass: 0.1 },
   pole: { r: 0.2, breakable: false }, bags: { r: 0.45, breakable: true, speed: 1, mass: 0.1, soft: true },
   barrel: { r: 0.32, breakable: true, speed: 2, mass: 0.2 }, pallet: { r: 0.7, breakable: true, speed: 3, mass: 0.3 },
   mailbox2: { r: 0.14, breakable: true, speed: 2, mass: 0.1 }, picket: { r: 0, breakable: true, speed: 0, mass: 0.1, noCollide: true, carOnly: true, leaf: 2 },
   planter: { r: 0.75, breakable: false, leaf: 1 }, hedge: { r: 0.6, breakable: false, noCollide: true, leaf: 1 },
   flowers: { r: 0, breakable: false, noCollide: true, leaf: 2 }, tuft: { r: 0, breakable: false, noCollide: true, leaf: 2 }, rock: { r: 0.45, breakable: false, leaf: 1 },
 };
-const LOD_TYPES = ['tree', 'tree2', 'pine', 'bush', 'palm', 'flowers', 'tuft', 'planter'];
+const LOD_TYPES = ['tree', 'tree2', 'oak', 'cypress', 'pine', 'bush', 'palm', 'flowers', 'tuft', 'planter'];
 const SMALL = new Set(['tuft', 'flowers', 'rock', 'bags', 'cone', 'meter', 'bollard', 'mailbox2']); // culled beyond a short range
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
@@ -268,8 +277,8 @@ export class Props {
       let a = groups.get(k); if (!a) { a = []; groups.set(k, a); } a.push(p);
     }
     this.root = new THREE.Group(); this.root.name = 'props'; scene.add(this.root);
-    const shadowTypes = new Set(['tree', 'tree2', 'pine', 'palm', 'lamp', 'busstop', 'dumpster', 'phone', 'cart', 'pole', 'planter', 'scaffold', 'hedge']);
-    this.lodMeshes = []; this.lodNear = G.quality.level >= 2 ? 70 : 1;
+    const shadowTypes = new Set(['tree', 'tree2', 'oak', 'cypress', 'pine', 'palm', 'lamp', 'busstop', 'dumpster', 'phone', 'cart', 'pole', 'planter', 'scaffold', 'hedge']);
+    this.lodMeshes = []; this.lodNear = G.quality.level >= 3 ? 170 : G.quality.level >= 2 ? 95 : 1; this.smallFar = G.quality.level >= 3 ? 280 : G.quality.level >= 2 ? 190 : 150;
     for (const [k, arr] of groups) {
       const type = k.split('|')[0];
       const im = new THREE.InstancedMesh(geos[type], matOf(type), arr.length);
@@ -347,11 +356,12 @@ export class Props {
   _buildSignals(scene) {
     const heads = this.signals;
     const n = heads.length * 3;
-    const geo = new THREE.SphereGeometry(0.15, 8, 6);
+    // a short lens disc facing the approaching traffic (24 triangles instead of a 80-triangle sphere: there are thousands)
+    const geo = new THREE.CylinderGeometry(0.15, 0.15, 0.06, 6); geo.rotateX(Math.PI / 2);
     this.signalMat = new THREE.MeshBasicMaterial({ toneMapped: false });
     const im = this.signalMesh = new THREE.InstancedMesh(geo, this.signalMat, Math.max(1, n));
     heads.forEach((h, i) => {
-      for (let k = 0; k < 3; k++) { _p.set(h.x, h.y + 0.36 - k * 0.36, h.z); _q.identity(); _s.set(1, 1, 1); im.setMatrixAt(i * 3 + k, _m.compose(_p, _q, _s)); im.setColorAt(i * 3 + k, _c.setRGB(0.05, 0.05, 0.05)); }
+      for (let k = 0; k < 3; k++) { _p.set(h.x, h.y + 0.36 - k * 0.36, h.z); _q.setFromEuler(_e.set(0, h.axis ? Math.PI / 2 : 0, 0)); _s.set(1, 1, 1); im.setMatrixAt(i * 3 + k, _m.compose(_p, _q, _s)); im.setColorAt(i * 3 + k, _c.setRGB(0.05, 0.05, 0.05)); }
     });
     im.frustumCulled = false; im.matrixAutoUpdate = false;
     scene.add(im);
@@ -422,7 +432,7 @@ export class Props {
       for (const l of this.lodMeshes) {
         const b = l.box, dx = Math.max(b.min.x - c.x, 0, c.x - b.max.x), dz = Math.max(b.min.z - c.z, 0, c.z - b.max.z), d = Math.hypot(dx, dz);
         if (l.lo) { const want = d < this.lodNear ? l.hi : l.lo; if (l.im.geometry !== want) l.im.geometry = want; }
-        if (l.small) l.im.visible = d < 150;
+        if (l.small) l.im.visible = d < this.smallFar;
       }
     }
     // night lighting
