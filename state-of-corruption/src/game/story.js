@@ -8,8 +8,9 @@ import { People } from './people.js';
 import { defineAct1 } from './story_act1.js';
 import { defineAct2 } from './story_act2.js';
 import { defineAct3 } from './story_act3.js';
+import { defineHeists } from './story_heists.js'; // the three heists and the two side stories
 
-const ORDER = ['welcome', 'threads', 'oldfriends', 'borrowed', 'papertrail', 'bluewall', 'dockside', 'halloran', 'glasstower', 'ashes', 'honor', 'keeper', 'letters', 'finale'];
+const ORDER = ['welcome', 'threads', 'oldfriends', 'borrowed', 'casing', 'armour', 'countinghouse', 'papertrail', 'bluewall', 'dockside', 'halloran', 'insideman', 'hotwork', 'deposit', 'glasstower', 'ashes', 'guestlist', 'tidewater', 'probablecause', 'honor', 'keeper', 'letters', 'finale'];
 const NEWS = {
   welcome: 'Brawl outside a Narrows garage; one vehicle reported stolen. Police have no leads.',
   threads: 'Gunfire at a Tillman Street storage lot. Witnesses describe "a very calm man".',
@@ -24,6 +25,24 @@ const NEWS = {
   honor: 'MAYOR ALDANE ABDUCTED from his motorcade. Chief Brandt promises "the full weight of this department".',
   keeper: 'Gun battle at Port Valencia International. Airport closed. Meridian: "No comment."',
   letters: 'Sources: a "catastrophic" leak is imminent at Meridian Development. Shares halted.',
+  // ---- heists and side stories (story_heists.js, story_side.js)
+  casing: 'Ironside residents report "a man photographing a fence" near the Corvane Armored depot. Police: "Not a crime."',
+  armour: 'Corvane Armored truck stolen from a Foundry Street Quikstop. A guard\'s burger was "also affected".',
+  countinghouse: 'Corvane Armored says "nothing of value" was taken in an overnight raid on its Ironside depot. Insurers puzzled.',
+  insideman: 'Meridian executive assistant reports a "warm phone". IT department "looking into it".',
+  hotwork: 'Thermal drill stolen from the Harbor Renewal site on Harbor Road. Meridian: "Construction will not be delayed."',
+  deposit: 'FIRST CALLOWAY TRUST ROBBED. Bank refuses to say which boxes were opened. Several clients "unavailable for comment".',
+  guestlist: 'Catering van hijacked on the eve of the Police Benevolent Gala. Canapes "recovered intact".',
+  tidewater: 'Gunfire on Azure Pier. Harbor master: "We have no idea why anyone would want our transformer."',
+  probablecause: 'Shots fired at Chief Brandt\'s charity gala aboard his yacht. The Chief "was not seasick", his office stresses.',
+  sw_retread: 'Ridgeline Road hillclimb record broken overnight by "an old Okami and a man shouting numbers".',
+  sw_slips: 'Street race for "pink slips" on the Crosstown. A tyre shop in Eastbrook has changed hands, then changed back.',
+  sw_repo: 'A vintage racing car has gone missing from a private collection in Vista Heights. The owner, a Meridian executive, is "devastated".',
+  sw_final: 'The Ridgeline Invitational ends in a protest. Lyle Whitcombe\'s lawyers dispute "every single corner".',
+  lt_source: 'Shooting behind the Valencia Cab Co. lot. A Port Authority clerk has not been seen since. Her office: "She is on leave."',
+  lt_chain: 'PVPD evidence van "misplaced" between the Ninth Precinct and the city incinerator.',
+  lt_drop: 'Gunfire at the Harbor Road quay. A courier\'s motorcycle was found in the bay.',
+  lt_live: 'Narrows 88.3 back on air after an armed raid on its transmitter. Station host: "We did not stop playing."',
 };
 
 export class Story {
@@ -108,12 +127,15 @@ export class Story {
   //   look      a cast id ('saint', 'izzy', 'kessler', ...) or a look object; by default the cast member called `who`, else a stranger
   //   kind      ped kind for a stranger ('suit', 'hale', 'kozak', 'club', 'worker', ...)
   //   speaker   their subtitle id (JAX, SAINT, ...), used by the stock call-outs and refusals
-  //   scene     what they are doing: { anim: 'smoke'|'phone'|'lean'|'kneel'|'sit'|'talk'|'idle', gest: 'arms', prop: 'phone'|'cup'|'bag',
+  //   anim      what they are doing, in one word: 'smoke'|'phone'|'lean'|'kneel'|'sit'|'talk'|'idle' (also prop, gest)
+  //   scene     a description in words ('smoking under the dead sign'), kept as a note; or the full scene as an object:
+  //             { anim: 'smoke'|'phone'|'lean'|'kneel'|'sit'|'talk'|'idle', gest: 'arms', prop: 'phone'|'cup'|'bag',
   //             yaw (relative to the street, 0 = facing it), car: { type, fwd, side, yaw, color, name } (a parked car they lean on;
   //             the script can take it over with adoptProp), extras: [{ look | kind, fwd, side, yaw, anim, name }] (company),
   //             gulls: { fwd, side, n } }
-  //   schedule  their hours: [{ hours: [from, to], ...scene fields, fwd, side }, ...]; the first match wins, the last is the default
-  //   greet     (ctx) => [[SPEAKER, 'line'], ...] or null: what they say as they notice Vincent. ctx has hour, night, dawn, morning,
+  //   schedule  their hours: [{ hours: [from, to], ...scene fields, fwd, side }, ...]; the first match wins, the last is the default.
+  //             A single word ('night', 'evenings') is kept as a note: givers are always findable, so missions never wait on the clock
+  //   greet     [[SPEAKER, 'line'], ...], or (ctx) => lines | null: what they say as they notice Vincent. ctx has hour, night, dawn, morning,
   //             day, evening, hurt, car, cop, brigand, bike, suit, rich, rain, last (the mission he finished last), flags, has(id), trust
   //   callout   (ctx) => lines: shouted when he walks past within about 25 m
   //   refuse    (ctx, 'wanted' | 'fight') => lines: how they wave him off when he turns up hot
@@ -122,9 +144,12 @@ export class Story {
   //   place     { r } no person: arriving within r metres starts it (a hideout, an ambush site)
   //   r, carR   how close is close enough, on foot (8.5) and in a car (15)
   // In run(m), m.giver is set when the mission was started by walking up: { ped, who, look, how: 'foot'|'car', ctx, greet, props, extras }.
-  // Start the script with storykit's opening(m, person, o) to get the walk-up for free: the follow camera blends into the first
-  // shot, Vincent walks the last metres, they turn and say their greeting. cast(m, id, ...) hands you the living person instead
-  // of spawning a second one. Without m.giver (a retry, a direct start) opening() stages the scene the old way.
+  // A script that does nothing special still gets the walk-up: before run() starts, the follow camera blends into a shot of
+  // the giver, Vincent walks the last metres, they turn and say their greeting; the letterbox then stays up if run() goes
+  // straight into a scene, and eases away if it goes straight into play. Asking for the giver by name (m.ped({ name }),
+  // cast(m, id), xcast) hands over the living person, moved to where the script wants them. A script that stages its own
+  // walk-up calls storykit's opening(m, person, o) and sets def.ownOpening = true; without m.giver (a retry, a direct
+  // start) opening() stages the scene the old way.
   addMission(def, o = {}) {
     const d = G.missions.define(def), req = o.requires;
     this.extraReq[d.id] = typeof req === 'function' ? req : () => (req || []).every((x) => this.done.has(x));
@@ -134,10 +159,16 @@ export class Story {
   // a mission giver: `who`, living their life in front of `poi`, with work for Vincent while mission `id` is available
   giver(id, poi, glyph, color, who, fwd = 2.4, side = 0, o = {}) {
     const key = (who || '').toLowerCase(), known = ['rosa', 'jax', 'saint', 'elena', 'okafor', 'petrov', 'danny', 'izzy', 'lang', 'kessler', 'aldane', 'deke'].includes(key);
-    const speaker = o.speaker || (known ? key.toUpperCase() : null);
+    const lookId = typeof o.look === 'string' ? o.look : null;
+    const speaker = o.speaker || (known ? key.toUpperCase() : lookId ? lookId.toUpperCase() : null);
     const base = { fwd: o.fwd ?? fwd, side: o.side ?? side };
-    const scenes = o.schedule ? o.schedule.map((s) => ({ ...base, ...s })) : o.scenes ? o.scenes : [{ ...base, anim: 'idle', ...(o.scene || {}) }];
-    const g = this.people.addGiver(id, { ...o, who, poi, glyph, color, look: o.look || (known ? key : null), speaker, scenes,
+    // the scene can be an object ({ anim, prop, car, ... }) or just a description in words ('smoking under the sign'),
+    // with the animation alongside it in o.anim; a schedule is a list of timed scenes, or a word ('night') kept as a note
+    const sc0 = { ...base, anim: o.anim || 'idle', ...(o.prop ? { prop: o.prop } : {}), ...(o.gest ? { gest: o.gest } : {}), ...(o.scene && typeof o.scene === 'object' ? o.scene : {}) };
+    const scenes = Array.isArray(o.schedule) ? o.schedule.map((s) => ({ ...sc0, ...s })) : o.scenes ? o.scenes : [sc0];
+    // a greeting can be lines, or a function of the moment (ctx) returning lines
+    const greet = typeof o.greet === 'function' ? o.greet : Array.isArray(o.greet) && o.greet.length ? () => o.greet : null;
+    const g = this.people.addGiver(id, { ...o, scene: undefined, schedule: undefined, who, poi, glyph, color, look: o.look || (known ? key : null), speaker, scenes, greet,
       callout: o.callout || ((c) => this._callout(speaker, c)), refuse: o.refuse || ((c, why) => this._refusal(speaker, c, why)) });
     if (o.phone) this.people.addPhone(id, o.phone.caller, o.phone.lines, o.phone);
     return g;
@@ -433,5 +464,10 @@ export class Story {
   }
   quitToMenu() { G.missions.abort(); this.pending.length = 0; if (G.interiors) G.interiors.leave(true); setTimeout(() => { for (const v of G.vehicles.list.slice()) G.vehicles.removeVehicle(v); G.peds.clearAmbient(); this.startMenuScene(); G.hud.fadeNow(0); }, 50); }
 
-  _define() { defineAct1(this); defineAct2(this); defineAct3(this); }
+  _define() {
+    defineAct1(this); defineAct2(this); defineAct3(this); defineHeists(this);
+    // these scripts stage their own walk-up (storykit opening()); any other mission started by walking up to its giver
+    // gets one played for it first: the blend, Vincent's last few steps, the giver noticing him and saying hello
+    for (const id of ['threads', 'oldfriends', 'borrowed', 'papertrail', 'bluewall', 'dockside', 'halloran', 'glasstower', 'ashes', 'honor', 'keeper', 'letters', 'reckoning', 'crown', 'daylight']) { const d = G.missions.defs.get(id); if (d) d.ownOpening = true; }
+  }
 }

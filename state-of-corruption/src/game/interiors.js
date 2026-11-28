@@ -11,6 +11,7 @@ import { TEX, SIGN_UV, makeInteriorTextures } from '../world/textures.js';
 import { POI, INTERIOR_X } from '../world/map.js';
 import { rand, pick, dist2, RNG } from '../util.js';
 import { randomLook } from '../entities/character.js';
+import { defineHeistInteriors } from './interiors_heist.js'; // heist & side-story sets (x 13000+)
 
 const T = {}; // templates: key -> {kind, x0,z0,w,d,h, spawn, npcs, spots, lights, tint, level, music, noWeapons, ...}
 // places with their own room instead of the shared one for their kind: poi id -> template key (template.kind must match)
@@ -918,6 +919,10 @@ export class Interiors {
       }
       this.groups[key] = t.group;
     }
+    // heist & side-story sets (interiors_heist.js): one shared builder, always drawn; the missions move the player there directly
+    builder = new Builder(); bakeL = []; R0 = null;
+    defineHeistInteriors({ builder, T, C, room, box, glow, panel, counter, wainscot, win, picture, scene });
+    { const hg = new THREE.Group(); hg.name = 'heist sets'; builder.build(MATS, hg, { noShadow: true }); root.add(hg); for (const m of hg.children) tris += m.geometry.index.count / 3; }
     if (typeof window !== 'undefined' && window.__TEST) console.log('[t] interiors ' + (performance.now() - t0).toFixed(0) + ' ms, ' + Object.keys(T).length + ' rooms, ' + tris + ' tris');
     this.T = T; this.cur = null; this.npcs = []; this.vehicles = []; this.doors = [];
     this.lights = []; for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(0xffffff, 0, 34, 1.6); scene.add(l); this.lights.push(l); }

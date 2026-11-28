@@ -9,6 +9,10 @@ import { Driver } from '../entities/traffic.js';
 export const SPEAKERS = {
   VINCENT: '#e8e8e8', ROSA: '#ffd9a0', DANNY: '#9fe38a', SAINT: '#ff5a8a', JAX: '#ff9a3d', ELENA: '#7ad0ff', OKAFOR: '#5a9bff', PETROV: '#b8e06a', LANG: '#d8b46a', DEKE: '#ff6a5a', IZZY: '#c98bff', ALDANE: '#cfd6e0', BRANDT: '#8a9ab8', PRUITT: '#8a9ab8', KESSLER: '#ffb03d',
   THUG: '#ff6a5a', GUARD: '#ff6a5a', KOZAK: '#b8e06a', COP: '#5a9bff', DISPATCH: '#5a9bff', MEDIC: '#d0d0d0', NEWS: '#d0d0d0', VALET: '#d0d0d0',
+  // ---- heist & side-story cast (story_heists.js, story_side.js)
+  VALE: '#e8c070', LUCIA: '#8ab8e8', WES: '#f0d860', HOLLIS: '#a8c890', RUDY: '#ff8a7a', NEIL: '#c8c098', FISK: '#b0b8c8', PIP: '#f0a8b8',
+  DUTCH: '#ffb870', WHITCOMBE: '#c8a8e8', DEZ: '#78e0c8', BERNIE: '#e0c0a0', DEE: '#ffa0d0',
+  // ---- end heist & side-story cast
 };
 // casting notes for the voice recording
 export const VOICE_NOTES = {
@@ -35,6 +39,21 @@ export const VOICE_NOTES = {
   MEDIC: 'female, 30s, emergency room nurse; brisk, calm',
   NEWS: 'male, 40s, television news anchor; polished, neutral',
   VALET: 'male, early 20s, hotel valet in a waistcoat; outraged, voice cracking into a squeak',
+  // ---- heist & side-story cast (story_heists.js, story_side.js)
+  VALE: 'female, 63, retired vault engineer turned heist planner; precise, clipped, schoolmistress diction with a dry Mid-Atlantic finish; never hurries, never raises her voice, every joke delivered as a fact',
+  LUCIA: 'female, mid-40s, ex-paramedic getaway driver; low, even, unshakeable dispatch-radio calm; Italian-American, Port Valencia born; warmth she only shows in the last word of a sentence',
+  WES: 'male, 19, rideshare driver out of his depth; quick, breathy, upspeak, apologises mid-sentence; sweet, eager, panics in a whisper; Californian suburban',
+  HOLLIS: 'male, late 50s, ex-army armourer; huge deep bass, slow and gentle, soft Southern Black American cadence; wry, sad-eyed, never excited, sounds like he is reading to a child',
+  RUDY: 'male, early 30s, cheap hired gun; loud, fast, Puerto Rican New York-style street patter; braggart with a big heart, cracks into a squeal when hurt or thrilled',
+  NEIL: 'male, late 40s, fired City Hall IT contractor; nasal, sweaty, overconfident then instantly defensive; Midwestern, jargon used slightly wrong',
+  FISK: 'male, 30s, Victoria Lang\'s executive assistant; clipped private-school English accent, brittle, superior, frightened the moment he is off script',
+  PIP: 'female, early 20s, catering server; Irish, chatty, terrified and then indignant; fast',
+  DUTCH: 'male, mid-60s, washed-up three-time rally champion who sells tyres; big gravelly showman voice, Dutch accent worn smooth by forty years in America; tells every story too loud and with the wrong numbers; calls Vincent Hotshoe',
+  WHITCOMBE: 'male, mid-60s, Dutch\'s old co-driver, now a Meridian vice-president; plummy, soft, country-club American, smiling contempt; never says anything he could be quoted on',
+  DEZ: 'male, mid-30s, ex-TV weatherman turned muckraking podcaster; quick, nasal, neurotic, earnest; narrates his own life into a microphone; brave by accident',
+  BERNIE: 'female, 50s, Port Authority permit clerk turned source; Nigerian-British accent, tired, precise, darkly funny; a woman who has filled in every form in the building',
+  DEE: 'female, 60s, Auntie Dee of Narrows 88.3, the same voice as her radio links; warm, smoky, unhurried Caribbean-American lilt; nobody\'s fool',
+  // ---- end heist & side-story cast
 };
 class Abort extends Error { constructor(reason, fail) { super(reason); this.abort = true; this.fail = fail; this.reason = reason; } }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _ce = {}, _cl = {}, _ct = {};
@@ -273,6 +292,8 @@ export class MissionCtx {
       gp.adopted = true; gp.persist = true; gp.role = opts.role || 'story'; gp.faceTarget = null;
       if (opts.anim) { gp.idleAnim = opts.anim; if (gp.ch) gp.ch.anim = opts.anim; }
       for (const k of ['invincible', 'kind', 'health', 'hostile', 'faction', 'weapon', 'accuracy']) if (opts[k] !== undefined) gp[k] = opts[k];
+      // the script wants them somewhere (usually a room it has just faded into): put them there
+      if (opts.x != null && opts.z != null && Math.hypot(gp.x - opts.x, gp.z - opts.z) > 0.3) this.put(gp, opts.x, opts.z, opts.yaw ?? null, opts.y ?? null);
       this.peds.push(gp); return gp;
     }
     const o = { persist: true, state: 'stand', role: 'story', ...opts }; delete o.fresh;
@@ -422,7 +443,7 @@ export class MissionCtx {
   // The camera blends: from the gameplay view into the first shot, and from the last shot back behind the player
   // (o.blend = seconds, or 0 for a hard cut). Under a black screen there is nothing to blend, so it cuts.
   cine(on, o = {}) {
-    const P = this.P; if (this.cineOn === on) return; this.cineOn = on; this._cutT = 0;
+    const P = this.P; this._held = null; if (this.cineOn === on) return; this.cineOn = on; this._cutT = 0;
     const dark = G.hud.fadeV > 0.3 || G.hud.fadeTarget > 0.3, bl = o.blend ?? (on ? 1.0 : 0.9);
     G.hud.setCinema(on); P.controlLocked = on; G.police.disabled = on || this.noPolice; P.godMode = on || this.god; G.mode = on ? 'cutscene' : 'play';
     if (on) {
@@ -770,7 +791,12 @@ export class MissionCtx {
   }
   // run fn after sec seconds of mission time (dropped if the mission ends first)
   later(sec, fn) { this.timers.push({ t: sec, fn }); }
+  // Keep the letterbox up for whatever comes next: if the script frames a shot, fades or calls cine() itself it carries
+  // straight on in the scene; if it goes straight into play, the camera eases back behind the player instead.
+  holdCine() { if (this.cineOn) this._held = { t: G.time, shot: this.shotAnim }; }
   _update(dt) {
+    const H = this._held;
+    if (H) { if (!this.cineOn || this.shotAnim !== H.shot || G.hud.fadeTarget > 0.3) this._held = null; else if (G.time - H.t > 0.3) { this._held = null; this.cine(false); } }
     for (let i = this.timers.length - 1; i >= 0; i--) { const k = this.timers[i]; k.t -= dt; if (k.t <= 0) { this.timers.splice(i, 1); try { k.fn(); } catch (e) { console.error(e); } } }
     if (this._cutT > 0 && !this.cineOn) { this._cutT -= dt; if (this._cutT <= 0) { this._cutT = 0; this.shotAnim = null; G.cam.endCine(); if (G.cam.blendOut) G.cam.blendOut(0.55); } }
     this._applyShot(dt);
@@ -824,7 +850,7 @@ export class Missions {
     if (def.kind !== 'side' && !opts.quiet) { if (G.menus.missionCard) G.menus.missionCard(def.title, def.sub || '', def.act || ''); else G.hud.toast(def.title.toUpperCase(), def.sub || '', '#ffd23d', 3.2); }
     if (G.audio && !opts.quiet) G.audio.play('objective', 0.5);
     let result = 'pass', reason = '';
-    try { await def.run(m, opts); }
+    try { if (opts.prelude) await opts.prelude(m); await def.run(m, opts); } // prelude: the walk-up to a giver, for scripts that do not stage their own
     catch (e) { if (e && e.abort) { result = e.fail ? 'fail' : 'abort'; reason = e.reason; } else { console.error('mission error', e); result = 'abort'; reason = 'error'; } }
     if (this.ctx !== m) return false; // superseded
     const cash = m.rewardCash || 0, rep = m.rewardRep || 0;

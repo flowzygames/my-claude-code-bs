@@ -58,6 +58,10 @@ Click the game to capture the mouse. If the browser refuses (some embedded frame
 
 **Story.** A playable prologue — the job that went wrong five years ago — then fourteen missions and three finales (Revenge, Power, Redemption), each with its own epilogue. Every mission opens and closes with a directed cutscene, there is banter in the car and phone calls between jobs, and the people around you remember what you did with a set of photographs, a stolen truck, a frightened mayor and a friend who sold you out. There are no glowing circles: the people with work for you are out in the city keeping their own hours (Jax under a customer's car, Petrov feeding the gulls, Okafor leaning on her unmarked car with a coffee), and a job starts when you walk or drive up to them, the camera easing out of the game and into the scene. Some call you instead while you are driving. Destinations are just places on the map; the car pulls up by itself when you get there.
 
+**Heists.** Three scores run through the story, one per act, each planned on a cork board in a shut bowling alley by Miriam Vale, the engineer who built two of the three doors: a cash depot in Ironside, a private bank's box room, and the Chief of Police's yacht. Each has two setup missions, a quiet or loud approach that changes the route, the enemies and the set pieces, and a crew picked on the board — a cheap driver, gunman or hacker costs less of the take and fails at a beat. The split is shown on screen.
+
+**Side stories.** *Sidewinder*: four missions with Dutch Rennick, a rally champion with cataracts, and the co-driver who sold him out in 1989. *Low Tide*: four with Dez Moreau, a former weatherman with a corruption podcast, ending live on air from a roof in the Narrows.
+
 **Voices.** Every line of dialogue is spoken — about 570 lines across 22 parts — along with pedestrian, gang and police shouts, and the four radio stations have hosts, commercials and news that follows the story. The voices are synthetic: they were generated offline with the open Kokoro speech model (Apache-2.0), not recorded by actors. Mouths move with the audio.
 
 **Everything else.** Taxi shifts, diner deliveries, three street races, payphone contracts, store robberies, random street encounters (muggings, gang shootouts, armored cash trucks, police pursuits), 24 ledger pages to find, enterable shops, clubs, clinics and precincts, weapons, outfits, a car dealership, four safehouses with garages, and businesses that pay out every morning. Progress saves to the browser.
@@ -94,6 +98,14 @@ python tools/voices/synth.py --model MODEL_DIR     # records what is missing, re
 ```
 
 Each speaker is a blend of the model's stock voices, set in `tools/voices/cast.json`. A line with no recording still plays as a subtitle.
+
+Each clip is also performed, not just read. `tools/voices/direction.json` gives a line a delivery (neutral, calm, warm, wry, urgent, angry, shout, whisper, scared, sad, pained, drunk, sarcastic) and an intensity; lines without an entry are directed by rules (bark category, `!` and `?!`, ALL-CAPS words, imperatives under fire, a few word cues, the speaker's default). `tools/voices/perform.py` renders the delivery: per-sentence speed and pauses, stressed words, breaths, pitch and contour by PSOLA, whispering by LPC noise resynthesis, vocal effort, compression and drive. Only clips whose direction changed re-record.
+
+```
+python tools/voices/direction.py list --who VINCENT                 # what each line will get, and why
+python tools/voices/direction.py set "VINCENT|Get in the car." angry 0.6
+python tools/voices/measure.py clip.mp3                             # pitch, tone, loudness and artefact checks
+```
 
 `window.__G.test` exposes a few helpers for poking at the game from the console (`free()`, `car('vireo')`, `arm()`, `tp('elysium')`).
 

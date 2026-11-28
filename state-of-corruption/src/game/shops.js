@@ -47,6 +47,7 @@ export class Shops {
   // ================================================================ registry
   _buildRegistry() {
     const add = (e) => {
+      if (e && e.poi) e.id = e.poi; // story shops keep their POI id (saves and scripts refer to them by it)
       if (!e || !e.id || this.byId.has(e.id)) return;
       e.kind = KINDS[e.kind] ? e.kind : ALIAS[e.kind] || 'bodega';
       if (!e.name) e.name = new RNG(seedOf(e.id)).pick(NAMES[e.kind]);

@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { G } from '../g.js';
 import { dist2, clamp, rand } from '../util.js';
 import { groundHeight } from '../world/map.js';
-import { at, look as castLook } from './storykit.js';
+import { at, look as castLook, opening } from './storykit.js';
 
 export const hourNow = () => (G.sky && G.sky.hour != null ? G.sky.hour : 12);
 export const inHours = (h, a, b) => (a <= b ? h >= a && h < b : h >= a || h < b);
@@ -178,7 +178,15 @@ export class People {
     const giver = { ped: slot.ped, who: d.who, look: slot.lookId, speaker: d.speaker, how: P.inVehicle ? 'car' : 'foot', ctx: c, greet: d.greet ? d.greet(c) : null,
       props: slot.props.slice(), extras: slot.extras.slice(), scene: slot.scene, spot: slot.spot, place: !!d.place, gulls: slot.gulls };
     if (slot.ped) { slot.ped.faceTarget = null; if (slot.ped.ch) slot.ped.ch.gest = ''; }
-    const started = G.missions.start(slot.id, { giver });
+    // a script that does not stage its own walk-up (storykit opening()) gets one first: the camera eases in, Vincent
+    // walks the last few metres, the giver turns and says their greeting; then the script takes over (keeping the
+    // letterbox if it goes straight into a scene, handing the camera back if it goes straight into play)
+    const def = G.missions.defs.get(slot.id), ped = slot.ped;
+    const prelude = def && !def.ownOpening && ped && !d.place ? async (m) => {
+      await opening(m, ped, { name: d.speaker || (slot.lookId || '').toUpperCase(), dist: 1.9 });
+      m.holdCine();
+    } : null;
+    const started = G.missions.start(slot.id, { giver, prelude });
     Promise.resolve(started).then(() => this._back(slot), () => this._back(slot));
   }
   // after the mission: whatever the script did not keep goes back to the slot
