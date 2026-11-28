@@ -123,6 +123,24 @@ export class Police {
     this.units.push(u);
   }
 
+  // an alarm or a call from a known address: after `delay` seconds the wanted level rises, the search starts at (x,z)
+  // and a cruiser pulls up at o.park {x,z,yaw} with its crew out (shops.js)
+  respondTo(x, z, delay = 0, stars = 2, o = {}) { (this.pending || (this.pending = [])).push({ x, z, t: delay, stars, o }); }
+  _respond(p) {
+    if (this.disabled || G.player.dead) return;
+    if (this.level < p.stars) this.setLevel(p.stars);
+    if (!this.seen || this.reportT > 0) { this.lastSeen.x = p.x; this.lastSeen.z = p.z; this.seen = false; this.unseenT = 0; this.reportT = 0; }
+    const k = p.o.park, inside = G.player.interior && !G.player.interior.shop; // story interiors keep the street empty
+    if (k && !inside) {
+      const v = G.vehicles.spawn('cruiser', k.x, k.z, k.yaw, { owner: 'police', persist: true, siren: true, lights: true, parked: true }); const cops = [];
+      const ux = p.x - k.x, uz = p.z - k.z, ul = Math.hypot(ux, uz) || 1, fx = Math.sin(k.yaw), fz = Math.cos(k.yaw);
+      for (const s of [-1, 1]) { const c = G.peds.spawn({ x: k.x + ux / ul * 1.9 + fx * 1.3 * s, z: k.z + uz / ul * 1.9 + fz * 1.3 * s, kind: 'cop', role: 'cop', faction: 'police', weapon: s > 0 ? 'shotgun' : 'pistol', health: 110, accuracy: 0.42, persist: true, noFlee: true, state: 'stand' }); c.yaw = Math.atan2(p.x - c.x, p.z - c.z); c.showWeapon(true); c.coverBias = v; cops.push(c); }
+      this.units.push({ v, drv: null, cops, state: 'block', t: 0, type: 'cruiser', kind: null, idx: this.unitN++, scene: true });
+      setTimeout(() => { if (!v.removed) v.siren = false; }, 20000);
+    }
+    if (p.o.onArrive) p.o.onArrive();
+  }
+
   // ---------------------------------------------------------------- units
   // a road node near (tx,tz) that the player cannot see being used as a spawn point
   _pickNode(tx, tz, minP = 110, maxP = 290, spread = 3) {
@@ -393,6 +411,7 @@ export class Police {
     this.flash = Math.max(0, this.flash - dt);
     if (this.reportT > 0) this.reportT -= dt;
     if (this.callCool > 0) this.callCool -= dt; if (this.tipCool > 0) this.tipCool -= dt; if (this.medicCool > 0) this.medicCool -= dt;
+    if (this.pending && this.pending.length) for (let i = this.pending.length - 1; i >= 0; i--) { const q = this.pending[i]; q.t -= dt; if (q.t <= 0) { this.pending.splice(i, 1); this._respond(q); } }
     this._updateHeli(dt);
     this._updateStrips(dt);
     if (this.lockLevel !== null && this.level !== this.lockLevel) this.setLevel(this.lockLevel, true);
