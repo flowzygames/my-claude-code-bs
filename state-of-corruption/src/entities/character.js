@@ -248,6 +248,7 @@ export class Character {
     this.talk = 0; this.expr = 'neutral'; this.lookAt = null; this.gest = '';
     this._mouth = 0; this._blinkT = 1 + Math.random() * 4; this._blink = 0; this._lid = 1; this._bt = 0; this._br = 0; this._smile = 0.08; this._gw = 0; this._gn = ''; this._eyeX = 0; this._eyeY = 0; this._ikw = 0;
     this._lidA = 0; this._jaw = 0; this._conv = 0; this._recline = 0; this._handIK = null; this._seat = null; this._seatF = -1; this._ikF = -1;
+    this._a = null; this._ikWant = 0; this._grip = null; this._footLock = 0; // [anim] animation state (charanim.js)
   }
   setPoseInstant() { this.animate(0.016); this.pose.set(this.tgt); resetPose(this); }
   // physics ragdoll from the current pose. o = { ix, iy, iz (m/s), px, py, pz (world hit point), kind: 'bullet' | 'explosion' |
@@ -514,7 +515,11 @@ export class CharBatch {
       const Th = Wb(sg > 0 ? BN.thighL : BN.thighR), Sh = Wb(sg > 0 ? BN.shinL : BN.shinR), Ft = Wb(sg > 0 ? BN.footL : BN.footR);
       mT(Th, pel, sg * sk.hipX, SK.hipY, 0); const tw = p[s === 0 ? LTW : RTW]; if (tw !== 0) mRY(Th, Th, sg * tw); mRZ(Th, Th, sg * p[hr]); mRX(Th, Th, -p[hp]); // [anim] leg twist
       mT(Sh, Th, 0, -SK.THIGH, 0); mRX(Sh, Sh, p[kn]);
-      mT(Ft, Sh, 0, -SK.SHIN, 0); mRX(Ft, Ft, -(p[kn] - p[hp]) + p[ak]); if (p[hr] !== 0) mRZ(Ft, Ft, -sg * p[hr]); // [anim] sole level with the ground
+      mT(Ft, Sh, 0, -SK.SHIN, 0);
+      if (c._footLock) { // [anim] feet planted by the animation: world yaw / pitch as solved, not the leg chain's roll
+        const fy = c.yaw + p[PYAW] + sg * tw, fp = p[ak] + p[RPITCH], cy = Math.cos(fy) * h, sy = Math.sin(fy) * h, cp = Math.cos(fp), spp = Math.sin(fp);
+        Ft[0] = cy; Ft[1] = 0; Ft[2] = -sy; Ft[4] = sy * spp; Ft[5] = cp * h; Ft[6] = cy * spp; Ft[8] = sy * cp; Ft[9] = -spp * h; Ft[10] = cy * cp;
+      } else { mRX(Ft, Ft, -(p[kn] - p[hp]) + p[ak]); if (p[hr] !== 0) mRZ(Ft, Ft, -sg * p[hr]); } // [anim] sole level with the ground
     }
     this._face(c, hd);
   }

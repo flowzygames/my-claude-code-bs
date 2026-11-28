@@ -17,6 +17,14 @@
 //    damped spring (inertialization), which keeps the old motion's velocity through the blend.
 //  - Far characters update at a lower rate. Clip data lives in animclips.js.
 //
+// ch.anim values (unknown names behave as 'idle'):
+//   on foot   idle wait walk jog run sprint shuffle walkGun runGun strafe panic carry injured drunk  (the gait comes from
+//             the measured speed and direction, so any of these walks, runs, strafes or backpedals as the body moves)
+//   combat    aim crouch crouchAim cover coverLow coverPeek coverPeekLow blindfire punch kick throw guard reload stagger
+//   traversal jump fall vault climb roll getup                      (vault / climb / roll run on ch.actionT / ch.actionLen)
+//   vehicles  drive sit sitTalk ride enterCar exitCar carjack pulledOut  (getting in / out also plays by itself)
+//   social    talk argue phone text smoke drink wave arms hips think clap salute point shrug lean dance handsup cower kneel
+//   down      dead ragdoll lie sleep tied swim tread
 // Fields read on a Character (besides the gameplay basics x/y/z/yaw/anim/speed/weapon/aimPitch/actionT):
 //   ch.style   { swagger, elderly, tired, cocky, nervous, fem, heavy, athletic, injured, injuredSide, rain, panic,
 //                drunk, oneHand, energy, idle }  (see STYLE_FIELDS / STYLE_PRESETS in animclips.js)
@@ -65,6 +73,7 @@ const PA = {}; for (const k in POSE) { const A = new Float32Array(NPOSE).fill(Na
 // write pose P (precompiled) over t with weight w; mask: optional channel list
 function pose(t, P, w = 1, mask = null) { if (mask) { for (let j = 0; j < mask.length; j++) { const i = mask[j], v = P[i]; if (v === v) t[i] += (v - t[i]) * w; } } else for (let i = 0; i < NPOSE; i++) { const v = P[i]; if (v === v) t[i] += (v - t[i]) * w; } }
 const LOOSE = [LSP, RSP, LEL, REL];
+const NEUTRAL = new Float32Array(NPOSE); NEUTRAL[HIP] = 0.95; NEUTRAL[SPITCH] = 0.02; pose(NEUTRAL, PA.relaxed); NEUTRAL[LHR] = NEUTRAL[RHR] = 0.035; NEUTRAL[LKN] = NEUTRAL[RKN] = 0.03;
 const IDLE_CH = [LSP, LSR, LEL, LST, RSP, RSR, REL, RST, LWR, RWR, LFC, RFC, LSH, RSH, LSF, RSF, HPITCH];
 const LARM = [LSP, LSR, LEL, LST, LFC], RARM = [RSP, RSR, REL, RST, RWR, RFC];
 const _s = new Float32Array(NX);
@@ -118,7 +127,7 @@ const ground = (x, z, fb) => { const M = G.map; if (!M || !M.groundHeight) retur
 // anim families
 // =====================================================================================================
 // detached: the clip / handler drives the legs (no planted feet)
-const DETACHED = { sit: 1, sitTalk: 1, drive: 1, ride: 1, dead: 1, ragdoll: 1, swim: 1, tread: 1, cower: 1, kneel: 1, tied: 1, jump: 1, fall: 1, crouch: 1, crouchAim: 1, coverLow: 1, blindfire: 1, dance: 1, vault: 1, climb: 1, roll: 1, getup: 1, lie: 1, sleep: 1 };
+const DETACHED = { sit: 1, sitTalk: 1, drive: 1, ride: 1, dead: 1, ragdoll: 1, swim: 1, tread: 1, cower: 1, kneel: 1, tied: 1, jump: 1, fall: 1, crouch: 1, crouchAim: 1, coverLow: 1, coverPeekLow: 1, blindfire: 1, dance: 1, vault: 1, climb: 1, roll: 1, getup: 1, lie: 1, sleep: 1 };
 const AIMING = { aim: 1, strafe: 1, crouchAim: 1, coverPeek: 1, coverPeekLow: 1 };
 const NO_GEST = { aim: 1, strafe: 1, punch: 1, guard: 1, dead: 1, ragdoll: 1, swim: 1, tread: 1, drive: 1, ride: 1, cower: 1, handsup: 1, tied: 1, carry: 1, jump: 1, fall: 1, crouchAim: 1, sprint: 1, vault: 1, climb: 1, roll: 1, coverPeek: 1, coverPeekLow: 1, blindfire: 1, getup: 1 };
 const TALKY = { talk: 1, argue: 1, sitTalk: 1, phone: 1 };
@@ -133,7 +142,7 @@ const BLEND = { punch: 0.05, kick: 0.06, stagger: 0.05, dead: 0.08, ragdoll: 0.0
 // state
 // =====================================================================================================
 let NID = 1;
-function mkFoot() { return { x: 0, y: 0, z: 0, yaw: 0, sl: 0, st: 0, s: 0, T: 0.4, t: 0, ax: 0, ay: 0, az: 0, ayaw: 0, apsi: 0, tx: 0, ty: 0, tz: 0, tyaw: 0, psi: 0, land: -0.2, lift: 0.5, timed: 0, k: 0, ex: 0, ey: 0, ez: 0 }; }
+function mkFoot() { return { x: 0, y: 0, z: 0, yaw: 0, sl: 0, st: 0, s: 0, T: 0.4, t: 0, ax: 0, ay: 0, az: 0, ayaw: 0, apsi: 0, tx: 0, ty: NaN, tz: 0, tyaw: 0, psi: 0, land: -0.2, lift: 0.5, timed: 0, k: 0, ex: 0, ey: 0, ez: 0, eyaw: 0, epsi: 0, gy0: 0, pivot: 0 }; }
 function init(ch) {
   const v = Math.floor((ch.variant || 0) * 1e6) | 0;
   const a = ch._a = {
@@ -152,7 +161,11 @@ function init(ch) {
     hitK: new Float32Array(2), hitDx: 0, hitDz: 0, hitS: 0, lastHitT: 0,
     land: 0, landK: 0, roll: 0, vyAir: 0, air: 0, deadT: 0, deadC: null, getT: 9, getC: null, seatT: 9, seatWas: 0, exitT: 9, enterT: 9,
     sway: new Float32Array(4), sv: [0, 0, 0, 0], lastSeat: -9, rideRoll: 0, outRR: 0,
-    eyeX: 0, eyeY: 0, lookW: 0, st: {},
+    eyeX: 0, eyeY: 0, lookW: 0, st: { swagger: 0, cocky: 0, nervous: 0, athletic: 0, drunk: 0, elderly: 0, tired: 0, fem: 0, heavy: 0, injured: 0, injSide: 1, rain: 0, panic: 0, oneHand: 0, energy: 1, idle: '' },
+    // declared up front (numbers stay unboxed)
+    af: 0, as: 0, anim2: '', bsig: -1, hipX: 0.092, cMove: false, coverK: 0, coverT: 9, exitM: 0, eyeLead: 0, gestProp: 0, hipsYaw: 0, hitSet: -9,
+    idleArm: null, kick: new Float32Array(3), kickW: 0, latA: 0, locoW: 0, loose: 0, mName: '', mouthS: 0, prevSeat: -9, rest: { ...REST, px: 0, pz: 0 },
+    restSig: NaN, sitT: 9, standT: 9, stN: 0, stRef: null, yrS: 0, dbg: null, talkSeen: 0, h: 1, X: 0, Y: 0, Z: 0, YAW: 0,
   };
   return a;
 }
@@ -163,8 +176,9 @@ export function resetPose(ch) { const a = ch._a; if (!a) return; a.off.fill(0); 
 // style
 // =====================================================================================================
 function rainAt(ch) { const sk = G.sky; if (!sk || !sk.w || sk.interior || ch.x > 3000) return 0; return clamp((sk.w.rain || 0) * 1.4 - 0.2, 0, 1); }
+const NOSTYLE = {};
 function styleOf(ch, a) {
-  const S = ch.style || {}, lk = ch.look, s = a.st;
+  const S = ch.style || NOSTYLE, lk = ch.look, s = a.st;
   s.swagger = S.swagger || 0; s.cocky = S.cocky || 0; s.nervous = S.nervous || 0; s.athletic = S.athletic || 0; s.drunk = S.drunk || 0;
   s.elderly = S.elderly ?? (lk.age ? 0.5 : 0);
   s.tired = S.tired || 0;
@@ -184,28 +198,32 @@ function styleOf(ch, a) {
 // root / pelvis transforms (unit-height root-local frame)
 // =====================================================================================================
 const _v = [0, 0, 0], _w = [0, 0, 0];
+// one-entry sine / cosine caches: the same yaw, root and pelvis angles are reused many times per character per frame
+const TC = () => ({ a: NaN, c: 1, s: 0 });
+function cs(T, a) { if (a !== T.a) { T.a = a; T.c = Math.cos(a); T.s = Math.sin(a); } return T; }
+const _cY = TC(), _cP = TC(), _cR = TC(), _cPY = TC(), _cPR = TC();
 // world -> root-local (unit height); uses the displayed root pitch / roll
-function toLocal(ch, p, wx, wy, wz, out) {
-  const h = ch.look.height || 1, c = Math.cos(ch.yaw), s = Math.sin(ch.yaw);
-  let x = (wx - ch.x) / h, y = (wy - ch.y - p[YOFF]) / h, z = (wz - ch.z) / h;
+function toLocal(a, p, wx, wy, wz, out) {
+  const h = a.h, Y = cs(_cY, a.YAW), c = Y.c, s = Y.s;
+  let x = (wx - a.X) / h, y = (wy - a.Y - p[YOFF]) / h, z = (wz - a.Z) / h;
   let x1 = x * c - z * s, z1 = x * s + z * c; // RY(-yaw)
   const rp = p[RPITCH], rr = p[RROLL];
-  if (rp !== 0) { const cp = Math.cos(rp), sp = Math.sin(rp), y1 = y * cp + z1 * sp; z1 = -y * sp + z1 * cp; y = y1; }
-  if (rr !== 0) { const cr = Math.cos(rr), sr = Math.sin(rr), x2 = x1 * cr + y * sr; y = -x1 * sr + y * cr; x1 = x2; }
+  if (rp !== 0) { const P = cs(_cP, rp), cp = P.c, sp = P.s, y1 = y * cp + z1 * sp; z1 = -y * sp + z1 * cp; y = y1; }
+  if (rr !== 0) { const R = cs(_cR, rr), cr = R.c, sr = R.s, x2 = x1 * cr + y * sr; y = -x1 * sr + y * cr; x1 = x2; }
   out[0] = x1; out[1] = y; out[2] = z1; return out;
 }
 // root-local -> world
-function toWorld(ch, p, lx, ly, lz, out) {
-  const h = ch.look.height || 1, rp = p[RPITCH], rr = p[RROLL];
+function toWorld(a, p, lx, ly, lz, out) {
+  const h = a.h, rp = p[RPITCH], rr = p[RROLL];
   let x = lx, y = ly, z = lz;
-  if (rr !== 0) { const cr = Math.cos(rr), sr = Math.sin(rr), x1 = x * cr - y * sr; y = x * sr + y * cr; x = x1; }
-  if (rp !== 0) { const cp = Math.cos(rp), sp = Math.sin(rp), y1 = y * cp - z * sp; z = y * sp + z * cp; y = y1; }
-  const c = Math.cos(ch.yaw), s = Math.sin(ch.yaw);
-  out[0] = ch.x + (x * c + z * s) * h; out[1] = ch.y + p[YOFF] + y * h; out[2] = ch.z + (-x * s + z * c) * h; return out;
+  if (rr !== 0) { const R = cs(_cR, rr), cr = R.c, sr = R.s, x1 = x * cr - y * sr; y = x * sr + y * cr; x = x1; }
+  if (rp !== 0) { const P = cs(_cP, rp), cp = P.c, sp = P.s, y1 = y * cp - z * sp; z = y * sp + z * cp; y = y1; }
+  const Y = cs(_cY, a.YAW), c = Y.c, s = Y.s;
+  out[0] = a.X + (x * c + z * s) * h; out[1] = a.Y + p[YOFF] + y * h; out[2] = a.Z + (-x * s + z * c) * h; return out;
 }
 // hip joint of side sg in root-local
 function hipJoint(p, sg, hipX, out) {
-  const cy = Math.cos(p[PYAW]), sy = Math.sin(p[PYAW]), cr = Math.cos(p[PROLL]), sr = Math.sin(p[PROLL]);
+  const PY = cs(_cPY, p[PYAW]), PR = cs(_cPR, p[PROLL]), cy = PY.c, sy = PY.s, cr = PR.c, sr = PR.s;
   const x0 = sg * hipX, y0 = -0.03; const x1 = x0 * cr - y0 * sr, y1 = x0 * sr + y0 * cr; // RZ
   out[0] = p[PX] + x1 * cy; out[1] = p[HIP] + 0.025 + y1; out[2] = p[PZ] - x1 * sy; return out;
 }
@@ -215,8 +233,8 @@ function ankleFK(p, s, hipX, out) {
   let y = -THIGH * Math.cos(hp) - SHIN * Math.cos(kn - hp), z = THIGH * Math.sin(hp) + SHIN * Math.sin(hp - kn), x = 0;
   const ct = Math.cos(th), st = Math.sin(th); x = -y * st; y = y * ct;
   const cf = Math.cos(ph), sf = Math.sin(ph), x2 = x * cf + z * sf; z = -x * sf + z * cf; x = x2;
-  const cr = Math.cos(p[PROLL]), sr = Math.sin(p[PROLL]), x3 = x * cr - y * sr; y = x * sr + y * cr; x = x3;
-  const cy = Math.cos(p[PYAW]), sy = Math.sin(p[PYAW]), x4 = x * cy + z * sy; z = -x * sy + z * cy; x = x4;
+  const PR = cs(_cPR, p[PROLL]), cr = PR.c, sr = PR.s, x3 = x * cr - y * sr; y = x * sr + y * cr; x = x3;
+  const PY = cs(_cPY, p[PYAW]), cy = PY.c, sy = PY.s, x4 = x * cy + z * sy; z = -x * sy + z * cy; x = x4;
   hipJoint(p, sg, hipX, _w); out[0] = _w[0] + x; out[1] = _w[1] + y; out[2] = _w[2] + z; return out;
 }
 // two-bone leg in its plane: target (z forward, y up) from the hip
@@ -231,9 +249,9 @@ function solveLeg(p, s, ax, ay, az, fyaw, fpitch, hipX) {
   const sg = s ? -1 : 1;
   hipJoint(p, sg, hipX, _w);
   let dx = ax - _w[0], dy = ay - _w[1], dz = az - _w[2];
-  const cy = Math.cos(p[PYAW]), sy = Math.sin(p[PYAW]); { const x = dx * cy - dz * sy; dz = dx * sy + dz * cy; dx = x; } // RY(-pyaw)
-  const cr = Math.cos(p[PROLL]), sr = Math.sin(p[PROLL]); { const x = dx * cr + dy * sr; dy = -dx * sr + dy * cr; dx = x; } // RZ(-proll)
-  let tw = clamp(wrapAngle(fyaw - p[PYAW]), -0.9, 0.9) * sg; // twist (+ toe out)
+  const PY = cs(_cPY, p[PYAW]), cy = PY.c, sy = PY.s; { const x = dx * cy - dz * sy; dz = dx * sy + dz * cy; dx = x; } // RY(-pyaw)
+  const PR = cs(_cPR, p[PROLL]), cr = PR.c, sr = PR.s; { const x = dx * cr + dy * sr; dy = -dx * sr + dy * cr; dx = x; } // RZ(-proll)
+  let tw = clamp(wrapAngle(fyaw - p[PYAW]), -1.25, 1.25) * sg; // twist (+ toe out)
   const ph = sg * tw, cf = Math.cos(ph), sf = Math.sin(ph);
   const x1 = dx * cf - dz * sf, z1 = dx * sf + dz * cf; // RY(-ph)
   const th = Math.atan2(x1, -dy), y2 = -Math.hypot(x1, dy);
@@ -276,10 +294,14 @@ export function animate(ch, dt) {
   if (ch.recoil > 0 && ch.recoil <= a.lastRec + 1e-6) ch.recoil = Math.max(0, ch.recoil - dt * 9);
   if (ch.hitT > 0 && ch.hitT <= a.lastHitT + 1e-6) ch.hitT -= dt;
   // far away: animate at a lower rate
-  const d2 = ch._d2 ?? 0, lod = d2 < 22 * 22 ? 0 : d2 < 48 * 48 ? 1 : 2;
-  if (lod === 2 && dt > 0 && !a.fresh) { a.skip += dt; if ((G.frame + a.id) % 3) { a.lastRec = ch.recoil; a.lastHitT = ch.hitT; if (ch.talk > 0) ch.talk = Math.max(0, ch.talk - dt * 5); return; } dt = Math.min(0.1, a.skip); } else a.skip = 0;
+  const d2 = ch._d2 ?? 0, lod = ch.isPlayer || d2 < 17 * 17 ? 0 : d2 < 42 * 42 ? 1 : 2;
+  if (lod > 0 && dt > 0 && !a.fresh) { a.skip += dt; if ((G.frame + a.id) % (lod === 1 ? 2 : 5)) { a.lastRec = ch.recoil; a.lastHitT = ch.hitT; if (ch.talk > 0) ch.talk = Math.max(0, ch.talk - dt * 5); return; } dt = Math.min(0.1, a.skip); } else a.skip = 0;
   a.skip = 0;
-  const lk = ch.look, h = lk.height || 1, S = styleOf(ch, a), T = G.time + a.r[0] * 50;
+  if (G.animStats) { const S0 = G.animStats; S0.full++; S0.lod[lod]++; }
+  const lk = ch.look, h = lk.height || 1, T = G.time + a.r[0] * 50;
+  a.h = h; a.X = ch.x; a.Y = ch.y; a.Z = ch.z; a.YAW = ch.yaw; // read once: hot helpers use these
+  if (!(a.stN-- > 0) || ch.style !== a.stRef) { styleOf(ch, a); a.stN = 6; a.stRef = ch.style; }
+  const S = a.st;
   const bsig = (lk.bulk || 1) * 2 + (lk.female ? 1 : 0); if (a.bsig !== bsig) { a.bsig = bsig; const fat = clamp(((lk.bulk || 1) - (lk.female ? 0.93 : 1.0)) * 3.4, -0.45, 1.1); a.hipX = skel(lk.female ? 1 : 0, Math.max(0, fat)).hipX; }
   const hipX = a.hipX;
   const seated = !!(ch._seat && ch._seatF === G.frame);
@@ -306,6 +328,8 @@ export function animate(ch, dt) {
     const SIT = { sit: 1, sitTalk: 1, tied: 1 };
     if (!a.fresh && SIT[an] && !DETACHED[prevA] && !seated) { a.sitT = 0; a.blend = 0.3; }
     if (!a.fresh && SIT[prevA] && !DETACHED[an] && an !== 'dead' && !(G.frame - a.lastSeat < 4)) { a.standT = 0; a.blend = 0.28; }
+    const COVER = { cover: 1, coverLow: 1, crouch: 1 };
+    if (!a.fresh && COVER[an] && !COVER[prevA] && a.spd > 1.8) { a.coverT = 0; a.coverK = clamp(a.spd / 5, 0.3, 1); }
     if (an === 'dead') { a.deadT = a.fresh ? 9 : 0; a.deadC = compile(ch.deathDir > 0 ? DEATH.back : DEATH.front); }
     if (prevA === 'jump' || prevA === 'fall') { a.land = 0.001; a.landK = clamp((-a.vyAir - 2.5) / 7, 0, 1); if (a.vyAir < -10.5 && a.spd > 2.2 && an !== 'dead' && an !== 'ragdoll') a.roll = 0.001; }
     if (an === 'getup' || ch._rag && ch._rag.out > 0 && an !== 'dead' && an !== 'ragdoll' && an !== 'jump') { a.getT = 0; a.getC = compile(ragFaceUp(ch) ? CLIPS.getupBack : CLIPS.getupFront); }
@@ -320,7 +344,7 @@ export function animate(ch, dt) {
   a.cMove = an === 'crouch' && a.spd > (a.cMove ? 0.15 : 0.35);
   const detached = !!DETACHED[an] && !a.cMove || seated || (a.roll > 0) || (a.getT < 1.1 && a.getC);
   let mode = detached ? 0 : 1; // 0 legs from the clip, 1 planted feet
-  a.crouch += ((an === 'crouch' || an === 'crouchAim' || an === 'coverLow' ? 1 : 0) - a.crouch) * k1(8, dt);
+  a.crouch += ((an === 'crouch' || an === 'crouchAim' || an === 'coverLow' || an === 'coverPeekLow' || an === 'blindfire' ? 1 : 0) - a.crouch) * k1(8, dt);
   base(ch, a, t, dt, S, an, T, seated);
   // gameplay roll / special full-body overrides
   if (a.roll > 0) { a.roll += dt; rollPose(t, a, a.roll / 0.75); if (a.roll > 0.75) { a.roll = 0; } }
@@ -332,7 +356,7 @@ export function animate(ch, dt) {
   // ---- upper-body layers
   layers(ch, a, t, dt, S, an, T, lod);
   // ---- face
-  face(ch, a, t, dt, an, T);
+  if (lod === 0) face(ch, a, t, dt, an, T);
   // ---- gameplay override (roll / vault hooks)
   let hookSnap = 0;
   if (ch.poseHook) { const r = ch.poseHook(t, p, 16); if (typeof r === 'number' && r !== 16) hookSnap = r; }
@@ -343,12 +367,7 @@ export function animate(ch, dt) {
 }
 
 // relaxed standing defaults for the upper body
-function neutral(t, a, S, T) {
-  t.fill(0);
-  t[HIP] = 0.95; t[SPITCH] = 0.02;
-  pose(t, PA.relaxed);
-  t[LHR] = t[RHR] = 0.035; t[LKN] = t[RKN] = 0.03;
-}
+function neutral(t) { t.set(NEUTRAL); }
 function ragFaceUp(ch) { const r = ch._rag; if (!r || !r.P) return true; const P = r.P; const ux = P[3] - P[0], uy = P[4] - P[1], uz = P[5] - P[2], lx = P[27] - P[36], ly = P[28] - P[37], lz = P[29] - P[38]; const fy = lz * ux - lx * uz; void uy; void ly; return fy > 0; }
 
 // =====================================================================================================
@@ -356,7 +375,7 @@ function ragFaceUp(ch) { const r = ch._rag; if (!r || !r.P) return true; const P
 // =====================================================================================================
 const REST = { w: 0.11, lz: 0.01, rz: -0.02, toe: 0.14, yaw: 0, H: 0.95, lhs: 0, rhs: 0 };
 function base(ch, a, t, dt, S, an, T, seated) {
-  const r = a.rest || (a.rest = { ...REST }), v = a.r[1];
+  const r = a.rest, v = a.r[1];
   // default stance, shaped by style
   r.w = 0.105 + 0.05 * S.heavy - 0.035 * Math.max(0, S.fem) + 0.04 * S.cocky + 0.02 * S.swagger + 0.015 * S.drunk;
   r.lz = 0.02 + (S.fem > 0.3 ? 0.04 * S.fem : 0); r.rz = -0.02; r.toe = 0.13 + 0.08 * S.heavy + 0.06 * S.swagger + 0.05 * S.elderly - 0.06 * Math.max(0, S.fem); r.yaw = 0;
@@ -423,7 +442,7 @@ function base(ch, a, t, dt, S, an, T, seated) {
     case 'swim': { const b = tm * 4.2, s = Math.sin(b), c = Math.cos(b); t[RPITCH] = 1.3; t[YOFF] = -0.08; t[LSP] = 2.6 + 0.5 * s; t[RSP] = 2.6 - 0.5 * s; t[LSR] = 0.4 + 0.3 * c; t[RSR] = 0.4 - 0.3 * c; t[LEL] = 0.4; t[REL] = 0.4; t[LST] = 0; t[RST] = 0; t[LHP] = 0.25 * s; t[RHP] = -0.25 * s; t[LKN] = 0.3 + 0.2 * c; t[RKN] = 0.3 - 0.2 * c; t[HPITCH] = -0.9; t[LAN] = 1.0; t[RAN] = 1.0; t[SROLL] = 0.12 * s; t[LFC] = t[RFC] = 0.2; break; }
     case 'tread': { const b = tm * 3, s = Math.sin(b); t[YOFF] = -1.2; t[LSP] = 0.9 + 0.3 * s; t[RSP] = 0.9 - 0.3 * s; t[LSR] = 0.9; t[RSR] = 0.9; t[LST] = 0; t[RST] = 0; t[LHP] = 0.3 * s; t[RHP] = -0.3 * s; t[LKN] = 0.6; t[RKN] = 0.6; t[LAN] = 0.6; t[RAN] = 0.6; t[LFC] = t[RFC] = 0.2; break; }
     case 'kneel': { t[HIP] = 0.53; leg2(t, LHP, LKN, 0.3, ANK - 0.525); t[LAN] = -t[LKN] + t[LHP]; t[LAN] = 0; t[RHP] = 0.08; t[RKN] = 1.93; t[RAN] = 1.25; t[SPITCH] = 0.25 + Math.sin(tm * 1.4) * 0.01; t[HPITCH] = 0.4; t[LSP] = 0.3; t[RSP] = 0.3; t[LEL] = 0.6; t[REL] = 0.5; break; }
-    case 'crouch': case 'crouchAim': case 'coverLow': case 'blindfire': crouchPose(ch, a, t, an, tm); break;
+    case 'crouch': case 'crouchAim': case 'coverLow': case 'coverPeekLow': case 'blindfire': crouchPose(ch, a, t, an, tm); break;
     case 'vault': case 'climb': case 'roll': { const C = an === 'roll' ? null : CLIPS[an]._c, len = ch.actionLen || (an === 'vault' ? 0.55 : an === 'climb' ? 1.0 : 0.6), u = clamp(ch.actionT / len, 0, 1); if (C) play(C, u * C.d, t, 1, false, true); else rollPose(t, a, u); break; }
     case 'lie': case 'sleep': { t[RPITCH] = -1.57; t[YOFF] = 0.12; t[HIP] = 0.02; t[LHP] = 0.1; t[RHP] = 0.25; t[LKN] = 0.15; t[RKN] = 0.35; t[LSR] = 0.3; t[RSR] = 0.5; t[LEL] = 0.4; t[REL] = 0.6; t[SPITCH] = 0.02 + Math.sin(tm * 1.3) * 0.01; t[HYAW] = 0.4; t[LAN] = 0.5; t[RAN] = 0.6; break; }
     default: break;
@@ -434,7 +453,7 @@ function crouchPose(ch, a, t, an, tm) {
   t[HIP] = 0.52; leg2(t, LHP, LKN, 0.3, ANK - 0.515); t[LAN] = 0; t[RHP] = 0.1; t[RKN] = 1.93; t[RAN] = 1.25; t[LHR] = 0.12; t[RHR] = 0.06; t[LTW] = 0.1; t[RTW] = 0.15;
   t[SPITCH] = 0.32; t[HPITCH] = -0.22; t[SYAW] = -0.1;
   if (an === 'crouch') { t[HYAW] = Math.sin(tm * 0.7 + a.r[1] * 4) * 0.3; t[SPITCH] += Math.sin(tm * 1.5) * 0.012; }
-  if (an === 'crouchAim') { t[SPITCH] = 0.14; t[HIP] = 0.56; }
+  if (an === 'crouchAim' || an === 'coverPeekLow') { t[SPITCH] = 0.14; t[HIP] = an === 'coverPeekLow' ? 0.6 : 0.56; }
   if (an === 'coverLow') { const sd = ch.coverSide || 1; t[HIP] = 0.5; t[SYAW] = sd * 0.3; t[HYAW] = sd * 0.5; t[SPITCH] = 0.38; }
   if (an === 'blindfire') { t[SPITCH] = 0.45; t[HPITCH] = 0.4; t[HYAW] = -0.2; }
 }
@@ -472,7 +491,7 @@ function seatPose(ch, a, t, dt, an, tm, seated) {
   else if (an === 'tied') { t[LHP] = 1.45; t[RHP] = 1.45; t[LKN] = 1.1; t[RKN] = 1.1; t[LSP] = -0.5; t[RSP] = -0.5; t[LSR] = -0.2; t[RSR] = -0.2; t[LEL] = 0.6; t[REL] = 0.6; t[LST] = 0.6; t[RST] = 0.6; t[HPITCH] = 0.45 + Math.sin(tm) * 0.05; t[SPITCH] = 0.2; t[LFC] = t[RFC] = 1.1; }
   else { t[LSP] = 0.42; t[RSP] = 0.42; t[LEL] = 1.05; t[REL] = 1.05; t[LST] = 0.5; t[RST] = 0.5; t[SPITCH] += Math.sin(tm * 1.5) * 0.01; t[LFC] = t[RFC] = 0.45; if (v > 0.6) { t[LKN] = 1.3; t[RHP] = 1.6; t[RKN] = 1.4; t[RHR] = -0.05; } }
   if (an === 'sitTalk') { t[SPITCH] = 0.14; }
-  if ((a.sitT ?? 9) < 0.9) { a.sitT += dt; const u = a.sitT / 0.9, b = Math.sin(Math.PI * sat(u)); t[SPITCH] += 0.5 * b; t[HPITCH] -= 0.25 * b; t[LSP] += 0.35 * b; t[RSP] += 0.35 * b; t[LEL] -= 0.4 * b; t[REL] -= 0.4 * b; t[LSR] += 0.2 * b; t[RSR] += 0.2 * b; }
+  if (a.sitT < 0.9) { a.sitT += dt; const u = a.sitT / 0.9, b = Math.sin(Math.PI * sat(u)); t[SPITCH] += 0.5 * b; t[HPITCH] -= 0.25 * b; t[LSP] += 0.35 * b; t[RSP] += 0.35 * b; t[LEL] -= 0.4 * b; t[REL] -= 0.4 * b; t[LSR] += 0.2 * b; t[RSR] += 0.2 * b; }
   if (ch._recline > 0) { t[SPITCH] -= ch._recline; t[HPITCH] += ch._recline * 0.75; t[HIP] -= ch._recline * 0.06; }
   // sway from the vehicle's motion (seat frame): lean against acceleration and turns, the head rides it out
   if (seated && ch._seat) {
@@ -483,12 +502,12 @@ function seatPose(ch, a, t, dt, an, tm, seated) {
       const acc = (vfw - sv[3]) / dt; sv[3] += (vfw - sv[3]) * k1(10, dt);
       const lat = clamp(vfw * yr, -14, 14), lon = clamp(acc, -14, 14);
       spring(a.sway, 0, -lon * 0.012, 1.6, 0.45, dt); spring(a.sway, 2, lat * 0.014, 1.4, 0.45, dt);
-      a.yrS = (a.yrS || 0) + (clamp(yr, -2, 2) - (a.yrS || 0)) * k1(4, dt);
+      a.yrS += (clamp(yr, -2, 2) - a.yrS) * k1(4, dt);
     } else { a.sway[0] = a.sway[1] = a.sway[2] = a.sway[3] = 0; a.sv[3] = 0; }
     sv[0] = sx; sv[1] = sz; sv[2] = yaw;
     const pitch = clamp(a.sway[0], -0.2, 0.2), roll = clamp(a.sway[2], -0.22, 0.22);
     t[SPITCH] += pitch; t[SROLL] += roll; t[HROLL] -= roll * 0.65; t[HPITCH] -= pitch * 0.5;
-    if (dr) t[HYAW] = clamp((a.yrS || 0) * 0.35, -0.45, 0.45) + noise(tm * 0.3, v) * 0.08;
+    if (dr) t[HYAW] = clamp(a.yrS * 0.35, -0.45, 0.45) + noise(tm * 0.3, v) * 0.08;
     else t[HYAW] = Math.sin(tm * 0.31 + v * 9) * 0.45 * sm(-0.2, 0.6, Math.sin(tm * 0.13 + v * 3)) + noise(tm * 0.4, v) * 0.1;
   } else if (!dr) t[HYAW] = Math.sin(tm * 0.4) * 0.4;
   // sliding in: the seat transition from the door
@@ -510,14 +529,14 @@ function ridePose(ch, a, t, dt) {
 // =====================================================================================================
 function weaponClass(ch, a) { const w = a.gw0 || 'none'; return WCLASS[w] || null; }
 function feet(ch, a, t, dt, S, an, lod, hipX, h) {
-  const F = a.F, r = a.rest, yaw = ch.yaw, cy = Math.cos(yaw), sy = Math.sin(yaw), fb = ch.y;
+  const F = a.F, r = a.rest, yaw = a.YAW, cy = Math.cos(yaw), sy = Math.sin(yaw), fb = a.Y;
   const gq = lod === 0 && dt > 0;
   // (re)attach: plant both feet where the current pose puts them
   if (!a.att) {
     for (let s = 0; s < 2; s++) {
       const f = F[s]; let x, z, fy;
-      if (a.fresh) { const sg = s ? -1 : 1, lx = sg * r.w, lz = s ? r.rz : r.lz, ry = yaw + r.yaw; const c2 = Math.cos(ry), s2 = Math.sin(ry); x = ch.x + (lx * c2 + lz * s2) * h; z = ch.z + (-lx * s2 + lz * c2) * h; fy = ry + sg * r.toe; }
-      else { ankleFK(ch.pose, s, hipX, _a3); toWorld(ch, ch.pose, _a3[0], _a3[1], _a3[2], _b3); x = _b3[0]; z = _b3[2]; fy = yaw + ch.pose[PYAW] + (s ? -1 : 1) * ch.pose[s ? RTW : LTW]; }
+      if (a.fresh) { const sg = s ? -1 : 1, lx = sg * r.w, lz = s ? r.rz : r.lz, ry = yaw + r.yaw; const c2 = Math.cos(ry), s2 = Math.sin(ry); x = a.X + (lx * c2 + lz * s2) * h; z = a.Z + (-lx * s2 + lz * c2) * h; fy = ry + sg * r.toe; }
+      else { ankleFK(ch.pose, s, hipX, _a3); toWorld(a, ch.pose, _a3[0], _a3[1], _a3[2], _b3); x = _b3[0]; z = _b3[2]; fy = yaw + ch.pose[PYAW] + (s ? -1 : 1) * ch.pose[s ? RTW : LTW]; }
       plantFoot(f, x, z, fy, fb, gq ? 0 : 1, fb, h); f.psi = 0; f.k = 0; f.epsi = 0;
       plantedAnkle(f, 0, h, _b3); f.ex = _b3[0]; f.ey = _b3[1]; f.ez = _b3[2]; f.eyaw = f.yaw;
     }
@@ -544,9 +563,13 @@ function feet(ch, a, t, dt, S, an, lod, hipX, h) {
   if (movingNow && !a.moving) {
     a.moving = 1;
     // lift the foot that trails the direction of travel
-    let best = 0, bd = 1e9; for (let s = 0; s < 2; s++) { if (F[s].st) { best = s; bd = -1e9; break; } const d = (F[s].x - ch.x) * vdx + (F[s].z - ch.z) * vdz; if (d < bd) { bd = d; best = s; } }
+    let best = 0, bd = 1e9; for (let s = 0; s < 2; s++) { if (F[s].st) { best = s; bd = -1e9; break; } const d = (F[s].x - a.X) * vdx + (F[s].z - a.Z) * vdz; if (d < bd) { bd = d; best = s; } }
     a.ph = (best ? 0.5 : 0) + duty; if (!F[best].st) liftFoot(a, F[best], (1 - duty) * 2 / cad);
-  } else if (!movingNow && a.moving) a.moving = 0;
+  } else if (!movingNow && a.moving) {
+    a.moving = 0;
+    // a foot in the air when we stop: fly on from where it is to the resting stance
+    for (let s = 0; s < 2; s++) { const f = F[s]; if (!f.st || f.timed) continue; const rem = clamp((1 - f.s) * f.T + 0.12, 0.18, 0.34); f.gy0 = f.ey - ANK * h; liftFoot(a, f, rem, 1); f.gy0 = f.ay - ANK * h; }
+  }
   // ---- phase
   const dph = a.moving ? dt * cad / 2 : 0, ph0 = a.ph; a.ph += dph;
   if (a.moving) ch.phase += dph * TAU; if (ch.phase > 1e4) ch.phase -= TAU * 1000;
@@ -565,19 +588,19 @@ function feet(ch, a, t, dt, S, an, lod, hipX, h) {
       f.T = a.moving && !f.timed ? Tsw : Math.min(f.T, 0.42);
       f.s += dt / Math.max(0.12, f.T);
       // landing target
-      const tr = Math.max(0, (1 - f.s) * f.T);
+      const tr = Math.max(-0.1, (1 - f.s) * f.T); // negative on the landing frame: the spot stays put
       let tx, tz, tyaw;
       if (a.moving && !f.timed) {
         const yawL = yaw + clamp(a.yr, -5, 5) * tr * 0.8, hy = yawL + a.hipYaw, sc = Math.cos(hy), ss = Math.sin(hy);
         const wid = (0.075 + 0.05 * S.heavy - 0.05 * Math.max(0, S.fem) + 0.02 * S.swagger + 0.03 * S.drunk) * (1 - 0.55 * run) + 0.01;
         const turn = clamp(a.yr, -5, 5) * tr * 0.5, ct = Math.cos(turn), st2 = Math.sin(turn); // chord of the arc
-        const px = ch.x + (a.vx * ct + a.vz * st2) * tr, pz = ch.z + (-a.vx * st2 + a.vz * ct) * tr;
+        const px = a.X + (a.vx * ct + a.vz * st2) * tr, pz = a.Z + (-a.vx * st2 + a.vz * ct) * tr;
         const zf = zhs * h * (a.back ? 0.8 : 1);
         tx = px + sc * sg * wid * h + vdx * zf; tz = pz - ss * sg * wid * h + vdz * zf;
         tyaw = hy + sg * (0.1 + 0.08 * S.swagger + 0.08 * S.heavy - 0.06 * Math.max(0, S.fem)) * (1 - run * 0.5);
       } else {
         const ry = yaw + r.yaw, c2 = Math.cos(ry), s2 = Math.sin(ry), lx = sg * r.w, lz = s ? r.rz : r.lz;
-        tx = ch.x + (lx * c2 + lz * s2) * h; tz = ch.z + (-lx * s2 + lz * c2) * h; tyaw = ry + sg * r.toe;
+        tx = a.X + (lx * c2 + lz * s2) * h; tz = a.Z + (-lx * s2 + lz * c2) * h; tyaw = ry + sg * r.toe;
       }
       f.tx = tx; f.tz = tz; f.tyaw = tyaw;
       if (f.s >= 1) { plantFoot(f, tx, tz, tyaw, fb, gq ? 0 : 1, fb, h); f.psi = f.land; if (a.moving && !f.timed) { const want = off; const err = wrapAngle((a.ph - want) * TAU) / TAU; a.ph -= err * 0.5; } }
@@ -586,15 +609,15 @@ function feet(ch, a, t, dt, S, an, lod, hipX, h) {
   }
   // ---- standing: corrective / turning steps (one foot at a time)
   const sig = Math.round(r.w * 50) * 7 + Math.round(r.lz * 30) * 13 + Math.round(r.rz * 30) * 17 + Math.round(r.yaw * 10) * 19;
-  if (sig !== a.restSig) { if (a.restSig !== undefined) a.loose = 1.4; a.restSig = sig; }
-  a.loose = Math.max(0, (a.loose || 0) - dt);
+  if (sig !== a.restSig) { if (a.restSig === a.restSig) a.loose = 1.4; a.restSig = sig; }
+  a.loose = Math.max(0, a.loose - dt);
   if (!a.moving && !swinging && dt > 0) {
     a.stepCd -= dt;
     if (a.stepCd <= 0) {
       let best = -1, be = 0;
       for (let s = 0; s < 2; s++) {
         const f = F[s], sg = s ? -1 : 1, ry = yaw + r.yaw, c2 = Math.cos(ry), s2 = Math.sin(ry), lx = sg * r.w, lz = s ? r.rz : r.lz;
-        const tx = ch.x + (lx * c2 + lz * s2) * h, tz = ch.z + (-lx * s2 + lz * c2) * h;
+        const tx = a.X + (lx * c2 + lz * s2) * h, tz = a.Z + (-lx * s2 + lz * c2) * h;
         const ed = Math.hypot(f.x - tx, f.z - tz) / h, ey = Math.abs(wrapAngle(f.yaw - (ry + sg * r.toe)));
         // how far the leg is twisted / stretched decides urgency
         const e = a.loose > 0 ? Math.max(ed / 0.05, ey / 0.18) : Math.max(ed / 0.16, ey / 0.62);
@@ -604,10 +627,20 @@ function feet(ch, a, t, dt, S, an, lod, hipX, h) {
       else a.stepCd = 0.1;
     }
   }
+  // ---- a planted foot twisted past what a hip allows pivots on its ball (snap turns)
+  for (let s = 0; s < 2; s++) {
+    const f = F[s]; if (f.st) continue;
+    const sg = s ? -1 : 1, e = wrapAngle(f.yaw - (yaw + a.hipYaw + sg * 0.12)), lim = 0.7;
+    if (Math.abs(e) > lim) {
+      const ny = f.yaw - Math.sign(e) * (Math.abs(e) - lim), bx = f.x + Math.sin(f.yaw) * BALLZ * h, bz = f.z + Math.cos(f.yaw) * BALLZ * h;
+      f.yaw = ny; f.x = bx - Math.sin(ny) * BALLZ * h; f.z = bz - Math.cos(ny) * BALLZ * h; f.pivot = 0.25;
+    }
+    if (f.pivot > 0) f.pivot -= dt;
+  }
   // ---- planted feet out of reach: step now
   for (let s = 0; s < 2; s++) {
     const f = F[s]; if (f.st) continue;
-    toLocal(ch, t, f.x, f.y, f.z, _a3); hipJoint(t, s ? -1 : 1, hipX, _b3);
+    toLocal(a, t, f.x, f.y, f.z, _a3); hipJoint(t, s ? -1 : 1, hipX, _b3);
     const hd = Math.hypot(_a3[0] - _b3[0], _a3[2] - _b3[2]);
     const o = F[1 - s];
     if (a.moving && f.t > 0.08) { // behind the hip (along the travel) by more than the toe-off distance
@@ -621,7 +654,7 @@ function feet(ch, a, t, dt, S, an, lod, hipX, h) {
   const fem = Math.max(0, S.fem), u = a.ph;
   const cyc = Math.cos(TAU * (u - duty / 2)); // + over the left foot's mid-stance
   const loco = a.moving || swinging ? 1 : 0;
-  a.locoW = (a.locoW || 0) + ((a.moving ? 1 : 0) - (a.locoW || 0)) * k1(a.moving ? 6 : 3.5, dt);
+  a.locoW += ((a.moving ? 1 : 0) - a.locoW) * k1(a.moving ? 6 : 3.5, dt);
   const lw = a.locoW;
   // standing: weight over the support foot
   let Hst = r.H, pxst = r.px, prst = 0;
@@ -648,7 +681,7 @@ function feet(ch, a, t, dt, S, an, lod, hipX, h) {
       let psi = f.land * (1 - sm(0, 0.22, f.t / Math.max(0.1, Tst)));
       if (a.moving) psi += lerp(0.75, 1.0, run) * Math.pow(sm(0.45, 1.0, ts), 1.4);
       // the unloaded foot at rest lifts its heel (contrapposto)
-      const free = (1 - lw) * Math.max(0, -sg * a.ws) * 0.22 + rh * (1 - lw);
+      const free = (1 - lw) * Math.max(0, -sg * a.ws) * 0.22 + rh * (1 - lw) + (f.pivot > 0 ? 0.18 : 0);
       psi += free;
       f.psi += (psi - f.psi) * k1(a.moving ? 40 : 10, dt);
       plantedAnkle(f, f.psi, h, _b3); f.ex = _b3[0]; f.ey = _b3[1]; f.ez = _b3[2]; f.eyaw = f.yaw; f.epsi = f.psi + f.sl;
@@ -660,7 +693,7 @@ function feet(ch, a, t, dt, S, an, lod, hipX, h) {
       const landPsi = f.timed ? 0 : lerp(-0.22, a.back ? 0.35 : -0.02, runL) + (a.back ? 0.5 : 0) * (1 - runL);
       f.land = landPsi;
       const tyG = gq ? ground(f.tx, f.tz, fb) : fb;
-      const fy0 = f.ty !== undefined && Math.abs(f.ty - tyG) < 0.5 ? f.ty : tyG; f.ty = fy0 + (tyG - fy0) * k1(20, dt);
+      const fy0 = f.ty === f.ty && Math.abs(f.ty - tyG) < 0.5 ? f.ty : tyG; f.ty = fy0 + (tyG - fy0) * k1(20, dt);
       const tmp = _tmpF; tmp.x = f.tx; tmp.y = f.ty; tmp.z = f.tz; tmp.yaw = f.tyaw; tmp.sl = 0; plantedAnkle(tmp, landPsi, h, _a3);
       const gy0 = f.gy0, gy1 = f.ty, dG = gy1 - gy0; // ground under the lift-off and landing points
       const eg = dG > 0 ? sm(0.05, 0.55, sw) : sm(0.45, 0.95, sw);
@@ -681,17 +714,23 @@ function feet(ch, a, t, dt, S, an, lod, hipX, h) {
   a.hipsYaw = hipsYaw; void loco; void bk;
 }
 const _tmpF = { x: 0, y: 0, z: 0, yaw: 0, sl: 0 };
-function liftFoot(a, f, T, timed = 0) { f.gy0 = f.y; f.st = 1; f.s = 0; f.T = T; f.timed = timed; f.ax = f.ex || f.x; f.ay = f.ey || f.y; f.az = f.ez || f.z; f.ayaw = f.yaw; f.apsi = f.epsi ?? f.psi; f.ty = undefined; }
+// is this planted foot, rolled by q, behind the hip (_b3) and out of the leg's reach?
+function farFoot(a, p, f, q, h) { plantedAnkle(f, q, h, _c3); toLocal(a, p, _c3[0], _c3[1], _c3[2], _a3); const dz = _a3[2] - _b3[2]; return dz < 0 ? Math.hypot(_a3[0] - _b3[0], _a3[1] - _b3[1], dz) - LEG * 0.993 : -1; } // > 0: out of reach
+function liftFoot(a, f, T, timed = 0) { const air = f.st === 1; f.gy0 = f.y; f.st = 1; f.s = 0; f.T = T; f.timed = timed; f.ax = f.ex || f.x; f.ay = f.ey || f.y; f.az = f.ez || f.z; f.ayaw = air ? f.eyaw : f.yaw; f.apsi = f.epsi; f.ty = NaN; }
 
 // =====================================================================================================
 // upper-body layers
 // =====================================================================================================
 function layers(ch, a, t, dt, S, an, T, lod) {
   const v = a.r[1], mode1 = !!a.att;
-  const lw = mode1 ? a.locoW || 0 : 0, run = a.runW || 0, sp = a.spd;
+  const lw = mode1 ? a.locoW : 0, run = a.runW, sp = a.spd;
   const upright = !DETACHED[an];
   // ---- locomotion upper body: counter-rotation, arm swing, lean
-  if (mode1) {
+  if (mode1 && lw < 0.002) { // standing: settle the lean springs, the head leads turns on the spot
+    a.lean[0] *= 0.9; a.lean[1] *= 0.9; a.lean[2] *= 0.9; a.lean[3] *= 0.9;
+    t[SYAW] -= t[PYAW]; t[SROLL] -= t[PROLL] * 0.8; t[SPITCH] += 0.12 * S.elderly + 0.06 * S.tired;
+    if (a.yr !== 0) { t[HYAW] += clamp(a.yr * 0.2, -0.45, 0.45); t[SYAW] += clamp(a.yr * 0.06, -0.15, 0.15); }
+  } else if (mode1) {
     const u = a.ph, c = Math.cos(TAU * u), ca = Math.cos(TAU * (u - 0.05)), fem = Math.max(0, S.fem), sprint = sm(5.6, 7.2, sp);
     const shA = lerp(0.07 + 0.08 * S.swagger + 0.03 * S.heavy - 0.03 * fem + 0.04 * S.cocky, 0.14 + 0.04 * sprint, run) * lw;
     t[SYAW] += shA * c - t[PYAW]; // shoulders stay on the facing while the hips swing / turn
@@ -699,7 +738,7 @@ function layers(ch, a, t, dt, S, an, T, lod) {
     // arm swing with follow-through (springs below)
     const As = lerp(0.16 + 0.12 * sp + 0.12 * S.swagger + 0.06 * S.athletic - 0.12 * S.elderly - 0.08 * S.tired - 0.05 * S.nervous - 0.04 * fem - 0.1 * S.rain, 0.78 + 0.3 * sprint + 0.1 * S.athletic, run) * (1 - 0.5 * a.crouch);
     const e0 = lerp(0.22 + 0.04 * sp + 0.15 * S.nervous + 0.1 * fem + 0.35 * S.rain, 1.15 + 0.05 * sprint, run), e1 = lerp(0.32, 0.75, run);
-    const off0 = lerp(-0.02, -0.1, run) + 0.1 * S.rain + 0.06 * S.nervous;
+    const off0 = lerp(-0.02, -0.17, run) + 0.12 * S.rain + 0.06 * S.nervous;
     const lspT = -As * ca + off0, rspT = As * ca + off0;
     const srT = lerp(0.1 + 0.12 * S.heavy + 0.08 * S.swagger - 0.04 * fem - 0.04 * S.rain, 0.12, run), stT = lerp(0.3 + 0.1 * fem, 0.55, run);
     t[LSP] = lerp(t[LSP], lspT, lw); t[RSP] = lerp(t[RSP], rspT, lw);
@@ -729,7 +768,7 @@ function layers(ch, a, t, dt, S, an, T, lod) {
     t[HYAW] += clamp(a.yr * 0.2, -0.45, 0.45) * (1 - lw); t[SYAW] += clamp(a.yr * 0.06, -0.15, 0.15) * (1 - lw);
   } else { a.lean[0] *= 0.9; a.lean[2] *= 0.9; }
   // arms follow through (spring on the loose arms before the overriding layers)
-  if (mode1 && lod < 2 && dt > 0 && !a.fresh) { for (let i = 0; i < 4; i++) { const ci = LOOSE[i]; t[ci] = spring(a.arm, i * 2, t[ci], lerp(3.2, 3.8, run), 0.55, dt); } }
+  if (mode1 && lod === 0 && dt > 0 && !a.fresh) { for (let i = 0; i < 4; i++) { const ci = LOOSE[i]; t[ci] = spring(a.arm, i * 2, t[ci], lerp(3.2, 3.8, run), 0.55, dt); } }
   else for (let i = 0; i < 4; i++) { const ci = LOOSE[i]; a.arm[i * 2] = t[ci]; a.arm[i * 2 + 1] = 0; }
   // ---- idle behaviour (standing still in an idle-like anim)
   const idleW = mode1 ? (1 - lw) * (IDLEISH[an] ? 1 : 0) : 0;
@@ -743,7 +782,8 @@ function layers(ch, a, t, dt, S, an, T, lod) {
   // ---- getting in / out of cars
   if (a.exitT < 0.7) { a.exitT += dt; play(CLIPS.getOut._c, a.exitT, t, 1 - sm(0.5, 0.7, a.exitT) - sm(1.2, 2.2, a.spd), !!a.exitM, false); if (mode1) t[HIP] += (-0.3 * (1 - sm(0, 0.6, a.exitT))) * (1 - sm(1.2, 2.2, a.spd)); }
   if (ch.isPlayer && G.player && G.player.state === 'entering' && G.player.enterV) { const P = G.player; P.enterV.doorPos(P.enterSide, _dp); const d = Math.hypot(_dp.x - P.x, _dp.z - P.z); const w = 1 - sm(0.6, 1.6, d); play(CLIPS.doorReach._c, 0.3 + 0.2 * w, t, w, P.enterSide < 0, false); }
-  if ((a.standT ?? 9) < 0.8) { a.standT += dt; const u = a.standT / 0.8, b = Math.sin(Math.PI * sat(u)) * (1 - sm(1, 2, a.spd)); t[SPITCH] += 0.55 * b; t[HPITCH] -= 0.3 * b; t[RPITCH] += 0.1 * b; t[LSP] += 0.4 * b; t[RSP] += 0.4 * b; t[LEL] -= 0.3 * b; t[REL] -= 0.3 * b; }
+  if (a.standT < 0.8) { a.standT += dt; const u = a.standT / 0.8, b = Math.sin(Math.PI * sat(u)) * (1 - sm(1, 2, a.spd)); t[SPITCH] += 0.55 * b; t[HPITCH] -= 0.3 * b; t[RPITCH] += 0.1 * b; t[LSP] += 0.4 * b; t[RSP] += 0.4 * b; t[LEL] -= 0.3 * b; t[REL] -= 0.3 * b; }
+  if (a.coverT < 0.5) { a.coverT += dt; const b = Math.sin(Math.PI * sat(a.coverT / 0.5)) * Math.exp(-a.coverT * 4) * a.coverK; t[SPITCH] += 0.3 * b; t[HPITCH] += 0.15 * b; t[LSP] += 0.6 * b; t[LEL] -= 0.4 * b; t[LSR] += 0.2 * b; t[HIP] -= 0.04 * b; }
   // ---- landing absorb
   if (a.land > 0) {
     a.land += dt; const k = a.landK, D = 0.32 + 0.3 * k, u = a.land / D, env = Math.sin(Math.PI * sat(u)) * (u < 0.25 ? sm(0, 0.25, u) * 1.5 : 1);
@@ -753,16 +793,16 @@ function layers(ch, a, t, dt, S, an, T, lod) {
   // ---- hit reactions (additive, by direction)
   hitLayer(ch, a, t, dt, an);
   // ---- breathing, exertion, life
-  if (an !== 'dead' && an !== 'ragdoll') {
+  if (an !== 'dead' && an !== 'ragdoll' && lod === 0) {
     a.exert = clamp(a.exert + dt * (sp > 5 ? 0.12 : sp > 3 ? 0.05 : -0.06), 0, 1);
     const rate = 0.23 + 0.35 * a.exert + 0.12 * S.nervous, depth = 0.4 + 1.2 * a.exert + 0.3 * S.nervous; a.breath += dt * TAU * rate;
     const b = Math.sin(a.breath), bw = 1 - lw * 0.6;
     t[SPITCH] -= 0.012 * b * depth * bw; t[LSH] += 0.08 * (b * 0.5 + 0.5) * depth * bw; t[RSH] += 0.08 * (b * 0.5 + 0.5) * depth * bw; t[HPITCH] += 0.008 * b * depth * bw;
     if (a.exert > 0.3 && lw < 0.5) { t[SPITCH] += 0.12 * a.exert; t[HPITCH] -= 0.04 * a.exert; }
-    if (lod < 2) { const n1 = noise(T * 0.6, v), n2 = noise(T * 0.45 + 9, v), n3 = noise(T * 0.8 + 3, v); t[SPITCH] += 0.008 * n1; t[SYAW] += 0.012 * n2; t[HYAW] += 0.02 * n3; t[HPITCH] += 0.012 * n1; t[LSP] += 0.012 * n2 * (1 - lw); t[RSP] += 0.012 * n3 * (1 - lw); t[HROLL] += 0.01 * n2; if (S.elderly > 0.3) { t[RWR] += 0.02 * Math.sin(T * 31) * S.elderly; t[HYAW] += 0.008 * Math.sin(T * 27) * S.elderly; } }
+    if (lod === 0) { const n1 = noise(T * 0.6, v), n2 = noise(T * 0.45 + 9, v), n3 = noise(T * 0.8 + 3, v); t[SPITCH] += 0.008 * n1; t[SYAW] += 0.012 * n2; t[HYAW] += 0.02 * n3; t[HPITCH] += 0.012 * n1; t[LSP] += 0.012 * n2 * (1 - lw); t[RSP] += 0.012 * n3 * (1 - lw); t[HROLL] += 0.01 * n2; if (S.elderly > 0.3) { t[RWR] += 0.02 * Math.sin(T * 31) * S.elderly; t[HYAW] += 0.008 * Math.sin(T * 27) * S.elderly; } }
   }
   // ---- look-at
-  lookLayer(ch, a, t, dt, an, T);
+  if (lod === 0 || ch.lookAt) lookLayer(ch, a, t, dt, an, T);
 }
 const _dp = { x: 0, z: 0 };
 
@@ -805,6 +845,7 @@ function idleLayer(ch, a, t, dt, S, an, T, w, lod) {
   t[SPITCH] += (0.15 * S.elderly + 0.08 * S.tired - 0.05 * S.cocky + 0.04 * S.nervous) * w; t[HPITCH] += (0.12 * S.tired - 0.08 * S.cocky + 0.05 * S.elderly) * w;
   t[LSH] += (0.25 * S.nervous + 0.35 * S.rain) * w; t[RSH] += (0.25 * S.nervous + 0.35 * S.rain) * w; t[LSF] += 0.3 * S.tired * w; t[RSF] += 0.3 * S.tired * w;
   if (S.cocky > 0) { t[SPITCH] -= 0.04 * S.cocky * w; t[LSF] -= 0.2 * S.cocky * w; t[RSF] -= 0.2 * S.cocky * w; }
+  if (lod > 0) return;
   // glances: the eyes lead, the head follows
   a.lookT -= dt * S.energy * (1 + 1.5 * S.nervous);
   if (a.lookT <= 0) {
@@ -829,7 +870,7 @@ function weaponLayer(ch, a, t, dt, S, an, T, lw) {
   let gw = ch.weapon || 'none'; if (gw === 'phone' && (a.prop || a.gestProp)) gw = 'none';
   if (gw !== a.gw0) { const wasNone = !a.gw0 || a.gw0 === 'none' || a.gw0 === 'phone'; const W2 = WCLASS[gw]; if (!a.fresh && an !== 'dead') { a.drawT = 0; a.drawC = gw === 'none' || gw === 'phone' || gw === 'bag' ? (wasNone ? null : CLIPS.holster._c) : W2 && W2.dr ? CLIPS[W2.dr]._c : null; } a.gw0 = gw; }
   const wd = WCLASS[gw]; let ik = 0;
-  const aiming = !!AIMING[an] && wd && (wd.hold === 'pistol' || wd.hold === 'long');
+  const aiming = (!!AIMING[an] || an === 'blindfire') && wd && (wd.hold === 'pistol' || wd.hold === 'long');
   if (aiming || ch.recoil > a.lastRec + 0.01) a.alertT = 0; else a.alertT += dt;
   a.aimW += ((aiming ? 1 : 0) - a.aimW) * k1(aiming ? 16 : 7, dt);
   const ap = clamp(ch.aimPitch || 0, -1, 1);
@@ -857,9 +898,11 @@ function weaponLayer(ch, a, t, dt, S, an, T, lw) {
         set(t, RSP, 1.48 + ap, w); set(t, REL, 0.1, w); set(t, RSR, -0.18, w); set(t, RST, 0.25, w); set(t, RWR, 0, w);
         set(t, LSP, 1.38 + ap, w); set(t, LEL, 0.55, w); set(t, LSR, -0.62, w); set(t, LST, 0.2, w); t[SYAW] -= 0.14 * w; t[HYAW] += 0.12 * w; t[RSF] += 0.3 * w; t[LSF] += 0.3 * w;
       }
+      if (an === 'blindfire') { set(t, RSP, 2.35, w); set(t, REL, 0.35, w); set(t, RSR, 0.1, w); set(t, RWR, -0.9, w); set(t, LSP, long ? 2.1 : 0.4, w); set(t, LEL, long ? 0.6 : 1.4, w); }
       // the torso carries part of the pitch, the head looks along the sights
       t[SPITCH] = lerp(t[SPITCH], 0.08 - ap * 0.28, w); t[HPITCH] = lerp(t[HPITCH], -ap * 0.5 + 0.02, w);
       t[LFC] = lerp(t[LFC], 1.0, w); t[RFC] = lerp(t[RFC], 1.2, w);
+      if (an === 'blindfire') { t[HPITCH] = 0.5; t[HYAW] = -0.3; t[SPITCH] += 0.15 * w; } // head down behind the cover
       // recoil kick
       t[RSP] += rk * R[0]; t[REL] += rk * R[1]; t[RWR] -= rk * R[2]; t[SPITCH] -= rk * R[3]; t[HPITCH] -= rk * R[3] * 0.6; t[SYAW] += rk * R[4] * (a.shots & 1 ? 1 : -1);
       if (long) { t[LSP] += rk * R[0] * 0.8; t[RSF] -= rk * 0.4; t[LSF] -= rk * 0.3; t[PZ] -= rk * R[3] * 0.2; }
@@ -921,7 +964,7 @@ function meleeLayer(ch, a, t, dt, S, an) {
   const xs = a.xs; xs[0] = a.ikWant; xs[1] = a.grip[0]; xs[2] = a.grip[1]; xs[3] = a.grip[2];
   play(C, a.mT, t, w, a.mMir, false, xs);
   if (C.full === 'r') { // the kicking leg comes off the ground: drive it from the clip
-    a.kickW = w * (1 - sm(C.d * 0.85, C.d, a.mT)); sample(C, a.mT, t, _s, false); a.kick = a.kick || new Float32Array(3); a.kick[0] = _s[RHP]; a.kick[1] = _s[RKN]; a.kick[2] = _s[RAN];
+    a.kickW = w * (1 - sm(C.d * 0.85, C.d, a.mT)); sample(C, a.mT, t, _s, false); a.kick[0] = _s[RHP]; a.kick[1] = _s[RKN]; a.kick[2] = _s[RAN];
   } else a.kickW = 0;
   if (C.ch.includes(XIK)) { ch._ikWant = a.ikWant = xs[0]; a.grip[0] = xs[1]; a.grip[1] = xs[2]; a.grip[2] = xs[3]; ch._grip = a.grip; }
 }
@@ -946,7 +989,7 @@ function gestureLayer(ch, a, t, dt, S, an, T) {
     }
     if (a.atN !== 'rest' && a.atN !== 'beat') want = a.atN;
     if (a.atN === 'beat') { // small beats on the stressed syllables
-      const m = a.mouthS || 0; a.beat += (m - a.beat) * k1(12, dt);
+      const m = a.mouthS; a.beat += (m - a.beat) * k1(12, dt);
       t[RSP] = lerp(t[RSP], 0.36 + 0.18 * a.beat, 0.85); t[REL] = lerp(t[REL], 1.25 + 0.25 * a.beat, 0.85); t[RST] = lerp(t[RST], 0.55, 0.85); t[RSR] = lerp(t[RSR], 0.12, 0.85); t[RFC] = lerp(t[RFC], 0.4, 0.85);
       if (a.r[3] > 0.5) { t[LSP] = lerp(t[LSP], 0.22 + 0.06 * a.beat, 0.7); t[LEL] = lerp(t[LEL], 1.0, 0.7); t[LST] = lerp(t[LST], 0.5, 0.7); }
       t[HPITCH] += 0.05 * a.beat; t[HROLL] += 0.03 * Math.sin(T * 2.3);
@@ -976,7 +1019,7 @@ export function hitReact(ch, dx = 0, dz = 0, strength = 0.6) {
   ch.hitT = Math.max(ch.hitT || 0, 0.25); a.lastHitT = ch.hitT;
 }
 function hitLayer(ch, a, t, dt, an) {
-  if (ch.hitT > a.lastHitT + 0.01 && G.time - (a.hitSet || -9) > 0.05) { // a hit with no direction: away from the camera-ish, varied
+  if (ch.hitT > a.lastHitT + 0.01 && G.time - a.hitSet > 0.05) { // a hit with no direction: away from the camera-ish, varied
     const ang = ch.yaw + Math.PI + (Math.random() - 0.5) * 1.6; a.hitDx = Math.sin(ang); a.hitDz = Math.cos(ang); a.hitS = 0.7; a.hitK[1] += 12;
   }
   const k = spring(a.hitK, 0, 0, 2.6, 0.38, dt) * 1.6; if (Math.abs(k) < 1e-3 && Math.abs(a.hitK[1]) < 1e-3) return;
@@ -1005,7 +1048,7 @@ function lookLayer(ch, a, t, dt, an, T) {
       const want = -Math.atan2(dy, d); t[HPITCH] = lerp(t[HPITCH], clamp(want * 0.85, -0.55, 0.6) - t[SPITCH] * 0.7, w); eyeY = clamp(-(want - t[HPITCH] - t[SPITCH]) * 0.5, -0.25, 0.25) * w;
     }
   }
-  if (!L) { const sac = Math.sin(T * 0.37) * Math.sin(T * 0.21 + a.r[2] * 7); eyeX = (Math.abs(sac) > 0.6 ? Math.sign(sac) * 0.12 : 0) + (a.eyeLead || 0); }
+  if (!L) { const sac = Math.sin(T * 0.37) * Math.sin(T * 0.21 + a.r[2] * 7); eyeX = (Math.abs(sac) > 0.6 ? Math.sign(sac) * 0.12 : 0) + a.eyeLead; }
   a.eyeX += (eyeX - a.eyeX) * (dt > 0 ? k1(16, dt) : 1); a.eyeY += (eyeY - a.eyeY) * (dt > 0 ? k1(16, dt) : 1);
   ch._eyeX = a.eyeX; ch._eyeY = a.eyeY;
 }
@@ -1058,15 +1101,19 @@ function output(ch, a, t, p, dt, mode, hookSnap, lod, hipX, h) {
     for (let s = 0; s < 2; s++) {
       const f = F[s]; if (f.st || f.psi < -0.01) continue;
       hipJoint(p, s ? -1 : 1, hipX, _b3);
-      const far = (q) => { plantedAnkle(f, q, h, _c3); toLocal(ch, p, _c3[0], _c3[1], _c3[2], _a3); const dz = _a3[2] - _b3[2]; return dz < 0 && Math.hypot(_a3[0] - _b3[0], _a3[1] - _b3[1], dz) > LEG * 0.993; };
       let psi = f.psi;
-      if (far(psi)) { let lo = psi, hi = 1.25; if (far(hi)) psi = hi; else { for (let it = 0; it < 7; it++) { const m = (lo + hi) * 0.5; if (far(m)) lo = m; else hi = m; } psi = hi; } plantedAnkle(f, psi, h, _c3); }
+      let e0 = farFoot(a, p, f, psi, h);
+      if (e0 > 0) { // roll up until the leg reaches: secant steps on the signed reach excess
+        let q0 = psi, q1 = Math.min(1.25, psi + 0.2), e1 = farFoot(a, p, f, q1, h);
+        for (let it = 0; it < 4 && e1 > 1e-4 && q1 < 1.25; it++) { const q2 = Math.min(1.25, e0 - e1 > 1e-6 ? q1 + e1 * (q1 - q0) / (e0 - e1) * 1.05 : q1 + 0.2); q0 = q1; e0 = e1; q1 = q2; e1 = farFoot(a, p, f, q1, h); }
+        psi = q1; plantedAnkle(f, psi, h, _c3);
+      }
       if (psi > f.psi) { f.psi = psi; f.ex = _c3[0]; f.ey = _c3[1]; f.ez = _c3[2]; f.epsi = psi + f.sl; }
     }
     // keep the legs in reach: drop the pelvis if a planted / landing foot needs it
     let need = 0;
     for (let s = 0; s < 2; s++) {
-      const f = F[s]; toLocal(ch, p, f.ex, f.ey, f.ez, _a3); hipJoint(p, s ? -1 : 1, hipX, _b3);
+      const f = F[s]; toLocal(a, p, f.ex, f.ey, f.ez, _a3); hipJoint(p, s ? -1 : 1, hipX, _b3);
       const dx = _a3[0] - _b3[0], dz = _a3[2] - _b3[2], hz = Math.hypot(dx, dz), reach = LEG * (f.st ? 0.995 : 0.992);
       if (hz < reach && f.st === 0) { const maxY = _a3[1] + Math.sqrt(reach * reach - hz * hz); const ex = _b3[1] - maxY; if (ex > need) need = ex; }
     }
@@ -1074,10 +1121,10 @@ function output(ch, a, t, p, dt, mode, hookSnap, lod, hipX, h) {
     a.Hs[0] += (0 - a.Hs[0]) * k1(10, dt); if (need > a.Hs[0]) a.Hs[0] = need;
     p[HIP] -= a.Hs[0]; t[HIP] -= a.Hs[0];
     for (let s = 0; s < 2; s++) {
-      const f = F[s]; toLocal(ch, p, f.ex, f.ey, f.ez, _a3);
-      const fyaw = wrapAngle(f.eyaw - ch.yaw), fp = f.epsi;
+      const f = F[s]; toLocal(a, p, f.ex, f.ey, f.ez, _a3);
+      const fyaw = wrapAngle(f.eyaw - a.YAW), fp = f.epsi;
       solveLeg(p, s, _a3[0], _a3[1], _a3[2], fyaw, fp, hipX);
-      if (G.animDebug) { const tx = _a3[0], ty = _a3[1], tz = _a3[2]; ankleFK(p, s, hipX, _c3); const res = Math.hypot(_c3[0] - tx, _c3[1] - ty, _c3[2] - tz); (a.dbg || (a.dbg = [0, 0, 0, 0]))[s] = res; a.dbg[2 + s] = wrapAngle(fyaw - p[PYAW]); }
+      if (G.animDebug) { const tx = _a3[0], ty = _a3[1], tz = _a3[2]; ankleFK(p, s, hipX, _c3); const res = Math.hypot(_c3[0] - tx, _c3[1] - ty, _c3[2] - tz); (a.dbg || (a.dbg = new Float32Array(4)))[s] = res; a.dbg[2 + s] = wrapAngle(fyaw - p[PYAW]); }
     }
     if (a.kickW > 0.01 && a.kick) { const w = a.kickW; p[RHP] = lerp(p[RHP], a.kick[0], w); p[RKN] = lerp(p[RKN], a.kick[1], w); p[RAN] = lerp(p[RAN], a.kick[2], w); F[1].st = 0; }
     for (const i of LEGS) { t[i] = p[i]; off[i] = 0; ov[i] = 0; }
@@ -1087,5 +1134,6 @@ function output(ch, a, t, p, dt, mode, hookSnap, lod, hipX, h) {
   for (let i = 0; i < NPOSE; i++) { const v = p[i]; if (!(v === v) || Math.abs(v) > 50) { bad = true; break; } a.pv[i] = dt > 0 ? (v - prev[i]) / dt : 0; }
   if (bad) { neutral(t, a, a.st, 0); p.set(t); off.fill(0); ov.fill(0); a.pv.fill(0); a.att = 0; }
   a.outRR = p[RROLL];
+  ch._footLock = mode === 1 && a.att ? 1 : 0; // the rig builds these feet level from yaw / pitch
   ch.snap = 16;
 }
