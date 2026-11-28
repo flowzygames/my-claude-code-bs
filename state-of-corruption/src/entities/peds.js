@@ -1,30 +1,255 @@
-// Pedestrians and NPC AI: civilians with sidewalk routines and reactions, armed hostiles, allies and vehicle occupants.
+// Pedestrians and NPC AI: civilians with routines, temperaments and reactions; gunmen who use cover, work as a squad
+// and lose track of you; allies, police on foot and vehicle occupants.
 import { G } from '../g.js';
-import { clamp, damp, dampAngle, wrapAngle, rand, randInt, pick, chance, dist2, TAU } from '../util.js';
+import { clamp, damp, dampAngle, wrapAngle, rand, randInt, pick, chance, dist2, rayCylinder, TAU } from '../util.js';
 import { Character, randomLook } from './character.js';
-import { WEAPONS } from './combat.js';
+import { WEAPONS, PROP_COVER_H } from './combat.js';
 import * as M from '../world/map.js';
 
-const _p = { x: 0, z: 0 }, _d = { x: 0, z: 0 };
+const _p = { x: 0, z: 0 }, _d = { x: 0, z: 0 }, _n = { x: 0, z: 0 };
+const _boxes = [], _props = [], _props2 = [];
+
+// Every spoken line in the street. Keys are situations; each array holds plain string literals (they are recorded as voice clips).
 export const BARKS = {
-  bump: ['Hey! Watch it!', 'Excuse you!', 'You blind?', 'Easy, pal.', 'Personal space!', 'Seriously?', 'Watch where you\'re going!'],
-  flee: ['He\'s got a gun!', 'Run!', 'Oh my god!', 'Somebody call the cops!', 'Get down!', 'Not again!', 'Move, move!'],
-  jack: ['My car!', 'Take it! Just don\'t hurt me!', 'Hey! That\'s mine!', 'Are you serious?!', 'I\'m still paying that off!'],
-  nearmiss: ['Maniac!', 'Learn to drive!', 'Whoa!', 'Watch the road!', 'You trying to kill somebody?'],
-  fight: ['You picked the wrong guy!', 'Come on then!', 'Big mistake!', 'You want some?'],
-  cop: ['PVPD! Freeze!', 'Hands where I can see them!', 'Drop it!', 'Suspect on foot!', 'Stop right there!', 'On the ground, now!'],
-  copShoot: ['Shots fired! Shots fired!', 'Take him down!', 'Officer needs backup!', 'Suspect is armed!'],
-  hale: ['Saint sends his regards!', 'That\'s Cross! Get him!', 'Waste him!', 'You should\'ve stayed gone!', 'Nobody walks out on Saint!'],
-  kozak: ['Wrong docks, friend!', 'Petrov wants his head!', 'Kill him!', 'You are far from home!'],
-  thug: ['Run your pockets!', 'This is our block!', 'Get him!'],
-  chat: ['...and the rent goes up again.', 'Aldane\'s a crook. Everybody knows it.', 'You see the game last night?', 'Meridian bought the whole block.', 'The Ledger\'s onto something, I\'m telling you.', 'Nice day for it.', 'They\'re tearing down the old cannery.', 'My cousin got a job on the Harbor project.', 'Can\'t park anywhere in this city.', 'I heard Elysium waters the drinks.', 'Third blackout this month in the Narrows.', 'Traffic on the Halloran was murder.'],
-  rain: ['Perfect. Rain.', 'Should\'ve brought an umbrella.', 'This weather...'],
-  dead: ['Is he... dead?', 'Somebody help!', 'Oh no, oh no...'],
-  thanks: ['Thank you!', 'You saved me!', 'I owe you one.'],
-  horn: ['Alright, alright!', 'I\'m walking here!', 'Relax!'],
-  cower: ['Please don\'t!', 'I have kids!', 'Take whatever you want!'],
+  // ---- civ: bumped by the player
+  bump: ['Hey! Watch it!', 'Excuse you!', 'You blind?', 'Easy, pal.', 'Personal space!', 'Seriously?', 'Watch where you\'re going!', 'Whoa, slow down!', 'Sidewalk\'s big enough for both of us.', 'Rude.', 'Do you mind?', 'What is your problem?'],
+  // ---- civ (timid): bumped and apologising anyway
+  sorry: ['Sorry! My fault.', 'Oh! Excuse me.', 'Sorry, sorry.', 'Didn\'t see you there.', 'My bad.'],
+  // ---- civ (hothead): shoving back after a bump
+  shove: ['Touch me again. Go on.', 'You want to try that twice?', 'Back off!', 'Hands to yourself, tough guy.', 'Keep walking.', 'One more time and we have a problem.'],
+  // ---- civ: notices a drawn gun
+  stare: ['Is that a gun?', 'Whoa, whoa. Easy.', 'I don\'t want any trouble.', 'Okay. Okay. Backing up.', 'Put that away, man.', 'Nope. Not today.', 'He\'s carrying. Don\'t look.'],
+  // ---- civ (nosy): filming trouble on a phone
+  record: ['This is going straight online.', 'You getting this? I\'m getting this.', 'Hold still, I\'m filming.', 'Port Valencia, everybody.', 'Nobody\'s gonna believe this.', 'Say hi to the internet.'],
+  // ---- civ: phoning the police
+  callCops: ['Yes, hello? There\'s a man with a gun.', 'I need the police. Right now.', 'Nine-one-one? Somebody\'s shooting.', 'Send somebody! He\'s still here!', 'I\'m looking right at him. Hurry.'],
+  // ---- civ: running from gunfire
+  flee: ['He\'s got a gun!', 'Run!', 'Oh my god!', 'Somebody call the cops!', 'Get down!', 'Not again!', 'Move, move!', 'Go, go, go!', 'Get out of here!', 'Shooter! Shooter!', 'Leave the bags, just run!', 'This city, I swear!'],
+  // ---- civ: cowering at gunpoint
+  cower: ['Please don\'t!', 'I have kids!', 'Take whatever you want!', 'Don\'t shoot, don\'t shoot!', 'I didn\'t see anything!', 'Please, I just work here.'],
+  // ---- civ: finds a body
+  dead: ['Is he... dead?', 'Somebody help!', 'Oh no, oh no...', 'Don\'t look, don\'t look.', 'He\'s not moving.', 'Call an ambulance!'],
+  // ---- civ: rubbernecking at a crash or a body
+  gawk: ['What happened here?', 'Did you see that?', 'Somebody\'s having a bad day.', 'That\'s coming out of somebody\'s insurance.', 'Look at that mess.', 'I saw the whole thing.', 'Unbelievable.'],
+  // ---- civ: kneeling by someone hurt
+  help: ['Stay with me, okay?', 'Hey. Hey! Can you hear me?', 'Help\'s coming. Hang on.', 'Don\'t try to move.', 'Somebody get a medic!'],
+  // ---- civ: diving out of the way of a car
+  dodge: ['Whoa!', 'Jesus!', 'Watch it!', 'Are you crazy?!', 'You almost killed me!', 'Sidewalk! This is a sidewalk!'],
+  // ---- civ: small talk between people walking together
+  chat: ['...and the rent goes up again.', 'Aldane\'s a crook. Everybody knows it.', 'You see the game last night?', 'Meridian bought the whole block.', 'The Ledger\'s onto something, I\'m telling you.', 'Nice day for it.', 'They\'re tearing down the old cannery.', 'My cousin got a job on the Harbor project.', 'Can\'t park anywhere in this city.', 'I heard Elysium waters the drinks.', 'Third blackout this month in the Narrows.', 'Traffic on the Halloran was murder.', 'They want two grand for a studio. In the Narrows.', 'Saint Hale bought another building. Cash.', 'My brother swears the mayor\'s on the take.', 'You try the new place on Mercy? Overrated.', 'I\'m telling you, the bridge toll is a scam.', 'She said yes. Can you believe it?', 'If the bus is late again, I\'m walking.', 'I don\'t go to Azure after dark anymore.', 'He works nights at the port. Says it\'s weird down there.', 'Coffee first. Then we talk.'],
+  // ---- civ: one side of a phone call
+  phone: ['No, I said Thursday. Thursday.', 'I\'m on Mercy. Where are you?', 'Tell him I\'ll call back.', 'Uh-huh. Uh-huh. No. Absolutely not.', 'I can\'t hear you, there\'s sirens.', 'Just put it on the card.', 'Mom. Mom. I\'m fine.', 'You\'re breaking up.', 'I\'ll be there in ten.', 'He said what?'],
+  // ---- civ: caught in the rain
+  rain: ['Perfect. Rain.', 'Should\'ve brought an umbrella.', 'This weather...', 'Every time I wash the car.', 'I\'m soaked.', 'Come on, let\'s get inside.'],
+  // ---- civ: hailing a cab
+  hail: ['Taxi!', 'Hey! Cab!', 'Over here!', 'Taxi! Come on...'],
+  // ---- civ: passing remark to the player (friendly)
+  flirt: ['Hey there.', 'Nice jacket.', 'You from around here?', 'Buy me a drink sometime.', 'Looking good.'],
+  // ---- civ (hothead): passing remark to the player (hostile)
+  insult: ['What are you looking at?', 'Get a job.', 'Keep it moving.', 'Nice face. Shame about the rest.', 'Go back to the Narrows.'],
+  // ---- civ: rescued by the player
+  thanks: ['Thank you!', 'You saved me!', 'I owe you one.', 'I thought I was done for.', 'Bless you.'],
+  // ---- civ: honked at while crossing
+  horn: ['Alright, alright!', 'I\'m walking here!', 'Relax!', 'Lean on it a little more, why don\'t you.', 'Yeah, yeah, I heard you.'],
+  // ---- civ (hothead): squaring up for a fist fight
+  fight: ['You picked the wrong guy!', 'Come on then!', 'Big mistake!', 'You want some?', 'I\'ve been waiting all day for this.', 'Square up!'],
+
+  // ---- driver: nearly hit or sideswiped
+  nearmiss: ['Maniac!', 'Learn to drive!', 'Whoa!', 'Watch the road!', 'You trying to kill somebody?', 'Where\'d you get your license?', 'Pick a lane!', 'Eyes up, moron!'],
+  // ---- driver: pulled out of their car
+  jack: ['My car!', 'Take it! Just don\'t hurt me!', 'Hey! That\'s mine!', 'Are you serious?!', 'I\'m still paying that off!', 'Not the car, come on!', 'My phone\'s in there!'],
+  // ---- driver (hothead): getting out to fight after a crash
+  rage: ['Get out of the car! Get out!', 'You hit me! You hit me!', 'I\'m gonna break your face!', 'That\'s it. That is it.', 'You\'re paying for that!', 'Come here!'],
+  // ---- driver: inspecting the damage after a crash
+  crash: ['Look what you did!', 'That\'s a new bumper!', 'Are you blind?', 'I want your insurance. Now.', 'Unbelievable. Un-be-lievable.', 'You came out of nowhere!'],
+  // ---- driver: stuck behind someone
+  honk: ['Move it!', 'Green means go!', 'Today, pal!', 'Come on, come on!', 'Drive or park, pick one!'],
+
+  // ---- gang (Hale crew): spotting the player
+  hale: ['Saint sends his regards!', 'That\'s Cross! Get him!', 'Waste him!', 'You should\'ve stayed gone!', 'Nobody walks out on Saint!', 'Five years wasn\'t long enough, Cross!', 'Saint wants him breathing. Mostly.'],
+  // ---- gang (Petrov\'s dock crew): spotting the player
+  kozak: ['Wrong docks, friend!', 'Petrov wants his head!', 'Kill him!', 'You are far from home!', 'This pier has an owner!', 'Break his legs first!'],
+  // ---- gang (street thugs): spotting the player
+  thug: ['Run your pockets!', 'This is our block!', 'Get him!', 'Wrong street, tourist!', 'Nobody\'s coming to help you!'],
+  // ---- gang: moving up while the others shoot
+  gangCover: ['Cover me!', 'Keep him pinned!', 'I\'m moving, cover!', 'Keep his head down!', 'Going up! Shoot!'],
+  // ---- gang: going around the side
+  gangFlank: ['Go around! Go around!', 'Take the left side!', 'I\'ll get behind him!', 'Circle him!', 'Cut him off!'],
+  // ---- gang: ducking down to reload
+  gangReload: ['Reloading!', 'I\'m out! Loading!', 'Changing mags!', 'Hold on, I\'m dry!'],
+  // ---- gang: wounded and pulling back
+  gangHit: ['I\'m hit!', 'He got me!', 'I\'m bleeding here!', 'Ah! My arm!', 'Took one! Took one!'],
+  // ---- gang: lost sight of the target
+  gangLost: ['Where\'d he go?', 'I lost him!', 'Anybody see him?', 'He was right there!', 'He\'s gone quiet.'],
+  // ---- gang: searching the area
+  gangSearch: ['Check behind the cars.', 'Spread out. He\'s close.', 'Look everywhere.', 'He didn\'t just vanish.', 'Come on out, Cross...', 'You take that side.'],
+  // ---- gang: found the target again
+  gangFound: ['There he is!', 'Got him! Over here!', 'He\'s by the wall!', 'Found him!', 'Eyes on!'],
+  // ---- gang: a friend just went down
+  gangDown: ['Man down!', 'They got him!', 'We\'re losing guys!', 'He just dropped him!', 'That\'s another one down!'],
+  // ---- gang: a grenade lands nearby
+  gangGrenade: ['Grenade!', 'Move! Move!', 'Get clear!', 'Bomb!'],
+  // ---- gang: last one left alive
+  gangPanic: ['Screw this, I\'m out!', 'I\'m not dying for Saint!', 'He killed everybody!', 'Forget this!', 'They\'re all dead!'],
+  // ---- gang: taunting from cover
+  gangTaunt: ['Come out and play, Cross!', 'You can\'t hide all night!', 'Tired yet?', 'Is that all you got?', 'You\'re boxed in!'],
+  // ---- gang: closing in for a brawl
+  gangMelee: ['Let\'s dance.', 'Just you and me.', 'I\'m gonna enjoy this.', 'Swing, hero.', 'Stay still!'],
+
+  // ---- cop: commands at gunpoint
+  cop: ['PVPD! Freeze!', 'Hands where I can see them!', 'Drop it!', 'Suspect on foot!', 'Stop right there!', 'On the ground, now!', 'Police! Don\'t move!', 'Show me your hands!'],
+  // ---- cop: first order to stop, before any chase
+  copOrder: ['PVPD! Stop where you are!', 'You. Stay right there.', 'Don\'t make me chase you.', 'Turn around. Slowly.', 'Hands on your head!', 'Last warning!'],
+  // ---- cop: sees a drawn gun with no crime yet
+  copWeapon: ['Holster that weapon!', 'Sir! Put the gun away!', 'Weapon! He\'s got a weapon!', 'Put it down. Slowly.'],
+  // ---- cop: suspect runs
+  copChase: ['He\'s running!', 'Suspect fleeing on foot!', 'Stop! Police!', 'In pursuit, on foot!', 'Why do they always run?'],
+  // ---- cop: tackling the suspect
+  copTackle: ['Got you!', 'Stay down!', 'Stop resisting!', 'You\'re done!'],
+  // ---- cop: opening fire
+  copShoot: ['Shots fired! Shots fired!', 'Take him down!', 'Officer needs backup!', 'Suspect is armed!', 'Weapons free!', 'Put him down!'],
+  // ---- cop: moving to cover
+  copCover: ['Taking cover!', 'Get behind the unit!', 'Use the car!', 'Stay low!'],
+  // ---- cop: lost the suspect, searching
+  copSearch: ['Lost visual.', 'Fan out. Check the alleys.', 'He couldn\'t have gone far.', 'Sweep the block.', 'Anybody got eyes?'],
+  // ---- cop: suspect spotted again
+  copFound: ['Got eyes on him!', 'Suspect located!', 'There! Move in!', 'Visual! Visual!'],
+  // ---- cop: an officer was killed
+  copDown: ['Officer down! Officer down!', 'We need a medic here!', 'Ten-ninety-nine! Officer down!'],
+  // ---- cop: confronting other armed criminals
+  copGang: ['Drop the weapon!', 'PVPD! Put it down!', 'Guns down, all of you!', 'Get on the ground!'],
+  // ---- cop (loudspeaker from a cruiser): ordering a driver to stop
+  megaphone: ['Driver! Pull over now!', 'This is the PVPD. Stop your vehicle.', 'Kill the engine and step out!', 'Pull it over! You are only making this worse!', 'Stop the car!'],
+  // ---- cop (helicopter loudspeaker)
+  heli: ['Air One has a visual.', 'Suspect is heading into traffic.', 'Stay on him.', 'We see you. Give it up.'],
+  // ---- medic: arriving at a casualty
+  medic: ['Give us room!', 'Coming through!', 'Step back, please.', 'We\'ve got a pulse.', 'Let\'s get him on the board.'],
 };
 const KIND_BY_DISTRICT = { CROWN: ['suit', 'suit', 'civ', 'suit', 'civ'], MIDTOWN: ['civ', 'civ', 'suit', 'civ', 'poor'], AZURE: ['beach', 'club', 'civ', 'beach', 'club'], NARROWS: ['poor', 'poor', 'civ', 'poor', 'worker'], IRONSIDE: ['worker', 'worker', 'poor', 'civ'], DOCKS: ['worker', 'worker', 'worker'], VISTA: ['civ', 'suit', 'civ', 'beach'], EASTBROOK: ['civ', 'civ', 'poor', 'worker'], AIRPORT: ['civ', 'suit', 'civ'] };
+const HOLD = { pistol: 14, smg: 12, shotgun: 8, rifle: 22 }; // preferred fighting distance by weapon
+const CALM = { walk: 1, idle: 1, group: 1, wait: 1, sit: 1, gawk: 1 };
+
+// 'crouch' / 'crouchAim' come from the character system; fall back to poses that already exist when they are missing
+let _cr = null;
+function crouch() {
+  if (_cr) return _cr;
+  let hide = false, aim = false;
+  try { const c = new Character(randomLook()); c.anim = 'crouch'; c.animate(0.016); hide = c.tgt[0] < 0.86; c.anim = 'crouchAim'; c.animate(0.016); aim = c.tgt[0] < 0.86; } catch (e) { /* keep fallbacks */ }
+  _cr = { hide: hide ? 'crouch' : 'kneel', aim: aim ? 'crouchAim' : 'aim', aimOk: aim };
+  return _cr;
+}
+
+// ---------------------------------------------------------------- sight and cover
+// Can a shooter at (ox,oy,oz) see target t? Walls, vehicles and big street furniture next to the target all block.
+// Returns 1 for a clear view, 0.5 when only head and shoulders show over something low, 0 when hidden.
+function sightLine(ox, oy, oz, t, ty, tv) {
+  if (!G.col.lineOfSight(ox, oy, oz, t.x, ty, t.z)) return false;
+  const dx = t.x - ox, dy = ty - oy, dz = t.z - oz, L = Math.hypot(dx, dy, dz) || 1, ux = dx / L, uy = dy / L, uz = dz / L;
+  if (L > 0.8 && G.vehicles.raycast(ox, oy, oz, ux, uy, uz, L - 0.4, tv)) return false;
+  const PL = G.props.near(t.x, t.z, 2.4, _props2);
+  for (let i = 0; i < PL.length; i++) {
+    const q = PL[i], h = PROP_COVER_H[q.type]; if (!h) continue; const r = q.def.r * q.scale; if (r < 0.5) continue;
+    const tt = rayCylinder(ox, oy, oz, ux, uy, uz, q.x, q.z, r, q.y, q.y + h); if (tt >= 0 && tt < L - 0.3) return false;
+  }
+  return true;
+}
+function canSee(ox, oy, oz, t) {
+  const tv = t.inVehicle ? t.vehicle : (t.vehicle || null);
+  if (tv) return sightLine(ox, oy, oz, t, t.y + 1.0, tv) ? 1 : 0;
+  if (sightLine(ox, oy, oz, t, t.y + (t.low ? 0.8 : 1.25), null)) return 1;
+  return sightLine(ox, oy, oz, t, t.y + (t.low ? (t.aimY ? 1.2 : 1.0) : 1.62), null) ? 0.5 : 0;
+}
+const _opt = {};
+// Best place to hide from a threat at (tx,tz). Returns {x,z (tuck spot), px,pz (firing spot), low, h, kind, ref} or null.
+// o: r (search radius), minD/maxD/prefD (distance to threat), ar/ax/az (stay near an anchor), fx/fz/side (flank scoring),
+//    away + curD (falling back), bias (preferred vehicle), skip (vehicle to ignore), los (firing spot must see the threat), bad (spot to avoid)
+function findCover(p, tx, tz, ty, o) {
+  let best = null, bs = -1e9;
+  const y = p.y;
+  const score = (x, z, bonus) => {
+    const dT = Math.hypot(x - tx, z - tz); if (dT < o.minD || dT > o.maxD) return -1e9;
+    const dP = Math.hypot(x - p.x, z - p.z); if (dP > o.r) return -1e9;
+    if (o.ar && Math.hypot(x - o.ax, z - o.az) > o.ar) return -1e9;
+    if (o.bad && Math.hypot(x - o.bad.x, z - o.bad.z) < 1.6) return -1e9;
+    let s = bonus - dP - Math.abs(dT - o.prefD) * 0.4;
+    if (o.fx !== undefined) { const ux = (x - tx) / dT, uz = (z - tz) / dT; s += (ux * -o.fz + uz * o.fx) * o.side * 13; }
+    if (o.away) s += (dT - o.curD) * 0.8;
+    return s;
+  };
+  const ok = (x, z) => !G.col.pointBlocked(x, z, 0.28, y + 0.3, y + 1.6) && Math.abs(M.groundHeight(x, z) - y) < 0.9 && !G.peds._claimed(x, z, p);
+  const take = (s, x, z, px, pz, low, h, kind, ref) => { bs = s; best = best || {}; best.x = x; best.z = z; best.px = px; best.pz = pz; best.low = low; best.h = h; best.kind = kind; best.ref = ref; };
+  // ---- vehicles: crouch on the far side, stand to fire over low ones, lean round the end of tall ones
+  const VL = G.vehicles.list, R2 = (o.r + 6) * (o.r + 6);
+  for (let i = 0; i < VL.length; i++) {
+    const v = VL[i]; if (v === o.skip || v.s.kind === 'bike' || v.burning > 0 || v.speed > 1.5 || v.inWater || v.removed) continue;
+    const dx = v.x - p.x, dz = v.z - p.z; if (dx * dx + dz * dz > R2 || Math.abs(v.y - y) > 1.2) continue;
+    const c = Math.cos(v.yaw), s = Math.sin(v.yaw); // left = (c,-s), forward = (s,c)
+    const ex = tx - v.x, ez = tz - v.z, lf = ex * s + ez * c, ll = ex * c - ez * s;
+    const tall = v.s.H > 1.5, bonus = (o.bias === v ? 7 : 0) + (tall ? 2 : 3);
+    const side = ll >= 0 ? -1 : 1, end = lf >= 0 ? -1 : 1;
+    for (let k = 0; k < 4; k++) {
+      let lx, lz, plx, plz;
+      if (k < 2) { // along the far side
+        if (Math.abs(ll) < 1.0) continue;
+        const e = k === 0 ? 1 : -1; lx = side * (v.hw + 0.5); lz = e * (tall ? v.hl - 0.45 : v.hl * 0.55); plx = lx; plz = tall ? e * (v.hl + 0.75) : lz;
+      } else { // behind the far end
+        if (Math.abs(lf) < 1.0) continue;
+        const e = k === 2 ? 1 : -1; lz = end * (v.hl + 0.55); lx = e * v.hw * 0.5; plz = lz; plx = tall ? e * (v.hw + 0.75) : lx;
+      }
+      const x = v.x + lx * c + lz * s, z = v.z - lx * s + lz * c;
+      const sc = score(x, z, bonus); if (sc <= bs) continue;
+      if (!ok(x, z)) continue;
+      const px = v.x + plx * c + plz * s, pz = v.z - plx * s + plz * c;
+      // the body must sit between the threat and the tuck spot
+      const hx = x - tx, hy = (y + 0.8) - (ty + 1.3), hz = z - tz, L = Math.hypot(hx, hy, hz) || 1;
+      if (G.vehicles.raycast(tx, ty + 1.3, tz, hx / L, hy / L, hz / L, L - 0.25, o.skip) !== v) continue;
+      if (tall && G.col.pointBlocked(px, pz, 0.28, y + 0.3, y + 1.6)) continue;
+      if (o.los && !G.col.lineOfSight(px, y + 1.6, pz, tx, ty + 1.2, tz)) continue;
+      take(sc, x, z, px, pz, !tall, v.s.H, 'veh', v); best.vx = v.x; best.vz = v.z;
+    }
+  }
+  // ---- street furniture
+  const PL = G.props.near(p.x, p.z, o.r, _props);
+  for (let i = 0; i < PL.length; i++) {
+    const q = PL[i], h = PROP_COVER_H[q.type]; if (!h) continue;
+    const rr = Math.max(0.3, q.def.r * q.scale), dx = q.x - tx, dz = q.z - tz, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+    const x = q.x + ux * (rr + 0.45), z = q.z + uz * (rr + 0.45);
+    const sc = score(x, z, rr > 0.8 ? 2.5 : rr > 0.5 ? 1 : -3); if (sc <= bs) continue;
+    if (!ok(x, z)) continue;
+    const low = h < 1.4; let px = x, pz = z;
+    if (!low) { const sg = ((p.id + i) & 1) ? 1 : -1; px = x - uz * sg * (rr + 0.55); pz = z + ux * sg * (rr + 0.55); if (G.col.pointBlocked(px, pz, 0.28, y + 0.3, y + 1.6)) continue; }
+    if (o.los && !G.col.lineOfSight(px, y + 1.6, pz, tx, ty + 1.2, tz)) continue;
+    take(sc, x, z, px, pz, low, h, 'prop', q);
+  }
+  // ---- walls: tuck beside a corner and lean out, or crouch behind anything waist-high
+  const BL = G.col.query(p.x - o.r, p.z - o.r, p.x + o.r, p.z + o.r, _boxes);
+  for (let i = 0; i < BL.length; i++) {
+    const b = BL[i]; if (b.y0 > y + 0.9 || b.y1 < y + 0.75) continue;
+    const lowBox = b.y1 < y + 1.35;
+    for (let k = 0; k < 4; k++) {
+      const sx = k & 1 ? 1 : -1, sz = k & 2 ? 1 : -1, cx = sx > 0 ? b.x1 : b.x0, cz = sz > 0 ? b.z1 : b.z0;
+      if (Math.abs(cx - p.x) > o.r || Math.abs(cz - p.z) > o.r) continue;
+      const kx = cx + sx * 0.55, kz = cz + sz * 0.55; // the spot just off the corner
+      for (let m = 0; m < 2; m++) {
+        if (m === 0 ? b.x1 - b.x0 < 1.3 : b.z1 - b.z0 < 1.3) continue;
+        const hx = m === 0 ? cx - sx * 0.8 : cx + sx * 0.5, hz = m === 0 ? cz + sz * 0.5 : cz - sz * 0.8;
+        const sc = score(hx, hz, lowBox ? 2.5 : 3.5); if (sc <= bs) continue;
+        if (!ok(hx, hz)) continue;
+        if (lowBox) {
+          if (G.col.lineOfSight(hx, y + 0.75, hz, tx, ty + 1.0, tz)) continue;        // crouching must hide us
+          if (!G.col.lineOfSight(hx, y + 1.6, hz, tx, ty + 1.2, tz)) continue;        // standing must clear it
+          take(sc, hx, hz, hx, hz, true, b.y1 - y, 'wall', b);
+        } else {
+          if (G.col.pointBlocked(kx, kz, 0.28, y + 0.3, y + 1.6)) continue;
+          if (G.col.lineOfSight(hx, y + 1.45, hz, tx, ty + 1.2, tz)) continue;         // tucked in: hidden
+          if (!G.col.lineOfSight(kx, y + 1.45, kz, tx, ty + 1.2, tz)) continue;        // leaning out: can fire
+          take(sc, hx, hz, kx, kz, false, 3, 'wall', b);
+        }
+      }
+    }
+  }
+  return best;
+}
 
 let PID = 1;
 export class Ped {
@@ -47,24 +272,57 @@ export class Ped {
     this.fireT = rand(0.4, 1.2); this.burst = 0; this.strafe = 1; this.strafeT = 0; this.losT = 0; this.los = false; this.avoidT = 0; this.avoidDir = 1; this.lastX = this.x; this.lastZ = this.z; this.stuckT = 0;
     this.barkT = rand(0, 20); this.fleeX = 0; this.fleeZ = 0; this.goCb = null; this.goRun = true; this.followDist = 3; this.followPlayer = false; this.criminal = false; this.onDeath = null; this.onAlert = null;
     this.meleeT = 0; this.speedMul = 1; this.gotoTol = 0.6; this.noFlee = !!opts.noFlee; this.dropWeapon = opts.dropWeapon ?? (this.role !== 'civ');
+    // temperament decides how a civilian reacts to trouble
+    this.temper = opts.temper || (this.courage < 0.28 ? 'timid' : this.aggression > 0.4 && this.courage > 0.5 ? 'hothead' : Math.random() < 0.22 ? 'nosy' : 'normal');
+    // combat brain
+    this.cs = null; this.csT = 0; this.cover = null; this.coverT = 0; this.lkx = this.x; this.lkz = this.z; this.seenAt = -99; this.suppT = 0; this.evadeT = 0; this.evx = 0; this.evz = 0;
+    this.role2 = 'support'; this.flankSide = 1; this.squad = null; this.homeX = undefined; this.homeZ = 0; this.windT = 0; this.backT = 0; this.dodgeCd = 0; this.peeks = 0; this.peekLosT = 0; this.badPeeks = 0;
+    this.retreat = false; this.fallback = false; this.fellBack = false; this.advancing = false; this.didFlank = false; this.desperate = false; this.low = false; this.hid = false; this.aimY = 0; this.sp = null; this.spT = 0; this.searchN = 0; this.badCover = null; this.stuckN = 0;
+    // street life
+    this.leader = null; this.slot = 0; this.actT = rand(4, 14); this.jog = false; this.onPhone = false; this.awareT = rand(0, 0.25); this.diveCd = 0; this.bumpN = 0; this.scareT = 0;
+    this.gx = 0; this.gz = 0; this.gawkT = 0; this.gAnim = 'idle'; this.gDist = 5; this.callT = 0; this.sitProp = null; this.crossNode = null; this.crossAxis = 0;
+    this.arr = 'approach'; this.arrT = 0; this.tackleCd = 0;
     this.ch.weapon = 'none'; this._syncCh();
   }
   get speed() { return Math.hypot(this.vx, this.vz); }
-  headY() { return this.y + (this.ch.anim === 'cower' ? 0.95 : 1.62) * this.ch.look.height; }
+  headY() { return this.y + (this.ch.anim === 'cower' || this.low ? 0.98 : 1.62) * this.ch.look.height; }
   _syncCh() { const c = this.ch; c.x = this.x; c.y = this.y; c.z = this.z; c.yaw = this.yaw; }
-  say(key, force = false) { if (!G.hud) return; if (!force && this.barkT > 0) return; this.barkT = rand(5, 10); const arr = BARKS[key]; G.hud.bark(this, arr ? pick(arr) : key); }
+  say(key, force = false) {
+    if (!G.hud || this.dead) return false;
+    if (!force && (this.barkT > 0 || (G.peds && G.time < G.peds.barkAt))) return false;
+    this.barkT = rand(5, 10); if (G.peds) G.peds.barkAt = G.time + 0.7;
+    const arr = BARKS[key], text = arr ? pick(arr) : key;
+    G.hud.bark(this, text); G.voice?.bark(this, text);
+    return true;
+  }
   setState(s) { this.state = s; this.stateT = 0; }
   showWeapon(on) { this.ch.weapon = on && this.weapon !== 'fists' ? WEAPONS[this.weapon].shape : 'none'; }
 
-  attack(target) { if (this.dead) return; this.target = target; this.hostile = this.hostile || target === G.player; this.setState('attack'); this.showWeapon(true); if (this.vehicle && !this.isDriverAI) this.leaveVehicle(); }
-  flee(x, z, time = rand(8, 14)) { if (this.dead || this.noFlee || this.vehicle) return; this.fleeX = x; this.fleeZ = z; this.setState('flee'); this.fleeTime = time; this.showWeapon(false); }
-  cower(time = rand(4, 9)) { if (this.dead || this.noFlee || this.vehicle) return; this.setState('cower'); this.fleeTime = time; this.vx = this.vz = 0; }
+  attack(target) {
+    if (this.dead || target === this || !target) return;
+    const fresh = this.state !== 'attack' || this.target !== target;
+    this.target = target; this.hostile = this.hostile || target === G.player;
+    if (fresh) {
+      this._leaveAct(); this._dropCover(); this.cs = 'engage'; this.csT = 0; this.coverT = rand(0, 0.5); this.lkx = target.x; this.lkz = target.z; this.seenAt = G.time; this.los = false; this.losT = rand(0, 0.25);
+      this.peeks = 0; this.badPeeks = 0; this.retreat = false; this.advancing = false; this.windT = 0; this.backT = 0; this.sp = null;
+      if (this.homeX === undefined) { this.homeX = this.x; this.homeZ = this.z; }
+      this.setState('attack');
+    }
+    this.showWeapon(true); if (this.vehicle && !this.isDriverAI) this.leaveVehicle();
+  }
+  flee(x, z, time = rand(8, 14), walk = false) { if (this.dead || this.noFlee || this.vehicle) return; this._leaveAct(); this.fleeX = x; this.fleeZ = z; this.setState('flee'); this.fleeTime = time; this.fleeWalk = walk; this.showWeapon(false); }
+  cower(time = rand(4, 9)) { if (this.dead || this.noFlee || this.vehicle) return; this._leaveAct(); this.setState('cower'); this.fleeTime = time; this.vx = this.vz = 0; }
   goTo(x, z, run = true, cb = null, tol = 0.6) { this.tx = x; this.tz = z; this.goRun = run; this.goCb = cb; this.gotoTol = tol; this.setState('goto'); }
   follow(dist = 3) { this.followDist = dist; this.followPlayer = true; this.setState('follow'); }
   stand(anim = 'idle', yaw = null) { this.setState('stand'); this.idleAnim = anim; if (yaw !== null) this.yaw = yaw; this.vx = this.vz = 0; }
-  launch(vx, vy, vz) { if (this.vehicle) return; this.air = true; this.vx = vx; this.vy = vy; this.vz = vz; this.ch.anim = 'ragdoll'; this.ch.actionT = 0; }
+  launch(vx, vy, vz) { if (this.vehicle) return; this._leaveAct(); this.air = true; this.vx = vx; this.vy = vy; this.vz = vz; this.ch.anim = 'ragdoll'; this.ch.actionT = 0; }
+  // stand and look at something: rubbernecking, filming, helping
+  gawk(x, z, time = 5, anim = 'idle', dist = 5) { if (this.dead || this.vehicle) return; this._leaveAct(); this.gx = x; this.gz = z; this.gawkT = time; this.gAnim = anim; this.gDist = dist; this.callT = 0; this.setState('gawk'); }
+  _leaveAct() { if (this.sitProp) { if (this.sitProp.sitter === this) this.sitProp.sitter = null; this.sitProp = null; } this.crossing = false; if (this.ch.gest) this.ch.gest = ''; this.low = false; }
+  _dropCover() { this.cover = null; this.low = false; this.hid = false; this.aimY = 0; }
 
   enterVehicle(v, seat = 0) {
+    this._leaveAct();
     this.vehicle = v; this.seat = seat; this.hidden = v.s.kind !== 'bike' || seat > 0; this.ch.visible = !this.hidden; this.vx = this.vz = 0;
     if (seat === 0) { v.driver = this; v.hadDriver = true; } else if (!v.passengers.includes(this)) v.passengers.push(this);
     this.ch.anim = 'ride';
@@ -87,17 +345,23 @@ export class Ped {
     this.health -= amount; this.ch.hitT = 0.25;
     const byPlayer = from === G.player || from === 'player';
     if (this.health <= 0) { this.die(from, kind, dx, dz); return; }
-    if (kind === 'melee' || kind === 'car') { this.ch.anim = 'stagger'; this.ch.actionT = 0; this.stagT = 0.45; this.vx += dx * 3; this.vz += dz * 3; }
+    if (kind === 'melee' || kind === 'car') { this.ch.anim = 'stagger'; this.ch.actionT = 0; this.stagT = 0.45; this.vx += dx * 3; this.vz += dz * 3; this.windT = 0; }
+    else if (kind === 'bullet') { // a hit makes anyone flinch and duck
+      this.suppT = Math.max(this.suppT, rand(1.2, 2.2)); this.fireT = Math.max(this.fireT, 0.45);
+      if (!this.vehicle && chance(0.55)) { this.ch.anim = 'stagger'; this.ch.actionT = 0; this.stagT = 0.22; }
+    }
     if (byPlayer) {
       if (this.onAlert) { const f = this.onAlert; this.onAlert = null; f(this); }
       if (this.role === 'civ' && this.state !== 'attack') {
-        if ((this.aggression > 0.72 || this.weapon !== 'fists') && kind === 'melee') { this.attack(G.player); this.say('fight', true); }
+        if ((this.aggression > 0.72 || this.weapon !== 'fists' || (this.temper === 'hothead' && amount < 30)) && kind === 'melee') { this.attack(G.player); this.say('fight', true); }
         else { this.flee(G.player.x, G.player.z); this.say('flee'); }
       } else if (this.role !== 'civ' && this.state !== 'attack' && this.faction !== 'ally') { this.attack(G.player); G.peds.rally(this, G.player); }
+      else if (this.state === 'attack' && this.target === G.player && !this.los) { this.lkx = G.player.x; this.lkz = G.player.z; if (this.cs === 'search') this.cs = 'hunt'; } // a hit tells them where you are
     } else if (from && from !== this && from.x !== undefined && this.role !== 'civ' && this.state !== 'attack' && from.faction !== this.faction) this.attack(from);
   }
   die(from, kind, dx = 0, dz = 0) {
     if (this.dead) return;
+    this._leaveAct(); this._dropCover(); if (this.squad) this.squad.deaths = (this.squad.deaths || 0) + 1;
     this.dead = true; this.health = 0; this.deadT = 0; this.state = 'dead'; this.target = null;
     const byPlayer = from === G.player || from === 'player';
     if (this.vehicle) { const v = this.vehicle; if (v.driver === this) { v.throttle = 0; v.brakeIn = 0.6; v.steerIn = rand(-0.3, 0.3); if (v.ai) { if (v.ai.release) v.ai.release(); v.ai = null; } v.hornT = 0; } }
@@ -115,7 +379,7 @@ export class Ped {
     }
     if (this.onDeath) { try { this.onDeath(this, from); } catch (e) { console.error(e); } }
     if (G.missions) G.missions.emit('pedDied', this);
-    if (byPlayer || kind !== 'car') G.peds.alarm(this.x, this.z, 22, 'body', from);
+    if (byPlayer || kind !== 'car') { G.peds._body = this; G.peds.alarm(this.x, this.z, 22, 'body', from); G.peds._body = null; }
   }
 
   // steer toward a point with simple obstacle avoidance; returns distance
@@ -127,6 +391,14 @@ export class Ped {
     this.vx = damp(this.vx, dx * sp, 9, dt); this.vz = damp(this.vz, dz * sp, 9, dt);
     if (face) this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 9, dt);
     return d;
+  }
+  _halt(dt, k = 10) { this.vx = damp(this.vx, 0, k, dt); this.vz = damp(this.vz, 0, k, dt); }
+  // true once a mover has made no headway for a couple of seconds
+  _stuck(dt) {
+    this.stuckT += dt; if (this.stuckT < 1.1) return false;
+    const m = Math.hypot(this.x - this.lastX, this.z - this.lastZ); this.lastX = this.x; this.lastZ = this.z; this.stuckT = 0;
+    if (m < 0.45) { this.stuckN++; return this.stuckN >= 2; }
+    this.stuckN = 0; return false;
   }
   _integrate(dt, near) {
     const ox = this.x, oz = this.z;
@@ -160,10 +432,30 @@ export class Ped {
     if (byPlayer && G.cam) G.cam.shake(0.25);
     if (byPlayer && G.police && !this.dead) G.police.crime(this.role === 'cop' ? 'hitCop' : 'hitPed', this.x, this.z);
   }
+  // sprint a few metres in a direction (grenades, cars bearing down)
+  _evade(ex, ez, t = 0.5) { const l = Math.hypot(ex, ez) || 1; this.evx = ex / l; this.evz = ez / l; this.evadeT = t; }
+  // is a moving vehicle about to hit us? dive sideways out of its path
+  _carCheck(pdist) {
+    if (this.diveCd > 0 || this.role === 'story' || this.state === 'scripted' || this.state === 'sit' || this.state === 'cower' || this.invincible) return;
+    const VL = G.vehicles.list;
+    for (let i = 0; i < VL.length; i++) {
+      const v = VL[i], sp = v.speed; if (sp < 6.5) continue;
+      const dx = this.x - v.x, dz = this.z - v.z; if (Math.abs(dx) > 24 || Math.abs(dz) > 24) continue;
+      const ux = v.vx / sp, uz = v.vz / sp, along = dx * ux + dz * uz; if (along < v.hl * 0.5 || along > sp * 0.85 + v.hl) continue;
+      const lat = dz * ux - dx * uz; if (Math.abs(lat) > v.hw + 0.75) continue;
+      this.diveCd = 1.6;
+      const alert = this.state === 'attack' ? 0.9 : this.onPhone ? 0.4 : this.temper === 'timid' ? 0.92 : 0.8;
+      if (!chance(alert)) return;
+      const sg = lat >= 0 ? 1 : -1;
+      this._evade(-uz * sg, ux * sg, 0.42);
+      if (this.role === 'civ' && this.state !== 'attack') { this.say('dodge'); if (v.isPlayer && this.state !== 'flee') this._afterDive = true; }
+      return;
+    }
+  }
 
   update(dt, near, pdist) {
     const ch = this.ch, P = G.player;
-    this.stateT += dt; if (this.barkT > 0) this.barkT -= dt;
+    this.stateT += dt; if (this.barkT > 0) this.barkT -= dt; if (this.diveCd > 0) this.diveCd -= dt; if (this.dodgeCd > 0) this.dodgeCd -= dt; if (this.scareT > 0) this.scareT -= dt; if (this.tackleCd > 0) this.tackleCd -= dt;
     if (this.vehicle) { const v = this.vehicle; this.x = v.x; this.y = v.y; this.z = v.z; this.yaw = v.yaw; if (!this.hidden) { ch.x = v.x - Math.sin(v.yaw) * 0.32; ch.z = v.z - Math.cos(v.yaw) * 0.32; ch.y = v.y + 0.28; ch.yaw = v.yaw; ch.anim = this.dead ? 'dead' : 'ride'; } else { ch.x = this.x; ch.z = this.z; ch.y = this.y; } if (this.dead) this.deadT += dt; return; }
     if (this.air) {
       this.vy -= 19 * dt; this.x += this.vx * dt; this.z += this.vz * dt; this.y += this.vy * dt;
@@ -175,24 +467,23 @@ export class Ped {
     if (this.dead) { this.deadT += dt; this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this.x += this.vx * dt; this.z += this.vz * dt; this.y = Math.max(M.groundHeight(this.x, this.z), M.WATER_Y - 1.2); this._syncCh(); return; }
     if (this.downT > 0) { this.downT -= dt; this.vx = this.vz = 0; if (this.downT <= 0) { ch.anim = 'stagger'; ch.actionT = 0; this.stagT = 0.4; if (this.role === 'civ' && this.state !== 'attack') this.flee(P.x, P.z); } this._syncCh(); return; }
     if (this.stagT > 0) { this.stagT -= dt; this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this._integrate(dt, near); this._syncCh(); return; }
+    if (this.evadeT > 0) { // diving clear
+      this.evadeT -= dt; this._moveTo(this.x + this.evx * 6, this.z + this.evz * 6, this.runSpeed * 1.3, dt); this._integrate(dt, near);
+      if (!this.dead && !this.air) { ch.anim = 'sprint'; ch.speed = this.speed; }
+      if (this.evadeT <= 0 && this._afterDive) { this._afterDive = false; if (this.temper === 'timid' || chance(0.4)) this.flee(P.x, P.z, rand(4, 8)); }
+      this._syncCh(); return;
+    }
+    if (near) { this.awareT -= dt; if (this.awareT <= 0) { this.awareT = 0.22; this._carCheck(pdist); } }
 
     let anim = 'idle';
     switch (this.state) {
-      case 'walk': {
-        if (!this.block) { this._pickRoute(); }
-        const d = this._moveTo(this.tx, this.tz, this.walkSpeed, dt);
-        if (d < 1.0) this._nextCorner();
-        anim = 'walk';
-        if (near && pdist < 5 && chance(dt * 0.02)) this.say('chat');
-        if (this.stateT > 1 && near) { const moved = Math.hypot(this.x - this.lastX, this.z - this.lastZ); if (moved < 0.2 * this.stateT && this.stateT > 4) { this._nextCorner(); } if (this.stateT > 4) { this.stateT = 1; this.lastX = this.x; this.lastZ = this.z; } }
-        break;
-      }
-      case 'stand': { this.vx = damp(this.vx, 0, 10, dt); this.vz = damp(this.vz, 0, 10, dt); anim = this.idleAnim || 'idle'; if (this.faceTarget) this.yaw = dampAngle(this.yaw, Math.atan2(this.faceTarget.x - this.x, this.faceTarget.z - this.z), 6, dt); if (this.guard) this._guardLook(dt, pdist); break; }
+      case 'walk': anim = this._walk(dt, near, pdist); break;
+      case 'stand': { this._halt(dt); anim = this.idleAnim || 'idle'; if (this.faceTarget) this.yaw = dampAngle(this.yaw, Math.atan2(this.faceTarget.x - this.x, this.faceTarget.z - this.z), 6, dt); if (this.guard) this._guardLook(dt, pdist); break; }
       case 'scripted': { anim = this.idleAnim || ch.anim; this.vx = this.vz = 0; break; }
-      case 'idle': { this.vx = damp(this.vx, 0, 10, dt); this.vz = damp(this.vz, 0, 10, dt); anim = this.idleAnim || 'idle'; if (this.stateT > this.idleTime) { this.setState('walk'); } break; }
+      case 'idle': { this._halt(dt); anim = this.idleAnim || 'idle'; if (this.faceYaw !== undefined && this.faceYaw !== null) this.yaw = dampAngle(this.yaw, this.faceYaw, 5, dt); if (this.stateT > this.idleTime) { this.faceYaw = null; this.block = null; this.idleAnim = null; this.setState('walk'); } break; }
       case 'flee': {
         let dx = this.x - this.fleeX, dz = this.z - this.fleeZ; const d = Math.hypot(dx, dz) || 1;
-        this._moveTo(this.x + dx / d * 10, this.z + dz / d * 10, this.runSpeed, dt); anim = 'run';
+        this._moveTo(this.x + dx / d * 10, this.z + dz / d * 10, this.fleeWalk ? this.walkSpeed * 1.5 : this.runSpeed, dt); anim = this.fleeWalk ? 'walk' : 'run';
         if (this.stateT > (this.fleeTime || 10) || d > 85) { this.block = null; this.setState('walk'); }
         break;
       }
@@ -206,12 +497,29 @@ export class Ped {
         const t = this.followTarget || P;
         if (t.inVehicle || t.vehicle) { const v = t.vehicle; if (v && pdist < 9 && v.s.kind !== 'bike') { this.enterVehicle(v, 1); return; } }
         const d = Math.hypot(t.x - this.x, t.z - this.z);
-        if (d > this.followDist) { this._moveTo(t.x, t.z, d > 7 ? this.runSpeed * 1.25 : this.walkSpeed * 1.6, dt); anim = d > 7 ? 'run' : 'walk'; } else { this.vx = damp(this.vx, 0, 10, dt); this.vz = damp(this.vz, 0, 10, dt); anim = this.idleAnim || 'idle'; }
+        if (d > this.followDist) { this._moveTo(t.x, t.z, d > 7 ? this.runSpeed * 1.25 : this.walkSpeed * 1.6, dt); anim = d > 7 ? 'run' : 'walk'; } else { this._halt(dt); anim = this.idleAnim || 'idle'; }
         if (d > 60 && this.persist && !G.player.interior) { const a = rand(0, TAU); this.x = t.x + Math.cos(a) * 4; this.z = t.z + Math.sin(a) * 4; this.y = M.groundHeight(this.x, this.z); }
         break;
       }
-      case 'attack': anim = this._attack(dt, pdist); break;
+      case 'attack': anim = this._attack(dt, pdist, near); break;
       case 'arrest': anim = this._arrest(dt, pdist); break;
+      case 'group': anim = this._group(dt, pdist); break;
+      case 'wait': anim = this._waitCross(dt); break;
+      case 'gawk': {
+        const dd = Math.hypot(this.gx - this.x, this.gz - this.z);
+        if (dd > this.gDist + 0.9) { this._moveTo(this.gx, this.gz, this.walkSpeed * 1.35, dt); anim = 'walk'; }
+        else { this._halt(dt); this.yaw = dampAngle(this.yaw, Math.atan2(this.gx - this.x, this.gz - this.z), 6, dt); anim = this.gAnim; }
+        if (this.callT > 0 && this.stateT > this.callT) { this.callT = 0; if (G.police && G.police.tip) G.police.tip(this.gx, this.gz); }
+        if (this.stateT > this.gawkT) { this.block = null; this.setState('walk'); }
+        break;
+      }
+      case 'sit': {
+        const q = this.sitProp; this.vx = this.vz = 0; anim = 'sit';
+        if (!q || !q.alive || this.stateT > this.idleTime) { this._leaveAct(); this.block = null; this.setState('walk'); break; }
+        this.x = q.x + Math.sin(q.yaw) * 0.12; this.z = q.z + Math.cos(q.yaw) * 0.12; this.yaw = q.yaw; this.y = q.y;
+        if (pdist < 7 && chance(dt * 0.03)) this.say(this.onPhone ? 'phone' : 'chat');
+        ch.anim = anim; ch.speed = 0; this._syncCh(); return;
+      }
       default: break;
     }
     this._integrate(dt, near);
@@ -225,53 +533,343 @@ export class Ped {
     const P = G.player; if (P.dead) return;
     if (pdist < this.alertRange) { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.4; const facing = Math.abs(wrapAngle(Math.atan2(P.x - this.x, P.z - this.z) - this.yaw)) < 1.9 || pdist < 7; if (facing && G.col.lineOfSight(this.x, this.y + 1.5, this.z, P.x, P.y + 1.2, P.z)) { this.attack(P); G.peds.rally(this, P); this.say(this.faction in BARKS ? this.faction : 'thug', true); if (this.onAlert) { const f = this.onAlert; this.onAlert = null; f(this); } } } }
   }
-  _attack(dt, pdist) {
-    const t = this.target, ch = this.ch;
-    if (!t || t.dead || t.removed) { this.target = null; this.showWeapon(false); if (this.role === 'cop') { this.setState('stand'); } else if (this.persist || this.guard) this.setState('stand'); else { this.block = null; this.setState('walk'); } return 'idle'; }
-    const dx = t.x - this.x, dz = t.z - this.z, d = Math.hypot(dx, dz), w = WEAPONS[this.weapon] || WEAPONS.fists;
-    const want = Math.atan2(dx, dz);
-    this.losT -= dt; if (this.losT <= 0) { this.losT = 0.35; this.los = d < 110 && G.col.lineOfSight(this.x, this.y + 1.5, this.z, t.x, t.y + 1.2, t.z); }
-    if (w.melee) {
-      this.meleeT -= dt;
-      const tv = t.inVehicle ? t.vehicle : null;
-      if (d > 1.35 + (tv ? tv.hw + 0.8 : 0)) { this._moveTo(t.x, t.z, this.runSpeed, dt); return 'run'; }
-      this.vx = damp(this.vx, 0, 12, dt); this.vz = damp(this.vz, 0, 12, dt); this.yaw = dampAngle(this.yaw, want, 12, dt);
-      if (this.meleeT <= 0) { this.meleeT = w.rate + rand(0.25, 0.7); ch.anim = 'punch'; ch.actionT = 0; ch.punchSide *= -1; if (tv) { if (tv.speed < 3 && this.role === 'cop' && G.police) G.police.tryDragOut(this, tv); else tv.damage(8); } else G.combat._meleeStrike(this, w, false); }
-      return 'guard';
+
+  // ================================================================ combat
+  _bark(gang, cop) { return this.say(this.role === 'cop' ? cop : gang); }
+  _endAttack() {
+    this.target = null; this._dropCover(); this.showWeapon(false); this.cs = null; this.squad = null;
+    if (this.followPlayer) this.setState('follow');
+    else if (this.beat) { this.block = null; this.setState(this.leader ? 'group' : 'walk'); }
+    else if (this.role === 'cop' || this.persist || this.guard) {
+      if (this.guard && this.homeX !== undefined && Math.hypot(this.x - this.homeX, this.z - this.homeZ) > 3) this.goTo(this.homeX, this.homeZ, false, null, 1.2); else this.setState('stand');
+    } else { this.block = null; this.setState('walk'); }
+    return 'idle';
+  }
+  // refresh what we know: do we see the target, where was it last, has our cover been flanked
+  _look(t, d) {
+    const now = G.time, c = this.cover, inCover = c && (this.cs === 'hide' || this.cs === 'peek');
+    const ox = inCover ? c.px : this.x, oz = inCover ? c.pz : this.z, oy = this.y + (inCover && c.low ? 1.62 : 1.5);
+    const see = d < 110 ? canSee(ox, oy, oz, t) : 0, s = this.squad;
+    this.losQ = see || 1;
+    if (see) {
+      if (!this.los && now - this.seenAt > 4) this._bark('gangFound', 'copFound');
+      this.los = true; this.lkx = t.x; this.lkz = t.z; this.seenAt = now;
+      if (s) { s.lkx = t.x; s.lkz = t.z; s.seenAt = now; }
+    } else {
+      this.los = false;
+      if (s && s.seenAt > this.seenAt + 0.8) { this.lkx = s.lkx; this.lkz = s.lkz; this.seenAt = s.seenAt - 0.8; } // a squadmate called it out
     }
-    // ranged
-    const near = 6, far = Math.min(24, w.range * 0.6);
+    if (inCover) { // is the thing we are hiding behind still between us and them?
+      let open;
+      if (c.kind === 'prop') { const q = c.ref, ax = c.x - q.x, az = c.z - q.z, bx = q.x - t.x, bz = q.z - t.z; open = (ax * bx + az * bz) < 0.45 * Math.hypot(ax, az) * Math.hypot(bx, bz); }
+      else open = d < 60 && canSee(c.x, this.y + (c.low ? 0.8 : 1.4), c.z, t);
+      c.flankN = open ? (c.flankN || 0) + 1 : 0; c.flanked = c.flankN >= 2;
+    }
+  }
+  _coverValid(c) {
+    if (c.kind === 'veh') { const v = c.ref; if (v.removed || v.burning > 0 || v.speed > 2.5 || Math.abs(v.x - c.vx) + Math.abs(v.z - c.vz) > 0.9) return false; }
+    else if (c.kind === 'prop') { if (!c.ref.alive) return false; }
+    return true;
+  }
+  _seekCover(t, kd, prefD) {
+    const o = _opt, sq = this.squad;
+    o.r = this.holdPost ? 5 : 17; o.minD = this.holdPost ? 0 : Math.min(6, prefD * 0.5); o.maxD = Math.max(prefD + 24, 50); o.prefD = prefD; o.ar = 0; o.fx = undefined; o.away = false; o.curD = kd;
+    o.bias = this.coverBias || null; o.skip = t.inVehicle ? t.vehicle : (t.vehicle || null); o.los = this.los || (sq && G.time - sq.seenAt < 1.5); o.bad = this.badCover; o.side = 1;
+    if (this.holdPost) { o.ax = this.homeX ?? this.x; o.az = this.homeZ; o.ar = 5.5; o.maxD = 400; }
+    else if (this.retreat) { o.away = true; o.minD = Math.min(kd + 2, 42); o.maxD = kd + 28; o.prefD = kd + 10; o.r = 24; o.los = false; }
+    else if (this.advancing) { o.maxD = Math.max(7, kd - 3); o.prefD = Math.max(7, kd - 9); o.r = 20; }
+    else if (this.role2 === 'flank' && sq && !this.didFlank) { o.fx = sq.fx; o.fz = sq.fz; o.side = this.flankSide; o.prefD = Math.max(9, prefD * 0.8); o.r = 28; }
+    return findCover(this, this.lkx, this.lkz, t.y, o);
+  }
+  _attack(dt, pdist, near) {
+    const t = this.target;
+    if (!t || t.dead || t.removed) return this._endAttack();
+    const dx = t.x - this.x, dz = t.z - this.z, d = Math.hypot(dx, dz), w = WEAPONS[this.weapon] || WEAPONS.fists;
+    this.losT -= dt; if (this.losT <= 0) { this.losT = 0.26 + (this.id % 5) * 0.02; this._look(t, d); }
+    if (w.melee) { this.low = false; return this._melee(dt, t, d, w, dx, dz); }
+    return this._gunfight(dt, t, d, w, near);
+  }
+  // one trigger pull (or a blind burst toward the last known spot), then the wait before the next
+  _fire(dt, t, w, want, acc, quick) {
+    this.fireT -= dt;
+    if (this.fireT > 0 || Math.abs(wrapAngle(want - this.yaw)) > 0.35) return;
+    if (this.los) G.combat.npcShoot(this, t, this.weapon, this.accuracy * acc * (this.losQ || 1)); // half as likely to hit someone mostly behind a car
+    else G.combat.npcBlindFire(this, this.lkx, t.y + 1.1, this.lkz, this.weapon);
+    if (w.auto) { if (this.burst <= 0) this.burst = randInt(3, 5); this.burst--; this.fireT = this.burst > 0 ? w.rate * 1.3 : quick ? rand(0.85, 1.5) : rand(1.2, 2.4); }
+    else this.fireT = w.rate * (quick ? rand(2.0, 3.4) : rand(2.4, 4.2));
+  }
+  // fighting with nothing to hide behind: close to a useful range, keep moving sideways
+  _openFight(dt, t, d, w, want, kd) {
+    const ch = this.ch, far = Math.min(24, w.range * 0.6);
     this.strafeT -= dt; if (this.strafeT <= 0) { this.strafeT = rand(1.2, 3); this.strafe = chance(0.5) ? 1 : -1; if (chance(0.25)) this.strafe = 0; }
+    if (!this.los || d > far) {
+      if (this.holdPost && kd < 45) { this._halt(dt); this.yaw = dampAngle(this.yaw, want, 10, dt); return 'aim'; }
+      if (kd < 2.5) { this._halt(dt); this.yaw = dampAngle(this.yaw, want, 10, dt); return 'aim'; }
+      this._moveTo(this.lkx, this.lkz, this.runSpeed, dt, true); return 'run';
+    }
+    const fx = (t.x - this.x) / d, fz = (t.z - this.z) / d, sx = -fz * this.strafe, sz = fx * this.strafe;
+    let mx = sx * 1.6, mz = sz * 1.6;
+    if (d < 6) { mx -= fx * 2.4; mz -= fz * 2.4; }
+    if (this.holdPost) { mx *= 0.3; mz *= 0.3; }
+    this.vx = damp(this.vx, mx, 8, dt); this.vz = damp(this.vz, mz, 8, dt); this.yaw = dampAngle(this.yaw, want, 12, dt);
+    ch.aimPitch = clamp(Math.atan2((t.y + 1.1) - (this.y + 1.4), d), -0.6, 0.6);
+    this._fire(dt, t, w, want, 1, false);
+    return Math.hypot(mx, mz) > 0.5 ? 'strafe' : 'aim';
+  }
+  _gunfight(dt, t, d, w, near) {
+    const ch = this.ch, P = G.player, sq = this.squad, now = G.time, CR = crouch();
+    const kdx = this.lkx - this.x, kdz = this.lkz - this.z, kd = Math.hypot(kdx, kdz) || 0.001;
+    const want = this.los ? Math.atan2(t.x - this.x, t.z - this.z) : Math.atan2(kdx, kdz), unseen = now - this.seenAt, prefD = HOLD[this.weapon] || 14;
+    this.suppT -= dt; this.coverT -= dt; this.csT -= dt;
+    this.low = false; this.hid = false; this.aimY = 0;
+    // targets tearing past in a car, or fights too far away to matter: no cover play
+    if (!near || (t.inVehicle && t.vehicle.speed > 6)) { if (this.cover) this._dropCover(); this.cs = 'engage'; return this._openFight(dt, t, d, w, want, kd); }
+    const huntAfter = this.holdPost || this.desperate ? 1e9 : this.role2 === 'support' ? 6.5 : 3.2;
+    const isCopOnP = this.role === 'cop' && t === P && G.police && G.police.searchPoint;
+    // wounded: break contact once and find somewhere further back
+    if (!this.fellBack && this.health < this.maxHealth * 0.4 && !this.holdPost && this.cs !== 'hunt' && this.cs !== 'search') {
+      this.fellBack = true; this.fallback = true; this.retreat = true; this._bark('gangHit', 'copCover'); this._dropCover(); this.cs = 'engage'; this.coverT = 0;
+    }
     let anim = 'aim';
-    if (!this.los || d > far) { if (this.holdPost && d < 45) { this.vx = damp(this.vx, 0, 10, dt); this.vz = damp(this.vz, 0, 10, dt); this.yaw = dampAngle(this.yaw, want, 10, dt); } else { this._moveTo(t.x, t.z, this.runSpeed, dt, true); anim = 'run'; } }
-    else {
-      const fx = dx / d, fz = dz / d, sx = -fz * this.strafe, sz = fx * this.strafe;
-      let mx = sx * 1.6, mz = sz * 1.6;
-      if (d < near) { mx -= fx * 2.4; mz -= fz * 2.4; }
-      if (this.holdPost) { mx *= 0.3; mz *= 0.3; }
-      this.vx = damp(this.vx, mx, 8, dt); this.vz = damp(this.vz, mz, 8, dt); this.yaw = dampAngle(this.yaw, want, 12, dt);
-      anim = Math.hypot(mx, mz) > 0.5 ? 'strafe' : 'aim';
-      ch.aimPitch = clamp(Math.atan2((t.y + 1.1) - (this.y + 1.4), d), -0.6, 0.6);
-      this.fireT -= dt;
-      if (this.fireT <= 0 && Math.abs(wrapAngle(want - this.yaw)) < 0.35) {
-        G.combat.npcShoot(this, t, this.weapon, this.accuracy);
-        if (w.auto) { if (this.burst <= 0) this.burst = randInt(3, 5); this.burst--; this.fireT = this.burst > 0 ? w.rate * 1.3 : rand(1.2, 2.4); }
-        else this.fireT = w.rate * rand(2.4, 4.2);
+    switch (this.cs) {
+      case 'move': {
+        const c = this.cover; if (!c || !this._coverValid(c)) { this._dropCover(); this.cs = 'engage'; this.coverT = 0; anim = 'run'; break; }
+        const fast = this.advancing || this.retreat;
+        const dd = this._moveTo(c.x, c.z, this.runSpeed * (fast ? 1.15 : 1), dt); anim = fast ? 'sprint' : 'run';
+        if (dd < 0.6) { this.cs = 'hide'; this.csT = rand(0.5, 1.2); if (this.advancing) this.csT = 0.3; this.advancing = false; this.retreat = false; if (this.role2 === 'flank') this.didFlank = true; this.vx *= 0.3; this.vz *= 0.3; }
+        else if (this.csT <= 0 || this._stuck(dt)) { this.badCover = { x: c.x, z: c.z }; this._dropCover(); this.advancing = false; this.retreat = false; this.cs = 'open'; this.csT = 2; }
+        else if (this.los && d < 17 && !this.retreat) { this.fireT -= dt; if (this.fireT <= 0) { G.combat.npcShoot(this, t, this.weapon, this.accuracy * 0.45 * (this.losQ || 1)); this.fireT = rand(0.7, 1.4); } } // snap shots on the run
+        break;
+      }
+      case 'hide': {
+        const c = this.cover; if (!c || !this._coverValid(c) || c.flanked) { if (c) this.badCover = { x: c.x, z: c.z }; this._dropCover(); this.cs = 'engage'; this.coverT = 0; break; }
+        const dd = Math.hypot(c.x - this.x, c.z - this.z); if (dd > 0.3) this._moveTo(c.x, c.z, Math.min(2.6, dd * 4), dt, false); else this._halt(dt, 14);
+        this.yaw = dampAngle(this.yaw, want, 8, dt);
+        this.low = true; this.hid = c.kind !== 'wall'; anim = CR.hide;
+        if (unseen > huntAfter) { this.cs = 'hunt'; this._bark('gangLost', 'copSearch'); break; }
+        if (this.csT > 0 || this.suppT > 0) break;
+        // between bursts: bound forward if it is our job, otherwise pop out when a firing slot is free
+        if (this.role2 === 'assault' && this.peeks >= 2 && kd > prefD + 3 && !this.fallback && !this.holdPost && (!sq || now > sq.advUntil) && G.peds.coverBudget > 0) {
+          G.peds.coverBudget--; this.peeks = 0; this.advancing = true;
+          const c2 = this._seekCover(t, kd, prefD);
+          if (c2) { this.cover = c2; this.cs = 'move'; this.csT = 7; this.stuckN = 0; this.stuckT = 0; if (sq) { sq.advUntil = now + 3.5; sq.suppressUntil = now + 2.6; } this._bark('gangCover', 'copCover'); break; }
+          this.advancing = false;
+        }
+        if (!sq || sq.peekers < sq.slots || now < sq.suppressUntil) { if (sq) sq.peekers++; this.cs = 'peek'; this.csT = rand(1.5, 2.8) * (this.desperate ? 0.6 : 1); this.peekLosT = 0; this.burst = 0; this.fireT = rand(0.2, 0.45); }
+        else this.csT = 0.3;
+        break;
+      }
+      case 'peek': {
+        const c = this.cover; if (!c || !this._coverValid(c) || c.flanked) { if (c) this.badCover = { x: c.x, z: c.z }; this._dropCover(); this.cs = 'engage'; this.coverT = 0; break; }
+        const dd = Math.hypot(c.px - this.x, c.pz - this.z);
+        if (dd > 0.25) { this._moveTo(c.px, c.pz, Math.min(3.2, dd * 5 + 0.6), dt, false); anim = 'strafe'; } else this._halt(dt, 14);
+        this.yaw = dampAngle(this.yaw, want, 12, dt);
+        if (c.low && c.h < 1.05 && CR.aimOk) { anim = CR.aim; this.low = true; this.aimY = 1.05; } else this.aimY = c.low ? 1.52 : 1.25;
+        ch.aimPitch = clamp(Math.atan2((t.y + 1.1) - (this.y + 1.4), Math.max(1, d)), -0.6, 0.6);
+        if (dd < 0.7 && (this.los || unseen < 3)) this._fire(dt, t, w, want, 1, true);
+        if (this.los) this.peekLosT = 0; else this.peekLosT += dt;
+        if (this.csT <= 0 || this.suppT > 0.5 || this.peekLosT > 1.6) {
+          this.peeks++;
+          if (this.peekLosT > 1.6) { // nothing to shoot at from here
+            if (unseen > huntAfter) { this.cs = 'hunt'; this._bark('gangLost', 'copSearch'); break; }
+            if (++this.badPeeks >= 2 && !this.holdPost) { this.badPeeks = 0; this.badCover = { x: c.x, z: c.z }; this._dropCover(); this.cs = 'engage'; this.coverT = 0; break; }
+          } else this.badPeeks = 0;
+          this.cs = 'hide'; this.csT = rand(0.9, 2.0) * (this.fallback || this.desperate ? 1.8 : 1) + (this.suppT > 0 ? 0.5 : 0);
+          if (chance(0.22)) this._bark(this.desperate ? 'gangPanic' : chance(0.5) ? 'gangReload' : 'gangTaunt', 'copCover');
+        }
+        break;
+      }
+      case 'hunt': { // go and look where they were last seen
+        if (this.los) { this.cs = 'engage'; this.coverT = 0; break; }
+        let hx = this.lkx, hz = this.lkz;
+        if (isCopOnP) { const s = G.police.searchPoint(this, _n); hx = s.x; hz = s.z; }
+        const dd = this._moveTo(hx, hz, this.runSpeed * 0.92, dt); anim = 'run';
+        if (dd < 2.6 || this._stuck(dt)) { this.cs = 'search'; this.csT = rand(16, 24); this.sx = hx; this.sz = hz; this.sp = null; this.spT = 0; this.searchN = 0; this.stuckN = 0; this._bark('gangSearch', 'copSearch'); }
+        break;
+      }
+      case 'search': { // sweep outward around that spot, weapon up
+        if (this.los) { this.cs = 'engage'; this.coverT = 0; break; }
+        if (isCopOnP) { const s = G.police.searchPoint(this, _n); if (Math.hypot(s.x - this.sx, s.z - this.sz) > 9) { this.sx = s.x; this.sz = s.z; this.sp = null; } }
+        this.spT -= dt;
+        if (!this.sp || this.spT <= 0) {
+          this.spT = rand(4, 7); this.searchN++; this.sp = this.sp || { x: 0, z: 0 };
+          for (let k = 0; k < 5; k++) { const a = rand(0, TAU), r = rand(3, 5 + Math.min(12, this.searchN * 2.5)); this.sp.x = this.sx + Math.cos(a) * r; this.sp.z = this.sz + Math.sin(a) * r; if (!G.col.pointBlocked(this.sp.x, this.sp.z, 0.4, this.y + 0.3, this.y + 1.6)) break; }
+        }
+        const dd = Math.hypot(this.sp.x - this.x, this.sp.z - this.z);
+        if (dd > 1.2) { this._moveTo(this.sp.x, this.sp.z, this.walkSpeed * 1.5, dt); anim = 'walk'; }
+        else { this._halt(dt); this.yaw += Math.sin(now * 1.7 + this.id) * 1.6 * dt; anim = 'aim'; }
+        if (this.csT <= 0 && !(isCopOnP && G.police.level > 0)) { this._bark('gangLost', 'copSearch'); return this._endAttack(); }
+        break;
+      }
+      case 'open': {
+        anim = this._openFight(dt, t, d, w, want, kd);
+        if (unseen > huntAfter && kd < 3) { this.cs = 'search'; this.csT = rand(14, 20); this.sx = this.lkx; this.sz = this.lkz; this.sp = null; this.spT = 0; this.searchN = 0; this._bark('gangSearch', 'copSearch'); }
+        else if (this.csT <= 0) this.cs = 'engage';
+        break;
+      }
+      default: { // 'engage': look for cover; fight in the open until one turns up
+        this.cs = 'engage';
+        anim = this._openFight(dt, t, d, w, want, kd);
+        if (unseen > huntAfter && !this.los) { this.cs = 'hunt'; this._bark('gangLost', 'copSearch'); break; }
+        if (this.coverT <= 0 && G.peds.coverBudget > 0) {
+          G.peds.coverBudget--; this.coverT = rand(1.8, 2.8);
+          const c = this._seekCover(t, kd, prefD);
+          if (c) {
+            this.cover = c; this.cs = 'move'; this.csT = 7; this.stuckN = 0; this.stuckT = 0; this.lastX = this.x; this.lastZ = this.z;
+            if (this.role2 === 'flank' && !this.didFlank) this._bark('gangFlank', 'copCover'); else if (this.role === 'cop' && chance(0.4)) this.say('copCover');
+          } else { this.retreat = false; this.advancing = false; if (this.role2 === 'flank') this.didFlank = true; this.cs = 'open'; this.csT = rand(2.2, 3.6); if (this.fallback && !this.noFlee && this.courage < 0.6) { this.flee(this.lkx, this.lkz, 12); return 'run'; } }
+        }
+        break;
       }
     }
     return anim;
   }
-  _arrest(dt, pdist) { // police on foot trying to cuff the player
+  // brawlers take turns: one steps in and swings, the rest circle; swings are telegraphed and can be dodged
+  _melee(dt, t, d, w, dx, dz) {
+    const ch = this.ch, P = G.player, sq = this.squad, now = G.time;
+    const want = Math.atan2(dx, dz), ux = dx / (d || 1), uz = dz / (d || 1);
+    this.meleeT -= dt;
+    const tv = t.inVehicle ? t.vehicle : null, reach = 1.35 + (tv ? tv.hw + 0.8 : 0);
+    if (this.windT > 0) { // swing in progress: it lands at the end of the wind-up if they are still there
+      this.windT -= dt; this._halt(dt, 12); this.yaw = dampAngle(this.yaw, want, 10, dt);
+      if (this.windT <= 0) { G.combat._meleeStrike(this, w, false); this.backT = rand(0.5, 1.0); if (sq) { sq.meleeGap = now + rand(0.9, 1.7); if (sq.meleeOwner === this) sq.meleeUntil = Math.min(sq.meleeUntil, now + 0.6); } }
+      return 'guard';
+    }
+    if (tv) { // battering a car
+      if (d > reach) { this._moveTo(t.x, t.z, this.runSpeed, dt); return 'run'; }
+      this._halt(dt, 12); this.yaw = dampAngle(this.yaw, want, 12, dt);
+      if (this.meleeT <= 0) { this.meleeT = w.rate + rand(0.25, 0.7); ch.anim = 'punch'; ch.actionT = 0; ch.punchSide *= -1; if (tv.speed < 3 && this.role === 'cop' && G.police) G.police.tryDragOut(this, tv); else tv.damage(8); }
+      return 'guard';
+    }
+    if (this.backT > 0) { this.backT -= dt; this.vx = damp(this.vx, -ux * 2.2, 8, dt); this.vz = damp(this.vz, -uz * 2.2, 8, dt); this.yaw = dampAngle(this.yaw, want, 12, dt); return 'guard'; }
+    // step back from the player's swing
+    if (t === P && P.ch.anim === 'punch' && P.ch.actionT < 0.16 && d < 2.5 && this.dodgeCd <= 0) { this.dodgeCd = 1.4; if (chance(0.25 + this.accuracy * 0.5)) { this.vx = -ux * 5.5; this.vz = -uz * 5.5; this.backT = 0.3; return 'guard'; } }
+    // whose turn is it?
+    let myTurn = true;
+    if (sq && sq.melee > 1) {
+      const o = sq.meleeOwner;
+      if (!o || o === this || o.dead || o.state !== 'attack' || o.squad !== sq || now > sq.meleeUntil) { if (o !== this && d < 8) { sq.meleeOwner = this; sq.meleeUntil = now + rand(2.4, 3.8); } }
+      myTurn = sq.meleeOwner === this;
+    }
+    if (!myTurn && d < 7) { // circle just out of reach
+      this.strafeT -= dt; if (this.strafeT <= 0) { this.strafeT = rand(1.5, 3.5); this.strafe = chance(0.5) ? 1 : -1; if (chance(0.12)) this.say('gangMelee'); }
+      const ring = 2.9 + (this.id % 3) * 0.35, rad = (d - ring) * 1.6;
+      this.vx = damp(this.vx, -uz * this.strafe * 1.5 + ux * rad, 7, dt); this.vz = damp(this.vz, ux * this.strafe * 1.5 + uz * rad, 7, dt); this.yaw = dampAngle(this.yaw, want, 10, dt);
+      return 'guard';
+    }
+    if (d > reach) { this._moveTo(t.x, t.z, d < 3 ? 2.6 : this.runSpeed, dt); return d < 3 ? 'walk' : 'run'; }
+    this._halt(dt, 12); this.yaw = dampAngle(this.yaw, want, 12, dt);
+    if (this.meleeT <= 0 && !(sq && now < sq.meleeGap)) { this.meleeT = w.rate + rand(0.6, 1.2); ch.anim = 'punch'; ch.actionT = 0; ch.punchSide *= -1; this.windT = 0.24; }
+    return 'guard';
+  }
+  // police on foot at one star: order, then cuff a suspect who stops or run down one who does not
+  _arrest(dt, pdist) {
     const P = G.player; if (P.dead) { this.setState('stand'); return 'idle'; }
     const d = pdist;
-    if (P.inVehicle) { const v = P.vehicle; if (d > v.hw + 1.7) { this._moveTo(v.x, v.z, this.runSpeed, dt); return 'run'; } this.vx = this.vz = 0; this.yaw = Math.atan2(v.x - this.x, v.z - this.z); if (v.speed < 2.5) G.police.tryDragOut(this, v); return 'aim'; }
-    if (d > 2.2) { this._moveTo(P.x, P.z, this.runSpeed * 1.05, dt); if (d < 12 && chance(dt * 0.4)) this.say('cop'); return d < 7 ? 'run' : 'sprint'; }
-    this.vx = damp(this.vx, 0, 12, dt); this.vz = damp(this.vz, 0, 12, dt); this.yaw = dampAngle(this.yaw, Math.atan2(P.x - this.x, P.z - this.z), 12, dt);
+    if (P.inVehicle) { const v = P.vehicle; this.arr = 'approach'; if (d > v.hw + 1.7) { this._moveTo(v.x, v.z, this.runSpeed, dt); return 'run'; } this.vx = this.vz = 0; this.yaw = Math.atan2(v.x - this.x, v.z - this.z); if (v.speed < 2.5) G.police.tryDragOut(this, v); return 'aim'; }
+    const face = Math.atan2(P.x - this.x, P.z - this.z), psp = P.speed;
+    if (G.police && !G.police.seen && d > 9 && G.police.searchPoint) { // nobody has eyes on the suspect: sweep the area
+      const s = G.police.searchPoint(this, _n), dd = Math.hypot(s.x - this.x, s.z - this.z); this.arr = 'approach';
+      if (dd > 1.6) { this._moveTo(s.x, s.z, dd > 12 ? this.runSpeed : this.walkSpeed * 1.5, dt); return dd > 12 ? 'run' : 'walk'; }
+      this._halt(dt); this.yaw += Math.sin(G.time * 1.6 + this.id) * 1.5 * dt; if (chance(dt * 0.08)) this.say('copSearch'); return 'aim';
+    }
+    this.arrT += dt;
+    if (this.arr === 'approach') {
+      if (d > 8) { this._moveTo(P.x, P.z, this.runSpeed, dt); return 'run'; }
+      this.arr = 'order'; this.arrT = 0; this.say('copOrder', true);
+    }
+    if (this.arr === 'order') { // gun up, give them a moment to comply
+      this._halt(dt, 12); this.yaw = dampAngle(this.yaw, face, 12, dt);
+      if (psp > 3.2 || d > 12) { this.arr = 'chase'; this.arrT = 0; this.say('copChase', true); }
+      else if (this.arrT > 1.6 && psp < 1.6) { this.arr = 'cuff'; this.arrT = 0; }
+      else if (this.arrT > 4) { this.arrT = 2; this.say('cop'); }
+      return 'aim';
+    }
+    if (this.arr === 'chase') {
+      if (d > 1.7) { this._moveTo(P.x, P.z, this.runSpeed * 1.12, dt); if (d < 12 && chance(dt * 0.3)) this.say('copChase'); if (psp < 1.2 && d < 7) { this.arr = 'cuff'; this.arrT = 0; } return d < 6 ? 'run' : 'sprint'; }
+      if (psp > 2.4 && this.tackleCd <= 0 && P.state === 'foot') { // bring a runner down
+        this.tackleCd = 5; this.say('copTackle', true); this.ch.anim = 'punch'; this.ch.actionT = 0;
+        const s = Math.sin(face), c = Math.cos(face); P.knockDown(s * 3.5, c * 3.5, 5, this);
+      }
+      this.arr = 'cuff'; this.arrT = 0;
+    }
+    // cuff
+    if (d > 2.2) { if (psp > 3.2 && this.arrT > 0.8) { this.arr = 'chase'; this.say('copChase'); } this._moveTo(P.x, P.z, Math.min(this.runSpeed, 2.2 + d), dt); return d > 5 ? 'run' : 'walk'; }
+    this._halt(dt, 12); this.yaw = dampAngle(this.yaw, face, 12, dt);
     if (G.police) G.police.arresting(this, dt);
     return 'aim';
   }
-  // ---- sidewalk routine
+
+  // ================================================================ street life
   _corner(b, k, out) { const m = 1.9; out.x = (k === 0 || k === 3) ? b.x0 + m : b.x1 - m; out.z = (k === 0 || k === 1) ? b.z0 + m : b.z1 - m; return out; }
+  // unit vector from the kerb toward the buildings at our spot on the sidewalk ring
+  _inward(out) {
+    const b = this.block; if (!b) { out.x = 0; out.z = 0; return out; }
+    const a = this.x - b.x0, c = b.x1 - this.x, e = this.z - b.z0, f = b.z1 - this.z, m = Math.min(a, c, e, f);
+    out.x = m === a ? 1 : m === c ? -1 : 0; out.z = out.x ? 0 : m === e ? 1 : -1; return out;
+  }
+  _walk(dt, near, pdist) {
+    if (!this.block) this._pickRoute();
+    if (!this.block) return 'idle';
+    const rain = G.sky ? G.sky.w.rain : 0;
+    let sp = this.walkSpeed; if (this.jog) sp = 3.3; else if (rain > 0.5) sp *= 1.55; if (this.crossing) sp *= 1.25;
+    const d = this._moveTo(this.tx, this.tz, sp, dt);
+    if (d < 1.0) this._nextCorner();
+    if (near) {
+      this.actT -= dt; if (this.actT <= 0) { this.actT = rand(6, 15); this._ambient(pdist, rain); }
+      if (this.stateT > 1) { const moved = Math.hypot(this.x - this.lastX, this.z - this.lastZ); if (moved < 0.2 * this.stateT && this.stateT > 4) { this._nextCorner(); } if (this.stateT > 4) { this.stateT = 1; this.lastX = this.x; this.lastZ = this.z; } }
+    }
+    return sp > 2.6 ? 'run' : 'walk';
+  }
+  _idleAt(anim, time, yaw = null) { this.idleAnim = anim; this.idleTime = time; this.faceYaw = yaw; this.setState('idle'); }
+  // every so often a walker does something other than walk
+  _ambient(pdist, rain) {
+    if (this.state !== 'walk' || this.jog || this.crossing || this.role !== 'civ' || this.beat) return;
+    if (this.followers) { if (chance(0.3)) this._idleAt('talk', rand(6, 12)); return; } // a group stops to talk
+    const r = Math.random(), inw = this._inward(_n);
+    if (rain > 0.5 && r < 0.35 && inw.x + inw.z !== 0) { // wait it out against the buildings
+      const x = this.x + inw.x * 1.5, z = this.z + inw.z * 1.5, yaw = Math.atan2(-inw.x, -inw.z);
+      if (!G.col.pointBlocked(x, z, 0.4)) { this.say('rain'); this.goTo(x, z, true, (p) => p._idleAt('idle', rand(14, 35), yaw), 0.7); this.goRun = true; return; }
+    }
+    if (r < 0.3) { // a free bench?
+      const PL = G.props.near(this.x, this.z, 9, _props);
+      for (let i = 0; i < PL.length; i++) { const q = PL[i]; if (q.type !== 'bench' || (q.sitter && !q.sitter.dead && !q.sitter.removed && q.sitter.sitProp === q)) continue; if (Math.hypot(q.x - this.x, q.z - this.z) > 9) continue;
+        q.sitter = this; this.sitProp = q;
+        this.goTo(q.x + Math.sin(q.yaw) * 0.9, q.z + Math.cos(q.yaw) * 0.9, false, (p) => { if (p.sitProp === q && q.alive) { p.idleTime = rand(15, 45); p.setState('sit'); } else { p._leaveAct(); p.block = null; p.setState('walk'); } }, 0.8);
+        return; }
+    }
+    if (r < 0.44 && inw.x + inw.z !== 0) { // window shopping
+      const x = this.x + inw.x * 1.1, z = this.z + inw.z * 1.1;
+      if (!G.col.pointBlocked(x, z, 0.4)) { const yaw = Math.atan2(inw.x, inw.z); this.goTo(x, z, false, (p) => p._idleAt('idle', rand(4, 9), yaw), 0.6); return; }
+    }
+    if (r < 0.52) { this.say('phone'); this._idleAt('phone', rand(6, 14)); return; }
+    if (r < 0.57) { this._idleAt('smoke', rand(8, 15)); return; }
+    if (r < 0.63 && G.traffic && G.traffic.hail && G.traffic.hail(this)) return;
+    if (pdist < 6) this.say(this.onPhone ? 'phone' : this.temper === 'hothead' && chance(0.25) ? 'insult' : this.temper === 'nosy' && chance(0.2) ? 'flirt' : 'chat');
+  }
+  // walking with friends: hold a place beside the leader, stop when they stop
+  _group(dt, pdist) {
+    const L = this.leader;
+    if (!L || L.dead || L.removed || L.vehicle || !(L.state in CALM || L.state === 'goto')) { this.leader = null; this.block = null; this.setState('walk'); return 'idle'; }
+    const s = Math.sin(L.yaw), c = Math.cos(L.yaw);
+    const gx = L.x + c * this.slot - s * 0.4, gz = L.z - s * this.slot - c * 0.4, dd = Math.hypot(gx - this.x, gz - this.z), ls = L.speed;
+    if (pdist < 12 && chance(dt * 0.1)) (chance(0.5) ? this : L).say('chat');
+    if (dd > 14) { this.leader = null; this.block = null; this.setState('walk'); return 'idle'; }
+    if (ls > 0.4 || dd > 1.0) { const sp = clamp(ls * 0.95 + dd * 1.4, 0.5, 3.4); this._moveTo(gx, gz, sp, dt); if (ls > 0.4 && dd < 1.2) this.yaw = dampAngle(this.yaw, L.yaw, 6, dt); return sp > 2.6 ? 'run' : 'walk'; }
+    this._halt(dt); this.yaw = dampAngle(this.yaw, Math.atan2(L.x - this.x, L.z - this.z), 5, dt);
+    return L.state === 'idle' && L.idleAnim === 'talk' ? 'talk' : 'idle';
+  }
+  // at the kerb: cross on the walk phase, or when the road is empty where there is no signal
+  _waitCross(dt) {
+    this._halt(dt); this.yaw = dampAngle(this.yaw, Math.atan2(this.tx - this.x, this.tz - this.z), 5, dt);
+    const n = this.crossNode; let go = this.stateT > 30 || !n;
+    if (!go && this.stateT > 0.4) {
+      if (n.hasLight) { let p = (G.traffic.t + ((n.i + n.j) & 1) * 13) % M.LIGHT_CYCLE; if (this.crossAxis === 1) p = (p + 13) % M.LIGHT_CYCLE; go = p >= 12.3 && p < 21; }
+      else { go = true; const VL = G.vehicles.list, mx = (this.x + this.tx) / 2, mz = (this.z + this.tz) / 2; for (let i = 0; i < VL.length; i++) { const v = VL[i]; if (v.speed > 3 && Math.abs(v.x - mx) < 18 && Math.abs(v.z - mz) < 18) { go = false; break; } } if (this.stateT > 7) go = true; }
+    }
+    if (go) { this.crossing = true; this.setState('walk'); this.lastX = this.x; this.lastZ = this.z; }
+    return 'idle';
+  }
   _pickRoute() {
     let b = M.blockAtPos(this.x, this.z);
     if (!b) { const bi = clamp(Math.floor(this.x / M.PITCH), 0, 19), bj = clamp(Math.floor(this.z / M.PITCH), 0, 18); b = M.blockAt(bi, bj); }
@@ -285,6 +883,7 @@ export class Ped {
   _setTarget() { this._corner(this.block, this.corner, _d); this.tx = _d.x + rand(-0.9, 0.9); this.tz = _d.z + rand(-0.9, 0.9); this.stateT = 0; this.lastX = this.x; this.lastZ = this.z; }
   _nextCorner() {
     const b = this.block, k = this.corner;
+    this.crossing = false;
     if (b && chance(0.38)) { // cross the street to a neighbouring block
       const bi = Math.floor((b.x0 + 20) / M.PITCH), bj = Math.floor((b.z0 + 20) / M.PITCH), bi1 = Math.floor((b.x1 - 20) / M.PITCH), bj1 = Math.floor((b.z1 - 20) / M.PITCH);
       const opts = [];
@@ -293,14 +892,24 @@ export class Ped {
       if (k === 0 || k === 1) opts.push([k === 0 ? bi : bi1, bj - 1, k === 0 ? 3 : 2]); // north
       if (k === 2 || k === 3) opts.push([k === 3 ? bi : bi1, bj1 + 1, k === 3 ? 0 : 1]); // south
       const o = pick(opts), nb = o ? M.blockAt(o[0], o[1]) : null;
-      if (nb && nb !== b && nb.special !== 'estate' && nb.special !== 'yard' && nb.special !== 'plant' && o[1] <= 18) { this.block = nb; this.corner = o[2]; this.wdir = chance(0.5) ? 1 : -1; this._setTarget(); return; }
+      if (nb && nb !== b && nb.special !== 'estate' && nb.special !== 'yard' && nb.special !== 'plant' && o[1] <= 18) {
+        this.block = nb; this.corner = o[2]; this.wdir = chance(0.5) ? 1 : -1; this._setTarget();
+        // most people wait for the signal; the impatient just go
+        this.crossAxis = Math.abs(this.tx - this.x) > Math.abs(this.tz - this.z) ? 0 : 1;
+        this.crossNode = M.nearestNode((this.x + this.tx) / 2, (this.z + this.tz) / 2);
+        if (this.state === 'walk' && this.role === 'civ' && !this.jog && !(this.temper === 'hothead' && chance(0.6))) this.setState('wait'); else this.crossing = true;
+        return;
+      }
     }
     this.corner = (k + this.wdir + 4) % 4; this._setTarget();
   }
 }
 
 export class Peds {
-  constructor() { this.list = []; this.spawnT = 0; this.ambientCap = G.quality.peds; this.enabled = true; this.density = 1; }
+  constructor() {
+    this.list = []; this.spawnT = 0; this.ambientCap = G.quality.peds; this.enabled = true; this.density = 1;
+    this.squads = new Map(); this.squadT = 0; this.coverBudget = 2; this.barkAt = 0; this.scanT = 0; this.nadeT = 0; this.bodyT = 3; this._body = null;
+  }
   spawn(opts) {
     const p = new Ped(opts); this.list.push(p); G.chars.add(p.ch);
     if (opts.weapon && opts.showWeapon) p.showWeapon(true);
@@ -311,27 +920,55 @@ export class Peds {
     const tier = { fists: 0.3, bat: 0.3, knife: 0.3, pistol: 0.42, smg: 0.4, shotgun: 0.5, rifle: 0.55 }[weapon] ?? 0.4;
     return this.spawn({ x, z, kind: faction === 'police' ? 'cop' : faction, role: 'gang', faction, weapon, hostile: true, guard: true, persist: true, state: 'stand', accuracy: tier, health: 100, aggression: 1, courage: 1, noFlee: true, showWeapon: true, ...opts });
   }
-  remove(p) { const i = this.list.indexOf(p); if (i >= 0) this.list.splice(i, 1); G.chars.remove(p.ch); p.removed = true; if (p.vehicle) { const v = p.vehicle; if (v.driver === p) v.driver = null; const k = v.passengers.indexOf(p); if (k >= 0) v.passengers.splice(k, 1); } }
+  remove(p) { const i = this.list.indexOf(p); if (i >= 0) this.list.splice(i, 1); G.chars.remove(p.ch); p.removed = true; p._leaveAct(); if (p.vehicle) { const v = p.vehicle; if (v.driver === p) v.driver = null; const k = v.passengers.indexOf(p); if (k >= 0) v.passengers.splice(k, 1); } }
   clearAround(x, z, r) { for (const p of this.list.slice()) if (!p.persist && !p.vehicle && dist2(p.x, p.z, x, z) < r) this.remove(p); }
   clearAmbient() { for (const p of this.list.slice()) if (!p.persist && !p.vehicle) this.remove(p); }
   // nearby allies of an alerted guard join the fight
   rally(src, target) { for (const p of this.list) { if (p === src || p.dead || p.faction !== src.faction || p.state === 'attack') continue; if (dist2(p.x, p.z, src.x, src.z) < 45 && (p.hostile || p.role === 'cop' || p.role === 'gang')) { p.attack(target); if (p.onAlert) { const f = p.onAlert; p.onAlert = null; f(p); } } } }
+  // is another fighter already using this spot?
+  _claimed(x, z, self) { const L = this.list; for (let i = 0; i < L.length; i++) { const p = L[i], c = p.cover; if (!c || p === self || p.dead) continue; if (Math.abs(c.x - x) < 1.3 && Math.abs(c.z - z) < 1.3) return true; } return false; }
+
+  // something loud or ugly happened at (x,z). kind: gunfire | explosion | body | crash
   alarm(x, z, radius, kind, source) {
     const P = G.player, byPlayer = source === P || source === 'player';
+    const ax = Math.sin(P.yaw), az = Math.cos(P.yaw), body = this._body;
     for (const p of this.list) {
       if (p.dead || p.vehicle || p.air) continue;
       const d = dist2(p.x, p.z, x, z); if (d > radius) continue;
-      if (p.role === 'civ' && p.state !== 'attack' && p.state !== 'scripted' && p.state !== 'follow') {
-        if (kind === 'body' && d > 12) continue;
+      if (p.state === 'attack') { // fighters: hear where the shots came from, duck when rounds pass close
+        if (kind === 'gunfire' && byPlayer && p.target === P) {
+          if (!p.los) { p.lkx = x; p.lkz = z; if (p.cs === 'search') p.cs = 'hunt'; }
+          const rx = p.x - P.x, rz = p.z - P.z; if (rx * ax + rz * az > 0 && Math.abs(rx * az - rz * ax) < 1.7) p.suppT = Math.max(p.suppT, rand(0.9, 1.6));
+        }
+        continue;
+      }
+      if (p.role === 'civ' && p.state !== 'scripted' && p.state !== 'follow') {
+        if (kind === 'crash') { if (d < 20 && (p.state === 'walk' || p.state === 'idle') && p.temper !== 'timid' && chance(0.35)) { p.gawk(x, z, rand(3, 7), 'idle', Math.max(6, d * 0.8)); p.say('gawk'); } continue; }
         if (p.state === 'flee' || p.state === 'cower') continue;
+        if (kind === 'body') {
+          if (d > 14 || (body && p.sawBody === body)) continue; p.sawBody = body;
+          const armedNear = byPlayer && dist2(P.x, P.z, x, z) < 16;
+          if (armedNear || p.temper === 'timid') { p.flee(x, z); if (chance(0.35)) p.say('dead'); }
+          else if (body && !body.helper && p.temper !== 'hothead' && chance(0.5)) { body.helper = p; p.gawk(x, z, rand(7, 12), 'kneel', 1.1); p.say('help', true); }
+          else if (p.temper === 'nosy') { p.gawk(x, z, rand(6, 12), 'phone', Math.max(4, d)); p.say(chance(0.5) ? 'record' : 'dead'); }
+          else if (chance(0.6)) { p.gawk(x, z, rand(4, 9), 'idle', 4.5); if (chance(0.5)) p.say(chance(0.5) ? 'dead' : 'gawk'); }
+          continue;
+        }
         if (byPlayer && p.weapon !== 'fists' && p.aggression > 0.6 && kind === 'gunfire' && d < 25) { p.attack(P); p.say('thug', true); continue; }
-        if (d < 9 && p.courage < 0.35 && kind !== 'body') { p.cower(); p.say('cower'); } else { p.flee(x, z); if (chance(0.35)) p.say(kind === 'body' ? 'dead' : 'flee'); }
-      } else if (p.guard && p.hostile && p.state === 'stand' && byPlayer && d < 55 && kind !== 'body') { p.attack(P); if (p.onAlert) { const f = p.onAlert; p.onAlert = null; f(p); } }
+        if (d < 9 && (p.courage < 0.35 || p.temper === 'timid')) { p.cower(); p.say('cower'); }
+        else if (p.temper === 'nosy' && d > 24 && kind === 'gunfire' && chance(0.55)) { // film it or phone it in from a safe distance
+          const call = chance(0.5); p.gawk(x, z, rand(4, 8), 'phone', d); if (call) p.callT = rand(2.5, 4); p.say(call ? 'callCops' : 'record');
+        }
+        else { p.flee(x, z); if (chance(0.35)) p.say('flee'); }
+      } else if (p.guard && p.hostile && p.state === 'stand' && byPlayer && d < 55 && kind !== 'body' && kind !== 'crash') { p.attack(P); if (p.onAlert) { const f = p.onAlert; p.onAlert = null; f(p); } }
     }
-    if (G.traffic) G.traffic.alarm(x, z, radius * 0.8, kind);
+    if (G.traffic && kind !== 'crash' && !(kind === 'body' && !source)) G.traffic.alarm(x, z, radius * 0.8, kind);
     if (G.police && source && source !== P && source !== 'player' && source.faction && source.faction !== 'police' && kind === 'gunfire') G.police.noteCriminal(source);
   }
-  onHorn(v) { for (const p of this.list) { if (p.dead || p.vehicle || p.role !== 'civ') continue; const dx = p.x - v.x, dz = p.z - v.z; if (dx * dx + dz * dz > 144) continue; const f = dx * Math.sin(v.yaw) + dz * Math.cos(v.yaw); if (f > 0 && p.state === 'walk') { p.avoidT = 0.9; p.avoidDir = ((dx * Math.cos(v.yaw) - dz * Math.sin(v.yaw)) > 0) ? -1 : 1; p.speedMul = 1.8; setTimeout(() => { p.speedMul = 1; }, 1500); if (chance(0.3)) p.say('horn'); } } }
+  onHorn(v) {
+    for (const p of this.list) { if (p.dead || p.vehicle || p.role !== 'civ') continue; const dx = p.x - v.x, dz = p.z - v.z; if (dx * dx + dz * dz > 144) continue; const f = dx * Math.sin(v.yaw) + dz * Math.cos(v.yaw); if (f > 0 && (p.state === 'walk' || p.state === 'wait')) { p.avoidT = 0.9; p.avoidDir = ((dx * Math.cos(v.yaw) - dz * Math.sin(v.yaw)) > 0) ? -1 : 1; p.speedMul = 1.8; setTimeout(() => { p.speedMul = 1; }, 1500); if (chance(0.3)) p.say('horn'); } }
+    if (G.traffic && G.traffic.onHorn) G.traffic.onHorn(v);
+  }
   ejectDriver(v, byPlayer) {
     const d = v.driver; if (!d || d === 'player') return null;
     const dead = d.dead;
@@ -340,21 +977,26 @@ export class Peds {
     d.ch.anim = 'stagger'; d.ch.actionT = 0; d.stagT = 0.5;
     if (byPlayer) {
       if (d.role === 'cop') { d.attack(G.player); }
-      else if (d.aggression > 0.75 || d.role === 'gang') { d.attack(G.player); d.say('fight', true); }
+      else if (d.aggression > 0.75 || d.role === 'gang' || (d.temper === 'hothead' && chance(0.7))) { d.attack(G.player); d.say('fight', true); }
+      else if (d.temper === 'timid' && chance(0.6)) { d.cower(rand(2, 4)); d.say('cower', true); }
       else { d.flee(v.x, v.z); d.say('jack', true); }
     }
     return d;
   }
-  // push a moving circle (the player) out of people; shove them a little
+  // push a moving circle (the player) out of people; they react according to who they are
   pushApart(p, r, self) {
     const spd = self.speed;
     for (const o of this.list) {
-      if (o.dead || o.vehicle || o.air) continue;
+      if (o.dead || o.vehicle || o.air || o.state === 'sit') continue;
       const dx = p.x - o.x, dz = p.z - o.z, rr = r + o.radius, d2 = dx * dx + dz * dz;
       if (d2 >= rr * rr || d2 < 1e-6 || Math.abs(o.y - self.y) > 1.5) continue;
       const d = Math.sqrt(d2), push = rr - d;
       p.x += dx / d * push * 0.6; p.z += dz / d * push * 0.6; o.x -= dx / d * push * 0.4; o.z -= dz / d * push * 0.4;
-      if (spd > 4.5 && o.role === 'civ' && o.state === 'walk') { o.ch.anim = 'stagger'; o.ch.actionT = 0; o.stagT = 0.4; o.vx = -dx / d * 2; o.vz = -dz / d * 2; o.say('bump'); }
+      if (spd > 4.5 && o.role === 'civ' && o.state in CALM) {
+        o.ch.anim = 'stagger'; o.ch.actionT = 0; o.stagT = 0.4; o.vx = -dx / d * 2; o.vz = -dz / d * 2;
+        if (o.temper === 'hothead') { if (++o.bumpN >= 2) { o.attack(G.player); o.say('fight', true); } else o.say('shove', true); }
+        else o.say(o.temper === 'timid' ? 'sorry' : 'bump');
+      }
     }
   }
   nearest(x, z, maxD, filter) { let b = null, bd = maxD * maxD; for (const p of this.list) { if (filter && !filter(p)) continue; const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; b = p; } } return b; }
@@ -380,16 +1022,107 @@ export class Peds {
       const r = Math.random();
       if (dist === 'NARROWS' && r < 0.14) { o.kind = 'poor'; o.weapon = chance(0.45) ? 'pistol' : chance(0.5) ? 'knife' : 'bat'; o.aggression = rand(0.55, 1); o.courage = 1; o.cash = randInt(60, 220); }
       else if ((dist === 'CROWN' || dist === 'MIDTOWN' || dist === 'AZURE') && r < 0.035) { o.kind = 'cop'; o.role = 'cop'; o.faction = 'police'; o.weapon = 'pistol'; o.health = 110; o.accuracy = 0.45; o.beat = true; }
-      else if (r > 0.86) { o.state = 'idle'; o.anim = pick(['phone', 'smoke', 'lean', 'talk', 'idle']); }
+      else if (r > 0.88) { o.state = 'idle'; o.anim = pick(['phone', 'smoke', 'lean', 'talk', 'idle']); }
       const p = this.spawn(o);
-      if (o.state === 'idle') { p.idleTime = rand(12, 40); }
-      if (o.beat) p.walkSpeed = 1.3;
+      if (o.state === 'idle') { p.idleTime = rand(12, 40); return; }
+      if (o.beat) { p.walkSpeed = 1.3; p.beat = true; if (chance(0.5)) { const q = this.spawn({ ...o, x: x + 0.9, z: z + 0.4, state: 'group' }); q.leader = p; q.slot = 0.9; q.beat = true; } return; }
+      if (o.weapon) return;
+      // who are they today?
+      if (r > 0.62 && r < 0.84) { // friends walking together
+        const n = chance(0.3) ? 2 : 1; p.followers = n; p.walkSpeed = rand(1.2, 1.45);
+        for (let k = 0; k < n; k++) { const sl = (k === 0 ? 1 : -1) * 0.88; const q = this.spawn({ x: x + sl * 0.7, z: z + 0.5 * (k + 1), kind, role: 'civ', state: 'group' }); q.leader = p; q.slot = sl; }
+      } else if (r > 0.84 && (dist === 'AZURE' || dist === 'VISTA' || dist === 'CROWN' || dist === 'MIDTOWN' || dist === 'EASTBROOK') && hour > 5.5 && hour < 21) { p.jog = true; p.ch.look.shorts = true; p.ch.look.jacket = 0; p.ch.look.sleeves = false; }
+      else if (r < 0.1 + 0.14) { if (r > 0.14) { p.onPhone = true; p.ch.gest = 'phone'; } }
       return;
+    }
+  }
+  // sort fighters into squads (same side, same enemy) and hand out jobs
+  _squads() {
+    const S = this.squads, P = G.player;
+    for (const s of S.values()) { s.n = 0; s.members.length = 0; }
+    for (const p of this.list) {
+      if (p.dead || p.state !== 'attack' || !p.target || p.vehicle) { p.squad = null; continue; }
+      const t = p.target, key = p.faction + '>' + (t === P ? 'P' : (t.faction || 'x'));
+      let s = S.get(key); if (!s) { s = { key, members: [], n: 0, max: 0, last: 0, lkx: p.lkx, lkz: p.lkz, seenAt: -99, fx: 0, fz: 1, slots: 1, peekers: 0, melee: 0, meleeOwner: null, meleeUntil: 0, meleeGap: 0, advUntil: 0, suppressUntil: 0 }; S.set(key, s); }
+      s.members.push(p); p.squad = s;
+    }
+    for (const [key, s] of S) {
+      const Mb = s.members, n = Mb.length;
+      if (!n) { S.delete(key); continue; }
+      if (s.deaths) { s.deaths = 0; const m = pick(Mb); m.say(m.role === 'cop' ? 'copDown' : 'gangDown', true); }
+      s.max = Math.max(s.max, n); s.last = n; s.n = n;
+      let cx = 0, cz = 0, ranged = 0, peek = 0, melee = 0;
+      for (const p of Mb) { cx += p.x; cz += p.z; if ((WEAPONS[p.weapon] || WEAPONS.fists).melee) melee++; else ranged++; if (p.cs === 'peek') peek++; }
+      cx /= n; cz /= n; const bx = s.lkx - cx, bz = s.lkz - cz, bl = Math.hypot(bx, bz) || 1; s.fx = bx / bl; s.fz = bz / bl;
+      s.peekers = peek; s.melee = melee; s.slots = Math.max(1, Math.ceil(ranged * 0.6));
+      if (s.rolesN !== ranged) { // someone joined or fell: closest go forward, next go round the side, the rest pin the target down
+        s.rolesN = ranged;
+        const R = Mb.filter((p) => !(WEAPONS[p.weapon] || WEAPONS.fists).melee).sort((a, b) => dist2(a.x, a.z, s.lkx, s.lkz) - dist2(b.x, b.z, s.lkx, s.lkz));
+        const nAss = ranged >= 2 ? Math.max(1, Math.floor(ranged / 3)) : ranged === 1 ? 1 : 0, nFl = ranged >= 5 ? 2 : ranged >= 3 ? 1 : 0;
+        R.forEach((p, i) => { p.role2 = i < nAss ? 'assault' : i < nAss + nFl ? 'flank' : 'support'; if (p.role2 === 'flank') p.flankSide = (i - nAss) % 2 === 0 ? ((p.x - cx) * -s.fz + (p.z - cz) * s.fx >= 0 ? 1 : -1) : -1; if (p.holdPost) p.role2 = 'support'; });
+      }
+      // the last one standing loses heart
+      if (n === 1 && s.max >= 3) { const m = Mb[0]; if (!m.desperate && m.role !== 'cop' && m.faction !== 'ally') { m.desperate = true; m.say('gangPanic', true); if (!m.noFlee && m.courage < 0.85) m.flee(s.lkx, s.lkz, 14); } }
+    }
+  }
+  // civilians notice a drawn gun; officers do too
+  _weaponScan() {
+    const P = G.player; if (P.inVehicle || P.dead || P.controlLocked || !G.combat || !G.combat.current().ranged || P.ch.weapon === 'none') return;
+    const aim = P.aiming, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), R = aim ? 15 : 6.5;
+    let crime = false;
+    for (const p of this.list) {
+      if (p.dead || p.vehicle || p.air || p.scareT > 0 || !(p.state in CALM) || p.hostile) continue;
+      const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz); if (d > R || d < 0.01) continue;
+      if (aim) { if (d > 4 && (dx * fx + dz * fz) / d < 0.86) continue; } else if (Math.abs(wrapAngle(Math.atan2(-dx, -dz) - p.yaw)) > 1.5) continue;
+      if (!G.col.lineOfSight(p.x, p.y + 1.5, p.z, P.x, P.y + 1.3, P.z)) continue;
+      p.scareT = rand(7, 12);
+      if (p.role === 'cop') { if (aim) crime = true; else p.say('copWeapon', true); continue; }
+      if (p.role !== 'civ') continue;
+      if (aim) {
+        crime = true;
+        if (p.weapon !== 'fists' && p.aggression > 0.6) { p.attack(P); p.say('thug', true); }
+        else if (p.temper === 'timid' || d < 5) { p.cower(rand(3, 6)); p.say('cower', true); }
+        else if (p.temper === 'nosy' && d > 9) { p.gawk(P.x, P.z, rand(4, 7), 'phone', d); p.say('record'); }
+        else { p.flee(P.x, P.z, rand(6, 10)); p.say(chance(0.5) ? 'stare' : 'flee'); }
+      } else if (p.temper === 'timid') { p.flee(P.x, P.z, rand(3, 5), true); p.say('stare'); }
+      else if (p.temper === 'nosy') { p.gawk(P.x, P.z, rand(2.5, 4), 'idle', Math.max(5, d)); p.say('stare'); }
+      else if (p.temper === 'normal' && chance(0.5)) { p.flee(P.x, P.z, rand(2, 3.5), true); p.say('stare'); }
+    }
+    if (crime && G.police) G.police.crime('brandish', P.x, P.z);
+  }
+  // everyone near a live grenade runs from it
+  _grenades() {
+    const GR = G.combat ? G.combat.grenades : null; if (!GR || !GR.length) return;
+    for (const g of GR) {
+      if (g.t > 1.7) continue;
+      for (const p of this.list) {
+        if (p.dead || p.vehicle || p.air || p.evadeT > 0 || p.state === 'scripted' || p.role === 'story') continue;
+        const dx = p.x - g.x, dz = p.z - g.z; if (dx * dx + dz * dz > 64) continue;
+        p._evade(dx || 0.1, dz, Math.min(1.5, g.t + 0.2)); p._dropCover(); if (p.state === 'attack') { p.cs = 'engage'; p.coverT = 0.5; p._bark('gangGrenade', 'copCover'); } else if (p.role === 'civ') p.flee(g.x, g.z, 8);
+      }
+    }
+  }
+  // bodies left in the street bring an ambulance
+  _bodies() {
+    const P = G.player; if (!G.police || !G.police.medicCall || G.police.level > 1 || P.interior) return;
+    let called = false;
+    for (const p of this.list) {
+      if (!p.dead || p.vehicle || p.deadT > 70 || p.y < M.WATER_Y) continue;
+      const d = dist2(p.x, p.z, P.x, P.z); if (d > 120) continue;
+      // people who come across a body later notice it too
+      if (d < 70 && p.deadT > 2 && G.police.level === 0) { this._body = p; this.alarm(p.x, p.z, 13, 'body', null); this._body = null; }
+      if (called || p.medicCalled || p.deadT < 8 || p.role === 'cop' && G.police.level > 0) continue;
+      if (G.police.medicCall(p)) { p.medicCalled = true; called = true; }
     }
   }
 
   update(dt) {
     const P = G.player, L = this.list;
+    this.coverBudget = 2;
+    this.squadT -= dt; if (this.squadT <= 0) { this.squadT = 0.33; this._squads(); }
+    this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 0.4; this._weaponScan(); }
+    this.nadeT -= dt; if (this.nadeT <= 0) { this.nadeT = 0.15; this._grenades(); }
+    this.bodyT -= dt; if (this.bodyT <= 0) { this.bodyT = 3; this._bodies(); }
     // population control
     this.spawnT -= dt;
     if (this.enabled && this.spawnT <= 0 && !P.interior) {
