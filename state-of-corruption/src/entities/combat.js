@@ -364,9 +364,10 @@ export class Combat {
     for (const v of G.vehicles.list) {
       if (v === source) continue; const d = Math.hypot(v.x - x, v.z - z); if (d > radius + v.hl) continue;
       const f = fall(Math.max(0, d - v.hl * 0.5)); v.wake(); v.damage(dmg * 3.2 * f, by, false);
-      const k = 9 * f / Math.sqrt(v.mass); v.vx += (v.x - x) / (d || 1) * k; v.vz += (v.z - z) / (d || 1) * k; v.angVel += rand(-1.5, 1.5) * f; if (f > 0.5 && v.onGround) { v.vy = 5 * f / Math.sqrt(v.mass); v.onGround = false; }
+      if (!G.phys) { const k = 9 * f / Math.sqrt(v.mass); v.vx += (v.x - x) / (d || 1) * k; v.vz += (v.z - z) / (d || 1) * k; v.angVel += rand(-1.5, 1.5) * f; if (f > 0.5 && v.onGround) { v.vy = 5 * f / Math.sqrt(v.mass); v.onGround = false; } }
     }
-    G.props.explodeNear(x, z, radius * 0.8);
+    // the blast itself: cars lifted and rolled, street furniture thrown (people are handled above)
+    if (G.phys) G.phys.explode(x, y, z, radius, dmg * 92, { skip: source, peds: false }); else G.props.explodeNear(x, z, radius * 0.8);
     G.peds.alarm(x, z, 110, 'explosion', by);
     if (by === 'player' && G.police) G.police.crime('explosion', x, z);
   }

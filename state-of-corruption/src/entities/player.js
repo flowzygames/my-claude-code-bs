@@ -295,7 +295,13 @@ export class Player {
     G.col.resolveCircle(_p, this.radius, this.y + 0.4, this.y + 1.7);
     G.props.resolveCircle(_p, this.radius * 0.8);
     const hv = G.vehicles.collideCircle(_p, this.radius, this.y);
-    if (hv && G.vehicles.hitSpeed > 4.2 && this.invulnT <= 0) { const s = G.vehicles.hitSpeed; this.x = _p.x; this.z = _p.z; this.knockDown(hv.vx * 0.8 + G.vehicles.hitNx * 2, hv.vz * 0.8 + G.vehicles.hitNz * 2, (s - 3) * 4.2, hv.driver); return; }
+    if (hv && G.vehicles.hitSpeed > 4.2 && this.invulnT <= 0) {
+      const s = G.vehicles.hitSpeed; this.x = _p.x; this.z = _p.z;
+      const hit = G.phys ? G.phys.pedHit(this, hv, s, G.vehicles.hitNx, G.vehicles.hitNz) : null; // the car feels it; the ragdoll gets the impulse
+      this.knockDown(hit ? hit.vx : hv.vx * 0.8 + G.vehicles.hitNx * 2, hit ? hit.vz : hv.vz * 0.8 + G.vehicles.hitNz * 2, (s - 3) * 4.2, hv.driver);
+      if (hit) { this.vy = hit.vy; if (this.ch && this.ch.startRagdoll) this.ch.startRagdoll(hit.opts); }
+      return;
+    }
     if (G.peds) G.peds.pushApart(_p, this.radius, this);
     if (this.interior || _p.x > 3000) { this.x = _p.x; this.z = _p.z; } else { this.x = clamp(_p.x, BOUNDS.x0 + 2, BOUNDS.x1 - 2); this.z = clamp(_p.z, -44, BOUNDS.z1 - 2); }
     // blocked by a wall: lose the momentum we couldn't use

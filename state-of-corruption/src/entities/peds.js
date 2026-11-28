@@ -475,11 +475,15 @@ export class Ped {
     const byPlayer = v.isPlayer;
     const dmg = (s - 2) * 7 * clamp(v.mass, 0.6, 3);
     const nx = G.vehicles.hitNx, nz = G.vehicles.hitNz;
-    this.launch(v.vx * 0.75 + nx * 3, clamp(s * 0.28, 2, 7), v.vz * 0.75 + nz * 3);
+    // momentum from the car (src/entities/physapi.js): over the bonnet or thrown ahead, by the height of the front;
+    // the car feels the hit, and the ragdoll gets the impulse
+    const hit = G.phys ? G.phys.pedHit(this, v, s, nx, nz) : null;
+    if (hit) this.launch(hit.vx, hit.vy, hit.vz); else this.launch(v.vx * 0.75 + nx * 3, clamp(s * 0.28, 2, 7), v.vz * 0.75 + nz * 3);
+    if (hit && this.ch && this.ch.startRagdoll) this.ch.startRagdoll(hit.opts);
     if (G.audio) G.audio.playAt('bodyHit', this.x, this.y + 1, this.z, clamp(s / 14, 0.4, 1));
     if (G.particles) G.particles.burst('puff', this.x, this.y + 1, this.z, 4, 2);
     this.damage(dmg, byPlayer ? G.player : v.driver, 'car', nx, nz);
-    v.vx *= 0.96; v.vz *= 0.96; v.damage(4);
+    if (!hit) { v.vx *= 0.96; v.vz *= 0.96; } v.damage(4);
     if (byPlayer && G.cam) G.cam.shake(0.25);
     if (byPlayer && G.police && !this.dead) G.police.crime(this.role === 'cop' ? 'hitCop' : 'hitPed', this.x, this.z);
   }

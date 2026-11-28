@@ -155,7 +155,7 @@ export const PROP_DEFS = {
   phone: { r: 0.6, breakable: true, speed: 8, mass: 0.7 }, meter: { r: 0.12, breakable: true, speed: 3, mass: 0.15 },
   sign: { r: 0.12, breakable: true, speed: 3, mass: 0.15 }, busstop: { r: 1.4, breakable: true, speed: 9, mass: 0.9 },
   dumpster: { r: 1.1, breakable: true, speed: 9, mass: 1.2 }, crate: { r: 0.6, breakable: true, speed: 3, mass: 0.3 },
-  fence: { r: 0, breakable: false, noCollide: true }, umbrella: { r: 0.15, breakable: true, speed: 1, mass: 0.1 },
+  fence: { r: 0, breakable: true, speed: 0, mass: 0.2, noCollide: true, carOnly: true }, umbrella: { r: 0.15, breakable: true, speed: 1, mass: 0.1 },
   tree: { r: 0.35, breakable: false, leaf: 1 }, tree2: { r: 0.3, breakable: false, leaf: 1 }, pine: { r: 0.3, breakable: false, leaf: 1 }, palm: { r: 0.3, breakable: false, leaf: 2 },
   bush: { r: 0.5, breakable: false, noCollide: true, leaf: 1 },
   // added street furniture and planting
@@ -164,7 +164,7 @@ export const PROP_DEFS = {
   cart: { r: 0.95, breakable: true, speed: 6, mass: 0.8 }, scaffold: { r: 0, breakable: false, noCollide: true },
   pole: { r: 0.2, breakable: false }, bags: { r: 0.45, breakable: true, speed: 1, mass: 0.1, soft: true },
   barrel: { r: 0.32, breakable: true, speed: 2, mass: 0.2 }, pallet: { r: 0.7, breakable: true, speed: 3, mass: 0.3 },
-  mailbox2: { r: 0.14, breakable: true, speed: 2, mass: 0.1 }, picket: { r: 0, breakable: false, noCollide: true, leaf: 2 },
+  mailbox2: { r: 0.14, breakable: true, speed: 2, mass: 0.1 }, picket: { r: 0, breakable: true, speed: 0, mass: 0.1, noCollide: true, carOnly: true, leaf: 2 },
   planter: { r: 0.75, breakable: false, leaf: 1 }, hedge: { r: 0.6, breakable: false, noCollide: true, leaf: 1 },
   flowers: { r: 0, breakable: false, noCollide: true, leaf: 2 }, tuft: { r: 0, breakable: false, noCollide: true, leaf: 2 }, rock: { r: 0.45, breakable: false, leaf: 1 },
 };
@@ -177,6 +177,7 @@ export class Props {
   constructor() {
     this.list = [];
     this.grid = new Map();
+    this.carGrid = new Map(); this.carOnly = true; this._outC = []; // fences: only vehicles hit them
     this.debris = [];
     this.glows = [];   // {x,y,z,r,g,b,size,alive,type}
     this.signals = []; // traffic signal heads
@@ -190,9 +191,9 @@ export class Props {
     if (!d) { console.warn('unknown prop', type); return null; }
     const p = { type, x, z, y: y ?? groundHeight(x, z), yaw, scale, alive: true, def: d, mesh: null, index: -1, glow: null };
     this.list.push(p);
-    if (!d.noCollide) {
-      const k = gkey(Math.floor(x / CELL), Math.floor(z / CELL));
-      let a = this.grid.get(k); if (!a) { a = []; this.grid.set(k, a); } a.push(p);
+    if (!d.noCollide || d.carOnly) {
+      const g = d.noCollide ? this.carGrid : this.grid, k = gkey(Math.floor(x / CELL), Math.floor(z / CELL));
+      let a = g.get(k); if (!a) { a = []; g.set(k, a); } a.push(p);
     }
     if (d.light) {
       const c = Math.cos(yaw), s = Math.sin(yaw), l = d.light;
@@ -213,6 +214,13 @@ export class Props {
       const a = this.grid.get(gkey(cx, cz)); if (!a) continue;
       for (let i = 0; i < a.length; i++) if (a[i].alive) out.push(a[i]);
     }
+    return out;
+  }
+  // props only vehicles collide with (fences)
+  nearCarOnly(x, z, r, out = this._outC) {
+    out.length = 0;
+    const cx0 = Math.floor((x - r) / CELL), cx1 = Math.floor((x + r) / CELL), cz0 = Math.floor((z - r) / CELL), cz1 = Math.floor((z + r) / CELL);
+    for (let cz = cz0; cz <= cz1; cz++) for (let cx = cx0; cx <= cx1; cx++) { const a = this.carGrid.get(gkey(cx, cz)); if (!a) continue; for (let i = 0; i < a.length; i++) if (a[i].alive) out.push(a[i]); }
     return out;
   }
   // push a circle out of solid props
@@ -325,6 +333,11 @@ export class Props {
       scene.add(im); this.poolMeshes.push(im);
     }
   }
+  restoreGlow(g) {
+    if (!g || g.alive) return; g.alive = true;
+    const a = this.glowPoints.geometry.attributes.position; a.setY(g.index, g.y); a.needsUpdate = true;
+    if (g.poolMesh) { _p.set(g.x, groundHeight(g.x, g.z) + 0.04, g.z); _s.set(15, 1, 15); _q.identity(); g.poolMesh.setMatrixAt(g.poolIndex, _m.compose(_p, _q, _s)); g.poolMesh.instanceMatrix.needsUpdate = true; }
+  }
   killGlow(g) {
     if (!g || !g.alive) return; g.alive = false;
     const a = this.glowPoints.geometry.attributes.position; a.setY(g.index, -9999); a.needsUpdate = true;
@@ -349,6 +362,7 @@ export class Props {
   // Knock a breakable prop over (hit by a vehicle or explosion)
   knock(p, vx, vz, power = 1) {
     if (!p.alive || !p.def.breakable) return false;
+    if (G.propPhys) { const sp = Math.hypot(vx, vz), b = G.propPhys.activate(p, vx * 0.8, Math.min(7, 1.5 + sp * 0.18) * power, vz * 0.8); if (b) return true; } // a rigid body (src/world/propphys.js)
     p.alive = false;
     _m.makeScale(0, 0, 0); p.mesh.setMatrixAt(p.index, _m); p.mesh.instanceMatrix.needsUpdate = true;
     if (p.glow) this.killGlow(p.glow);
@@ -373,6 +387,7 @@ export class Props {
     return true;
   }
   explodeNear(x, z, r) {
+    if (G.propPhys) { G.propPhys.explode(x, 1, z, r, 24000); return; }
     const list = this.near(x, z, r).slice();
     for (const p of list) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1; if (d < r) this.knock(p, dx / d * 12, dz / d * 12, 1.4); }
   }
