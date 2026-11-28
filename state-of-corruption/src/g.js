@@ -18,7 +18,7 @@ export const G = {
   quality: null,
   isTouch: false,
   settings: {
-    quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, sens: 1.0, invertY: false, shake: true, radio: true,
+    quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, voice: 1.0, sens: 1.0, invertY: false, shake: true, radio: true,
   },
   debug: {},
 };
