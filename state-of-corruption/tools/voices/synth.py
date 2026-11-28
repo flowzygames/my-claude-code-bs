@@ -7,7 +7,7 @@ of the model's stock voices, set in tools/voices/cast.json.
   pip install kokoro-onnx numpy          # plus ffmpeg on PATH
   # put kokoro-v1.0.onnx and voices-v1.0.bin (kokoro-onnx release "model-files-v1.0") in MODEL_DIR
   node tools/voices/extract.mjs
-  python tools/voices/synth.py --model MODEL_DIR --cache CACHE_DIR [--only group,group] [--limit N]
+  python tools/voices/synth.py --model MODEL_DIR --cache CACHE_DIR [--only group,group] [--limit N] [--pack-only]
 """
 import argparse, base64, hashlib, json, os, subprocess, sys, time
 import numpy as np
@@ -22,6 +22,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--model', required=True); ap.add_argument('--cache', default=os.path.join(HERE, '.cache'))
 ap.add_argument('--only', default=''); ap.add_argument('--limit', type=int, default=0); ap.add_argument('--bitrate', default='32k')
 ap.add_argument('--part', default='')   # i/n: record only every n-th missing clip (run several processes in parallel)
+ap.add_argument('--pack-only', action='store_true')   # skip recording, pack whatever is already in the cache
 args = ap.parse_args()
 os.makedirs(args.cache, exist_ok=True)
 
@@ -80,6 +81,7 @@ def record(it):
     return mp3, {'dur': int(len(x) / SR * 1000) + 60, 'env': env}
 
 todo = [it for it in items if not os.path.exists(os.path.join(args.cache, sha(it) + '.json'))]
+if args.pack_only: todo = []
 if args.part:
     pi, pn = map(int, args.part.split('/')); todo = todo[pi::pn]
 if args.limit: todo = todo[: args.limit]

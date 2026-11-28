@@ -319,7 +319,7 @@ export class Sky {
     this.interior = on;
     this.rain.visible = false; this.bolt.visible = false;
     this.dome.visible = !on; this.water.visible = !on;
-    if (on) { this.amb.color.set(tint); this._inLevel = level; this.amb.intensity = level * 0.62; this._inTint = this.amb.color.clone(); }
+    if (on) { this.amb.color.set(tint); this._inLevel = level; this.amb.intensity = level * 0.62 + 0.3; this._inTint = this.amb.color.clone(); } // +0.3: even a nightclub needs readable faces
     else this.amb.intensity = 0;
   }
 
@@ -355,15 +355,15 @@ export class Sky {
     const lightDir = sunUp > 0.01 ? this.sunDir : this.moonDir;
     if (!this.interior) {
       this.sun.color.copy(sunUp > 0.01 ? this.sunColor : K.moon);
-      this.sun.intensity = (sunUp > 0.01 ? lerp(0.0, 3.3, sunUp) * (1 - cl2 * 0.7) * (1 - dark * 0.35) : 0.36 * (1 - w.cloud * 0.7)) + this.flash * 2.5;
+      this.sun.intensity = (sunUp > 0.01 ? lerp(0.0, 3.3, sunUp) * (1 - cl2 * 0.7) * (1 - dark * 0.35) : 0.55 * (1 - w.cloud * 0.5)) + this.flash * 2.5;
       // sky fill: blue from above by day (cool shadows against warm sun), warm bounce from the ground
       this.hemi.color.copy(top).lerp(hor, 0.55).lerp(_c1.setRGB(0.96, 0.94, 0.9), 0.62 * this.daylight).lerp(_c1.setRGB(0.42, 0.5, 0.72), this.night * 0.65);
       this.hemi.groundColor.setRGB(0.36, 0.31, 0.25).multiplyScalar(0.3 + 0.7 * this.daylight).lerp(_c1.copy(K.city).multiplyScalar(0.16), this.night * 0.7);
-      this.hemi.intensity = (lerp(0.66, 1.85, this.daylight) * (1 - dark * 0.2) + w.cloud * 0.55 * this.daylight) * (G.quality.env ? 1 : 1.3) + this.night * w.cloud * 0.4 + this.flash * 2;
+      this.hemi.intensity = (lerp(1.0, 1.85, this.daylight) * (1 - dark * 0.2) + w.cloud * 0.55 * this.daylight) * (G.quality.env ? 1 : 1.3) + this.night * w.cloud * 0.4 + this.flash * 2;
     } else {
       // rooms: light falls from the ceiling, floors and undersides fall off, so furniture and people read as solid
       const lv = this._inLevel ?? 1;
-      this.sun.intensity = 0; this.hemi.intensity = 0.95 * lv;
+      this.sun.intensity = 0; this.hemi.intensity = 0.95 * lv + 0.45;
       this.hemi.color.copy(this._inTint || _c1.set(0xfff0dc)); this.hemi.groundColor.setRGB(0.44, 0.39, 0.34);
     }
     this._lightDir = lightDir;
@@ -381,9 +381,9 @@ export class Sky {
     wu.uChop.value = 1 + w.rain * 0.9 + this.gust * 0.3; wu.uRain.value = w.rain;
     // exposure and grade: a little lift at night, cooler shadows, warm highlights, greyer in the rain
     const g = this.grade, n = this.night;
-    if (this.interior) { g.exposure = 1.05; g.sat = 1.02; g.contrast = 0.04; g.vignette = 0.18; g.grain = 0.012; g.ao = 1.0; g.shadowTint.setRGB(0.004, 0.0, -0.004); g.highTint.setRGB(0.012, 0.006, -0.006); }
+    if (this.interior) { g.exposure = 1.3; g.sat = 1.02; g.contrast = 0.04; g.vignette = 0.18; g.grain = 0.012; g.ao = 1.0; g.shadowTint.setRGB(0.004, 0.0, -0.004); g.highTint.setRGB(0.012, 0.006, -0.006); }
     else {
-      g.exposure = (1.12 + n * 0.2 + dusk * 0.05) * (1 + dark * 0.08 * this.daylight);
+      g.exposure = (1.12 + n * 0.36 + dusk * 0.05) * (1 + dark * 0.08 * this.daylight);
       g.sat = 1.03 - w.cloud * 0.07 - w.rain * 0.08 + dusk * 0.05;
       g.contrast = 0.03 + n * 0.08 + dusk * 0.03; g.vignette = 0.12 + n * 0.1 + dark * 0.05; g.grain = 0.01 + n * 0.012; g.ao = 0.92 - n * 0.15;
       g.shadowTint.setRGB(-0.004 - n * 0.006, 0.003, 0.012 + n * 0.012 + dusk * 0.006);
