@@ -754,8 +754,8 @@ function defineCountingHouse(S) {
         for (const [x, z, w] of [[6, 9, 'pistol'], [3, 14, 'smg'], [30, 6, 'pistol'], [24, 16.4, 'shotgun']]) { const e = m.enemy(X + x, Z + z, 'hale', w, { look: guardLook(), name: 'Guard', guard: false, health: 100 }); e.attack(P); guards.push(e); }
         for (const g of guards) if (!g.dead) { g.hostile = true; g.attack(P); }
       } else {
-        // loud: the bay is a shooting gallery
-        for (const s of staff) s.cower(60); sup.cower(60);
+        // loud: the bay is a shooting gallery. The counters scramble into the corner by the carts
+        [[24.6, 16.6], [25.2, 14.4], [23.4, 17.2]].forEach(([x, z], i) => { m.put(staff[i], X + x, Z + z); staff[i].cower(90); }); m.put(sup, X + 13.2, Z + 16.8); sup.cower(90);
         alarm = true; sting('hit');
         gun.showWeapon(true); gun.follow(3);
         for (const [x, z, w] of [[3, 22, 'smg'], [30, 24, 'pistol'], [28.6, 26.6, 'smg'], [6, 26.4, 'shotgun'], [16, 16.6, 'pistol'], [21, 14.4, 'smg']]) { const e = m.enemy(X + x, Z + z, 'hale', w, { look: guardLook(), name: 'Guard', guard: false, health: 110 }); e.attack(P); guards.push(e); }
@@ -1705,7 +1705,7 @@ function defineProbableCause(S) {
         if (P.inVehicle) P.leaveVehicle(true); if (gun.vehicle) gun.leaveVehicle(1); car.hidden = true;
         G.interiors.enter('yacht', PB, true); m.onCleanup(() => { if (P.interior && P.interior.id === 'yacht') G.interiors.leave(true); });
         SD.reset(); SD.show(true);
-        for (const [x, z, k2, a] of [[3, 36.2, 'suit', 'talk'], [3.8, 37.8, 'club', 'idle'], [8.6, 34.6, 'suit', 'talk'], [7.2, 36.2, 'club', 'talk'], [13.2, 36, 'suit', 'idle'], [3.2, 42.2, 'club', 'talk'], [8, 45.6, 'suit', 'phone'], [12.4, 43.8, 'suit', 'talk'], [14, 33.4, 'club', 'idle'], [9.6, 24, 'suit', 'talk'], [6.4, 22.6, 'club', 'idle']]) guests.push(m.ped({ x: X + x, z: Z + z, yaw: rand(0, 6.28), kind: k2, role: 'civ', anim: a, name: 'Guest' }));
+        for (const [x, z, k2, a] of [[3, 36.2, 'suit', 'talk'], [3.8, 37.8, 'club', 'idle'], [8.6, 34.6, 'suit', 'talk'], [7.2, 36.2, 'club', 'talk'], [13.2, 36, 'suit', 'idle'], [3.2, 42.2, 'club', 'talk'], [8, 45.6, 'suit', 'phone'], [14.8, 46.2, 'suit', 'talk'], [14, 33.4, 'club', 'idle'], [9.6, 24, 'suit', 'talk'], [6.4, 22.6, 'club', 'idle']]) guests.push(m.ped({ x: X + x, z: Z + z, yaw: rand(0, 6.28), kind: k2, role: 'civ', anim: a, name: 'Guest' }));
         for (const [x, z, w] of [[1.2, 30.2, 'pistol'], [14.6, 30.2, 'pistol'], [8, 12, 'smg'], [5.8, 7.4, 'pistol']]) { const e = m.enemy(X + x, Z + z, 'police', w, { kind: 'suit', name: 'Security', hostile: false, guard: false }); e.yaw = Math.PI; cops.push(e); }
       };
       const brandt = () => castStory(m, 'brandt', X + 2.6, Z + 34.3, 0.4, { anim: 'talk' });
