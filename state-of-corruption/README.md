@@ -14,7 +14,7 @@ You are **Vincent Cross**, a getaway driver home after five years away. Your bro
 
 ## Play
 
-Open `index.html` in a desktop or mobile browser. No build step and no server needed — `dist/game.js` is committed. `dist/state-of-corruption.html` is the same game as a single self-contained file.
+Open `index.html` in a desktop or mobile browser. No build step and no server needed — `dist/game.js` and the voice packs in `voice/` are committed. `dist/state-of-corruption.html` is the same game as a single file; it loads the voice packs from `../voice/` and falls back to subtitles alone if they are not there.
 
 To serve it locally instead:
 
@@ -40,25 +40,27 @@ npm run serve      # http://localhost:8080
 | Start a taxi shift | G (in a Cabbie) | |
 | Map · Pause | M · Esc | Back · Start |
 
-Touch devices get an on-screen stick, a look area and context buttons, with aim assist. Landscape is recommended.
+Touch devices get an on-screen stick, a look area and context buttons, with aim assist. Landscape is recommended. In cutscenes the controls hide; tap to advance a line, or use SKIP.
 
 If the browser refuses mouse capture (some embedded frames do), the camera follows the car on its own and the arrow keys turn the view on foot.
 
 ## What is in it
 
-**The city.** About five square kilometres, generated at start-up: the glass towers of the Crown District, Midtown, the Narrows, Azure Beach with its pier and Ferris wheel, the suburbs of Vista Heights and Eastbrook, the Ironside industrial belt, a container port with gantry cranes and a moored freighter, the Halloran suspension bridge, and Port Valencia International on Calloway Island. Day and night run on a 24-minute cycle with clear skies, overcast, rain, thunderstorms and fog.
+**The city.** About five square kilometres, generated at start-up, with recessed windows and lit rooms behind the glass, shop fronts you can see into, fire escapes, awnings, street furniture and trees: the glass towers of the Crown District, Midtown, the Narrows, Azure Beach with its pier and Ferris wheel, the suburbs of Vista Heights and Eastbrook, the Ironside industrial belt, a container port with gantry cranes and a moored freighter, the Halloran suspension bridge, and Port Valencia International on Calloway Island. Day and night run on a 24-minute cycle with clear skies, overcast, rain, thunderstorms and fog.
 
 **Life.** Traffic follows lanes, stops for signals and pedestrians, honks, swerves around wrecks and panics at gunfire. Pedestrians walk the sidewalks, cross streets, chat, flee, cower or fight back. Street lamps, hydrants, bins and signals break when you drive through them.
 
-**Driving.** Seventeen vehicles — muscle car, compacts, sedans, sports and super cars, SUV, pickup, vans, a box truck, a city bus, a motorcycle, taxis and emergency vehicles — each with its own acceleration, grip and weight. Cars take damage, smoke, burn and explode. Six stunt ramps are hidden around the map.
+**Driving.** Seventeen vehicles — muscle car, compacts, sedans, sports and super cars, SUV, pickup, vans, a box truck, a city bus, a motorcycle, taxis and emergency vehicles — each with its own body, cabin, lights, acceleration, grip and weight. Cars crumple, smoke, burn and explode. Six stunt ramps are hidden around the map.
 
 **Trouble.** A five-star wanted system with witnesses, pursuit cars that deploy officers, roadblocks, SWAT trucks, federal SUVs and a helicopter with a searchlight. Break line of sight to lose them, or pay Jax for a respray.
 
-**Story.** An opening cinematic and nine missions with in-engine dialogue scenes. Three people can come to trust you — or not — and what you do with a set of photographs and a stolen truck decides which of the three endings (Revenge, Power, Redemption) are open to you.
+**Story.** A playable prologue — the job that went wrong five years ago — then fourteen missions and three finales (Revenge, Power, Redemption), each with its own epilogue. Every mission opens and closes with a directed cutscene, there is banter in the car and phone calls between jobs, and the people around you remember what you did with a set of photographs, a stolen truck, a frightened mayor and a friend who sold you out.
+
+**Voices.** Every line of dialogue is spoken — about 570 lines across 22 parts — along with pedestrian, gang and police shouts, and the four radio stations have hosts, commercials and news that follows the story. The voices are synthetic: they were generated offline with the open Kokoro speech model (Apache-2.0), not recorded by actors. Mouths move with the audio.
 
 **Everything else.** Taxi shifts, diner deliveries, three street races, payphone contracts, store robberies, random street encounters (muggings, gang shootouts, armored cash trucks, police pursuits), 24 ledger pages to find, enterable shops, clubs, clinics and precincts, weapons, outfits, a car dealership, four safehouses with garages, and businesses that pay out every morning. Progress saves to the browser.
 
-**No assets.** Every building, vehicle, character, texture and sound is generated in code. Four radio stations are played live by a small synthesizer.
+**No art assets.** Every building, vehicle, character, texture, sound effect and song is generated in code; the four radio stations are played live by a small synthesizer. The only shipped media are the voice packs.
 
 ## Development
 
@@ -76,12 +78,25 @@ The source is plain ES modules bundled with esbuild; three.js is the only runtim
 | `src/entities/` | Characters, player, vehicles, traffic, pedestrians, police, combat, particles, camera |
 | `src/game/` | Mission framework, story, side activities, economy and shops, interiors, saves |
 | `src/ui/` | HUD, minimap and GPS, menus |
-| `src/engine/` | Renderer and quality presets, input, audio and music |
+| `src/engine/` | Renderer, post-processing and quality presets, input, audio, music and voice playback |
+| `tools/voices/` | Script extraction, casting and the recorder that builds `voice/` |
+
+### Re-recording the voices
+
+Dialogue is found in the source by shape (a speaker id followed by a text literal), so new lines only need recording:
+
+```
+node tools/voices/extract.mjs                      # writes tools/voices/script.json
+pip install kokoro-onnx numpy                      # plus ffmpeg, and the two Kokoro model files
+python tools/voices/synth.py --model MODEL_DIR     # records what is missing, rebuilds voice/
+```
+
+Each speaker is a blend of the model's stock voices, set in `tools/voices/cast.json`. A line with no recording still plays as a subtitle.
 
 `window.__G.test` exposes a few helpers for poking at the game from the console (`free()`, `car('vireo')`, `arm()`, `tp('elysium')`).
 
 ## Notes
 
-- Graphics quality is chosen automatically (Low on phones) and can be changed in Settings; the game also lowers its resolution on its own if the frame rate drops.
-- Sound starts after the first click or tap, as browsers require.
+- Graphics quality is chosen automatically and can be changed in Settings. Phones start on a sharp, shadowed preset and the game steps resolution and effects down on its own if the frame rate stays low.
+- Sound starts after the first click or tap, as browsers require. On an iPhone it plays even with the ring switch on silent.
 - This is an original work. Port Valencia, its people, brands and radio stations are fictional.
