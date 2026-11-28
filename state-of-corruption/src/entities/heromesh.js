@@ -162,7 +162,7 @@ export function buildHero(P) {
       const nc = s.cols.length, Ec = [E[0] * s.sg, E[1], E[2]];
       for (let c = 0; c < nc; c++) {
         const e = p(s.edge[c]), u = c / (nc - 1), inner = s.sg > 0 ? 1 - u : u; // 0 at the inner corner
-        const len = (s.upper ? 0.0078 : 0.0032) * Math.pow(Math.sin(Math.PI * Math.min(1, inner * 0.92 + 0.06)), 0.55) * (0.35 + 0.65 * smooth(0, 0.35, inner)) * (P.lash || 1);
+        const len = (s.upper ? (P.male > 0.5 ? 0.0074 : 0.0088) : 0.0034) * Math.pow(Math.sin(Math.PI * Math.min(1, inner * 0.92 + 0.06)), 0.55) * (0.35 + 0.65 * smooth(0, 0.35, inner)) * (P.lash || 1);
         const ox = e[0] - Ec[0], oy = e[1] - Ec[1], oz = e[2] - Ec[2], ol = Math.hypot(ox, oy, oz) || 1;
         const nx = ox / ol, ny = oy / ol, nz = oz / ol, up = s.upper ? 1 : -1;
         for (let r = 0; r < 4; r++) {

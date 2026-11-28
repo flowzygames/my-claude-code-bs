@@ -20,9 +20,9 @@ export { hexMix, hexMul };
 // the values the texture bake needs
 export function shadeParams(P) {
   return {
-    skin: P.skin, hair: P.hair, brow: P.browC ?? hexMix(P.hair, 0x140e0a, 0.25), lip: P.lip ?? hexMix(P.skin, hexMul(P.skin, 0.9, 0.66, 0.66), P.male > 0.5 ? 0.75 : 1),
+    skin: P.skin, hair: P.hair, brow: P.browC ?? hexMix(P.hair, 0x140e0a, 0.25), lip: P.lip ?? hexMix(P.skin, hexMul(P.skin, 0.92, 0.7, 0.7), P.male > 0.5 ? 0.7 : 0.95),
     seed: P.seed, age01: Math.max(0, Math.min(1, (P.age - 25) / 45)), red: P.red, stubble: P.stubble, beard: P.beard, freckle: P.freckle, male: P.male, oily: P.oily, melanin: P.melanin,
-    hlFront: P.hlFront, hlTemple: P.hlTemple, bald: P.bald, browThick: P.browThick, browArch: P.browArch, browY: P.browY, browLen: P.browLen,
+    hlFront: P.hairStyle === 'bald' ? 0.3 : P.hlFront, hlTemple: P.hairStyle === 'bald' ? 0.3 : P.hlTemple, bald: P.bald, browThick: P.browThick, browArch: P.browArch, browY: P.browY, browLen: P.browLen,
     moustache: P.moustache, goatee: { full: 0, short: 0, goatee: 1, moustache: 2 }[P.beardStyle] ?? 0, lipLines: P.lipLines, lipU: P.lipU, scars: P.scars2d || [],
   };
 }

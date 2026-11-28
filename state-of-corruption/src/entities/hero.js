@@ -63,16 +63,16 @@ export class Heroes {
         b.hair = buildHair(b.H, b.P, { a2c: Q.a2c && this._msaa() });
         const P = b.P, cheap = Q.cheap;
         const mats = [skinMaterial(b.maps, { cheap, scatter: P.scatter, sheen: P.sheenC }), mouthMaterial(), teethMaterial(), tongueMaterial(), lashMaterial({ color: P.lashC ?? 0x120c08, a2c: Q.a2c && this._msaa() })];
-        const eyeMat = eyeMaterial({ iris: P.iris, iris2: P.iris2, sclera: P.sclera, cheap });
+        const eyeOpts = { iris: P.iris, iris2: P.iris2, sclera: P.sclera, cheap };
         const geo = b.H.geo; geo.computeBoundingSphere(); geo.boundingSphere.radius += 0.04;
-        this.assets.set(b.id, { id: b.id, P, H: b.H, maps: b.maps, mats, eyeMat, hair: b.hair, bytes: b.maps.bytes, tris: geo.index.count / 3 + (b.hair.tris || 0), used: this.t });
+        this.assets.set(b.id, { id: b.id, P, H: b.H, maps: b.maps, mats, eyeOpts, hair: b.hair, bytes: b.maps.bytes, tris: geo.index.count / 3 + (b.hair.tris || 0), used: this.t });
         this.stats.built++; this.busy = null; this._evict();
       }
     } catch (e) { console.error('hero head build failed', b.id, e); this.assets.set(b.id, null); this.busy = null; }
   }
   _msaa() { try { const p = G.gfx && G.gfx.post; return !!(p && p.sceneRT && p.sceneRT.samples > 0); } catch (e) { return false; } }
   _evict() {
-    const keep = 7, list = [...this.assets.values()].filter(Boolean); if (list.length <= keep) return;
+    const keep = 5, list = [...this.assets.values()].filter(Boolean); if (list.length <= keep) return;
     list.sort((a, b) => a.used - b.used);
     for (const a of list.slice(0, list.length - keep)) { if ([...this.inst.values()].some((i) => i.asset === a)) continue; for (const t of a.maps.targets) t.dispose(); a.H.geo.dispose(); for (const m of a.mats) m.dispose(); this.assets.delete(a.id); }
   }
@@ -130,7 +130,7 @@ export class Heroes {
     this.rig.update(dt, cam, cine ? focus : null, this.inst, Q);
   }
   _releaseAll() { for (const [c, I] of this.inst) this._release(c, I); }
-  _release(c, I) { c.hideHead = false; this.scene.remove(I.root); this.inst.delete(c); }
+  _release(c, I) { c.hideHead = false; this.scene.remove(I.root); for (const e of I.eyes) e.material.dispose(); this.inst.delete(c); }
   _attach(c, a) {
     const P = a.P, root = new THREE.Group(); root.matrixAutoUpdate = false; root.name = 'hero:' + a.id;
     const face = new THREE.Group(); face.position.set(EYE_IN_NODE[0], EYE_IN_NODE[1], EYE_IN_NODE[2] + P.eyeDepth); root.add(face);
@@ -138,7 +138,7 @@ export class Heroes {
     if (!this.eyeGeo) this.eyeGeo = eyeGeometry(G.quality && G.quality.level === 0 ? 24 : 40);
     const eyes = [];
     for (const s of [1, -1]) {
-      const m = a.eyeMat.clone(); m.userData.u = { ...a.eyeMat.userData.u, uGaze: { value: new THREE.Matrix3() }, uLidUp: { value: 0.004 }, uLidLo: { value: -0.005 } };
+      const m = eyeMaterial(a.eyeOpts); // one per eye (gaze and lid uniforms differ); same program for all
       const e = new THREE.Mesh(this.eyeGeo, m); e.position.set(a.H.L.eye[0] * s, a.H.L.eye[1], a.H.L.eye[2]); e.name = 'heroEye'; face.add(e); eyes.push(e);
     }
     const hair = [];
@@ -261,20 +261,22 @@ class HeroRig {
     const kr = tight ? 0.75 : 1.4;
     this.key.position.set(e.x + kx * kr, e.y + kr * 0.42, e.z + kz * kr); this.key.target.position.copy(e); this.key.target.updateMatrixWorld();
     const keyCol = keyOn ? ckey.color : _c.setHex(sky && sky.interior ? 0xffd9b0 : dark > 0.5 ? 0xffe0c0 : 0xfff2e2);
-    this.key.color.copy(keyCol); this.key.distance = kr * 3; this.key.decay = 1.6;
-    // strength: what the scene key would have been, plus enough to model the face by day
-    const base = keyOn ? ckey.intensity : (0.8 + 3.2 * dark);
+    this.key.color.copy(keyCol); this.key.distance = 0; this.key.decay = 2;
+    // work in illuminance at the face (three's punctual lights fall off as intensity / d^decay)
     const share = 0.7 * this.amt, drives = keyOn && G.cam.cine && G.cam.cine.key < 0;
-    if (drives) ckey.intensity *= 1 - share; // the spot takes over most of the rig's key so its shadows read
-    this.key.intensity = (drives ? base * share : base * this.amt * 0.55) * (tight ? 0.55 : 1) * (kr * kr) / 1.2;
+    let E;
+    if (drives) { const dk = Math.max(0.05, ckey.position.distanceTo(e)); E = ckey.intensity / Math.pow(dk, ckey.decay || 2); ckey.intensity *= 1 - share; } // the spot takes over most of the rig's key so its shadows read
+    else E = (0.35 + 1.6 * dark) * this.amt;
+    const d2 = this.key.position.distanceToSquared(e);
+    this.key.intensity = (drives ? E * share * 0.75 : E * 0.6) * d2; // a little under the rig's own key: skin shading carries more light than the old flat faces did
     // fill: opposite side, lower, about a quarter of the key, tinted by the ambient
     const fa = -1.1, fx = dx * Math.cos(fa) - dz * Math.sin(fa), fz = dx * Math.sin(fa) + dz * Math.cos(fa);
-    this.fill.position.set(e.x + fx * 1.1, e.y - 0.12, e.z + fz * 1.1);
+    this.fill.position.set(e.x + fx * 1.1, e.y - 0.12, e.z + fz * 1.1); this.fill.distance = 0; this.fill.decay = 2;
     this.fill.color.setHex(MOOD_FILL[mood] || 0x9ab0d8);
-    this.fill.intensity = this.amt * (0.25 + 0.9 * dark) * 0.9;
-    // catchlight: small, just above the lens
-    _v.set(0.05, 0.12, 0).applyQuaternion(cam.quaternion); this.catch.position.copy(cam.position).add(_v);
-    this.catch.color.copy(this.key.color); this.catch.intensity = this.amt * 0.22 * (0.4 + dark);
+    this.fill.intensity = 0.24 * E * this.fill.position.distanceToSquared(e);
+    // catchlight: small and weak, just above the lens (its job is the glint in the eyes)
+    _v.set(0.05, 0.12, 0).applyQuaternion(cam.quaternion); this.catch.position.copy(cam.position).add(_v); this.catch.distance = 0; this.catch.decay = 2;
+    this.catch.color.copy(this.key.color); this.catch.intensity = 0.05 * E * this.catch.position.distanceToSquared(e);
     // a gentle cutscene grade through the sky's grade (recomputed by the sky every frame, so this does not accumulate)
     const g = sky && sky.grade;
     if (g && g.shadowTint && g.highTint) { const a = this.amt * 0.9; g.shadowTint.r += -0.004 * a; g.shadowTint.g += 0.006 * a; g.shadowTint.b += 0.011 * a; g.highTint.r += 0.012 * a; g.highTint.g += 0.004 * a; g.highTint.b -= 0.008 * a; }

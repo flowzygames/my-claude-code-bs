@@ -65,17 +65,20 @@ export class Clay {
     const l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; out[0] = dx / l; out[1] = dy / l; out[2] = dz / l; return out;
   }
   // outermost surface point along a ray from (ox,oy,oz) in unit direction (dx,dy,dz): march inward from tMax.
-  hit(ox, oy, oz, dx, dy, dz, tMax = 0.3) {
-    let t = tMax, prev = t;
+  // hint: a neighbouring ray's answer; the march then starts 2 cm outside it (falling back to tMax if that is inside)
+  hit(ox, oy, oz, dx, dy, dz, tMax = 0.3, hint = 0) {
+    let t = tMax;
+    if (hint > 0) { const t0 = hint + 0.02; if (t0 < tMax && this.d(ox + dx * t0, oy + dy * t0, oz + dz * t0) > 0.002) t = t0; }
+    let prev = t;
     for (let it = 0; it < 140; it++) {
       const d = this.d(ox + dx * t, oy + dy * t, oz + dz * t);
       if (d < 0.00002) {
         let a = t, b = prev;
-        for (let k = 0; k < 14; k++) { const m = (a + b) / 2; if (this.d(ox + dx * m, oy + dy * m, oz + dz * m) < 0) a = m; else b = m; }
+        for (let k = 0; k < 9; k++) { const m = (a + b) / 2; if (this.d(ox + dx * m, oy + dy * m, oz + dz * m) < 0) a = m; else b = m; }
         return (a + b) / 2;
       }
       prev = t;
-      t -= Math.max(d * 0.65, 0.0003);
+      t -= Math.max(d * 0.85, 0.0003);
       if (t <= 0.001) return 0.001;
     }
     return t;
@@ -135,7 +138,11 @@ export function sculpt(P) {
   const jo = Math.max(0, wt + ag * 0.6 - 0.5);
   if (jo > 0) { C.add(ell(0.033 * jw, -0.095 * fl, -0.016, 0.02, 0.014 * (0.6 + jo), 0.018, { sym: true }), 0.02 * jo); C.add(ell(0, mentY - 0.002, -0.022, 0.03, 0.012 + 0.006 * jo, 0.028), 0.024 * jo); }
   // ---- eye sockets, then the lids draping over the globes
-  C.sub(ell(ex + 0.001, 0.0022 + eyeY, eyeZ + 0.0045, 0.0182, 0.0142 + 0.001 * ag, 0.0118, { sym: true, roll: -0.1 }), 0.0085);
+  C.sub(ell(ex + 0.001, 0.0022 + eyeY, eyeZ + 0.0045, 0.0182, 0.0142 + 0.001 * ag, 0.0118, { sym: true, roll: -0.1 }), 0.011);
+  // the medial canthus: a soft hollow between the bridge and the lids, not a pocket
+  C.add(ell(ex - 0.0155, eyeY + 0.0025, eyeZ + 0.0062, 0.0055, 0.0075, 0.006, { sym: true }), 0.007);
+  // infraorbital fill: the lower lid runs smoothly into the cheek instead of sitting on a bag
+  C.add(ell(ex + 0.002, eyeY - 0.0135, eyeZ + 0.0062, 0.0155, 0.0052, 0.0072, { sym: true, roll: -0.12 }), 0.006);
   C.add(sph(ex, eyeY, eyeZ, re + lidT, { sym: true }), 0.0046 + 0.001 * P.hooded);
   if (P.hooded > 0.05) C.add(ell(ex + 0.003, eyeY + 0.0105, eyeZ + 0.0068, 0.014, 0.0042, 0.006, { sym: true }), 0.004 * P.hooded);
   if (ag > 0.1) C.add(ell(ex + 0.001, eyeY - 0.0118, eyeZ + 0.0085, 0.0115, 0.0032, 0.0036, { sym: true, roll: -0.15 }), 0.0045 * ag);
@@ -153,11 +160,11 @@ export function sculpt(P) {
   const ul = P.lipU, ll = P.lipL;
   C.add(cap(0.0044, snY - 0.001, snZ - 0.0004, 0.005, mouthY + 0.0078 * ul, mouthZ + 0.0026, 0.0012, 0.0015, { sym: true }), 0.0032);
   C.sub(cap(0, snY - 0.0015, snZ + 0.0024, 0, mouthY + 0.0088 * ul, mouthZ + 0.0046, 0.0017, 0.0015), 0.0032);
-  C.add(ell(0, mouthY + 0.0036 * ul, mouthZ + 0.0002, mw * 0.4, 0.0043 * ul, 0.0062 * (0.75 + 0.25 * ul), { pitch: -0.35 }), 0.0038);
+  C.add(ell(0, mouthY + 0.0036 * ul, mouthZ + 0.0002, mw * 0.4, 0.0043 * ul, 0.0062 * (0.75 + 0.25 * ul), { pitch: -0.35 }), 0.0046);
   C.add(ell(0.0048, mouthY + 0.0078 * ul, mouthZ + 0.0006, 0.0058, 0.0018, 0.0042, { sym: true }), 0.0016);
   C.add(ell(0, mouthY + 0.0018, mouthZ + 0.0006 + 0.001 * ul, 0.0058, 0.0028 * ul, 0.004), 0.0016);
-  C.add(ell(0, mouthY - 0.0052 * ll, mouthZ - 0.0024, mw * 0.38, 0.0056 * ll, 0.007 * (0.75 + 0.25 * ll), { pitch: 0.3 }), 0.0038);
-  C.sub(ell(0, mouthY, mouthZ + 0.004, mw * 0.53, 0.0004, 0.0048), 0.0014);
+  C.add(ell(0, mouthY - 0.0052 * ll, mouthZ - 0.0024, mw * 0.38, 0.0056 * ll, 0.007 * (0.75 + 0.25 * ll), { pitch: 0.3 }), 0.0046);
+  C.sub(ell(0, mouthY, mouthZ + 0.004, mw * 0.48, 0.0004, 0.0048), 0.0014);
   C.sub(sph(mw * 0.5, mouthY + 0.0002, mouthZ - 0.0148 - P.lipProj, 0.0016, { sym: true }), 0.0032);
   C.sub(cap(-0.013, mouthY - 0.0195 * fl, mouthZ - 0.0016, 0.013, mouthY - 0.0195 * fl, mouthZ - 0.0016, 0.0024, 0.0024), 0.0065);
   const nf = 0.0022 + 0.0045 * ag + 0.002 * wt;

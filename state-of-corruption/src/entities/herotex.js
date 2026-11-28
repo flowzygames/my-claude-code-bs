@@ -90,8 +90,8 @@ float browMask(vec3 p, out vec2 dir){
   float ax = abs(p.x) - uEye.x, y = p.y - uEye.y;              // relative to the eye centre
   float t = clamp((ax + 0.019) / uBrow.w, 0.0, 1.0);          // 0 inner end .. 1 tail
   float cy = uBrow.z + uBrow.y * sin(min(t * 1.25, 1.0) * 3.14159 * 0.85) * 0.006 - t * t * 0.003;
-  float th = uBrow.x * mix(1.0, 0.32, t * t) * (0.0065 - 0.002 * t);
-  float m = smoothstep(th * 0.55, th * 0.2, abs(y - cy)) * smoothstep(-0.003, 0.002, ax + 0.019) * smoothstep(uBrow.w + 0.001, uBrow.w - 0.006, ax + 0.019);
+  float th = uBrow.x * mix(1.0, 0.36, t * t) * (0.0075 - 0.002 * t);
+  float m = smoothstep(th * 0.6, th * 0.22, abs(y - cy)) * smoothstep(-0.003, 0.002, ax + 0.019) * smoothstep(uBrow.w + 0.001, uBrow.w - 0.006, ax + 0.019);
   m *= smoothstep(-0.012, 0.0, p.z);
   // hair direction: up and out at the head of the brow, along it toward the tail
   vec2 d = normalize(mix(vec2(0.25, 1.0), vec2(1.0, -0.15 - 0.2 * t), smoothstep(0.08, 0.45, t)));
@@ -136,7 +136,7 @@ float height(vec3 p, float lipM){
   // stubble follicles
   float st = (uP1.z + uP1.w) * beardRegion(p) * (1.0 - lipM);
   vec2 fc = cell(q * 1.6 + 11.0);
-  h -= st * 0.025 * (1.0 - smoothstep(0.0, 0.3, fc.x)) * step(0.3, fc.y);
+  h -= st * 0.012 * (1.0 - smoothstep(0.0, 0.3, fc.x)) * step(0.3, fc.y);
   // scars: a pale raised seam with a groove in it
   float sd = scarD(p);
   h += 0.08 * groove(sd, 0.0009) - 0.07 * groove(sd, 0.00035);
@@ -178,7 +178,7 @@ void main(){
   lip *= mix(1.0, 0.82, smoothstep(uMouth.x + 0.002, uMouth.x - 0.001, p.y) * smoothstep(uMouth.x - 0.006, uMouth.x - 0.002, p.y)); // shade at the parting
   lip = mix(lip, lip * 0.78, smoothstep(uMouth.y - 0.002, uMouth.y - 0.01, p.z)); // inner lip darker
   base = mix(base, lip, lipM);
-  base = mix(base, base * 1.09 + 0.012, border * (1.0 - lipM) * 0.6);
+  base = mix(base, base * 1.04 + 0.004, border * (1.0 - lipM) * 0.5);
   // freckles and moles
   vec2 fr = cell(q * 0.55 + 5.0);
   float fk = (1.0 - smoothstep(0.08, 0.3, fr.x)) * step(0.55, fr.y) * uP2.x * (0.4 + cheeks + noseR) * smoothstep(-0.02, 0.01, p.z);
@@ -204,12 +204,14 @@ void main(){
   vec3 hairDark = uHair * 0.6 + vec3(0.004);
   float stub = uP1.z * br;
   base = mix(base, base * mix(vec3(0.8, 0.82, 0.86), vec3(0.9), mel), clamp(stub * 0.75, 0.0, 1.0)); // shadow under the skin
-  base = mix(base, hairDark, clamp(stub * dots * 0.85 + uP1.w * br * styleM * (0.55 + 0.45 * dots), 0.0, 0.95));
+  base = mix(base, hairDark, clamp(stub * (dots * 0.5 + 0.12) + uP1.w * br * styleM * (0.55 + 0.45 * dots), 0.0, 0.95));
   // eyebrows: strands along the hair direction
   vec2 bd; float bm = browMask(p, bd);
   vec2 bp = vec2(dot(p.xy, vec2(bd.y, -bd.x)), dot(p.xy, bd)) * 1000.0; // across, along (mm)
-  float strand = smoothstep(0.35, 0.9, vnoise(vec3(bp.x * 9.0, bp.y * 0.45, 3.0)) * 0.8 + vnoise(vec3(bp.x * 3.0, bp.y * 0.2, 7.0)) * 0.4);
-  base = mix(base, uBrowC, clamp(bm * (0.35 + 0.65 * strand), 0.0, 1.0));
+  vec2 sc1 = cell(vec3(bp.x * 3.2, bp.y * 0.42, 1.0)), sc2 = cell(vec3(bp.x * 3.2 + 1.7, bp.y * 0.42 + 0.5, 4.0));
+  float strand = max(1.0 - smoothstep(0.08, 0.3, sc1.x), (1.0 - smoothstep(0.08, 0.3, sc2.x)) * 0.8);
+  base = mix(base, base * 0.9, bm * 0.5);                      // the skin under the brow is a touch darker
+  base = mix(base, uBrowC, clamp(bm * (0.42 + 0.58 * strand), 0.0, 1.0));
   // scars are paler and pinker
   float sd = scarD(p);
   base = mix(base, base * vec3(1.12, 0.98, 0.96) + 0.02, exp(-sd * sd / 0.0000025) * 0.7);
@@ -224,8 +226,8 @@ void main(){
   oNrm = vec4(nt * 0.5 + 0.5, 1.0);
   // ---------------- pack: R cavity/AO, G roughness, B specular
   float tz = (exp(-pow(ax / 0.03, 2.0) - pow((fy - 0.04) / 0.02, 2.0)) + exp(-pow(ax / 0.012, 2.0) - pow((p.y - uNose.y + 0.01) / 0.025, 2.0)) * 1.2 + 0.6 * chin) * uP2.z;
-  float rough = 0.58 - 0.14 * clamp(tz, 0.0, 1.0) + 0.05 * cheeks + 0.08 * hc + 0.05 * br;
-  rough = mix(rough, 0.44, lipM);
+  float rough = 0.6 - 0.1 * clamp(tz, 0.0, 1.0) + 0.05 * cheeks + 0.08 * hc + 0.05 * br;
+  rough = mix(rough, 0.5, lipM);
   rough += (fbm(p * 300.0) - 0.5) * 0.08 - h0 * 0.6;
   float cav = clamp(vAO, 0.0, 1.0) * (1.0 + clamp(h0 * 3.0, -0.35, 0.0));
   float spec = mix(0.42, 0.46, lipM) * (1.0 - 0.4 * hc) * (1.0 - 0.25 * vEar);
@@ -375,7 +377,7 @@ export function scleraTexture() {
       if (R() < 0.18) { x.save(); x.lineWidth = w * 0.6; x.beginPath(); x.moveTo(u, v); x.lineTo(u + (R() - 0.5) * 30, v - R() * 22); x.stroke(); x.restore(); }
     }
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; CACHE.sclera = t; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.flipY = false; CACHE.sclera = t; return t;
 }
 // lashes: tapered curved hairs on transparent (upper in v 0..0.5, lower in 0.5..1); alpha in A
 export function lashTexture() {
@@ -383,16 +385,26 @@ export function lashTexture() {
   const W = 512, Hh = 128, [c, x] = canvas(W, Hh), R = rnd(23);
   x.clearRect(0, 0, W, Hh); x.lineCap = 'round';
   for (const half of [0, 1]) {
-    const y0 = half * Hh / 2, h = Hh / 2, n = half ? 34 : 125;
-    for (let i = 0; i < n; i++) {
-      const u = (i + R() * 0.8) / n * W, len = h * (0.55 + R() * 0.45) * (half ? 0.8 : 1), bend = (R() - 0.35) * 10;
-      const grad = x.createLinearGradient(u, y0, u, y0 + len); grad.addColorStop(0, 'rgba(10,8,7,1)'); grad.addColorStop(0.7, 'rgba(14,11,9,0.95)'); grad.addColorStop(1, 'rgba(20,16,12,0.0)');
-      x.strokeStyle = grad;
-      x.globalAlpha = half ? 0.55 + R() * 0.3 : 0.75 + R() * 0.25;
-      for (let k = 0; k < 6; k++) { const t0 = k / 6, t1 = (k + 1) / 6; x.lineWidth = (half ? 1.7 : 2.3) * (1 - t0) + 0.4; x.beginPath(); x.moveTo(u + bend * t0 * t0, y0 + 1 + t0 * len); x.lineTo(u + bend * t1 * t1, y0 + 1 + t1 * len); x.stroke(); }
+    const y0 = half * Hh / 2, h = Hh / 2;
+    // lashes grow in little clumps whose tips meet
+    const clumps = half ? 16 : 58;
+    for (let k = 0; k < clumps; k++) {
+      const cu = (k + 0.5) / clumps * W + (R() - 0.5) * 6, n = half ? 2 + (R() * 2 | 0) : 3 + (R() * 3 | 0), len = h * (half ? 0.45 + R() * 0.35 : 0.7 + R() * 0.3), tipX = cu + (R() - 0.5) * 6;
+      for (let i = 0; i < n; i++) {
+        const u0 = cu + (R() - 0.5) * (W / clumps) * 1.6, bend = (R() - 0.3) * 4;
+        x.globalAlpha = half ? 0.45 + R() * 0.3 : 0.85 + R() * 0.15;
+        const segs = 8;
+        for (let s = 0; s < segs; s++) {
+          const t0 = s / segs, t1 = (s + 1) / segs, f0 = t0 * t0, f1 = t1 * t1;
+          x.strokeStyle = `rgba(14,10,8,${Math.min(1, (1 - t0) * 2.2)})`;
+          x.lineWidth = (half ? 1.5 : 2.8) * (1 - 0.75 * t0) + 0.35;
+          x.beginPath(); x.moveTo(u0 + (tipX - u0) * f0 + bend * t0, y0 + 1 + t0 * len); x.lineTo(u0 + (tipX - u0) * f1 + bend * t1, y0 + 1 + t1 * len); x.stroke();
+        }
+      }
     }
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.anisotropy = 4; CACHE.lash = t; return t;
+  x.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.anisotropy = 4; t.flipY = false; CACHE.lash = t; return t;
 }
 // hair strands for cards: many fine tapered strands in clumps. RGB = per-strand shade (grey, multiplied by the hair
 // colour), A = coverage. u runs across the card, v from root (0) to tip (1).
@@ -419,7 +431,7 @@ export function hairTexture(kind = 'straight') {
       }
     }
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.anisotropy = 8; CACHE[key] = t; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.anisotropy = 8; t.flipY = false; CACHE[key] = t; return t;
 }
 // fine tapered hairs for brows / beard cards (same channel layout as hairTexture)
 export function fineHairTexture() {
@@ -429,6 +441,6 @@ export function fineHairTexture() {
     const u0 = R() * W, len = Hh * (0.45 + R() * 0.55), sh = 0.5 + R() * 0.5, bend = (R() - 0.5) * 30;
     for (let s = 0; s < 10; s++) { const t0 = s / 10, t1 = (s + 1) / 10; x.strokeStyle = `rgba(${255 * sh | 0},${255 * sh | 0},${255 * sh | 0},${Math.min(1, (1 - t0) * 2.5)})`; x.lineWidth = 3.2 * (1 - t0) + 0.6; x.beginPath(); x.moveTo(u0 + bend * t0 * t0, t0 * len); x.lineTo(u0 + bend * t1 * t1, t1 * len); x.stroke(); }
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.anisotropy = 4; CACHE.fine = t; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.anisotropy = 4; t.flipY = false; CACHE.fine = t; return t;
 }
 export { NOISE };

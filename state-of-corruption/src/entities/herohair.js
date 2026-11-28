@@ -5,7 +5,7 @@
 // (a dense inner layer that hides the scalp, then thinner, looser ones) give volume and broken silhouettes. Brow and
 // beard hairs are short cards rooted on skin vertices; they copy those vertices' morph deltas, so they follow the face.
 import * as THREE from 'three';
-import { hairMaterial, fineHairMaterial } from './heroshader.js';
+import { hairMaterial, shellMaterial } from './heroshader.js';
 import { hairTexture } from './herotex.js';
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -119,7 +119,7 @@ function styleOf(P) {
   const s = P.hairStyle, part = P.part ?? 0.025;
   const away = (p) => v3.sub(p, WHORL);
   switch (s) {
-    case 'slick': return { layers: [[0.0062, 0.0018, 1.0], [0.0085, 0.0042, 0.75], [0.012, 0.0068, 0.5]], len: (p) => 0.06 + 0.035 * smooth(0.06, 0.0, p[1]), w: [0.016, 0.006], segs: 10, steer: 0.35, grav: 0.4, tex: 'straight',
+    case 'slick': return { layers: [[0.0062, 0.0018, 1.0], [0.0085, 0.0042, 0.75], [0.012, 0.0068, 0.5]], len: (p) => 0.06 + 0.035 * smooth(0.06, 0.0, p[1]), w: [0.016, 0.006], segs: 8, steer: 0.35, grav: 0.4, tex: 'straight',
       flow: (p) => [p[0] * 0.6, -0.25 - 1.5 * Math.max(0, 0.05 - p[1]), -1] };
     case 'buzz': return { layers: [[0.0042, 0.0011, 1.0], [0.0055, 0.0022, 0.7]], len: () => 0.0075, w: [0.009, 0.004], segs: 4, steer: 0.4, grav: 0, tex: 'coarse', flow: away };
     case 'bun': { const B = [0, 0.078, -0.152]; return { layers: [[0.006, 0.0018, 1.0], [0.0085, 0.004, 0.7]], len: (p) => Math.min(0.13, v3.len(v3.sub(B, p)) * 1.05), w: [0.014, 0.007], segs: 9, steer: 0.45, grav: 0, tex: 'straight', flow: (p) => v3.sub(B, p), bun: B }; }
@@ -134,7 +134,7 @@ function styleOf(P) {
     case 'spiky': return { layers: [[0.0055, 0.002, 1.0], [0.0075, 0.005, 0.7]], len: (p) => p[1] > 0.055 ? 0.05 : 0.012, w: [0.012, 0.004], segs: 7, steer: 0.4, grav: 0, tex: 'coarse',
       flow: (p) => (p[1] > 0.055 ? [p[0] * 0.5, 0.55, 0.7] : v3.norm(away(p))), lift: 0.45 };
     case 'bald': return null;
-    default: return { layers: [[0.0042, 0.0016, 1.0], [0.0052, 0.0036, 0.8], [0.0068, 0.0058, 0.6]], len: (p) => 0.014 + 0.032 * smooth(0.03, 0.09, p[1]) * smooth(-0.15, -0.07, p[2]), w: [0.016, 0.006], segs: 8, steer: 0.4, grav: 0.3, tex: 'straight',
+    default: return { layers: [[0.0042, 0.0016, 1.0], [0.0052, 0.0036, 0.8], [0.0068, 0.0058, 0.6]], len: (p) => 0.014 + 0.032 * smooth(0.03, 0.09, p[1]) * smooth(-0.15, -0.07, p[2]), w: [0.016, 0.006], segs: 6, steer: 0.4, grav: 0.3, tex: 'straight',
       flow: (p) => { const a = v3.norm(away(p)); return p[2] > -0.04 && p[1] > 0.045 ? [a[0] * 0.4 + 0.3, 0.8, -0.5] : a; }, jitter: 0.35, frontLift: 0.9 };
   }
 }
@@ -168,57 +168,81 @@ export function buildHair(H, P, o = {}) {
     if (S.tail && !P.hat) { const T = S.tail; for (let k = 0; k < 44; k++) { const pts = [], nrm = []; let p = [T[0] + (R() - 0.5) * 0.012, T[1] + (R() - 0.5) * 0.01, T[2] - R() * 0.006], d = v3.norm([(R() - 0.5) * 0.3, -0.25, -1]); const L = 0.15 + R() * 0.06; for (let i = 0; i < 12; i++) { pts.push(p); nrm.push(v3.norm([p[0] * 3, 0.2, -1])); d = v3.norm(v3.add(d, [0, -0.35, -0.02])); p = v3.add(p, v3.mul(d, L / 11)); const dc = clay.d(p[0], p[1], p[2]); if (dc < 0.012) p = v3.add(p, [0, 0, -(0.012 - dc)]); } C.add({ pts, nrm, w0: 0.014 * (1 - k / 90), w1: 0.004, layer: 0.6 + R() * 0.4, twist: (R() - 0.5) * 1.4 }, R); } }
     push('scalp', C.geometry(null), hairMaterial({ color: P.hair, kind: S.tex, a2c: o.a2c, specAmt: P.hairSpec ?? (S.tex === 'curly' ? 0.45 : 0.9) }), true, false);
   }
-  // ---- brows: short hairs on the painted brow
+  // ---- brows: fur shells over the painted brow, hairs leaning along the brow
   {
-    const C = new Cards(), pos = H.restPos, nrm = H.geo.attributes.normal.array, E = H.L.eye;
-    for (let v = 0; v < H.I.nGrid; v++) {
-      const p = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]], ax = Math.abs(p[0]) - E[0], y = p[1] - E[1];
-      const t = (ax + 0.019) / P.browLen; if (t < 0 || t > 1 || p[2] < -0.012) continue;
-      const cy = P.browY + P.browArch * Math.sin(Math.min(t * 1.25, 1) * Math.PI * 0.85) * 0.006 - t * t * 0.003;
-      const th = P.browThick * (1 - 0.68 * t * t) * (0.0065 - 0.002 * t);
-      if (Math.abs(y - cy) > th * 0.45) continue;
-      for (let k = 0; k < 2; k++) {
-        if (R() > 0.75) continue;
-        const n = [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]], sg = Math.sign(p[0]) || 1;
-        const dir2 = smooth(0.08, 0.45, t), dx = (0.25 + 0.75 * dir2) * sg, dy = (1 - dir2) * 1 + dir2 * (-0.15 - 0.2 * t);
-        const d = tangent([dx, dy + (R() - 0.5) * 0.4, 0], n), L = (0.0062 - 0.002 * t) * (0.7 + R() * 0.5);
-        const root = v3.add(p, [(R() - 0.5) * 0.0015, (R() - 0.5) * 0.0015, 0]), pts = [], nr = [];
-        for (let i = 0; i < 3; i++) { const s = i / 2; pts.push(v3.add(v3.add(root, v3.mul(d, L * s)), v3.mul(n, 0.0003 + 0.0006 * s * s))); nr.push(n); }
-        C.add({ pts, nrm: nr, w0: 0.0016, w1: 0.0007, layer: 0.8 + R() * 0.2, anchor: v, uw: 0.06 }, R);
-      }
-    }
-    if (C.n) push('brows', C.geometry(H), fineHairMaterial({ color: P.browC ?? P.hair, a2c: o.a2c, specAmt: 0.3 }), false, true);
+    const E = H.L.eye;
+    const dens = (p) => {
+      const ax = Math.abs(p[0]) - E[0], y = p[1] - E[1], t = (ax + 0.019) / P.browLen; if (t < -0.05 || t > 1.05 || p[2] < -0.014) return 0;
+      const cy = P.browY + P.browArch * Math.sin(Math.min(Math.max(t, 0) * 1.25, 1) * Math.PI * 0.85) * 0.006 - t * t * 0.003;
+      const th = P.browThick * (1 - 0.64 * t * t) * (0.0075 - 0.002 * t);
+      return smooth(th * 0.62, th * 0.25, Math.abs(y - cy)) * smooth(-0.05, 0.06, t) * smooth(1.05, 0.85, t) * 0.95;
+    };
+    const dir = (p) => { const ax = Math.abs(p[0]) - E[0], t = (ax + 0.019) / P.browLen, d2 = smooth(0.08, 0.45, t), sg = Math.sign(p[0]) || 1; return [(0.3 + 0.7 * d2) * sg, (1 - d2) + d2 * (-0.18 - 0.2 * t), 0]; };
+    const g = shellGeometry(H, dens, dir, { layers: 7, len: 0.0022 });
+    if (g) push('brows', g, shellMaterial({ color: P.browC ?? hexDarken(P.hair), a2c: o.a2c, cell: 0.38, rad: 0.42, slant: 1.1, len: 0.0022, specAmt: 0.25 }), false, true);
   }
-  // ---- beard / goatee / moustache
+  // ---- beard / goatee / moustache: fur shells, hairs growing down
   if (P.beard > 0.2) {
-    const C = new Cards(), pos = H.restPos, nrm = H.geo.attributes.normal.array, L = H.L, style = P.beardStyle || 'full';
-    const shortB = style === 'short';
-    for (let v = 0; v < H.I.nGrid; v++) {
-      const p = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]], ax = Math.abs(p[0]);
-      const tag = H.tag[v]; if (tag === 1 && p[1] < L.mouthY + 0.0085 && ax < L.mouthW * 0.5) continue; // not on the upper lip's red
-      const inMust = p[1] > L.mouthY + 0.006 && p[1] < L.sub[1] - 0.002 && ax < 0.028 && p[2] > L.mouthZ - 0.016;
+    const L = H.L, style = P.beardStyle || 'full', shortB = style === 'short';
+    const dens = (p, tag) => {
+      const ax = Math.abs(p[0]);
+      if (tag === 1 && p[1] < L.mouthY + 0.0078 && ax < L.mouthW * 0.5) return 0; // not on the upper lip's red
+      const must = smooth(L.mouthY + 0.005, L.mouthY + 0.0085, p[1]) * smooth(L.sub[1] - 0.0005, L.sub[1] - 0.0035, p[1]) * smooth(0.029, 0.024, ax) * smooth(L.mouthZ - 0.018, L.mouthZ - 0.012, p[2]);
       const cheekLine = -0.04 + (-0.012 + 0.04) * smooth(0.03, 0.065, ax);
-      let inBeard = p[1] < cheekLine && p[1] > -0.15 && p[2] > -0.095 + 0.02 * smooth(-0.04, -0.13, p[1]);
-      if (p[1] < L.mouthY + 0.004 && p[1] > L.mouthY - 0.011 && ax < L.mouthW * 0.48) inBeard = false; // the lower lip
-      const aroundMouth = ax < 0.02 + 0.006 * smooth(L.mouthY, L.mouthY - 0.03, p[1]) && p[1] > L.mouthY - 0.05;
-      let on = style === 'moustache' ? inMust : style === 'goatee' ? (inMust || (inBeard && aroundMouth)) : (inBeard || inMust);
-      if (!on || R() > (style === 'full' ? 0.75 : 0.9)) continue;
-      const n = [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]], must = inMust;
-      const down = must ? [Math.sign(p[0]) * 0.5, -1, 0.15] : [p[0] * 2, -1, 0.15];
-      const d = tangent(down, n), Lh = (shortB ? 0.0065 : must ? 0.0085 : style === 'full' ? 0.014 : 0.011) * (0.7 + R() * 0.6);
-      const pts = [], nr = [];
-      for (let i = 0; i < 4; i++) { const s = i / 3; pts.push(v3.add(v3.add(p, v3.mul(d, Lh * s)), v3.mul(n, 0.0004 + (shortB ? 0.0016 : 0.0035) * Math.sin(s * 1.4)))); nr.push(n); }
-      C.add({ pts, nrm: nr, w0: shortB ? 0.0045 : 0.0055, w1: 0.002, layer: 0.6 + R() * 0.4, anchor: v, uw: 0.15 }, R);
-    }
-    if (C.n) push('beard', C.geometry(H), fineHairMaterial({ color: P.beardC ?? P.hair, a2c: o.a2c, specAmt: 0.35 }), false, true);
+      let beard = smooth(cheekLine + 0.002, cheekLine - 0.006, p[1]) * smooth(-0.152, -0.138, p[1]) * smooth(-0.098, -0.088, p[2] - 0.02 * smooth(-0.04, -0.13, p[1]));
+      beard *= 1 - smooth(L.mouthY - 0.0125, L.mouthY - 0.009, p[1]) * smooth(L.mouthY + 0.006, L.mouthY + 0.003, p[1]) * smooth(L.mouthW * 0.52, L.mouthW * 0.42, ax); // the lower lip
+      const around = smooth(0.026, 0.018, ax - 0.006 * smooth(L.mouthY, L.mouthY - 0.03, p[1])) * smooth(L.mouthY - 0.055, L.mouthY - 0.045, p[1]);
+      const d = style === 'moustache' ? must : style === 'goatee' ? Math.max(must, beard * around) : Math.max(beard, must);
+      return d * (style === 'full' ? 0.95 : 0.9);
+    };
+    const dir = (p) => { const must = p[1] > L.mouthY + 0.004; return must ? [Math.sign(p[0]) * 0.55, -1, 0.1] : [p[0] * 2.2, -1, 0.12]; };
+    const len = shortB ? 0.0045 : style === 'full' ? 0.011 : style === 'moustache' ? 0.0075 : 0.0068;
+    const NL = shortB ? 9 : style === 'full' ? 16 : 12, g = shellGeometry(H, dens, dir, { layers: NL, len });
+    if (g) push('beard', g, shellMaterial({ color: P.beardC ?? P.hair, a2c: o.a2c, cell: shortB ? 0.46 : 0.52, rad: 0.44, slant: (0.55 * 2 * 0.44 * 0.5 * NL) / (len * 1000), len, specAmt: 0.35 }), false, true);
   }
   // ---- hats
-  if (P.hat) push('hat', hatGeometry(H, P), new THREE.MeshStandardMaterial({ color: new THREE.Color(P.hatColor), roughness: 0.82, metalness: 0 }), true, false);
+  if (P.hat) push('hat', hatGeometry(H, P), new THREE.MeshStandardMaterial({ color: new THREE.Color(P.hatColor), roughness: 0.82, metalness: 0, side: THREE.DoubleSide }), true, false);
   // ---- glasses
   if (P.glasses) for (const g of glassesGeometry(H, P)) push(g.name, g.geo, g.mat, false, false);
   void hairTexture;
   return { meshes, tris };
 }
+
+// fur shells: the skin triangles where dens > 0, repeated in layers above the skin. Each vertex keeps its rest root
+// (for the follicle hash), the growth direction, its shell height and the local density; morphs follow the skin.
+function shellGeometry(H, dens, dirFn, o) {
+  const pos = H.restPos, nrm = H.geo.attributes.normal.array, idx = H.geo.index.array, nV = H.I.nVert;
+  const grp = H.geo.groups[0], dv = new Map(), tris = [];
+  const dOf = (v) => { if (!dv.has(v)) dv.set(v, dens([pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]], H.tag[v])); return dv.get(v); };
+  for (let k = grp.start; k < grp.start + grp.count; k += 3) {
+    const a = idx[k], b = idx[k + 1], c = idx[k + 2]; if (a >= nV || b >= nV || c >= nV) continue;
+    if (Math.max(dOf(a), dOf(b), dOf(c)) > 0.02) tris.push(a, b, c);
+  }
+  if (!tris.length) return null;
+  const verts = [...new Set(tris)], map = new Map(verts.map((v, i) => [v, i])), nv = verts.length, NL = o.layers;
+  const P = new Float32Array(nv * NL * 3), Nn = new Float32Array(nv * NL * 3), RT = new Float32Array(nv * NL * 3), HT = new Float32Array(nv * NL * 3), SH = new Float32Array(nv * NL * 2), HR = new Float32Array(nv * NL * 2), anchor = new Int32Array(nv * NL), ix = [];
+  for (let L = 0; L < NL; L++) {
+    const h = (L + 1) / NL;
+    for (let i = 0; i < nv; i++) {
+      const v = verts[i], k = L * nv + i, n = [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]], p = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]];
+      const d = tangent(dirFn(p), n), off = 0.00015 + h * o.len * 0.62;
+      P[k * 3] = p[0] + n[0] * off; P[k * 3 + 1] = p[1] + n[1] * off; P[k * 3 + 2] = p[2] + n[2] * off;
+      Nn.set(n, k * 3); RT.set(p, k * 3); HT.set(d, k * 3); SH[k * 2] = h; SH[k * 2 + 1] = dOf(v); HR[k * 2] = 0.9; HR[k * 2 + 1] = 0.5; anchor[k] = v;
+    }
+    for (const t of tris) ix.push(L * nv + map.get(t));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); g.setAttribute('aRoot', new THREE.BufferAttribute(RT, 3));
+  g.setAttribute('aHT', new THREE.BufferAttribute(HT, 3)); g.setAttribute('aSh', new THREE.BufferAttribute(SH, 2)); g.setAttribute('aHR', new THREE.BufferAttribute(HR, 2));
+  g.setIndex(ix);
+  const mp = H.geo.morphAttributes.position, n = nv * NL;
+  g.morphAttributes.position = mp.map((src) => { const d = new Float32Array(n * 3); for (let k = 0; k < n; k++) { const a = anchor[k]; d[k * 3] = src.array[a * 3]; d[k * 3 + 1] = src.array[a * 3 + 1]; d[k * 3 + 2] = src.array[a * 3 + 2]; } const b = new THREE.BufferAttribute(d, 3); b.name = src.name; return b; });
+  g.morphAttributes.normal = mp.map((src) => { const b = new THREE.BufferAttribute(new Float32Array(n * 3), 3); b.name = src.name; return b; });
+  g.morphTargetsRelative = true;
+  g.computeBoundingSphere(); g.boundingSphere.radius += 0.03;
+  return g;
+}
+function hexDarken(h) { return (Math.round((h >> 16 & 255) * 0.8) << 16) | (Math.round((h >> 8 & 255) * 0.8) << 8) | Math.round((h & 255) * 0.8); }
 
 // a hat shell over the skull (cap, flat cap, beanie, police) plus its brim
 function hatGeometry(H, P) {
@@ -246,7 +270,7 @@ function hatGeometry(H, P) {
       const p0 = v3.add(ray(th, ph), [0, 0, 0.004]), out = j / 4 * len * Math.cos(th * 0.9) ** 0.6;
       pos.push(p0[0] + Math.sin(th) * out * 0.6, p0[1] - out * (kind === 'cap' ? 0.18 : 0.32), p0[2] + Math.cos(th) * out);
     }
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 16; i++) { const a = base + j * 17 + i, b = a + 1, c = a + 17, d = c + 1; idx.push(a, c, b, b, c, d, a, b, c, b, d, c); }
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 16; i++) { const a = base + j * 17 + i, b = a + 1, c = a + 17, d = c + 1; idx.push(a, b, c, b, d, c); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
   return g;

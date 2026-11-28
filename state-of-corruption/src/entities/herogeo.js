@@ -124,7 +124,8 @@ export function buildSkin(T, S = {}, base = null) {
   const dir = [0, 0, 0];
   const K = 8; // rows each side of the eye slit that are redistributed over the lids
   const nSlit = [];
-  const put = (vi, th, ph) => { dirOf(th, ph, dir); const t = clay.hit(C[0], C[1], C[2], dir[0], dir[1], dir[2]); pos[vi * 3] = C[0] + dir[0] * t; pos[vi * 3 + 1] = C[1] + dir[1] * t; pos[vi * 3 + 2] = C[2] + dir[2] * t; };
+  let hint = 0;
+  const put = (vi, th, ph) => { dirOf(th, ph, dir); const t = clay.hit(C[0], C[1], C[2], dir[0], dir[1], dir[2], 0.3, hint); hint = t; pos[vi * 3] = C[0] + dir[0] * t; pos[vi * 3 + 1] = C[1] + dir[1] * t; pos[vi * 3 + 2] = C[2] + dir[2] * t; };
   const sigM = 5.5, sigE = 5;
   for (let j = 0; j <= NV; j++) {
     for (let i = 0; i <= NU; i++) {

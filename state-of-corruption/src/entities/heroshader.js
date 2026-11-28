@@ -31,7 +31,7 @@ void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryP
   // light through thin parts (ears, nostril wings), seen against it
   vec3 th = normalize( -L + geometryNormal * 0.35 );
   float back = pow( saturate( dot( geometryViewDir, th ) ), 3.0 ) * gThin * uTrans;
-  reflectedLight.directDiffuse += directLight.color * back * uTransCol * material.diffuseColor * 0.55;
+  reflectedLight.directDiffuse += directLight.color * back * uTransCol * material.diffuseColor * 0.28;
 }
 `;
 
@@ -112,7 +112,7 @@ uniform sampler2D tIris, tSclera; uniform vec3 uIrisCol, uIrisCol2, uScleraTint;
   float rr = length( lp.xy );
   // sclera: equirectangular around the line of sight
   float az = atan( lp.y, lp.x ) / 6.2831853 + 0.5, pol = acos( clamp( lp.z / ${EYE.R.toFixed(5)}, -1.0, 1.0 ) ) / 3.14159;
-  vec3 scl = texture2D( tSclera, vec2( az, clamp( ( pol - 0.12 ) / 0.88, 0.0, 1.0 ) ) ).rgb * uScleraTint;
+  vec3 scl = texture2D( tSclera, vec2( az, clamp( ( pol - 0.12 ) / 0.88, 0.0, 1.0 ) ) ).rgb * uScleraTint * 0.72;
   vec3 col = scl;
   float limb = smoothstep( ${(EYE.irisR + 0.0006).toFixed(5)}, ${(EYE.irisR - 0.0004).toFixed(5)}, rr );
   if ( lp.z > ${(EYE.limbusZ - 0.0016).toFixed(5)} ) {
@@ -132,7 +132,9 @@ uniform sampler2D tIris, tSclera; uniform vec3 uIrisCol, uIrisCol2, uScleraTint;
   // the lids' shadow and the dimmer corners of the globe
   vec3 hp = uGaze * lp;
   float lidSh = smoothstep( uLidUp - 0.0032, uLidUp + 0.0005, hp.y ) * 0.62 + smoothstep( uLidLo + 0.0015, uLidLo - 0.0005, hp.y ) * 0.25;
-  col *= ( 1.0 - lidSh ) * mix( 0.72, 1.0, smoothstep( -0.002, 0.009, hp.z ) );
+  // the globe is in the lids' shade: darker under the upper lid, toward the corners and the back
+  float corner = smoothstep( 0.004, 0.0115, abs( hp.x ) );
+  col *= ( 1.0 - lidSh ) * mix( 0.62, 1.0, smoothstep( -0.002, 0.009, hp.z ) ) * ( 1.0 - 0.32 * corner ) * mix( 0.8, 1.0, smoothstep( uLidUp - 0.006, uLidUp - 0.0015, -hp.y + uLidUp * 2.0 - 0.001 ) );
   diffuseColor.rgb = col;`);
   };
   m.customProgramCacheKey = () => 'heroEye';
@@ -181,6 +183,42 @@ export function hairMaterial(o = {}) {
 }
 // fine hairs for brows and beards share the strand shader with a different texture
 export function fineHairMaterial(o = {}) { return hairMaterial({ ...o, map: fineHairTexture() }); }
+
+// Fur shells for brows, beards and close crops: stacked offsets of the skin whose alpha is decided per fragment. Each
+// follicle cell (a jittered 3D grid on the rest skin) holds one hair of random length; its cross-section shrinks as the
+// shell rises and slides along the growth direction, so hairs lean the way they grow. One hash per fragment.
+export function shellMaterial(o = {}) {
+  const a2c = !!o.a2c;
+  const m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(o.color ?? 0x2a1e14), roughness: 0.6, metalness: 0, side: THREE.FrontSide, alphaTest: a2c ? 0.1 : 0.45, alphaToCoverage: a2c, specularIntensity: 0.25 });
+  m.name = 'heroShell';
+  const U = m.userData.u = { uSpec1: { value: new THREE.Color(0xfff2e0) }, uShift1: { value: 0.1 }, uShift2: { value: -0.1 }, uExp1: { value: 90 }, uExp2: { value: 24 }, uSpecAmt: { value: o.specAmt ?? 0.4 },
+    uCell: { value: o.cell ?? 0.55 }, uRad: { value: o.rad ?? 0.2 }, uSlant: { value: o.slant ?? 1.2 }, uLen: { value: o.len ?? 0.006 } };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aHT; attribute vec2 aHR; attribute vec3 aRoot; attribute vec2 aSh; varying vec3 vHT; varying vec2 vHR; varying vec3 vRoot; varying vec2 vSh; varying vec3 vHO;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHT = normalize( normalMatrix * aHT ); vHR = aHR; vRoot = aRoot; vSh = aSh; vHO = aHT;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uCell, uRad, uSlant, uLen; varying vec3 vRoot; varying vec2 vSh; varying vec3 vHO;\nfloat sh13(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }')
+      .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + HAIR_PARS + '\n#undef RE_Direct\n#define RE_Direct RE_Direct_Hair\n')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  // vSh.x: height of this shell (0 skin .. 1 tip), vSh.y: density here (0..1)
+  vec3 hd = normalize( vHO );
+  vec3 q = ( vRoot * 1000.0 - hd * vSh.x * uLen * 1000.0 * uSlant ) / uCell;
+  vec3 ci = floor( q ), cf = fract( q );
+  float id = sh13( ci ), id2 = sh13( ci + 17.3 );
+  vec3 c = vec3( 0.25 + 0.5 * id, 0.25 + 0.5 * id2, 0.25 + 0.5 * sh13( ci + 5.1 ) );
+  float len = 0.45 + 0.55 * fract( id * 7.13 );
+  float here = step( fract( id2 * 3.7 ), vSh.y ) * step( vSh.x, len );
+  float r = uRad * ( 1.0 - 0.75 * vSh.x / len );
+  float dd = length( cf - c );
+  diffuseColor.a = here * smoothstep( r, r * 0.55, dd );
+  diffuseColor.rgb *= mix( 0.55, 1.05, vSh.x / len ) * ( 0.85 + 0.3 * fract( id * 3.1 ) );
+  gHNoise = fract( id * 11.7 );`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\ngHT = normalize( vHT );\n');
+  };
+  m.customProgramCacheKey = () => 'heroShell' + (a2c ? 'A' : 'T');
+  return m;
+}
 
 export function lashMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(o.color ?? 0x1a120c), map: lashTexture(), roughness: 0.55, side: THREE.DoubleSide, alphaTest: o.a2c ? 0.1 : 0.35, alphaToCoverage: !!o.a2c });
