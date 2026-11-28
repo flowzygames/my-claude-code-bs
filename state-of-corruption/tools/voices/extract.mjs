@@ -34,21 +34,22 @@ function add(kind, who, text, group, extra = {}) {
   if (prev) { if (prev.who !== who || prev.text !== text) warn.push(`hash collision: ${who}|${text}  vs  ${prev.who}|${prev.text}`); return; }
   const it = { key, kind, who, text, group, ...extra }; seen.set(key, it); items.push(it);
 }
-const missionOf = (anc) => { for (let i = anc.length - 1; i >= 0; i--) { const o = anc[i]; if (o.type !== 'ObjectExpression') continue; const id = prop(o, 'id'), v = id && str(id.value); if (v && (prop(o, 'run') || prop(o, 'title'))) return v; } return 'common'; };
+const missionOf = (anc, fallback = 'common') => { for (let i = anc.length - 1; i >= 0; i--) { const o = anc[i]; if (o.type !== 'ObjectExpression') continue; const id = prop(o, 'id'), v = id && str(id.value); if (v && (prop(o, 'run') || prop(o, 'title'))) return v; } return fallback; };
 
-for (const f of ['src/game/story.js', 'src/game/missions.js', 'src/game/activities.js', 'src/game/interiors.js', 'src/game/economy.js', 'src/entities/police.js', 'src/entities/player.js']) {
+for (const f of ['src/game/story_act1.js', 'src/game/story_act2.js', 'src/game/story_act3.js', 'src/game/story.js', 'src/game/storykit.js', 'src/game/missions.js', 'src/game/activities.js', 'src/game/interiors.js', 'src/game/economy.js', 'src/entities/police.js', 'src/entities/player.js']) {
+  const fallback = f.endsWith('/story.js') ? 'calls' : 'common'; // between-mission phone calls are preloaded as their own pack
   if (!fs.existsSync(path.join(root, f))) continue;
   walk.ancestor(parse(f), {
     CallExpression(n, _s, anc) {
       const name = n.callee.type === 'MemberExpression' ? n.callee.property.name : n.callee.name;
       if (NOT_SPEECH.has(name)) return;
       const a = str(n.arguments[0]), b = str(n.arguments[1]);
-      if (a && b && speakers.has(a)) add('line', a, b, missionOf(anc));
-      else if (a && speakers.has(a) && n.arguments[1] && n.arguments[1].type !== 'Literal' && /^(line|say|banter|phone|call)$/.test(name || '')) warn.push(`${f}: ${name}('${a}', …) has a non-literal text and cannot be recorded`);
+      if (a && b && speakers.has(a)) add('line', a, b, missionOf(anc, fallback));
+      else if (a && speakers.has(a) && n.arguments[1] && !['Literal', 'ArrayExpression', 'ObjectExpression'].includes(n.arguments[1].type) && /^(line|say|d|banter|phone)$/.test(name || '')) warn.push(`${f}: ${name}('${a}', …) has a non-literal text and cannot be recorded`);
     },
     ArrayExpression(n, _s, anc) {
       if (n.elements.length < 2) return; const a = str(n.elements[0]), b = str(n.elements[1]);
-      if (a && b && speakers.has(a) && a === a.toUpperCase()) add('line', a, b, missionOf(anc));
+      if (a && b && speakers.has(a) && a === a.toUpperCase()) add('line', a, b, missionOf(anc, fallback));
     },
   });
 }

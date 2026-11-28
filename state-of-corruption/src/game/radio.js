@@ -11,7 +11,7 @@ export const DJS = [
     'Skip Delgado here. My therapist says I use enthusiasm as a shield. I say, here\'s another banger!',
     'Caller number nine wins two tickets to the Valencia Arena! Caller number ten, please stop calling. We talked about this.',
     'Remember, Port Valencia. If you see something, say something. Unless it\'s downtown. Then you saw nothing. More music!',
-    'Ninety-eight point one, the sound of the coast, brought to you by Lang Development. Lang Development. We\'re probably building on your block right now.',
+    'Ninety-eight point one, the sound of the coast, brought to you by the Meridian Group. Meridian. We\'re probably building on your block right now.',
   ] },
   { id: 'DEE', station: 'NARROWS 88.3', lines: [
     'This is Narrows eighty-eight three, the people\'s frequency. Auntie Dee on the dial, broadcasting from above the laundromat, same as always.',
@@ -47,7 +47,7 @@ export const DJS = [
 
 // commercials: each is a list of [voice, text]
 export const ADS = [
-  [['AD_F', 'Imagine waking up above it all. Harborview Residences, by Lang Development. Floor to ceiling glass. Private elevators. And a breathtaking view of the neighborhood we replaced.'], ['AD_F', 'Harborview. You\'ve earned the right to look down.']],
+  [['AD_F', 'Imagine waking up above it all. Harborview Residences, by the Meridian Group. Floor to ceiling glass. Private elevators. And a breathtaking view of the neighborhood we replaced.'], ['AD_F', 'Harborview. You\'ve earned the right to look down.']],
   [['AD_DEEP', 'Do you have what it takes to protect and serve? Can you write a report in under nine hundred words? The Port Valencia Police Department is hiring.'], ['AD_DEEP', 'Great benefits. Flexible ethics. Port Valencia P D. We\'ll get there when we get there.']],
   [['AD_LAW', 'Have you been hit by a car? Did the driver get out, take your wallet, and drive away in a different car? You may be entitled to compensation.'], ['AD_LAW', 'Call Brannigan and Brannigan. One of us is always out on bail. That\'s our guarantee.']],
   [['AD_M', 'Tired? Weak? Legally a liability? Crack open a Redline! Six hundred milligrams of focus in every can!'], ['AD_F', 'Redline is not a food. Do not operate Redline while driving. If your heartbeat becomes audible to others, stop drinking Redline.']],
@@ -63,13 +63,25 @@ export const ADS = [
 ];
 
 // news bulletins. `when(S)` receives the story object (S.done is a Set of finished mission ids, S.flags the choices made).
-// Items with no `when` are evergreen. Story-specific bulletins are appended by NEWS_STORY below.
+// Items with no `when` are evergreen; the story bulletins at the end are in story order and the newest one airs first.
 export const NEWS = [
   { id: 'toll', lines: [['NEWS', 'Valencia News Radio. The city council has voted to extend the temporary Halloran Bridge toll for a nineteenth consecutive year. A spokesperson called the toll, quote, practically a tradition.']] },
   { id: 'gulls', lines: [['NEWS', 'Valencia News Radio. Azure Pier was closed for an hour this morning after a seagull stole a tourist\'s car keys. The gull remains at large. The tourist remains at the pier.']] },
   { id: 'rent', lines: [['NEWS', 'Valencia News Radio. A new study finds the average Port Valencia resident now spends sixty percent of their income on rent, and the other sixty percent on parking.']] },
   { id: 'crime', lines: [['NEWS', 'Valencia News Radio. Police Chief Brandt announced today that crime is down eleven percent. Asked how the figure was calculated, the chief ended the press conference.']] },
   { id: 'heat', lines: [['NEWS', 'Valencia News Radio. Forecasters expect sunshine, followed by rain, followed by an apology. Carry a jacket. Carry an umbrella. Carry on.']] },
+  { id: 's_castellan', when: (S) => S.done.has('oldfriends'), lines: [['NEWS', 'Valencia News Radio. Castellan Jewelers in the Crown District was robbed last night, for the second time in five years. The owner told reporters he is, quote, starting to take it personally.']] },
+  { id: 's_vireo', when: (S) => S.done.has('borrowed'), lines: [['NEWS', 'Valencia News Radio. A sports car worth more than most apartments was stolen in broad daylight yesterday. The owner described the thief as, quote, fast.']] },
+  { id: 's_ledger', when: (S) => S.done.has('papertrail'), lines: [['NEWS', 'Valencia News Radio. Shots were fired inside the offices of the Valencia Ledger last night. The paper says it will publish tomorrow as normal, with a few more holes than usual.']] },
+  { id: 's_docks', when: (S) => S.done.has('dockside'), lines: [['NEWS', 'Valencia News Radio. A gun battle at the Port of Valencia container yard left several men dead overnight. Police Chief Harlan Brandt called it an isolated dispute between forklift operators.']] },
+  { id: 's_race', when: (S) => S.done.has('halloran'), lines: [['NEWS', 'Valencia News Radio. An illegal street race shut down the Halloran Bridge last night. Police say they are reviewing the footage, mostly because it is extremely good.']] },
+  { id: 's_tower', when: (S) => S.done.has('glasstower'), lines: [['NEWS', 'Valencia News Radio. A fundraiser at Meridian Tower ended early last night after what the company called a minor security matter. Guests were asked to leave by the stairs.']] },
+  { id: 's_diner', when: (S) => S.done.has('ashes'), lines: [['NEWS', 'Valencia News Radio. Rosa\'s Diner, a Narrows landmark for thirty years, was shot up last night by armed men. The owner is in stable condition. Callers to this station say officers were ordered to stand down. The department has no comment.']] },
+  { id: 's_mayor', when: (S) => S.done.has('honor'), lines: [['NEWS', 'Valencia News Radio. Mayor Thomas Aldane missed a ribbon-cutting on Azure Pier last night after his car was forced off the road. His office says the Mayor is resting, and will not be taking questions. Possibly ever.']] },
+  { id: 's_hangar', when: (S) => S.done.has('keeper'), lines: [['NEWS', 'Valencia News Radio. Gunfire was reported overnight at Port Valencia International, near a private hangar leased to the Meridian Group. The airport described the incident as a gas leak. Witnesses described the gas as very loud.']] },
+  { id: 's_end_revenge', when: (S) => S.done.has('finale') && S.flags.ending === 'revenge', lines: [['NEWS', 'Valencia News Radio. Marcus Hale, the nightclub owner long rumoured to run this city\'s underworld, is dead. Police have no suspects. Nobody we called seemed surprised.']] },
+  { id: 's_end_power', when: (S) => S.done.has('finale') && S.flags.ending === 'power', lines: [['NEWS', 'Valencia News Radio. Club Elysium reopened last night under new management. Asked who the new owner is, staff would say only that he drives himself.']] },
+  { id: 's_end_redemption', when: (S) => S.done.has('finale') && S.flags.ending === 'redemption', lines: [['NEWS', 'Valencia News Radio. The Valencia Ledger has published what it calls the Meridian ledger. The Mayor has resigned. Chief Brandt and Victoria Lang are in custody. On Narrows eighty-eight three, Auntie Dee called it, quote, about time.']] },
 ];
 
 export class RadioShow {

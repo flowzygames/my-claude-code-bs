@@ -1,32 +1,313 @@
 {
-  "default": { "mix": { "am_michael": 1 }, "speed": 1.0 },
-  "speakers": {
-    "VINCENT": { "mix": { "am_michael": 0.6, "am_onyx": 0.4 }, "speed": 0.97 },
-    "SKIP": { "mix": { "am_puck": 1 }, "speed": 1.12 },
-    "DEE": { "mix": { "af_sarah": 0.6, "af_kore": 0.4 }, "speed": 0.98 },
-    "CLOUD": { "mix": { "bm_fable": 0.7, "bm_daniel": 0.3 }, "speed": 0.9 },
-    "CRANE": { "mix": { "bm_george": 0.6, "am_onyx": 0.4 }, "speed": 0.86 },
-    "AD_M": { "mix": { "am_eric": 0.7, "am_puck": 0.3 }, "speed": 1.14 },
-    "AD_F": { "mix": { "af_nova": 0.6, "af_heart": 0.4 }, "speed": 1.05 },
-    "AD_DEEP": { "mix": { "am_onyx": 0.7, "am_adam": 0.3 }, "speed": 0.92 },
-    "AD_LAW": { "mix": { "am_echo": 0.6, "am_liam": 0.4 }, "speed": 1.08 },
-    "NEWS": { "mix": { "bf_emma": 0.7, "af_heart": 0.3 }, "speed": 1.04 }
+ "default": {
+  "mix": {
+   "am_michael": 1
   },
-  "fx": {},
-  "barkVoices": {
-    "m1": { "mix": { "am_eric": 1 }, "speed": 1.08 },
-    "m2": { "mix": { "am_liam": 0.7, "am_puck": 0.3 }, "speed": 1.1 },
-    "m3": { "mix": { "am_echo": 0.6, "bm_daniel": 0.4 }, "speed": 1.04 },
-    "f1": { "mix": { "af_jessica": 1 }, "speed": 1.08 },
-    "f2": { "mix": { "af_river": 0.6, "af_sarah": 0.4 }, "speed": 1.05 },
-    "f3": { "mix": { "af_sky": 0.6, "af_alloy": 0.4 }, "speed": 1.1 },
-    "g1": { "mix": { "am_fenrir": 0.7, "am_adam": 0.3 }, "speed": 1.05 },
-    "g2": { "mix": { "am_onyx": 0.6, "am_echo": 0.4 }, "speed": 1.03 },
-    "g3": { "mix": { "am_adam": 0.6, "am_liam": 0.4 }, "speed": 1.1 },
-    "cop1": { "mix": { "am_michael": 0.7, "am_fenrir": 0.3 }, "speed": 1.06 },
-    "cop2": { "mix": { "am_echo": 0.5, "am_onyx": 0.5 }, "speed": 1.04 },
-    "copf": { "mix": { "af_kore": 0.7, "af_alloy": 0.3 }, "speed": 1.06 }
+  "speed": 1.0
+ },
+ "speakers": {
+  "VINCENT": {
+   "mix": {
+    "am_michael": 0.6,
+    "am_fenrir": 0.4
+   },
+   "speed": 0.95
   },
-  "barkCategories": { "*": ["m1", "m2", "f1", "f2"] },
-  "megaCategories": []
+  "SKIP": {
+   "mix": {
+    "am_puck": 1
+   },
+   "speed": 1.12
+  },
+  "DEE": {
+   "mix": {
+    "af_sarah": 0.6,
+    "af_kore": 0.4
+   },
+   "speed": 0.98
+  },
+  "CLOUD": {
+   "mix": {
+    "bm_fable": 0.7,
+    "bm_daniel": 0.3
+   },
+   "speed": 0.9
+  },
+  "CRANE": {
+   "mix": {
+    "bm_george": 0.6,
+    "am_onyx": 0.4
+   },
+   "speed": 0.86
+  },
+  "AD_M": {
+   "mix": {
+    "am_eric": 0.7,
+    "am_puck": 0.3
+   },
+   "speed": 1.14
+  },
+  "AD_F": {
+   "mix": {
+    "af_nova": 0.6,
+    "af_heart": 0.4
+   },
+   "speed": 1.05
+  },
+  "AD_DEEP": {
+   "mix": {
+    "am_onyx": 0.7,
+    "am_adam": 0.3
+   },
+   "speed": 0.92
+  },
+  "AD_LAW": {
+   "mix": {
+    "am_echo": 0.6,
+    "am_liam": 0.4
+   },
+   "speed": 1.08
+  },
+  "NEWS": {
+   "mix": {
+    "am_michael": 0.5,
+    "bm_fable": 0.5
+   },
+   "speed": 1.04
+  },
+  "ROSA": {
+   "mix": {
+    "af_sarah": 0.5,
+    "ef_dora": 0.5
+   },
+   "speed": 0.94
+  },
+  "DANNY": {
+   "mix": {
+    "am_puck": 0.75,
+    "am_liam": 0.25
+   },
+   "speed": 1.06
+  },
+  "SAINT": {
+   "mix": {
+    "am_onyx": 0.6,
+    "am_michael": 0.4
+   },
+   "speed": 0.93
+  },
+  "JAX": {
+   "mix": {
+    "am_echo": 0.6,
+    "am_liam": 0.4
+   },
+   "speed": 1.13
+  },
+  "ELENA": {
+   "mix": {
+    "af_bella": 0.7,
+    "af_kore": 0.3
+   },
+   "speed": 1.08
+  },
+  "OKAFOR": {
+   "mix": {
+    "bf_emma": 0.55,
+    "af_aoede": 0.45
+   },
+   "speed": 0.94
+  },
+  "PETROV": {
+   "mix": {
+    "bm_george": 0.7,
+    "am_santa": 0.3
+   },
+   "speed": 0.85
+  },
+  "LANG": {
+   "mix": {
+    "bf_isabella": 0.6,
+    "af_nicole": 0.4
+   },
+   "speed": 0.94
+  },
+  "DEKE": {
+   "mix": {
+    "am_fenrir": 0.7,
+    "am_adam": 0.3
+   },
+   "speed": 1.0
+  },
+  "IZZY": {
+   "mix": {
+    "af_alloy": 0.6,
+    "af_sky": 0.4
+   },
+   "speed": 1.1
+  },
+  "ALDANE": {
+   "mix": {
+    "am_santa": 0.5,
+    "am_michael": 0.5
+   },
+   "speed": 1.0
+  },
+  "BRANDT": {
+   "mix": {
+    "bm_lewis": 0.5,
+    "am_fenrir": 0.5
+   },
+   "speed": 1.02
+  },
+  "PRUITT": {
+   "mix": {
+    "am_adam": 0.5,
+    "am_echo": 0.5
+   },
+   "speed": 0.95
+  },
+  "KESSLER": {
+   "mix": {
+    "am_puck": 0.5,
+    "am_eric": 0.5
+   },
+   "speed": 1.1
+  },
+  "THUG": {
+   "mix": {
+    "am_fenrir": 0.5,
+    "am_eric": 0.5
+   },
+   "speed": 1.08
+  },
+  "GUARD": {
+   "mix": {
+    "am_michael": 0.5,
+    "am_echo": 0.5
+   },
+   "speed": 1.05
+  },
+  "KOZAK": {
+   "mix": {
+    "bm_lewis": 0.6,
+    "am_adam": 0.4
+   },
+   "speed": 0.92
+  },
+  "COP": {
+   "mix": {
+    "bm_lewis": 0.5,
+    "am_michael": 0.5
+   },
+   "speed": 1.06
+  },
+  "DISPATCH": {
+   "mix": {
+    "af_kore": 0.7,
+    "af_alloy": 0.3
+   },
+   "speed": 1.12
+  },
+  "MEDIC": {
+   "mix": {
+    "af_heart": 0.6,
+    "af_river": 0.4
+   },
+   "speed": 1.08
+  }
+ },
+ "fx": {},
+ "barkVoices": {
+  "m1": {
+   "mix": {
+    "am_eric": 1
+   },
+   "speed": 1.08
+  },
+  "m2": {
+   "mix": {
+    "am_liam": 0.7,
+    "am_puck": 0.3
+   },
+   "speed": 1.1
+  },
+  "m3": {
+   "mix": {
+    "am_echo": 0.6,
+    "bm_daniel": 0.4
+   },
+   "speed": 1.04
+  },
+  "f1": {
+   "mix": {
+    "af_jessica": 1
+   },
+   "speed": 1.08
+  },
+  "f2": {
+   "mix": {
+    "af_river": 0.6,
+    "af_sarah": 0.4
+   },
+   "speed": 1.05
+  },
+  "f3": {
+   "mix": {
+    "af_sky": 0.6,
+    "af_alloy": 0.4
+   },
+   "speed": 1.1
+  },
+  "g1": {
+   "mix": {
+    "am_fenrir": 0.7,
+    "am_adam": 0.3
+   },
+   "speed": 1.05
+  },
+  "g2": {
+   "mix": {
+    "am_onyx": 0.6,
+    "am_echo": 0.4
+   },
+   "speed": 1.03
+  },
+  "g3": {
+   "mix": {
+    "am_adam": 0.6,
+    "am_liam": 0.4
+   },
+   "speed": 1.1
+  },
+  "cop1": {
+   "mix": {
+    "bm_lewis": 0.5,
+    "am_michael": 0.5
+   },
+   "speed": 1.06
+  },
+  "cop2": {
+   "mix": {
+    "am_echo": 0.5,
+    "am_onyx": 0.5
+   },
+   "speed": 1.04
+  },
+  "copf": {
+   "mix": {
+    "af_kore": 0.7,
+    "af_alloy": 0.3
+   },
+   "speed": 1.06
+  }
+ },
+ "barkCategories": {
+  "*": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ]
+ },
+ "megaCategories": []
 }
