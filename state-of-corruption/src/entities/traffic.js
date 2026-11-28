@@ -141,7 +141,7 @@ export class Driver {
       if (!P.inVehicle && !P.dead) test(P.x, P.z);
       const PL = G.peds.list; for (let i = 0; i < PL.length; i++) { const p = PL[i]; if (p.vehicle || p.dead) continue; if (Math.abs(p.x - v.x) < 30 && Math.abs(p.z - v.z) < 30) test(p.x, p.z); }
     }
-    if (blocked && this.mode === 'cruise') {
+    if (blocked && (this.mode === 'cruise' || this.mode === 'route')) {
       this.blockedT += dt;
       if (this.blockedT > 3.5 && this.honkT <= 0) { if (G.audio) G.audio.horn(v); this.honkT = rand(2.5, 6); }
       if (this.blockedT > 7 && this.swerveT <= 0 && blocker && (blocker.dead || !blocker.driver || blocker.speed < 0.3)) { this.swerveT = 4.5; this.blockedT = 3; }
@@ -268,13 +268,14 @@ export class Traffic {
   update(dt) {
     this.t += dt;
     const P = G.player;
-    for (let i = this.drivers.length - 1; i >= 0; i--) {
-      const d = this.drivers[i], v = d.v;
-      if (v.removed || d.released) { this.drivers.splice(i, 1); continue; }
+    const list = this._tmp || (this._tmp = []); list.length = 0; for (let i = 0; i < this.drivers.length; i++) list.push(this.drivers[i]);
+    for (let i = 0; i < list.length; i++) {
+      const d = list[i], v = d.v;
+      if (v.removed || d.released) { const k = this.drivers.indexOf(d); if (k >= 0) this.drivers.splice(k, 1); continue; }
       d.update(dt);
       if (d.mode === 'cruise' && !v.persist && !v.mission) {
         const dd = dist2(v.x, v.z, P.x, P.z);
-        if (dd > 300 || (dd > 190 && d.blockedT > 6)) { G.vehicles.removeVehicle(v); this.drivers.splice(i, 1); }
+        if (dd > 300 || (dd > 190 && d.blockedT > 6)) G.vehicles.removeVehicle(v); // releases this driver
       }
     }
     if (!this.enabled || P.interior) return;

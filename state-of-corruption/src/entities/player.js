@@ -225,7 +225,7 @@ export class Player {
     const hv = G.vehicles.collideCircle(_p, this.radius, this.y);
     if (hv && G.vehicles.hitSpeed > 4.2 && this.invulnT <= 0) { const s = G.vehicles.hitSpeed; this.x = _p.x; this.z = _p.z; this.knockDown(hv.vx * 0.8 + G.vehicles.hitNx * 2, hv.vz * 0.8 + G.vehicles.hitNz * 2, (s - 3) * 4.2, hv.driver); return; }
     if (G.peds) G.peds.pushApart(_p, this.radius, this);
-    this.x = clamp(_p.x, BOUNDS.x0 + 2, BOUNDS.x1 - 2); this.z = clamp(_p.z, -44, BOUNDS.z1 - 2);
+    if (this.interior || _p.x > 3000) { this.x = _p.x; this.z = _p.z; } else { this.x = clamp(_p.x, BOUNDS.x0 + 2, BOUNDS.x1 - 2); this.z = clamp(_p.z, -44, BOUNDS.z1 - 2); }
     // vertical
     const gh = groundHeight(this.x, this.z);
     const isDeep = gh < WATER_Y - 1.05;

@@ -61,7 +61,7 @@ export function resize() {
 
 export function render(dt) {
   if (composer) {
-    if (bloom && G.sky) { bloom.strength = 0.28 + G.sky.night * 0.42 + (G.sky.interior ? 0.1 : 0); bloom.threshold = 1.0 - G.sky.night * 0.15; }
+    if (bloom && G.sky) { const inside = G.sky.interior; bloom.strength = inside ? 0.2 : 0.26 + G.sky.night * 0.3; bloom.threshold = inside ? 1.15 : 1.0 - G.sky.night * 0.1; }
     composer.render(dt);
   } else G.renderer.render(G.scene, G.camera);
 }

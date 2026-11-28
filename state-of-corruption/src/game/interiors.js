@@ -22,11 +22,11 @@ function room(x0, z0, w, d, h, floorMat, floorCol, wallCol, ceilCol = 0x24262a, 
   G.col.addBox(x0, z0, X1, Z1, h, h + 1.5);
   // exit door on the south wall
   const cx = x0 + w / 2; b.quad('flat', cx + 0.9, 0, Z1 - 0.02, cx - 0.9, 0, Z1 - 0.02, cx - 0.9, 2.4, Z1 - 0.02, cx + 0.9, 2.4, Z1 - 0.02, 0, 0, -1, 0, 0, 1, 1, ...C(0x14161a, 1));
-  b.quad('neon', cx + 0.5, 2.5, Z1 - 0.03, cx - 0.5, 2.5, Z1 - 0.03, cx - 0.5, 2.75, Z1 - 0.03, cx + 0.5, 2.75, Z1 - 0.03, 0, 0, -1, 0, 0, 1, 1, 0.4, 2.2, 0.6);
+  b.quad('neon', cx + 0.5, 2.5, Z1 - 0.03, cx - 0.5, 2.5, Z1 - 0.03, cx - 0.5, 2.75, Z1 - 0.03, cx + 0.5, 2.75, Z1 - 0.03, 0, 0, -1, 0, 0, 1, 1, 0.2, 1.1, 0.35);
 }
 function box(x0, y0, z0, x1, y1, z1, hex, collide = true, mat = 'flat', mul = 1.2) { builder.box(mat, x0, y0, z0, x1, y1, z1, { col: C(hex, mul), tileW: 3, tileH: 3 }); if (collide) G.col.addBox(x0, z0, x1, z1, y0, y1, { noCam: y1 < 1.6 }); }
-function glow(x0, y0, z0, x1, y1, z1, rgb) { builder.box('neon', x0, y0, z0, x1, y1, z1, { col: rgb }); }
-function panel(x, z, y, w = 1.2, d = 0.6, rgb = [1.9, 1.8, 1.6]) { builder.quad('neon', x - w / 2, y, z - d / 2, x + w / 2, y, z - d / 2, x + w / 2, y, z + d / 2, x - w / 2, y, z + d / 2, 0, -1, 0, 0, 0, 1, 1, rgb[0], rgb[1], rgb[2]); }
+function glow(x0, y0, z0, x1, y1, z1, rgb) { builder.box('neon', x0, y0, z0, x1, y1, z1, { col: [rgb[0] * 0.55, rgb[1] * 0.55, rgb[2] * 0.55] }); }
+function panel(x, z, y, w = 1.2, d = 0.6, rgb = [1.9, 1.8, 1.6]) { builder.quad('neon', x - w / 2, y, z - d / 2, x + w / 2, y, z - d / 2, x + w / 2, y, z + d / 2, x - w / 2, y, z + d / 2, 0, -1, 0, 0, 0, 1, 1, rgb[0] * 0.6, rgb[1] * 0.6, rgb[2] * 0.6); }
 function counter(x0, z0, x1, z1, hex = 0x4a3a2a) { box(x0, 0, z0, x1, 1.05, z1, hex); builder.box('flat', x0 - 0.06, 1.05, z0 - 0.06, x1 + 0.06, 1.12, z1 + 0.06, { col: C(0x1c1c20) }); }
 
 function define() {
@@ -145,7 +145,7 @@ export class Interiors {
     const I = this.cur = { id: kind, poi, name: titleCase(poi.name), x0: t.x0, z0: t.z0, w: t.w, d: t.d, exitX: poi.front.x + poi.dir.x * 1.2, exitZ: poi.front.z + poi.dir.z * 1.2, exitYaw: poi.faceYaw, noWeapons: !!t.noWeapons, t, discoT: 0 };
     P.interior = I; P.teleport(t.spawn.x, t.spawn.z, t.spawn.yaw, 0);
     G.sky.setInterior(true, t.tint, t.level);
-    t.lights.forEach((l, i) => { const L = this.lights[i]; if (L) { L.position.set(l[0], l[1], l[2]); L.color.setHex(l[3]); L.intensity = l[4]; L.userData.base = l[4]; L.userData.hex = l[3]; } });
+    t.lights.forEach((l, i) => { const L = this.lights[i]; if (L) { L.position.set(l[0], l[1], l[2]); L.color.setHex(l[3]); L.intensity = l[4] * 0.4; L.userData.base = l[4] * 0.4; L.userData.hex = l[3]; } });
     for (let i = t.lights.length; i < 3; i++) this.lights[i].intensity = 0;
     // staff and patrons
     const isRosa = poi.id === 'rosa';

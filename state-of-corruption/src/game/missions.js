@@ -134,7 +134,7 @@ export class MissionCtx {
     for (const p of this.peds) { if (p.removed) continue; p.persist = false; p.hostile = false; p.followPlayer = false; if (p.dead) continue; if (p.vehicle) { if (p.vehicle === G.player.vehicle) p.leaveVehicle(); else continue; } if (p.state === 'follow' || p.state === 'stand' || p.state === 'scripted' || p.state === 'attack') { if (dist2(p.x, p.z, G.player.x, G.player.z) > 60 || p.role === 'story' || p.keep === false) G.peds.remove(p); else { p.target = null; p.block = null; p.role = p.role === 'story' ? 'civ' : p.role; p.setState('walk'); p.showWeapon(false); } } }
     for (const v of this.vehicles) { if (v.removed) continue; v.mission = false; v.locked = false; if (v === G.player.vehicle || v === G.vehicles.playerCar) { v.owner = 'player'; continue; } v.persist = false; if (v.ai) { v.ai.mode = 'cruise'; v.ai.maxSpeed = null; v.ai.wps.length = 0; try { const n = G.map.nearestNode(v.x, v.z); let d0 = 0; for (let d = 0; d < 4; d++) if (n.links[d]) { d0 = d; break; } v.ai.startOn(n, d0, 0); } catch (e) { /* ignore */ } } if (!keepVehicles && !v.driver && dist2(v.x, v.z, G.player.x, G.player.z) > 70) G.vehicles.removeVehicle(v); }
     for (const f of this.cleanup) { try { f(); } catch (e) { console.error(e); } }
-    G.hud.objective(''); G.hud.missionTitle(''); G.hud.setTimer(null); G.hud.clearSubtitle();
+    G.hud.objective(''); G.hud.missionTitle(''); G.hud.setTimer(null); G.hud.clearSubtitle(); if (G.hud.helpT > 0) G.hud.helpT = 0.01;
     G.player.godMode = false; G.player.controlLocked = false; G.police.disabled = false; G.police.lockLevel = null; if (G.mode === 'cutscene') G.mode = 'play';
     if (G.sky) G.sky.locked = false;
   }

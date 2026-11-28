@@ -142,7 +142,7 @@ export class Menus {
     slider('Master volume', 'master', 0, 1, 0.05, pct); slider('Music &amp; radio', 'music', 0, 1, 0.05, pct); slider('Effects', 'sfx', 0, 1, 0.05, pct);
     slider('Look sensitivity', 'sens', 0.3, 2.5, 0.05, (v) => v.toFixed(2) + '×');
     seg('Invert vertical look', 'invertY', [[false, 'Off'], [true, 'On']]); seg('Camera shake', 'shake', [[true, 'On'], [false, 'Off']]); seg('Car radio', 'radio', [[true, 'On'], [false, 'Off']]);
-    el('div', 'row', `<label>Renderer</label><span class="val" style="min-width:0">${G.quality.name} · ${Math.round(G.fps)} fps</span>`, rows);
+    el('div', 'row', `<label>Renderer</label><span class="val" style="min-width:0">${G.quality.name} · ${Math.round(G.fps)} fps · sim ${(G.perfStep || 0).toFixed(1)} ms</span>`, rows);
   }
   _controls(pb) {
     let h = '<div class="keys">' + CONTROLS.map((c) => `<div><span>${c[0]}</span><b>${c[1]}</b></div>`).join('') + '</div>';

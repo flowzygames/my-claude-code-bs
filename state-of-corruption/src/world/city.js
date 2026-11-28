@@ -38,7 +38,7 @@ function makeMaterials(q) {
   facade('oldbrick', TEX.oldbrick, { roughness: 1 }, 0.9);
   facade('industrial', TEX.industrial, { roughness: 0.7, metalness: 0.2 }, 0.9);
   facade('house', TEX.house, { roughness: 0.9 }, 1.0);
-  facade('storefront', TEX.storefront, { roughness: 0.5 }, 1.3);
+  facade('storefront', TEX.storefront, { roughness: 0.5 }, 0.85);
   MATS.signs = lam({ map: TEX.signs, emissiveMap: TEX.signs, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.25 });
   MATS.signs.userData.noShadow = true;
   MATS.billboards = lam({ map: TEX.billboards, emissiveMap: TEX.billboards, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.1 });
@@ -717,7 +717,7 @@ export function buildCity(scene) {
 // Day/night material response
 export function updateCityLighting(night, wet) {
   for (const n of nightMats) n.mat.emissiveIntensity = n.k * night;
-  MATS.signs.emissiveIntensity = 0.2 + night * 1.5;
+  MATS.signs.emissiveIntensity = 0.2 + night * 0.8;
   MATS.billboards.emissiveIntensity = 0.05 + night * 0.7;
   const g = 0.03 + night * 0.97;
   MATS.nightglow.color.setScalar(g);

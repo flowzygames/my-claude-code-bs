@@ -66,8 +66,8 @@ export class Input {
     this.joyKnob = this.joyBase.firstChild;
     const mk = (id, label, cls = '') => { const b = el('div', 'tbtn ' + cls + ' tb-' + id, label, root); b.dataset.b = id; return b; };
     this.tb = {
-      fire: mk('fire', '●', 'big red'), jump: mk('jump', 'JUMP'), sprint: mk('sprint', 'RUN'), action: mk('action', 'ENTER', 'wide'),
-      next: mk('next', 'WPN'), gas: mk('gas', 'GAS', 'big green'), brake: mk('brake', 'BRAKE', 'big'), handbrake: mk('handbrake', 'DRIFT'),
+      fire: mk('fire', '●', 'lg red'), jump: mk('jump', 'JUMP'), sprint: mk('sprint', 'RUN'), action: mk('action', 'ENTER', 'wide'),
+      next: mk('next', 'WPN'), gas: mk('gas', 'GAS', 'lg green'), brake: mk('brake', 'BRAKE', 'lg'), handbrake: mk('handbrake', 'DRIFT'),
       horn: mk('horn', 'HORN'), radio: mk('radio', 'RADIO'), pause: mk('pause', 'II', 'small'), map: mk('map', 'MAP', 'small'), sub: mk('sub', 'JOB', 'small'), lookBack: mk('lookBack', 'REAR', 'small'),
     };
     const T = this.t;
@@ -184,7 +184,7 @@ export class Input {
       dx += this.pad.lx * 900 * dt; dy += this.pad.ly * 600 * dt;
       if (this.keys.has('ArrowLeft') && !this.arrowsSteer) dx -= 700 * dt; if (this.keys.has('ArrowRight') && !this.arrowsSteer) dx += 700 * dt;
       // without pointer lock the cursor runs out of room: keep turning while it rests against the screen edge
-      if (!this.locked && this.mouseInside && this.lastDevice === 'kbm' && !G.isTouch) {
+      if (!this.locked && this.lockFailed && this.mouseInside && this.lastDevice === 'kbm' && !G.isTouch) {
         if (this.mouseX < 0.04) dx -= 520 * dt; else if (this.mouseX > 0.96) dx += 520 * dt;
       }
     }

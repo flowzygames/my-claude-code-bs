@@ -20,6 +20,8 @@ const LOOK = {
 const kb = () => G.input.lastDevice !== 'touch';
 const at = (p, fwd = 0, side = 0) => ({ x: p.front.x + p.dir.x * fwd + p.dir.z * side, z: p.front.z + p.dir.z * fwd - p.dir.x * side });
 const yawTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
+// a spot in the traffic lane nearest a building's entrance (clear of parked cars)
+const lane = (p, along = 0) => ({ x: p.street.x - p.dir.x * 1.75 + p.dir.z * along, z: p.street.z - p.dir.z * 1.75 - p.dir.x * along });
 const face = (a, b) => { a.yaw = yawTo(a, b); if (a.ch) a.ch.yaw = a.yaw; };
 
 // ---- shared enemy vehicle crews
@@ -92,10 +94,10 @@ export class Story {
     return 'The city is yours to roam. Buy property, run jobs, find the last ledger pages.';
   }
   _givers() {
-    const add = (id, poi, glyph, color, who) => { const p = at(poi, 2.4); G.markers.add({ x: p.x, z: p.z, r: 1.7, color, style: 'pillar', auto: true, when: () => this.available(id) && !G.missions.busy && G.mode === 'play', onEnter: () => { if (G.player.inVehicle) return; G.missions.start(id); }, blip: { type: 'mission', glyph, color: '#' + color.toString(16).padStart(6, '0'), far: true }, name: who }); };
+    const add = (id, poi, glyph, color, who) => { const p = at(poi, 2.4); G.markers.add({ x: p.x, z: p.z, r: 1.9, color, style: 'pillar', when: () => this.available(id) && !G.missions.busy && G.mode === 'play', prompt: () => `Talk to ${who} — start “${G.missions.defs.get(id).title}”`, onUse: () => { G.missions.start(id); }, blip: { type: 'mission', glyph, color: '#' + color.toString(16).padStart(6, '0'), far: true }, name: who }); };
     add('threads', POI.jax, 'J', 0xff9a3d, 'Jax'); add('oldfriends', POI.elysium, 'S', 0xff5a8a, 'Saint'); add('papertrail', POI.ledger, 'E', 0x7ad0ff, 'Elena');
     add('bluewall', POI.cafe, 'O', 0x5a9bff, 'Okafor'); add('dockside', POI.anchor, 'P', 0xb8e06a, 'Petrov'); add('glasstower', POI.rosa, 'E', 0x7ad0ff, 'Elena'); add('keeper', POI.rosa, 'R', 0xffd9a0, 'Rosa');
-    const fin = (id, pos, glyph) => G.markers.add({ x: pos.x, z: pos.z, r: 2.4, color: 0xff4a3a, style: 'pillar', auto: true, inVehicle: true, when: () => this.available(id) && !G.missions.busy && G.mode === 'play', onEnter: () => G.missions.start(id), blip: { type: 'mission', glyph, color: '#ff4a3a', far: true } });
+    const fin = (id, pos, glyph) => G.markers.add({ x: pos.x, z: pos.z, r: 3.2, color: 0xff4a3a, style: 'pillar', inVehicle: true, when: () => this.available(id) && !G.missions.busy && G.mode === 'play', prompt: () => `Begin the finale — “${G.missions.defs.get(id).title}”`, onUse: () => G.missions.start(id), blip: { type: 'mission', glyph, color: '#ff4a3a', far: true } });
     fin('reckoning', { x: POI.estate.gate.x, z: POI.estate.gate.z + 16 }, '!'); fin('crown', at(POI.elysium, 14), '!'); fin('daylight', at(POI.ledger, 8), '!');
   }
 
@@ -432,7 +434,7 @@ export class Story {
           ['OKAFOR', 'I want one honest picture. Stay back, stay quiet. And Cross — your brother\'s file is on my desk. Help me, and it gets opened.'],
         ]);
         m.cine(false);
-        const pr = m.driven('cruiser', hq.park.x, hq.park.z, hq.parkYaw, { look: LOOK.pruitt, kind: 'cop', role: 'story', faction: 'civ', name: 'Pruitt', invincible: true }, { color: 0x2a2c32, owner: 'mission', invincible: true });
+        const pl0 = lane(hq); const pr = m.driven('cruiser', pl0.x, pl0.z, hq.parkYaw, { look: LOOK.pruitt, kind: 'cop', role: 'story', faction: 'civ', name: 'Pruitt', invincible: true }, { color: 0x2a2c32, owner: 'mission', invincible: true });
         pr.v.siren = false; pr.drv.halt(99999);
         await m.goTo({ x: hq.park.x - 30, z: hq.park.z }, { r: 9, text: 'Go to <b>PVPD Headquarters</b>. You\'ll need a car.', anyVehicle: true });
         G.hud.subtitle('OKAFOR', 'Grey unmarked cruiser. That\'s Pruitt. Do not let him see you.', '#5a9bff', 5);

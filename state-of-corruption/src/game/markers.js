@@ -54,7 +54,7 @@ export class Markers {
       o.ring.visible = true; o.ring.position.set(m.x, m.y + 0.05, m.z); o.ring.scale.setScalar(m.r * pulse); o.ring.material.color.setHex(m.color);
       o.ring.material.opacity = m.style === 'door' ? 0.55 : 0.85;
       const pil = m.style === 'pillar';
-      o.beam.visible = m.style !== 'door'; o.beam.position.set(m.x, m.y, m.z); o.beam.scale.set(m.r * 0.9, pil ? 30 : 1.6, m.r * 0.9); o.beam.material.color.setHex(m.color); o.beam.material.opacity = pil ? 0.1 : 0.06;
+      o.beam.visible = m.style !== 'door'; o.beam.position.set(m.x, m.y, m.z); const br = pil ? Math.min(1.1, m.r * 0.5) : m.r * 0.9; o.beam.scale.set(br, pil ? 34 : 1.6, br); o.beam.material.color.setHex(m.color); o.beam.material.opacity = pil ? 0.22 : 0.06;
     }
   }
 }
