@@ -2,14 +2,12 @@
 import { G } from '../g.js';
 import { el, fmtMoney, clamp, dist2 } from '../util.js';
 import * as M from '../world/map.js';
-import { drawMap, drawRoute, roadRoute, BLIP } from './hud.js';
+import { WorldMap } from './worldmap.js';
 import { WEAPONS, WEAPON_ORDER } from '../entities/combat.js';
 import { OUTFITS } from '../entities/player.js';
 import { STATIONS } from '../engine/audio.js';
 
-const MAPB = { x0: -280, z0: -150, x1: 2340, z1: 2810 };
 const CONTROLS = [['Move', 'W A S D'], ['Look / aim', 'Mouse · Arrow keys'], ['Sprint (stamina)', 'Shift'], ['Jump · Vault · Handbrake', 'Space'], ['Dodge roll', 'Z · Space while aiming'], ['Take / leave cover', 'Q'], ['Enter / exit · Interact', 'F or E'], ['Fire · Punch (3-hit combo)', 'Left mouse'], ['Aim (hold or toggle)', 'Right mouse · X'], ['Reload', 'R'], ['Weapon wheel (slow motion)', 'Hold Tab'], ['Next weapon', 'Mouse wheel · 1–8'], ['Shoulder swap · Car camera', 'V'], ['Drive', 'W A S D / Arrows'], ['Wheelie (bike)', 'Shift'], ['Horn / Siren', 'H'], ['Radio station', 'T'], ['Look behind', 'C'], ['Phone', 'N'], ['Start side job', 'G'], ['Map', 'M'], ['Pause', 'Esc or P'], ['Skip dialogue', 'Enter / Backspace']];
-const LABELS = [['VISTA HEIGHTS', 750, 200], ['EASTBROOK', 1650, 110], ['AZURE BEACH', 190, 760], ['MIDTOWN', 480, 520], ['CROWN DISTRICT', 900, 860], ['THE NARROWS', 800, 1560], ['IRONSIDE', 1600, 1010], ['PORT OF VALENCIA', 1900, 1250], ['CALLOWAY ISLAND · PVX', 1300, 2380], ['VALENCIA BAY', 600, 2060], ['HALLORAN BRIDGE', 1420, 2050]];
 
 export class Menus {
   constructor() {
@@ -26,6 +24,7 @@ export class Menus {
     // touch: tap anywhere during a cutscene to move to the next line
     ui.addEventListener('pointerdown', (e) => { if (G.mode === 'cutscene' && e.pointerType !== 'mouse' && G.missions && G.missions.ctx && !(e.target.closest && e.target.closest('button'))) G.missions.ctx.tap = true; });
     this.open = null; this.tab = 'map'; this.onClose = null; this.shop = null; this.resultT = 0;
+    this.wmap = G.worldmap = new WorldMap(); // pause map (worldmap.js)
     this.modal.addEventListener('pointerdown', (e) => { if (e.target === this.modal && this.open !== 'result') this.close(); });
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape' || (e.code === 'KeyP' && this.open === 'pause')) { if (this.open && this.open !== 'main') { this.close(); e.stopImmediatePropagation(); this._ate = G.frame; } }
@@ -56,7 +55,7 @@ export class Menus {
   _show() { this.modal.classList.add('on'); G.input.setUiMode(true); }
   close() {
     if (!this.open || this.open === 'main') return;
-    const was = this.open; this.modal.classList.remove('on'); this.open = this.fromMain ? 'main' : null;
+    const was = this.open; this.wmap.unmount(); this.modal.classList.remove('on'); this.open = this.fromMain ? 'main' : null;
     if (was === 'pause' || was === 'shop') { G.paused = false; }
     if (!this.fromMain) G.input.setUiMode(false); this.fromMain = false;
     if (this.onClose) { const f = this.onClose; this.onClose = null; f(); }
@@ -69,7 +68,7 @@ export class Menus {
   }
   openPanel(kind, fromMain = false) { this.panel.classList.remove('wide'); this.fromMain = fromMain; this.open = 'panel'; this._show(); this.panel.innerHTML = `<div class="ph"><h2>${kind.toUpperCase()}</h2></div><div class="pb"></div><div class="pf"><button class="btn pri">Back</button></div>`; this.panel.querySelector('.btn').onclick = () => this.close(); const pb = this.panel.querySelector('.pb'); if (kind === 'settings') this._settings(pb); else if (kind === 'controls') this._controls(pb); else this._credits(pb); }
   renderPause() {
-    this.panel.classList.remove('wide');
+    this.wmap.unmount(); this.panel.classList.remove('wide');
     const tabs = [['map', 'MAP'], ['brief', 'BRIEF'], ['inv', 'INVENTORY'], ['stats', 'STATS'], ['settings', 'SETTINGS'], ['controls', 'CONTROLS']];
     this.panel.innerHTML = `<div class="ph"><h2>PAUSED</h2><div class="sub">${G.economy.title()} · Day ${G.sky.dayCount} · ${G.sky.clock}</div><div class="cash">${fmtMoney(G.player.money)}</div></div><div class="tabs"></div><div class="pb"></div><div class="pf"><button class="btn" data-a="menu">Main menu</button><button class="btn" data-a="save">Save game</button><button class="btn pri" data-a="resume">Resume</button></div>`;
     const tb = this.panel.querySelector('.tabs');
@@ -80,81 +79,8 @@ export class Menus {
     const pb = this.panel.querySelector('.pb');
     ({ map: () => this._map(pb), brief: () => this._brief(pb), inv: () => this._inv(pb), stats: () => this._stats(pb), settings: () => this._settings(pb), controls: () => this._controls(pb) })[this.tab]();
   }
-  // full-screen map: drag to pan, wheel / pinch / buttons to zoom, click or tap to drop a waypoint (again on it to clear)
-  _map(pb) {
-    this.panel.classList.add('wide');
-    const wrap = el('div', 'maplay', '', pb), mw = el('div', 'mapwrap', '', wrap), side = el('div', 'mapside', '', wrap);
-    const cv = el('canvas', '', null, mw), ctrl = el('div', 'mapctrl', '<button data-z="1">+</button><button data-z="-1">−</button><button data-c="1" title="Centre on you">⌖</button><button data-w="1" title="Clear waypoint">✕</button>', mw);
-    const tip = el('div', 'maptip', '', mw);
-    const ctx = cv.getContext('2d'), P = G.player;
-    const px = P.interior ? P.interior.exitX : P.x, pz = P.interior ? P.interior.exitZ : P.z;
-    const V = this.mapView || (this.mapView = { cx: px, cz: pz, s: 0.55 });
-    V.cx = px; V.cz = pz; // always open on you
-    let W = 0, H = 0, dpr = 1, raf = 0;
-    const toWorld = (sx, sy) => ({ x: V.cx + (sx - W / 2) / V.s, z: V.cz + (sy - H / 2) / V.s });
-    const clampView = () => { V.s = clamp(V.s, 0.12, 3.2); V.cx = clamp(V.cx, MAPB.x0, MAPB.x1); V.cz = clamp(V.cz, MAPB.z0, MAPB.z1); };
-    const paint = () => {
-      raf = 0; if (!cv.isConnected) return;
-      const r = mw.getBoundingClientRect(); if (r.width < 10) return;
-      dpr = Math.min(2, window.devicePixelRatio || 1); if (Math.round(r.width * dpr) !== cv.width || Math.round(r.height * dpr) !== cv.height) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
-      W = r.width; H = r.height; const s = V.s;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#16293a'; ctx.fillRect(0, 0, W, H);
-      ctx.setTransform(s * dpr, 0, 0, s * dpr, (W / 2 - V.cx * s) * dpr, (H / 2 - V.cz * s) * dpr);
-      drawMap(ctx, V.cx, V.cz, Math.max(W, H) / s * 0.75, s, false);
-      if (G.hud.route) drawRoute(ctx, G.hud.route, G.hud.routeCol || '#ffd23d', 1.6 / s, performance.now() / 1000);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const sx = (x) => (x - V.cx) * s + W / 2, sy = (z) => (z - V.cz) * s + H / 2;
-      // district and landmark labels
-      ctx.font = `600 ${clamp(12 + s * 6, 12, 19)}px Rajdhani,system-ui,sans-serif`; ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
-      for (const [n, x, z] of LABELS) ctx.fillText(n, sx(x), sy(z));
-      if (s > 0.9) { ctx.font = '600 11px Rajdhani,system-ui,sans-serif'; ctx.fillStyle = 'rgba(230,235,240,.5)'; for (let i = 0; i < M.NX; i++) { const x = sx(i * M.PITCH); if (x < 0 || x > W) continue; ctx.save(); ctx.translate(x, H * 0.5 + 40); ctx.rotate(-Math.PI / 2); ctx.fillText((M.V_NAMES[i] || '').toUpperCase(), 0, 0); ctx.restore(); } for (let j = 0; j < M.NZ; j++) { const y = sy(j * M.PITCH); if (y < 0 || y > H) continue; ctx.fillText((M.H_NAMES[j] || '').toUpperCase(), W * 0.5 + 60, y); } }
-      ctx.shadowBlur = 0;
-      const dot = (x, z, type, glyph, r = 9, col = null) => { const B = BLIP[type] || BLIP.dest, X = sx(x), Y = sy(z); if (X < -20 || Y < -20 || X > W + 20 || Y > H + 20) return; ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.beginPath(); ctx.arc(X, Y, r + 2, 0, 7); ctx.fill(); ctx.fillStyle = col || B.c; ctx.beginPath(); ctx.arc(X, Y, r, 0, 7); ctx.fill(); const g = glyph ?? B.g; if (g) { ctx.fillStyle = '#0c0e12'; ctx.font = `bold ${r * 1.5}px Rajdhani,system-ui,sans-serif`; ctx.fillText(g, X, Y + 1); } };
-      const br = clamp(6 + s * 4, 7, 12);
-      for (const m of G.markers.list) { if (!m.blip || (m.when && !m.when())) continue; if (m.x > 3000) continue; dot(m.x, m.z, m.blip.type, m.blip.glyph, m.blip.far ? br + 2 : br, m.blip.color); }
-      for (const b of G.markers.blips) { const x = b.obj ? b.obj.x : b.x, z = b.obj ? b.obj.z : b.z; if (x > 3000) continue; dot(x, z, b.type || 'dest', b.glyph, br + 3, b.color); }
-      // you
-      ctx.save(); ctx.translate(sx(px), sy(pz)); ctx.rotate(Math.PI - P.yaw); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(9, 10); ctx.lineTo(0, 5); ctx.lineTo(-9, 10); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-      // scale bar
-      const m100 = 100 * s, unit = m100 < 40 ? 500 : 100, len = unit * s; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(12, H - 30, len + 16, 20); ctx.fillStyle = '#fff'; ctx.fillRect(20, H - 18, len, 3); ctx.font = '700 11px Rajdhani,system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.fillText(unit + ' m', 22, H - 24);
-      if (G.hud.route) raf = requestAnimationFrame(paint); // animate the route flow while the map is open
-    };
-    const repaint = () => { if (!raf) raf = requestAnimationFrame(paint); };
-    const zoomAt = (k, sxp, syp) => { const w0 = toWorld(sxp, syp); V.s *= k; clampView(); const w1 = toWorld(sxp, syp); V.cx += w0.x - w1.x; V.cz += w0.z - w1.z; clampView(); repaint(); };
-    cv.addEventListener('wheel', (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
-    const ptrs = new Map(); let moved = 0, pinch0 = 0, s0 = 1;
-    cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); s0 = V.s; } });
-    cv.addEventListener('pointermove', (e) => {
-      const r = cv.getBoundingClientRect(), w = toWorld(e.clientX - r.left, e.clientY - r.top), d = M.districtAt(w.x, w.z); tip.textContent = (M.streetAt(w.x, w.z) || '') + (d ? '  ·  ' + d.name : '');
-      const p = ptrs.get(e.pointerId); if (!p) return;
-      const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
-      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], dd = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0 > 0) { const cx = (a.x + b.x) / 2 - r.left, cy = (a.y + b.y) / 2 - r.top; zoomAt((s0 * dd / pinch0) / V.s, cx, cy); } return; }
-      if (moved > 6) { V.cx -= dx / V.s; V.cz -= dy / V.s; clampView(); repaint(); }
-    });
-    const up = (e) => {
-      const was = ptrs.size; ptrs.delete(e.pointerId); if (was !== 1 || moved > 8) return;
-      const r = cv.getBoundingClientRect(), w = toWorld(e.clientX - r.left, e.clientY - r.top);
-      if (G.hud.waypoint && dist2(w.x, w.z, G.hud.waypoint.x, G.hud.waypoint.z) < 14 / V.s + 10) G.hud.setWaypoint(null); else G.hud.setWaypoint(w.x, w.z);
-      G.hud.routeT = 0; G.hud.route = G.hud.waypoint ? roadRoute(px, pz, w.x, w.z) : null; G.hud.routeCol = BLIP.way.c; if (G.audio) G.audio.play('select', 0.4); repaint(); this._mapInfo();
-    };
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => ptrs.delete(e.pointerId));
-    cv.addEventListener('contextmenu', (e) => { e.preventDefault(); G.hud.setWaypoint(null); G.hud.route = null; repaint(); this._mapInfo(); });
-    ctrl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.z) zoomAt(b.dataset.z > 0 ? 1.4 : 1 / 1.4, W / 2, H / 2); else if (b.dataset.c) { V.cx = px; V.cz = pz; repaint(); } else if (b.dataset.w) { G.hud.setWaypoint(null); G.hud.route = null; repaint(); this._mapInfo(); } });
-    const key = (e) => { if (!cv.isConnected) { window.removeEventListener('keydown', key); return; } const k = e.code, st = 120 / V.s; if (k === 'Equal' || k === 'NumpadAdd') zoomAt(1.3, W / 2, H / 2); else if (k === 'Minus' || k === 'NumpadSubtract') zoomAt(1 / 1.3, W / 2, H / 2); else if (k === 'ArrowLeft' || k === 'KeyA') { V.cx -= st; repaint(); } else if (k === 'ArrowRight' || k === 'KeyD') { V.cx += st; repaint(); } else if (k === 'ArrowUp' || k === 'KeyW') { V.cz -= st; repaint(); } else if (k === 'ArrowDown' || k === 'KeyS') { V.cz += st; repaint(); } };
-    window.addEventListener('keydown', key);
-    requestAnimationFrame(paint);
-    const d = M.districtAt(px, pz);
-    side.innerHTML = `<h3 class="sec">${d ? d.name : 'Port Valencia'}</h3><div style="color:var(--dim)">${M.streetAt(px, pz) || (d && d.tag) || ''}</div><div class="mapinfo"></div><div class="maphelp">${G.isTouch ? 'Drag to move · pinch to zoom · tap to set a waypoint' : 'Drag to move · wheel to zoom · click to set a waypoint · right-click to clear'}</div><h3 class="sec">Legend</h3><div class="legend"></div>`;
-    const lg = side.querySelector('.legend');
-    for (const k of ['mission', 'dest', 'way', 'target', 'safe', 'gun', 'clothes', 'store', 'food', 'hospital', 'police', 'car', 'spray', 'club', 'biz', 'garage', 'side', 'race', 'phone', 'air']) { const B = BLIP[k]; el('div', '', `<i style="background:${B.c}">${B.g}</i>${B.n}`, lg); }
-    this._mapInfo();
-  }
-  _mapInfo() {
-    const box = this.panel.querySelector('.mapinfo'); if (!box) return; const H = G.hud, P = G.player;
-    const t = H.waypoint || H.routeTgt; if (!t) { box.innerHTML = ''; return; }
-    const tx = t.obj ? t.obj.x : t.x, tz = t.obj ? t.obj.z : t.z; let dd = 0; if (H.route) for (let i = 1; i < H.route.length; i++) dd += Math.hypot(H.route[i].x - H.route[i - 1].x, H.route[i].z - H.route[i - 1].z); else dd = dist2(tx, tz, P.x, P.z);
-    box.innerHTML = `<div class="mi-t"><i style="background:${(BLIP[t.type] || BLIP.dest).c}"></i>${t === H.waypoint ? 'Waypoint' : (t.name || 'Objective')}</div><div class="mi-d">${dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m'} by road · ${M.streetAt(tx, tz) || ''}</div>`;
-  }
+  // the map tab: a full-screen 3D map under the pause bars (worldmap.js)
+  _map(pb) { this.wmap.mount(pb, this.panel, this.modal); }
   _brief(pb) {
     const st = G.story, ms = G.missions;
     let h = '<div class="brief">';
@@ -202,6 +128,7 @@ export class Menus {
     seg('Aim button', 'aimToggle', [[false, 'Hold'], [true, 'Toggle']]);
     slider('Gamepad look speed', 'padSens', 0.4, 2, 0.05, (v) => v.toFixed(2) + '×');
     if (G.isTouch) slider('Touch look speed', 'touchSens', 0.4, 2.5, 0.05, (v) => v.toFixed(2) + '×');
+    seg('Minimap', 'radarNorth', [[false, 'Rotating'], [true, 'North up']]); seg('Minimap tilt', 'radarTilt', [[false, 'Flat'], [true, '3D tilt']]);
     seg('Invert vertical look', 'invertY', [[false, 'Off'], [true, 'On']]); seg('Camera shake', 'shake', [[true, 'On'], [false, 'Off']]); seg('Car radio', 'radio', [[true, 'On'], [false, 'Off']]);
     el('div', 'row', `<label>Renderer</label><span class="val" style="min-width:0">${G.quality.name} · ${Math.round(G.fps)} fps · sim ${(G.perfStep || 0).toFixed(1)} ms</span>`, rows);
   }
@@ -264,6 +191,7 @@ export class Menus {
   credit(small, big) { const c = this.credits; if (!big) { c.classList.remove('on'); return; } c.innerHTML = `<small>${small}</small><b>${big}</b>`; c.classList.add('on'); }
   showSkip(on, fn) { this.skipBtn.classList.toggle('on', !!on); this.skipBtn.onclick = on ? fn : null; }
   update(dt) {
+    if (this.wmap.active) this.wmap.update(dt); else this.wmap.idle(dt);
     if (this.resultT > 0) { this.resultT -= dt; if (this.resultT <= 0) this.result.classList.remove('on'); }
     if (G.mode === 'play' && !this.open && !G.player.controlLocked) {
       if (this._ate === G.frame) return;
