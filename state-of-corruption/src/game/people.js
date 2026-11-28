@@ -298,7 +298,7 @@ export class People {
       const walkUp = !P.inVehicle && d < r && !P.aiming && (Math.hypot(P.vx || 0, P.vz || 0) < 1 || ((P.vx || 0) * (ped.x - P.x) + (P.vz || 0) * (ped.z - P.z)) > -0.2 * d);
       const pullUp = P.inVehicle && d < (D.carR || 15) && P.vehicle.speed < 2;
       if (s.armed && (walkUp || pullUp)) { this.begin(s); return; }
-      if (!s.armed && !P.inVehicle && d < 2.4) { s.nearT += dt; if (s.nearT > 2.5) { s.armed = true; s.nearT = 0; } } else s.nearT = 0;
+      // (just back from a mission beside them, the walk-up waits until he has stepped away; the prompt works at once)
       if (!P.inVehicle && d > r + 1.5 && d < 25 && G.time > s.callT && s.armed) { s.callT = G.time + 80; this._say(ped, D.callout ? D.callout(context(this.S)) : null, 'wave'); }
     }
     this._eyes(s, d, dt);
