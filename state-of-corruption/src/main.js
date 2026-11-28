@@ -18,6 +18,7 @@ import { Combat } from './entities/combat.js';
 import { Peds } from './entities/peds.js';
 import { Traffic } from './entities/traffic.js';
 import { installGame } from './game/install.js';
+import { applyCrowdBudget } from './entities/pedtypes.js';
 import { loadSettingsEarly } from './game/save.js';
 
 let last = 0, fpsAcc = 0, fpsN = 0;
@@ -27,6 +28,7 @@ function boot() {
   loadSettingsEarly();
   try { const q = window.__QUALITY || new URLSearchParams(location.search).get('q'); if (q) G.settings.quality = q; } catch (e) { /* ignore */ }
   initRenderer();
+  applyCrowdBudget(G.quality); // how many people and animals this preset can afford (pedtypes.js)
   G.input = new Input(G.renderer.domElement);
   initTextures(G.renderer, G.quality);
   G.col = new Collision();
@@ -102,6 +104,8 @@ function step(dt) {
   G.fx.update(dt, G.time, G.sky);
   G.particles.update(dt, cam);
   G.chars.update(dt, cam);
+  if (G.pedProps) G.pedProps.update(dt, cam); // held props and printed logos follow the hands posed just above
+  if (G.animals) G.animals.update(dt, cam);
   G.vehicles.render(dt, cam);
   // player headlights
   const v = P.vehicle;

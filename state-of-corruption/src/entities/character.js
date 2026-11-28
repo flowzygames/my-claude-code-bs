@@ -6,12 +6,14 @@ import { G } from '../g.js';
 import { clamp, lerp, TAU, wrapAngle, smoothstep as sm } from '../util.js';
 import { TEX } from '../world/textures.js';
 
-const MAXC = 110;
+let MAXC = 110; // HOOK(npc): CharBatch raises this from G.quality.maxChars (the crowd budget set in pedtypes.js)
 // pose indices (the first 20 keep their historic meaning)
 const HIP = 0, RPITCH = 1, RROLL = 2, SPITCH = 3, SYAW = 4, HYAW = 5, HPITCH = 6,
   LSP = 7, LSR = 8, LEL = 9, RSP = 10, RSR = 11, REL = 12,
   LHP = 13, LHR = 14, LKN = 15, RHP = 16, RHR = 17, RKN = 18, YOFF = 19,
   PYAW = 20, PROLL = 21, SROLL = 22, HROLL = 23, LST = 24, RST = 25, LAN = 26, RAN = 27, LWR = 28, RWR = 29, NPOSE = 30;
+// HOOK(npc): pose indices for the walk-style / held-prop overlay in pedtypes.js (Character.styleFn)
+export const POSE = { HIP, RPITCH, RROLL, SPITCH, SYAW, HYAW, HPITCH, LSP, LSR, LEL, RSP, RSR, REL, LHP, LHR, LKN, RHP, RHR, RKN, YOFF, PYAW, PROLL, SROLL, HROLL, LST, RST, LAN, RAN, LWR, RWR };
 // skeleton (metres at height 1)
 const TL = 0.54, UARM = 0.30, FARM = 0.27, THIGH = 0.45, SHIN = 0.43, ANKLE = 0.065;
 
@@ -563,6 +565,8 @@ export class Character {
       case 'tied': { t[HIP] = 0.5; t[LHP] = 1.45; t[RHP] = 1.45; t[LKN] = 1.1; t[RKN] = 1.1; t[LSP] = -0.5; t[RSP] = -0.5; t[LSR] = -0.2; t[RSR] = -0.2; t[LEL] = 0.6; t[REL] = 0.6; t[LST] = 0.6; t[RST] = 0.6; t[HPITCH] = 0.45 + Math.sin(tm) * 0.05; t[SPITCH] = 0.2; break; }
       default: this._idle(t, tm, v); break;
     }
+    // HOOK(npc): optional per-character posture overlay (walk styles, held-prop arm poses); see pedtypes.js applyStyle
+    if (this.styleFn) this.styleFn(this, t, a, tm, dt);
     // ---- overlays
     const gestOk = !NO_GEST[a];
     const g = gestOk ? (this.gest || '') : '';
@@ -625,6 +629,7 @@ const NO_BLOB = { drive: 1, ride: 1, swim: 1, tread: 1, sit: 1, sitTalk: 1 };
 export class CharBatch {
   constructor(scene) {
     const low = G.quality.level === 0;
+    MAXC = Math.max(110, G.quality.maxChars || 0); // HOOK(npc): crowd budget
     const mk = (o) => (low ? new THREE.MeshLambertMaterial({ vertexColors: true, emissive: o.emissive || 0x0c0c0c }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.roughness, metalness: o.metalness || 0, emissive: o.emissive || 0x0a0a0a, envMapIntensity: o.env ?? 0.6 }));
     this.mats = { cloth: mk({ roughness: 0.86, env: 0.3 }), skin: mk({ roughness: 0.66, emissive: 0x0e0a08, env: 0.3 }), hair: mk({ roughness: 0.5, env: 0.6 }), gloss: mk({ roughness: 0.16, env: 1.2, emissive: 0x080808 }), hard: mk({ roughness: 0.45, metalness: 0.25 }) };
     const geo = buildGeometries(), M = this.mats;
@@ -671,7 +676,8 @@ export class CharBatch {
       const dx = c.x - cx, dz = c.z - cz, d2 = dx * dx + dz * dz;
       if (d2 > far2 || drawn >= MAXC) continue;
       if (c.isPlayer && !c._cast) { c._cast = true; const V = CAST.vincent, l = c.look; for (const k of ['hairStyle', 'beard', 'eyes', 'jacketStyle']) if (l[k] === undefined) l[k] = V[k]; }
-      c.animate(dt);
+      // HOOK(npc): crowds of 150+: characters beyond 55 m re-pose every other frame (characters v2 may replace this LOD)
+      if (d2 > 3025 && !c.isPlayer) { c._lodDt = (c._lodDt || 0) + dt; if ((c._lodN = (c._lodN || 0) + 1) & 1) { c.animate(c._lodDt); c._lodDt = 0; } } else { c.animate(dt + (c._lodDt || 0)); c._lodDt = 0; }
       drawn++;
       const p = c.pose, lk = c.look, D = derive(lk), fem = !!lk.female, h = lk.height || 1, bulk = lk.bulk || 1;
       const near = d2 < nearSq, mid = d2 < midSq;
@@ -685,6 +691,7 @@ export class CharBatch {
       if (p[RROLL] !== 0) mRZ(mRoot, mRoot, p[RROLL]);
       mT(mPel, mRoot, 0, p[HIP] + 0.025, 0); mRY(mPel, mPel, p[PYAW]); mRZ(mPel, mPel, p[PROLL]);
       mRY(mTor, mPel, p[SYAW]); mRX(mTor, mTor, p[SPITCH]); mRZ(mTor, mTor, p[SROLL]);
+      const SK = c.sockets; if (SK) { SK.torso.set(mTor); SK.frame = G.frame; } // HOOK(npc): torso / hand frames for held props (pedprops.js)
       const shW = (fem ? 0.16 : 0.185) * bw;
       const jk = lk.jacket || 0, jst = jk ? (lk.jacketStyle || (lk.tie ? 'suit' : 'jacket')) : '';
       const closed = jst === 'hoodie' || jst === 'sweater';
@@ -807,6 +814,7 @@ export class CharBatch {
         mT(mJ2, mJ, 0, -UARM, 0); mRX(mJ2, mJ2, -p[eb]);
         mT(mJ3, mJ2, 0, -FARM, 0); const wr = p[s === 0 ? LWR : RWR]; if (wr !== 0) mRX(mJ3, mJ3, -wr);
         if (s === 0 && sup && c._ikw > 0.02) { const w = c._ikw; armIK(mTor, sg * shW, TL - 0.07, sg, h, lerp(mJ3[12], supX, w), lerp(mJ3[13], supY, w), lerp(mJ3[14], supZ, w), mJ, mJ2, mJ3); }
+        if (SK) SK.hand[s].set(mJ3); // HOOK(npc): hand frame (0 left, 1 right)
         E(R.uarm, mJ, 0, 0, 0, as, 1, as, armHex);
         if (!sleeved && lk.top !== 'tank') E(R.uarm, mJ, 0, 0.002, 0, as * 1.11, 0.5, as * 1.11, shirt);
         E(R.farm, mJ2, 0, 0, 0, as, 1, as, armHex);

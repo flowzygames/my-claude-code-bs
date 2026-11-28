@@ -36,6 +36,9 @@ def recipe(it):
     r = (cast['barkVoices'] if it['kind'] == 'bark' else cast['speakers']).get(it['who']) or cast['default']
     return r
 
+def cast_ok(it):  # a bark voice listed with only a description has not been cast yet: its lines wait
+    return 'mix' in recipe(it)
+
 def sha(it):
     return hashlib.sha1(json.dumps([VERSION, recipe(it), it['text'], it['kind']], sort_keys=True).encode()).hexdigest()[:20]
 
@@ -80,7 +83,9 @@ def record(it):
                           '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', 'pipe:1'], input=pcm, stdout=subprocess.PIPE, check=True).stdout
     return mp3, {'dur': int(len(x) / SR * 1000) + 60, 'env': env}
 
-todo = [it for it in items if not os.path.exists(os.path.join(args.cache, sha(it) + '.json'))]
+uncast = sorted({it['who'] for it in items if not cast_ok(it)})
+if uncast: print('not cast yet (skipped):', ' '.join(uncast), flush=True)
+todo = [it for it in items if cast_ok(it) and not os.path.exists(os.path.join(args.cache, sha(it) + '.json'))]
 if args.pack_only: todo = []
 if args.part:
     pi, pn = map(int, args.part.split('/')); todo = todo[pi::pn]
