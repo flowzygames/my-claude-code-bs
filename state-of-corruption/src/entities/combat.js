@@ -15,6 +15,9 @@ export const WEAPONS = {
   grenade: { id: 'grenade', name: 'Frag Grenade', slot: 6, thrown: true, dmg: 220, radius: 8.5, rate: 1.0, shape: 'grenade', price: 380, ammoPack: 1, icon: '💣', tier: 3 },
 };
 export const WEAPON_ORDER = ['fists', 'bat', 'knife', 'pistol', 'smg', 'shotgun', 'rifle', 'grenade'];
+// street furniture solid enough to hide behind: prop type -> height that stops a bullet
+export const PROP_COVER_H = { dumpster: 1.5, busstop: 2.4, phone: 2.3, crate: 1.1, barrier: 1.05, bench: 0.95, mailbox: 1.25, newsbox: 1.15, tree: 3, tree2: 3, pine: 3, palm: 3 };
+const _pr = [];
 const _dir = new THREE.Vector3(), _mz = { x: 0, y: 0, z: 0 }, _v = new THREE.Vector3();
 
 export class Combat {
@@ -109,7 +112,7 @@ export class Combat {
       if (t === att || t.dead || (t.inVehicle) || t.vehicle) return;
       const dx = t.x - att.x, dz = t.z - att.z, d = Math.hypot(dx, dz); if (d > w.range || Math.abs(t.y - att.y) > 1.5) return;
       if (d > 0.3 && (dx * fx + dz * fz) / d < 0.35) return;
-      t.damage(w.dmg * rand(0.85, 1.2), att, 'melee', fx, fz); hitAny = true;
+      t.damage(w.dmg * rand(0.85, 1.2) * (isPlayer ? 1 : 0.6), att, 'melee', fx, fz); hitAny = true; // brawlers hit the player a little softer, like their bullets
       if (G.particles) G.particles.burst(w.id === 'knife' ? 'blood' : 'puff', t.x, t.y + 1.3, t.z, 4, 1.5);
     };
     if (isPlayer) for (const p of G.peds.list) test(p); else test(G.player);
@@ -125,8 +128,8 @@ export class Combat {
   _assistTarget(ox, oy, oz, dir, range, cone) {
     let best = null, bs = cone;
     for (const p of G.peds.list) {
-      if (p.dead) continue;
-      const ty = p.y + (p.vehicle ? 1.0 : 1.15);
+      if (p.dead || p.hid) continue; // nobody locks on to a man crouched behind a car
+      const ty = p.y + (p.vehicle ? 1.0 : (p.aimY || 1.15));
       const dx = p.x - ox, dy = ty - oy, dz = p.z - oz, d = Math.hypot(dx, dy, dz); if (d > range || d < 0.5) continue;
       const dot = (dx * dir.x + dy * dir.y + dz * dir.z) / d; const ang = Math.acos(clamp(dot, -1, 1));
       const w = ang * (p.hostile ? 0.45 : 1.3) + (p.hostile ? 0 : 0.02); if (w < bs && G.col.lineOfSight(ox, oy, oz, p.x, ty, p.z)) { bs = w; best = p; }
@@ -142,7 +145,7 @@ export class Combat {
     const assist = G.input.lastDevice !== 'kbm' || !G.input.locked;
     const cone = G.input.lastDevice === 'touch' ? 0.34 : assist ? 0.16 : 0.03;
     const tgt = this._assistTarget(ox, oy, oz, _dir, w.range, cone);
-    if (tgt) { const ty = tgt.y + (tgt.vehicle ? 1.0 : 1.2); _v.set(tgt.x - ox, ty - oy, tgt.z - oz).normalize(); if (assist) { _dir.lerp(_v, G.input.lastDevice === 'touch' ? 1 : 0.8).normalize(); if (G.input.lastDevice === 'touch') { C.yaw = dampAngle(C.yaw, Math.atan2(_v.x, _v.z), 9, 0.016); } } else _dir.lerp(_v, 0.35).normalize(); }
+    if (tgt) { const ty = tgt.y + (tgt.vehicle ? 1.0 : (tgt.aimY || 1.2)); _v.set(tgt.x - ox, ty - oy, tgt.z - oz).normalize(); if (assist) { _dir.lerp(_v, G.input.lastDevice === 'touch' ? 1 : 0.8).normalize(); if (G.input.lastDevice === 'touch') { C.yaw = dampAngle(C.yaw, Math.atan2(_v.x, _v.z), 9, 0.016); } } else _dir.lerp(_v, 0.35).normalize(); }
     P.yaw = Math.atan2(_dir.x, _dir.z); P.ch.yaw = P.yaw; P.ch.recoil = 1; P.ch.anim = 'aim';
     P.ch.aimPitch = clamp(Math.asin(clamp(_dir.y, -1, 1)), -0.9, 0.9);
     const mz = P.ch.muzzle(_mz);
@@ -215,8 +218,12 @@ export class Combat {
       const p = L[i]; if (p === shooter || p.dead || p.hidden) continue;
       if (p.vehicle && p.vehicle.s.kind !== 'bike') continue;
       const ex = p.x - ox, ez = p.z - oz; if (ex * dx + ez * dz < 0) continue;
-      const tt = rayCylinder(ox, oy, oz, dx, dy, dz, p.x, p.z, 0.36, p.y + 0.05, p.y + (p.ch.anim === 'cower' ? 1.0 : 1.82));
+      const tt = rayCylinder(ox, oy, oz, dx, dy, dz, p.x, p.z, 0.36, p.y + 0.05, p.y + (p.ch.anim === 'cower' ? 1.0 : p.low ? (p.aimY ? 1.3 : 1.08) : 1.82));
       if (tt >= 0 && tt < t) { t = tt; kind = 'char'; obj = p; }
+    }
+    if (kind === 'char' && G.props) { // did the shot hit the dumpster they are behind instead?
+      const PL = G.props.near(obj.x, obj.z, 2.4, _pr);
+      for (let i = 0; i < PL.length; i++) { const q = PL[i], h = PROP_COVER_H[q.type]; if (!h) continue; const r = q.def.r * q.scale; if (r < 0.45) continue; const tt = rayCylinder(ox, oy, oz, dx, dy, dz, q.x, q.z, r, q.y, q.y + h); if (tt >= 0 && tt < t) { t = tt; kind = 'world'; obj = null; } }
     }
     if (shooter !== G.player && !G.player.dead && !G.player.inVehicle) {
       const p = G.player, tt = rayCylinder(ox, oy, oz, dx, dy, dz, p.x, p.z, 0.36, p.y + 0.05, p.y + 1.82);
@@ -253,6 +260,20 @@ export class Combat {
         if (target.isPlayer && G.audio && Math.random() < 0.35) G.audio.play('whiz', 0.35);
       }
     }
+    if (npc.faction !== 'police') npc.criminal = true;
+    G.peds.alarm(npc.x, npc.z, 45, 'gunfire', npc);
+  }
+
+  // rounds sprayed at a spot nobody can see: noise, tracers and chipped walls, no hit roll
+  npcBlindFire(npc, x, y, z, wid) {
+    const w = WEAPONS[wid] || WEAPONS.pistol, mz = npc.ch.muzzle(_mz);
+    npc.ch.recoil = 1;
+    if (G.audio) G.audio.gun(w.sound, mz.x, mz.y, mz.z, 0.7);
+    const ex = x + rand(-1.8, 1.8), ey = y + rand(-0.6, 0.9), ez = z + rand(-1.8, 1.8);
+    const dx = ex - mz.x, dy = ey - mz.y, dz = ez - mz.z, l = Math.hypot(dx, dy, dz) || 1;
+    const h = G.col.raycast(mz.x, mz.y, mz.z, dx / l, dy / l, dz / l, l), t = h ? h.t : l;
+    const hx = mz.x + dx / l * t, hy = mz.y + dy / l * t, hz = mz.z + dz / l * t;
+    if (G.particles) { G.particles.spawn('flash', mz.x, mz.y, mz.z); G.particles.tracer(mz.x, mz.y, mz.z, hx, hy, hz, 1, 0.75, 0.4); if (h || Math.random() < 0.4) G.particles.burst('puff', hx, hy, hz, 2, 1); }
     if (npc.faction !== 'police') npc.criminal = true;
     G.peds.alarm(npc.x, npc.z, 45, 'gunfire', npc);
   }
