@@ -1706,7 +1706,7 @@ function defineProbableCause(S) {
         for (const [x, z, k2, a] of [[3, 36.2, 'suit', 'talk'], [3.8, 37.8, 'club', 'idle'], [8.6, 34.6, 'suit', 'talk'], [7.2, 36.2, 'club', 'talk'], [13.2, 36, 'suit', 'idle'], [3.2, 42.2, 'club', 'talk'], [8, 45.6, 'suit', 'phone'], [12.4, 43.8, 'suit', 'talk'], [14, 33.4, 'club', 'idle'], [9.6, 24, 'suit', 'talk'], [6.4, 22.6, 'club', 'idle']]) guests.push(m.ped({ x: X + x, z: Z + z, yaw: rand(0, 6.28), kind: k2, role: 'civ', anim: a, name: 'Guest' }));
         for (const [x, z, w] of [[1.2, 30.2, 'pistol'], [14.6, 30.2, 'pistol'], [8, 12, 'smg'], [5.8, 7.4, 'pistol']]) { const e = m.enemy(X + x, Z + z, 'police', w, { kind: 'suit', name: 'Security', hostile: false, guard: false }); e.yaw = Math.PI; cops.push(e); }
       };
-      const brandt = () => castStory(m, 'brandt', X + 2.5, Z + 32.4, 0, { anim: 'talk' });
+      const brandt = () => castStory(m, 'brandt', X + 2.6, Z + 34.3, 0.4, { anim: 'talk' });
       let chief = null, saint = null;
       if (quiet) {
         // ---- the gangway, and the man with the list
@@ -1743,7 +1743,7 @@ function defineProbableCause(S) {
         });
         // Brandt takes the microphone
         await scene(m, async () => {
-          m.shot({ x: X + 6, y: 1.6, z: Z + 38 }, { x: X + 2.5, y: 1.9, z: Z + 32.4 }, { lookEnt: chief, lookH: 1.75, dur: 8, fov: 30, sway: 0.4, light: chief });
+          m.shot({ x: X + 6.4, y: 1.6, z: Z + 39.4 }, { x: X + 2.6, y: 1.9, z: Z + 34.3 }, { lookEnt: chief, lookH: 1.75, dur: 8, fov: 30, sway: 0.4, light: chief });
           await m.say('BRANDT', 'Ladies and gentlemen. To the men and women of the Port Valencia Police Department, who keep this city safe, whatever it costs.', { ch: chief.ch });
           await m.say('BRANDT', 'And to the boat. Which has never once let me down by going anywhere.', { ch: chief.ch });
           if (G.audio) G.audio.play('door', 0.4);

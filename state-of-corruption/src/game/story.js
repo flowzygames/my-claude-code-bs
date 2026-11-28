@@ -39,7 +39,7 @@ const NEWS = {
   sw_slips: 'Street race for "pink slips" on the Crosstown. A tyre shop in Eastbrook has changed hands, then changed back.',
   sw_repo: 'A vintage racing car has gone missing from a private collection in Vista Heights. The owner, a Meridian executive, is "devastated".',
   sw_final: 'The Ridgeline Invitational ends in a protest. Lyle Whitcombe\'s lawyers dispute "every single corner".',
-  lt_source: 'Port Authority clerk in protective custody after a shooting at a Midtown parking garage.',
+  lt_source: 'Shooting behind the Valencia Cab Co. lot. A Port Authority clerk has not been seen since. Her office: "She is on leave."',
   lt_chain: 'PVPD evidence van "misplaced" between the Ninth Precinct and the city incinerator.',
   lt_drop: 'Gunfire at the Harbor Road quay. A courier\'s motorcycle was found in the bay.',
   lt_live: 'Narrows 88.3 back on air after an armed raid on its transmitter. Station host: "We did not stop playing."',

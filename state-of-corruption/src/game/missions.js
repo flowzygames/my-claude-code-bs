@@ -10,7 +10,7 @@ export const SPEAKERS = {
   THUG: '#ff6a5a', GUARD: '#ff6a5a', KOZAK: '#b8e06a', COP: '#5a9bff', DISPATCH: '#5a9bff', MEDIC: '#d0d0d0', NEWS: '#d0d0d0', VALET: '#d0d0d0',
   // ---- heist & side-story cast (story_heists.js, story_side.js)
   VALE: '#e8c070', LUCIA: '#8ab8e8', WES: '#f0d860', HOLLIS: '#a8c890', RUDY: '#ff8a7a', NEIL: '#c8c098', FISK: '#b0b8c8', PIP: '#f0a8b8',
-  DUTCH: '#ffb870', WHITCOMBE: '#c8a8e8', DEZ: '#78e0c8', BERNIE: '#e0c0a0', DEE: '#ffa0d0', MARSHAL: '#d0d0d0',
+  DUTCH: '#ffb870', WHITCOMBE: '#c8a8e8', DEZ: '#78e0c8', BERNIE: '#e0c0a0', DEE: '#ffa0d0',
   // ---- end heist & side-story cast
 };
 // casting notes for the voice recording
@@ -52,7 +52,6 @@ export const VOICE_NOTES = {
   DEZ: 'male, mid-30s, ex-TV weatherman turned muckraking podcaster; quick, nasal, neurotic, earnest; narrates his own life into a microphone; brave by accident',
   BERNIE: 'female, 50s, Port Authority permit clerk turned source; Nigerian-British accent, tired, precise, darkly funny; a woman who has filled in every form in the building',
   DEE: 'female, 60s, Auntie Dee of Narrows 88.3, the same voice as her radio links; warm, smoky, unhurried Caribbean-American lilt; nobody\'s fool',
-  MARSHAL: 'male, 50s, rally marshal on a loudhailer; flat, bored, officious',
   // ---- end heist & side-story cast
 };
 class Abort extends Error { constructor(reason, fail) { super(reason); this.abort = true; this.fail = fail; this.reason = reason; } }
