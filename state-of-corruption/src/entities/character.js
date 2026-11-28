@@ -614,6 +614,15 @@ export class Character {
     return out;
   }
   headY() { return this.y + (this.anim === 'cower' ? 0.9 : 1.62) * this.look.height; }
+  // [hero heads] the head's world transform as an Object3D (see the contract at the top of hero.js); updated while drawn
+  headNode() { if (!this._headNode) { const o = this._headNode = new THREE.Object3D(); o.name = 'chr-head'; o.matrixAutoUpdate = false; o.userData.frame = -1; if (G.scene) G.scene.add(o); } return this._headNode; }
+}
+// [hero heads] head node = our scaled head matrix, unscaled to the body's height and moved so the eyes land at (0, 0.085, 0.064)
+function headFrame(n, m, hs, fem) {
+  const e = n.matrix.elements, k = 1 / hs, dy = fem ? 0.0494 : 0.0532, dz = fem ? 0.0302 : 0.0329;
+  for (let i = 0; i < 12; i++) e[i] = m[i] * k;
+  e[12] = m[12] + e[4] * dy + e[8] * dz; e[13] = m[13] + e[5] * dy + e[9] * dz; e[14] = m[14] + e[6] * dy + e[10] * dz; e[3] = e[7] = e[11] = 0; e[15] = 1;
+  n.matrixWorldNeedsUpdate = true; n.visible = true; n.userData.frame = G.frame;
 }
 
 // =====================================================================================================
@@ -732,6 +741,9 @@ export class CharBatch {
       // ---- head
       mT(mHead, mTor, 0, TL + 0.056, 0); mRY(mHead, mHead, p[HYAW]); mRX(mHead, mHead, p[HPITCH]); if (p[HROLL] !== 0) mRZ(mHead, mHead, p[HROLL]);
       const hs = fem ? 1.05 : 1.08; for (let i = 0; i < 12; i++) mHead[i] *= hs;
+      // [hero heads] publish the head frame (contract in hero.js) and fold our head away while a hero head replaces it
+      if (c._headNode) headFrame(c._headNode, mHead, hs, fem);
+      if (!c.hideHead) { // eslint-disable-line no-lone-blocks -- [hero heads] head, hair, hats and face below
       if (near) E(fem ? R.headF : R.headM, mHead, 0, 0, 0, 1, 1, 1, skin); else E(R.headLo, mHead, 0, 0, 0, fem ? 0.96 : 1, 1, fem ? 0.98 : 1, skin);
       const hair = lk.hair || 0x2a2018, hatHex = lk.hat || 0, hst = lk.hairStyle || D.hair, hat = hatHex ? (lk.hatStyle || 'cap') : '';
       // hair (under a hat only the sides and back show)
@@ -795,6 +807,7 @@ export class CharBatch {
         else if (lk.glasses && near) { for (let s = 0; s < 2; s++) { mRY(mE, mHead, (s ? -1 : 1) * EYE_A); E(R.ring, mE, 0, EYE_Y + 0.001, EYE_R + 0.011, 0.044, 0.036, 0.03, 0x1a1a1e); } E(R.box, mHead, 0, EYE_Y + 0.006, 0.105, 0.02, 0.004, 0.004, 0x1a1a1e); E(R.box, mHead, 0.084, EYE_Y + 0.006, 0.035, 0.003, 0.004, 0.13, 0x1a1a1e); E(R.box, mHead, -0.084, EYE_Y + 0.006, 0.035, 0.003, 0.004, 0.13, 0x1a1a1e); }
       }
       if (lk.goggles && mid) E(R.eye, mHead, 0, EYE_Y + 0.004, 0.088, 0.17, 0.05, 0.05, 0x14181c);
+      } // [hero heads] end of the hideable head
       // ---- arms
       const twoH = c.weapon !== 'none' && WEAPON_SHAPES[c.weapon];
       let sup = false, supX = 0, supY = 0, supZ = 0;
