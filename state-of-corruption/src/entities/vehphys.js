@@ -272,7 +272,7 @@ function tyres(ph, h) {
     }
   }
   let slipMax = 0;
-  const lockable = ph.driverless && (ph.parked || ph.handbrake), hbLat = bike ? 0.78 : 0.42;
+  const lockable = ph.driverless && (ph.parked || ph.handbrake), hbLat = bike ? 0.78 : 0.5;
   for (let i = 0; i < W.length; i++) {
     const w = W[i];
     w.locked = false; w.spinning = false; w.fx = 0; w.fy = 0; w.sliding = 0;
@@ -635,7 +635,7 @@ export class VehiclePhysics {
     if (!v.onGround) v.airTime = ph.airT;
     ph.prevVy = b.vy;
     v.awake = !b.sleeping;
-    v.bodyPitch = 0; v.bodyRoll = 0; v.lift = 0;
+    v.bodyPitch = 0; v.bodyRoll = S.bike && !ph.down ? ph.lean : 0; v.lift = 0; // a bike's lean is also read by the rider pose and the camera
     // wheel pose for the renderer (hub height in the vehicle frame, steer, spin)
     if (!v.wheelY) { v.wheelY = []; v.wheelRot = []; v.wheelSteer = []; }
     for (let i = 0; i < ph.w.length; i++) { const W = ph.w[i]; v.wheelY[i] = W.yRender; v.wheelRot[i] = W.rot; v.wheelSteer[i] = W.steer; }
