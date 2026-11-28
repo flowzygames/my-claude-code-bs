@@ -259,6 +259,8 @@ export class Destruction {
     const P = G.player, cx = G.camera.position.x, cz = G.camera.position.z;
     for (let i = this.pending.length - 1; i >= 0; i--) { const q = this.pending[i]; q.t -= dt; if (q.t <= 0) { this.pending.splice(i, 1); if (!q.v.exploded && !q.v.removed) { q.v.health = 0; q.v.explode(); } } }
     for (const v of G.vehicles.list) {
+      // a parked car asleep still burns down to the explosion (Vehicle.update skips sleeping cars)
+      if (v.burning > 0 && !v.exploded && !v.awake && !v.tumble) { v.burning += dt; if (v.burning > 5.5) v.explode(); }
       const wd = v.wd; if (!wd) continue;
       // a repair (respray, the garage) puts everything back
       wd.minHp = Math.min(wd.minHp ?? v.health, v.health);

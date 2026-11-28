@@ -444,7 +444,7 @@ export class Combat {
         const hx = S ? S.x : ex, hy = S ? S.y : ey, hz = S ? S.z : ez;
         const surf = this._hitVehicle(v, dmg, hx, hy, hz, byPlayer ? 'player' : shooter, w, dx, dy, dz, S ? S.glass : undefined);
         if (S) { this._impact(surf === 'glass' ? 'glass' : 'metal', hx, hy, hz, S.nx, S.ny, S.nz, w, quiet, byPlayer, v); fx = hx; fy = hy; fz = hz; }
-        else this._impact(surf === 'glass' ? 'glass' : 'metal', ex, ey, ez, -dx, -dy, -dz, w, quiet, byPlayer, null);
+        else this._impact(surf === 'glass' ? 'glass' : 'metal', ex, ey, ez, -dx, -dy, -dz, w, quiet, byPlayer, v, pellet >= 2);
         out.hit = true;
         if (pen >= 0.3 && !v.s.armored) { const exitT = obbExit(sx, sy, sz, dx, dy, dz, v); if (exitT > r.t) { this._cabinHit(v, sx + dx * (r.t + exitT) * 0.5, sy + dy * (r.t + exitT) * 0.5, sz + dz * (r.t + exitT) * 0.5, dmg * 0.7, byPlayer ? G.player : shooter, dx, dz); pen -= 0.3; dmgK *= 0.6; t0 += exitT + 0.02; skipV = null; continue; } }
         break;
@@ -518,7 +518,7 @@ export class Combat {
     if (G.audio) G.audio.playAt('glass', x, y, z, 0.7);
   }
   // what a round does when it lands: particles by surface, the impact sound, a hole
-  _impact(kind, x, y, z, nx, ny, nz, w, quiet, byPlayer, veh = null) {
+  _impact(kind, x, y, z, nx, ny, nz, w, quiet, byPlayer, veh = null, noDecal = false) {
     const P = G.particles, cal = w.pellets ? 0.6 : w.cls === 'precision' ? 1.4 : w.cls === 'rifle' || w.cls === 'heavy' ? 1.15 : 0.9;
     const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
     const near = (x - G.camera.position.x) ** 2 + (z - G.camera.position.z) ** 2 < 90 * 90;
@@ -540,7 +540,7 @@ export class Combat {
     if (!quiet && G.audio && G.audio.impact) G.audio.impact(kind === 'tyre' ? 'dirt' : kind === 'concrete' ? 'concrete' : kind, x, y, z, w.pellets ? 0.6 : 1);
     if (kind === 'concrete' && !quiet && G.audio && Math.random() < 0.12) G.audio.playAt('ricochet', x, y, z, 0.3);
     // decals
-    const D = this.decals; if (!D || !near) return;
+    const D = this.decals; if (!D || !near || noDecal) return;
     if (kind === 'flesh') { if (Math.random() < 0.22) { const gy = groundHeight(x, z); if (y - gy < 2.2) D.add(DK.blood, x + rand(-0.5, 0.5), gy, z + rand(-0.5, 0.5), 0, 1, 0, { size: rand(0.2, 0.4), alpha: 0.75, life: 60 }); } return; }
     if (kind === 'water' || kind === 'tyre' || kind === 'dirt' && Math.random() < 0.6) return;
     if (veh && kind === 'glass' && veh.vis) return; // the vehicle draws its own cracked windows
