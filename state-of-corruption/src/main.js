@@ -104,7 +104,7 @@ function step(dt) {
   G.vehicles.render(dt, cam);
   // player headlights
   const v = P.vehicle;
-  if (v && v.lights && !G.sky.interior) { const hl = G.headlight; hl.intensity = 260 * G.sky.lampsOn; hl.position.set(v.x + Math.sin(v.yaw) * v.hl * 0.8, v.y + 0.9, v.z + Math.cos(v.yaw) * v.hl * 0.8); hl.target.position.set(v.x + Math.sin(v.yaw) * 30, v.y - 1.5, v.z + Math.cos(v.yaw) * 30); hl.target.updateMatrixWorld(); }
+  if (v && v.lights && !G.sky.interior) { const hl = G.headlight; hl.intensity = 110 * G.sky.lampsOn; /* enough to light the road without bleaching a shop front */ hl.position.set(v.x + Math.sin(v.yaw) * v.hl * 0.8, v.y + 0.9, v.z + Math.cos(v.yaw) * v.hl * 0.8); hl.target.position.set(v.x + Math.sin(v.yaw) * 30, v.y - 1.5, v.z + Math.cos(v.yaw) * 30); hl.target.updateMatrixWorld(); }
   else G.headlight.intensity = 0;
   if (G.audio) G.audio.update(dt);
 }
