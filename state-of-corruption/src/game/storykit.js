@@ -204,6 +204,7 @@ export async function inside(m, kind, poi, fn, o = {}) {
   const P = m.P;
   await m.fade(1, 0.35);
   m.cine(true);
+  m.stopWalks(); // whoever was walking up to the door is through it now
   const I = G.interiors.enter(kind, poi, true);
   if (!o.keepStaff && I.clerk) { G.peds.remove(I.clerk); I.clerk = null; }
   if (o.music !== undefined && G.audio) G.audio.setMusic(o.music);

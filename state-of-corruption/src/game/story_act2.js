@@ -81,7 +81,7 @@ export function defineAct2(S) {
           const gain = (close ? 0.32 : 0) + (inMirror ? 0.11 * (1 - behind / 32) * (P.speed > v.speed + 3 ? 2 : 1) : 0);
           sus = gain > 0 ? Math.min(1, sus + gain * G.dt) : Math.max(0, sus - 0.06 * G.dt);
           if (d > 125) far += G.dt; else far = Math.max(0, far - G.dt * 2);
-          m.meter(d > 95 ? 'LOSING HIM' : 'PRUITT\'S SUSPICION', d > 95 ? Math.min(1, far / 7) : sus, d > 95 ? '#7ad0ff' : sus > 0.6 ? '#ff5a3a' : '#ffd23d', sus > 0.6 || d > 95);
+          m.meter((d > 95 ? 'LOSING HIM' : 'PRUITT\'S SUSPICION') + ' · ' + Math.round(d) + ' M', d > 95 ? Math.min(1, far / 7) : sus, d > 95 ? '#7ad0ff' : sus > 0.6 ? '#ff5a3a' : '#ffd23d', sus > 0.6 || d > 95);
           if (sus > 0.55 && warned < 1) { warned = 1; m.banter([['OKAFOR', 'He is looking in his mirror, Cross. Back off.', { fx: 'phone' }]]); }
           if (sus < 0.2 && warned === 1) warned = 0;
           if (sus >= 1) m.fail('Pruitt spotted the tail.'); if (far > 7) m.fail('You lost Pruitt.');
@@ -484,7 +484,7 @@ export function defineAct2(S) {
       // the revolving door is the trigger; he walks in with the donors
       await m.door(mp, { text: 'Enter <b>Meridian Tower</b>.', r: 2.6 });
       await toDoor(m, mp);
-      await m.fade(1, 0.4);
+      await m.fade(1, 0.4); m.stopWalks();
       const I = G.interiors.enter(setKind('lobby'), mp, true); m.onCleanup(() => { if (P.interior && P.interior.poi === mp) G.interiors.leave(true); });
       // guests, guards on the rope line, two more walking the floor
       const gx = I.x0, gz = I.z0, guards = [];

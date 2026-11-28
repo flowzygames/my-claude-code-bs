@@ -249,7 +249,7 @@ export class MissionCtx {
     this.sys = sys; this.def = def; this.dead = false; this.watch = []; this.fails = []; this.cleanup = []; this.peds = []; this.vehicles = []; this.blips = []; this.markers = []; this.cineOn = false; this.skipTalk = false; this.data = {};
     this.shotAnim = null; this.skipLine = false; this.started = G.time;
     this.st = null; this.pins = new Map(); this.walks = []; this.voiceCh = null; this.noPolice = false; this.god = false;
-    this.cp = 0; this.lates = []; this.perches = new Map(); this.timers = [];
+    this.cp = 0; this.lates = []; this.perches = new Map(); this.timers = []; this.walkRecs = [];
   }
   get P() { return G.player; }
   _check() { if (this.abortErr) throw this.abortErr; if (this.dead) throw new Abort('aborted', false); }
@@ -393,7 +393,7 @@ export class MissionCtx {
         if (P.inVehicle) { if (dd < 16 && P.vehicle.speed < 1.2 && !this.cineOn) { P.leaveVehicle(true); this.walk(P, d.x, d.z, { tol: 0.6 }); } return false; }
         return dd < r;
       });
-    } finally { this.unblip(b); this.unmarker(tr); this.walks.length = 0; P.autoMove = null; }
+    } finally { this.unblip(b); this.unmarker(tr); this.stopWalks(P); }
   }
   // Pick something up: the item glints where it lies; walk over it. o: { text, r, h (height of the glint), name }
   async pickup(pos, o = {}) {
@@ -610,7 +610,7 @@ export class MissionCtx {
     this.st = null;
   }
   _clearActing() {
-    const P = this.P; P.autoMove = null; P.idleAnim = null; this.walks.length = 0;
+    const P = this.P; this.stopWalks(); P.autoMove = null; P.idleAnim = null; this.walks.length = 0;
     for (const e of this.pins.keys()) { if (e.ch) { e.ch.gest = ''; e.ch.lookAt = null; } }
     this.pins.clear(); if (P.ch) { P.ch.gest = ''; P.ch.lookAt = null; P.ch.expr = 'neutral'; }
     for (const p of this.peds) if (p.ch && !p.removed) { p.ch.gest = ''; p.ch.lookAt = null; }
@@ -636,9 +636,15 @@ export class MissionCtx {
   }
   unpin(ent, anim = 'idle') { if (!this.pins.delete(ent)) return; if (ent === this.P) ent.idleAnim = anim === 'idle' ? null : anim; else { ent.setState('stand'); ent.idleAnim = anim; } }
   // walk (or run) an actor to a mark. Resolves on arrival; snaps there if the scene is skipped or the path is blocked.
+  // A new walk replaces any walk the same actor was on, and stopWalks() (entering a room, the end of a scene) cancels
+  // them outright: a cancelled walk just ends where it is, it never snaps anybody anywhere afterwards.
   walk(ent, x, z, o = {}) {
     const tol = o.tol ?? 0.3, run = !!o.run, P = this.P;
+    for (const r of this.walkRecs) if (r.ent === ent) r.dead = true;
+    const rec = { ent, dead: false }; this.walkRecs.push(rec);
     const finish = (snap) => {
+      const k = this.walkRecs.indexOf(rec); if (k >= 0) this.walkRecs.splice(k, 1);
+      if (rec.dead) return; rec.dead = true;
       const i = this.walks.findIndex((w) => w.ent === ent); if (i >= 0) this.walks.splice(i, 1);
       if (ent === P) P.autoMove = null;
       if (snap) this.put(ent, x, z); else if (ent !== P && ent.state === 'goto') ent.setState('stand');
@@ -648,12 +654,19 @@ export class MissionCtx {
     };
     this.unpin(ent);
     if (this.skipTalk) { finish(true); return Promise.resolve(); }
-    if (ent === P) { P.idleAnim = null; this.walks.push({ ent, x, z, mag: run ? 1 : 0.5 }); }
+    if (ent === P) { P.idleAnim = null; for (let i = this.walks.length - 1; i >= 0; i--) if (this.walks[i].ent === P) this.walks.splice(i, 1); this.walks.push({ ent, x, z, mag: run ? 1 : 0.5 }); }
     else { ent.faceTarget = null; ent.idleAnim = 'idle'; ent.goTo(x, z, run, null, tol); }
     let t = o.timeout ?? (Math.hypot(ent.x - x, ent.z - z) / (run ? 3.6 : 1.15) + 1.5);
-    const p = this.until(() => { t -= G.dt; return Math.hypot(ent.x - x, ent.z - z) < tol + 0.12 || t <= 0 || this.skipTalk || (ent !== P && ent.state !== 'goto'); })
+    const p = this.until(() => { t -= G.dt; return rec.dead || Math.hypot(ent.x - x, ent.z - z) < tol + 0.12 || t <= 0 || this.skipTalk || (ent !== P && ent.state !== 'goto'); })
       .then(() => finish(this.skipTalk || Math.hypot(ent.x - x, ent.z - z) > tol + 0.5));
     return p.catch(() => {}); // await it to block on the move, or let it run
+  }
+  // cancel walks in progress (everyone's, or one actor's): they stop where they are
+  stopWalks(only = null) {
+    const P = this.P;
+    for (const r of this.walkRecs) { if (only && r.ent !== only) continue; r.dead = true; const e = r.ent; if (e !== P && !e.removed && e.state === 'goto') e.setState('stand'); }
+    this.walkRecs = this.walkRecs.filter((r) => !r.dead);
+    if (!only || only === P) { for (let i = this.walks.length - 1; i >= 0; i--) if (!only || this.walks[i].ent === only) this.walks.splice(i, 1); P.autoMove = null; }
   }
 
   // ---- speech
