@@ -645,7 +645,7 @@ export class WeaponViews {
     for (const p of G.peds.list) {
       const ch = p.ch; if (!ch) continue;
       const w = WEAPONS[p.weapon];
-      if (ch.weapon === 'none' || !w || !w.model || p.dead || p.hidden || !ch.visible) { if (ch.drawWeapon === false && !ch._wvKeep) ch.drawWeapon = true; continue; }
+      if (ch.weapon === 'none' || !w || !w.model || ch.weapon !== w.shape || p.dead || p.hidden || !ch.visible) { if (ch.drawWeapon === false && !ch._wvKeep) ch.drawWeapon = true; continue; }
       const d2 = (p.x - cx) ** 2 + (p.z - cz) ** 2; if (d2 > 34 * 34) { ch.drawWeapon = true; continue; }
       p._wvD = d2; sel.push(p);
     }

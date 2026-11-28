@@ -64,8 +64,8 @@ export class Combat {
     this.views = new WeaponViews(scene);
     this.decals = G.decals = new Decals(scene);
     this.dest = G.destruction = new Destruction(scene);
-    // legacy: anything still reading grenades / gmesh sees the projectile list
-    this.grenades = this.proj;
+    // peds.js runs from live grenades: { x, z, t: seconds left on the fuse }, rebuilt every frame
+    this.grenades = [];
     if (typeof document !== 'undefined') {
       const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
       const ui = document.getElementById('ui') || document.body;
@@ -220,7 +220,8 @@ export class Combat {
   _playerViewPre(P) {
     if (!P) return; const V = this.views.player;
     const it = this.item(this.cur), w = WEAPONS[this.cur];
-    const show = P.state !== 'vehicle' && !P.dead && !(P.interior && P.interior.noWeapons) && w.model && !this.scopeOn && P.ch.weapon !== 'none' || (w.fist && P.state === 'foot' && !this.scopeOn);
+    // only when the hand holds this weapon's pose (a story scene may have put a phone or a bag in it)
+    const show = P.state !== 'vehicle' && !P.dead && !(P.interior && P.interior.noWeapons) && w.model && !this.scopeOn && P.ch.weapon !== 'none' && P.ch.weapon === w.shape || (w.fist && P.state === 'foot' && !this.scopeOn && P.ch.weapon === 'none');
     P.ch.drawWeapon = !(show && w.model);
     if (show && w.model) V.set(this.cur, it ? it.mods : {}, it ? it.finish : 'factory');
     this._viewShow = show;
@@ -758,7 +759,8 @@ export class Combat {
     if (G.audio && rocket) G.audio.playAt('whoosh', x, y, z, 1, 0.55);
   }
   _updateProj(dt) {
-    const L = this.proj;
+    const L = this.proj, GR = this.grenades; GR.length = 0;
+    for (const q of L) if (!q.dead && q.fuse != null && (q.kind === 'frag' || q.kind === 'sticky' || q.kind === 'mine')) GR.push({ x: q.x, z: q.z, t: q.fuse });
     for (let i = L.length - 1; i >= 0; i--) {
       const q = L[i]; q.t += dt;
       if (q.dead) { L.splice(i, 1); if (q.mesh) q.mesh.visible = false; continue; }
