@@ -68,9 +68,11 @@ function frame(now) {
   if (sim && !G.paused) {
     const sdt = dt * (G.timeScale ?? 1);
     G.time += sdt;
-    const t0 = performance.now(); step(sdt); G.perfStep = (G.perfStep || 0) * 0.95 + (performance.now() - t0) * 0.05;
+    const t0 = performance.now();
+    try { step(sdt); } catch (e) { if ((G.errCount = (G.errCount || 0) + 1) < 20) console.error(e); }
+    G.perfStep = (G.perfStep || 0) * 0.95 + (performance.now() - t0) * 0.05;
   } else if (G.sky) { /* frozen world: keep rendering */ }
-  if (G.uiUpdate) G.uiUpdate(dt);
+  try { if (G.uiUpdate) G.uiUpdate(dt); } catch (e) { if ((G.errCount = (G.errCount || 0) + 1) < 20) console.error(e); }
   const t1 = performance.now(); render(dt); G.perfDraw = (G.perfDraw || 0) * 0.95 + (performance.now() - t1) * 0.05;
   inp.endFrame();
 }

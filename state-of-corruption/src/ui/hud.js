@@ -60,7 +60,7 @@ export class Hud {
   setTimer(seconds, label = '') { this.timerEnd = seconds == null ? null : G.time + seconds; this.timerLabel = label; if (seconds == null) this.e.timer.classList.remove('on'); }
   timeLeft() { return this.timerEnd == null ? Infinity : this.timerEnd - G.time; }
   bigMessage(title, sub = '', color = '#ffd23d', dur = 4) { this.e.bt.textContent = title; this.e.bs.textContent = sub; this.e.bt.style.color = color; this.e.big.classList.remove('on'); void this.e.big.offsetWidth; this.e.big.classList.add('on'); this.bigT = dur; }
-  toast(title, sub = '', color = '#ffd23d', dur = 3.5) { this.e.tt.textContent = title; this.e.ts.textContent = sub; this.e.tt.style.color = color; this.e.toast.classList.add('on'); this.toastT = dur; }
+  toast(title, sub = '', color = '#ffd23d', dur = 3.5) { this.e.district.classList.remove('on'); this.districtT = 0; this.e.tt.textContent = title; this.e.ts.textContent = sub; this.e.tt.style.color = color; this.e.toast.classList.add('on'); this.toastT = dur; }
   pickupText(t) { this.e.pick.textContent = t; this.e.pick.classList.remove('on'); void this.e.pick.offsetWidth; this.e.pick.classList.add('on'); this.pickT = 2.2; }
   notify(title, text, icon = 'msg', dur = 7) {
     const icons = { msg: '✉', police: '★', hospital: '+', money: '$', biz: '▣', rep: '▲', phone: '☎', save: '⬇', info: 'i', warn: '!' };
@@ -156,7 +156,7 @@ export class Hud {
     // district popup
     const d = P.interior ? null : M.districtAt(P.x, P.z);
     const dn = P.interior ? (P.interior.name || '') : d ? d.name : '';
-    if (dn !== this.lastDistrict) { this.lastDistrict = dn; if (dn) { e.dn.textContent = dn; e.dt.textContent = P.interior ? '' : (M.streetAt(P.x, P.z) || d.tag || ''); e.district.classList.add('on'); this.districtT = 4.5; } }
+    if (dn !== this.lastDistrict) { this.lastDistrict = dn; if (dn && this.toastT <= 0 && this.bigT <= 0) { e.dn.textContent = dn; e.dt.textContent = P.interior ? '' : (M.streetAt(P.x, P.z) || d.tag || ''); e.district.classList.add('on'); this.districtT = 4.5; } }
     if (this.districtT > 0) { this.districtT -= dt; if (this.districtT <= 0) e.district.classList.remove('on'); }
     // barks follow their speaker
     const cam = G.camera, W = window.innerWidth, H = window.innerHeight;

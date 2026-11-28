@@ -46,7 +46,7 @@ export class Input {
     });
     document.addEventListener('mouseleave', () => { this.mouseInside = false; });
     c.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
-    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === c; });
+    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === c; if (was && !this.locked && !this.uiMode && G.mode === 'play' && G.menus && !G.menus.open) G.menus.pause(); });
     document.addEventListener('pointerlockerror', () => { this.lockFailed = true; this.locked = false; });
   }
   requestLock() {
@@ -120,7 +120,8 @@ export class Input {
 
   _pollPad() {
     const P = this.pad; P.hit = {};
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let pads = [];
+    if (!this.padBlocked) { try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { this.padBlocked = true; } } // refused in some embedded frames
     let gp = null; for (const p of pads) if (p && p.connected && p.mapping === 'standard') { gp = p; break; }
     if (!gp) { P.mx = P.my = P.lx = P.ly = 0; P.btn = {}; return; }
     const dz = (v) => Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84;

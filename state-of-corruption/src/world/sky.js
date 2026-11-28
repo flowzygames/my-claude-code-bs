@@ -234,7 +234,7 @@ export class Sky {
       this.sun.intensity = (sunUp > 0.01 ? lerp(0.0, 3.0, sunUp) * (1 - w.cloud * w.cloud * 0.68) * (1 - dark * 0.35) : 0.32 * (1 - w.cloud * 0.7)) + this.flash * 2.5;
       this.hemi.color.copy(top).lerp(hor, 0.5).multiplyScalar(1.0).lerp(_c1.setRGB(0.5, 0.56, 0.72), this.night * 0.6);
       this.hemi.groundColor.setRGB(0.32, 0.29, 0.25).multiplyScalar(0.35 + 0.65 * this.daylight);
-      this.hemi.intensity = lerp(0.66, 1.3, this.daylight) * (1 - dark * 0.22) + this.flash * 2 + w.cloud * 0.45 * this.daylight;
+      this.hemi.intensity = (lerp(0.66, 1.3, this.daylight) * (1 - dark * 0.22) + w.cloud * 0.45 * this.daylight) * (G.quality.env ? 1 : 1.5) + this.flash * 2;
     } else { this.sun.intensity = 0; this.hemi.intensity = 0.25; this.hemi.color.set(0xffffff); this.hemi.groundColor.set(0x6a6258); }
     this._lightDir = lightDir;
     // fog

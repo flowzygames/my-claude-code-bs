@@ -204,7 +204,7 @@ export class Character {
 
 export class CharBatch {
   constructor(scene) {
-    const mat = new THREE.MeshLambertMaterial({});
+    const mat = new THREE.MeshLambertMaterial({ emissive: 0x141414 }); // a little lift so dark clothing still reads
     const limb = new THREE.CapsuleGeometry(0.5, 1, 3, 8); limb.translate(0, -0.5, 0); limb.scale(1, 1, 1);
     // squash cap height so scaling by length doesn't balloon the joints
     { const p = limb.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0) p.setY(i, y * 0.16); else if (y < -1) p.setY(i, -1 + (y + 1) * 0.16); } limb.computeVertexNormals(); }
