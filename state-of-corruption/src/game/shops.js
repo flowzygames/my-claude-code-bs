@@ -428,7 +428,7 @@ export class Shops {
       case 'full': P.health = P.maxHealth; G.hud.pickupText('Full health'); break;
       case 'regen': this.regen = { left: it.v, t: 20 }; G.hud.pickupText('Painkillers kicking in'); break;
       case 'lotto': { const r = Math.random(), win = r < 0.02 ? 5000 : r < 0.1 ? 200 : r < 0.3 ? 40 : 0; if (win) setTimeout(() => G.economy.earn(win, 'Winner!'), 400); else G.hud.pickupText('Not a winner.'); break; }
-      case 'tool': { const t = TOOLS[it.tool]; if (!t.qty) P.items.add(it.tool); else { if (it.tool !== 'battery') P.items.add(it.tool); P.itemQty[t.qty] = (P.itemQty[t.qty] || 0) + t.give; } G.hud.pickupText(t.name + (t.qty ? ` (+${t.give})` : '')); if (it.tool === 'burner') setTimeout(() => this._tip(), 6000); if (it.tool === 'mask') help('Ski mask: <b>' + (G.input.lastDevice === 'kbm' ? '[N]' : 'MASK') + '</b> pulls it on and off.', 5); break; }
+      case 'tool': { const t = TOOLS[it.tool]; if (!t.qty) P.items.add(it.tool); else { if (it.tool !== 'battery') P.items.add(it.tool); P.itemQty[t.qty] = (P.itemQty[t.qty] || 0) + t.give; } G.hud.pickupText(t.name + (t.qty ? ` (+${t.give})` : '')); if (it.tool === 'burner') setTimeout(() => this._tip(), 6000); if (it.tool === 'mask') help('Ski mask: <b>' + (G.input.lastDevice === 'kbm' ? '[B]' : 'MASK') + '</b> pulls it on and off.', 5); break; }
       case 'look': { const hairy = 'hairStyle' in it.look || 'beard' in it.look || 'hair' in it.look; Object.assign(l, it.look); if (hairy) { this.look = Object.assign(this.look || {}, { hairStyle: l.hairStyle, beard: l.beard, hair: l.hair, bald: l.bald }); } else Object.assign(this.acc, it.look); G.hud.pickupText(hairy ? 'Fresh look' : it.name); break; }
       case 'ink': l.tattoo = it.ink || 0; this.look = Object.assign(this.look || {}, { tattoo: l.tattoo }); G.hud.pickupText(it.ink ? 'Fresh ink' : 'Ink removed'); break;
       case 'wash': this.desc = null; G.hud.pickupText('Clothes clean. Smells like lavender and alibis.'); break;
@@ -775,10 +775,10 @@ export class Shops {
   _ensure() { const P = G.player; if (!P) return false; if (!P.items) P.items = new Set(); if (!P.itemQty) P.itemQty = { pick: 0, charge: 0, jam: 0 }; if (!P.loot) P.loot = { cash: 0, items: [] }; return true; }
   _keys() {
     const P = G.player, inp = G.input, pad = this.ui.pad, ui = this.ui; if (ui.open || P.controlLocked || P.dead || G.mode !== 'play') { ui.takeTouch('mask'); ui.takeTouch('jam'); ui.takeTouch('scout'); return; }
-    if ((inp.hitKeys.has('KeyN') || pad.hit('right') || ui.takeTouch('mask')) && P.items.has('mask') && !P.inVehicle) { const l = P.ch.look; l.mask = !l.mask; if (G.audio) G.audio.play('switch', 0.5); G.hud.pickupText(l.mask ? 'Mask on' : 'Mask off'); if (this.cur && l.mask && this.cur.clerk && !this.cur.clerk.dead && !this.cur.rob && this.cur.open) this.cur.clerk.say('clerkMasked'); }
+    if ((inp.hitKeys.has('KeyB') || pad.hit('right') || ui.takeTouch('mask')) && P.items.has('mask') && !P.inVehicle) { const l = P.ch.look; l.mask = !l.mask; if (G.audio) G.audio.play('switch', 0.5); G.hud.pickupText(l.mask ? 'Mask on' : 'Mask off'); if (this.cur && l.mask && this.cur.clerk && !this.cur.clerk.dead && !this.cur.rob && this.cur.open) this.cur.clerk.say('clerkMasked'); }
     if (P.inVehicle) return;
     if ((inp.hitKeys.has('KeyJ') || pad.hit('down') || ui.takeTouch('jam')) && P.items.has('jammer')) { if (this.cur) this._jam(this.cur); else { const e = this.near.find((s) => { const b = this.back(s); return b && dist2(b.ex, b.ez, P.x, P.z) < 14; }); if (e && P.itemQty.jam > 0) { P.itemQty.jam--; this.preJam = { id: e.id, until: G.time + 75 }; SFX.good(); help(`Jamming <b>${e.name}</b>'s alarm line — 75 seconds.`, 4); } } }
-    if ((inp.hitKeys.has('KeyZ') || pad.hit('left') || ui.takeTouch('scout')) && this.cur) { this.scout = !this.scout; if (G.audio) G.audio.play('select', 0.4); }
+    if ((inp.hitKeys.has('KeyI') || pad.hit('left') || ui.takeTouch('scout')) && this.cur) { this.scout = !this.scout; if (G.audio) G.audio.play('select', 0.4); }
   }
   _regen(dt) { const r = this.regen; if (!r) return; const k = Math.min(r.left, r.left / Math.max(0.1, r.t) * dt); G.player.heal(k); r.left -= k; r.t -= dt; if (r.t <= 0 || r.left <= 0) this.regen = null; }
   // keep bought accessories through outfit changes; drop the description when the look changes
@@ -862,7 +862,7 @@ export class Shops {
     if (a.eta && G.player.items.has('scanner')) { const t = a.eta - G.time; if (t > -20) ui.meter('eta', 'PVPD ETA', clamp(t / 60, 0, 1), t > 0 ? fmtTime(t) : 'ON SCENE', '#5a9bff', t < 10); }
     if (this.scout) ui.meter('scout', 'SCOUT', 1, `${I.cams.filter((c) => c.alive).length} CAM · ${I.al.mode === 'night' ? I.pirs.length + ' PIR' : 'PIR OFF'}`, '#ff3a2a');
     const kb = G.input.lastDevice === 'kbm', it = G.player.items;
-    const bits = []; if (R && R.phase !== 'done' && R.phase !== 'rosa') bits.push(kb ? '<kbd>H</kbd> shout' : 'shout'); if (it.has('mask')) bits.push(kb ? '<kbd>N</kbd> mask' : 'mask'); bits.push(kb ? '<kbd>Z</kbd> scout' : 'scout'); if (it.has('jammer')) bits.push(kb ? '<kbd>J</kbd> jam' : 'jam');
+    const bits = []; if (R && R.phase !== 'done' && R.phase !== 'rosa') bits.push(kb ? '<kbd>H</kbd> shout' : 'shout'); if (it.has('mask')) bits.push(kb ? '<kbd>B</kbd> mask' : 'mask'); bits.push(kb ? '<kbd>I</kbd> scout' : 'scout'); if (it.has('jammer')) bits.push(kb ? '<kbd>J</kbd> jam' : 'jam');
     ui.hint = kb && (R || I.crime || I.burgle) ? bits.join(' · ') : '';
     ui.touchSet = ['scout', it.has('mask') ? 'mask' : '', it.has('jammer') ? 'jam' : '', R && R.phase !== 'done' ? 'shout' : ''].join(' ');
   }
