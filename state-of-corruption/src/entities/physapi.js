@@ -12,7 +12,9 @@
 //   G.phys.dynamic(v), bodyOf(t), setVelocity(t, ...), velocityAt(t, x,y,z), stats()
 // Per vehicle: v.q (THREE.Quaternion, interpolated chassis orientation) with v.yaw / v.pitch / v.roll (Euler YXZ);
 // v.wheelGrip[i] (0..1 grip multiplier) and v.tyreState[i] (0 intact, 1 flat, 2 rim), wheels [FL, FR, RL, RR]
-// (bikes [front, rear]); v.wheelY / v.wheelRot / v.wheelSteer for drawing the wheels.
+// (bikes [front, rear]); v.wheelY / v.wheelRot / v.wheelSteer for drawing the wheels. The physics also reads
+// v.setTyre's state (the worse of the two wins) and v.loseWheel (that corner rides on its hub), and v.tune
+// { power, grip, brake, susp, gearShift, topSpeed, armour } (multipliers, 1 = stock) every step.
 import { G } from '../g.js';
 import { Body, STEP, GRAV } from '../engine/physics.js';
 import { VehiclePhysics, specOf } from './vehphys.js';
