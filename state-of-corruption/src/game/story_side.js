@@ -8,7 +8,7 @@ import { G } from '../g.js';
 import { POI } from '../world/map.js';
 import { dist2, rand, fmtTime } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { cast as castStory, look as lookStory, at, face, inside, gangCar, chase, arriveAndDeploy, escort, roadNear, race, beat, stealth, waves, flipCar, viewfinder, viewfinderCount, scriptedCops } from './storykit.js';
+import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, chase, arriveAndDeploy, escort, roadNear, race, beat, stealth, waves, flipCar, viewfinder, viewfinderCount, scriptedCops } from './storykit.js';
 import { xcast, xlook, place, reach, scene, XLOOK } from './story_heists.js';
 import { HX } from './interiors_heist.js';
 
@@ -25,6 +25,7 @@ const scast = (m, id, x, z, yaw = 0, o = {}) => SLOOK[id] ? m.ped({ x, z, yaw, l
 
 export function defineSide(S) {
   Object.assign(XLOOK, SLOOK); // so the heist crew board can cast Dutch too
+  for (const k of Object.keys(SLOOK)) if (!LOOK[k]) LOOK[k] = SLOOK[k];
   defineSidewinder(S);
   defineLowTide(S);
 }
@@ -508,14 +509,15 @@ function defineLowTide(S) {
       }, { stop: true });
       G.peds.remove(dez);
       await reach(m, { x: mp.street.x - 18, z: mp.street.z + 2 }, { r: 14, text: 'Wait for the <u>courier</u> outside <b>Meridian Tower</b>. Bring a car.', anyVehicle: true, as: 'arrive' });
-      const cur = m.driven('wasp', mp.street.x + 4, mp.street.z - 2, Math.PI / 2, { look: S.has('insideman') ? xlook('fisk') : undefined, kind: 'suit', role: 'story', faction: 'civ', name: 'Courier', invincible: true }, { color: 0x1c1c22, invincible: true });
+      const c0 = roadNear(mp.door.x + 6, mp.door.z + 22), cur = m.driven('wasp', c0.x, c0.z, Math.PI / 2, { look: S.has('insideman') ? xlook('fisk') : undefined, kind: 'suit', role: 'story', faction: 'civ', name: 'Courier', invincible: true }, { color: 0x1c1c22, invincible: true });
       let arrived = false; cur.drv.ignoreTraffic = true; cur.drv.driveTo(Q.x - 18, Q.z, 15, () => { arrived = true; });
       m.later(0.8, () => m.cutaway(cur.v, { dur: 2.4 }));
       if (S.has('insideman')) m.banter([['VINCENT', 'White helmet. I know that helmet.'], ['DEZ', 'You know the courier? How do you know the courier?', { fx: 'phone' }], ['VINCENT', 'I cloned his phone.'], ['DEZ', 'I\'m not going to ask. I\'m a journalist. I\'m going to ask later.', { fx: 'phone' }]]);
       else m.banter([['VINCENT', 'Black bike. He rides like he\'s being paid by the corner.'], ['DEZ', 'Don\'t lose him. And don\'t get close. And don\'t lose him.', { fx: 'phone' }]]);
       const b = m.blip(cur.v, 'target', 'Courier', false); let far = 0, close = 0;
       m.objective('Tail the <u>courier</u> to the quay. Keep your distance.');
-      await m.until(() => { const d = dist2(P.x, P.z, cur.v.x, cur.v.z); if (d < 14) close += G.dt; else close = Math.max(0, close - G.dt); if (d > 120) far += G.dt; else far = Math.max(0, far - G.dt * 2); m.meter(d > 95 ? 'LOSING HIM' : 'TOO CLOSE', d > 95 ? Math.min(1, far / 7) : Math.min(1, close / 5), d > 95 ? '#7ad0ff' : '#ff5a3a', close > 2 || d > 95); return arrived || dist2(cur.v.x, cur.v.z, Q.x - 18, Q.z) < 10 || close > 5 || far > 8; });
+      let stuck = 0;
+      await m.until(() => { if (cur.v.speed < 0.6) stuck += G.dt; else stuck = 0; if (stuck > 10) { stuck = 0; cur.drv.haltT = 0; if (!cur.drv.driveTo(Q.x - 18, Q.z, 15, () => { arrived = true; })) arrived = true; } const d = dist2(P.x, P.z, cur.v.x, cur.v.z); if (d < 14) close += G.dt; else close = Math.max(0, close - G.dt); if (d > 120) far += G.dt; else far = Math.max(0, far - G.dt * 2); m.meter(d > 95 ? 'LOSING HIM' : 'TOO CLOSE', d > 95 ? Math.min(1, far / 7) : Math.min(1, close / 5), d > 95 ? '#7ad0ff' : '#ff5a3a', close > 2 || d > 95); return arrived || dist2(cur.v.x, cur.v.z, Q.x - 18, Q.z) < 10 || close > 5 || far > 8; });
       if (close > 5) m.fail('The courier made you.'); if (far > 8) m.fail('You lost the courier.');
       m.meter(null); m.unblip(b); cur.drv.halt(99999);
       // the quay: a vantage point by the crane, a long lens, and a face

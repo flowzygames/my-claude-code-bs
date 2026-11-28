@@ -55,6 +55,10 @@ If the browser refuses mouse capture (some embedded frames do), the camera follo
 
 **Story.** A playable prologue — the job that went wrong five years ago — then fourteen missions and three finales (Revenge, Power, Redemption), each with its own epilogue. Every mission opens and closes with a directed cutscene, there is banter in the car and phone calls between jobs, and the people around you remember what you did with a set of photographs, a stolen truck, a frightened mayor and a friend who sold you out.
 
+**Heists.** Three scores run through the story, one per act, each planned on a cork board in a shut bowling alley by Miriam Vale, the engineer who built two of the three doors: a cash depot in Ironside, a private bank's box room, and the Chief of Police's yacht. Each has two setup missions, a quiet or loud approach that changes the route, the enemies and the set pieces, and a crew picked on the board — a cheap driver, gunman or hacker costs less of the take and fails at a beat. The split is shown on screen.
+
+**Side stories.** *Sidewinder*: four missions with Dutch Rennick, a rally champion with cataracts, and the co-driver who sold him out in 1989. *Low Tide*: four with Dez Moreau, a former weatherman with a corruption podcast, ending live on air from a roof in the Narrows.
+
 **Voices.** Every line of dialogue is spoken — about 570 lines across 22 parts — along with pedestrian, gang and police shouts, and the four radio stations have hosts, commercials and news that follows the story. The voices are synthetic: they were generated offline with the open Kokoro speech model (Apache-2.0), not recorded by actors. Mouths move with the audio.
 
 **Everything else.** Taxi shifts, diner deliveries, three street races, payphone contracts, store robberies, random street encounters (muggings, gang shootouts, armored cash trucks, police pursuits), 24 ledger pages to find, enterable shops, clubs, clinics and precincts, weapons, outfits, a car dealership, four safehouses with garages, and businesses that pay out every morning. Progress saves to the browser.

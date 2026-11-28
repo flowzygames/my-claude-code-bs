@@ -9,7 +9,7 @@ import * as M from '../world/map.js';
 import { POI } from '../world/map.js';
 import { dist2, rand, clamp } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { cast as castStory, look as lookStory, at, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, roadNear, beat, stealth, waves, scriptedHeli, flipCar, exterior, viewfinder, viewfinderCount, autopilot } from './storykit.js';
+import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, roadNear, beat, stealth, waves, scriptedHeli, flipCar, exterior, viewfinder, viewfinderCount, autopilot } from './storykit.js';
 import { HX } from './interiors_heist.js';
 import { defineSide } from './story_side.js';
 
@@ -243,6 +243,7 @@ function afterHeist(S, id) {
 }
 
 export function defineHeists(S) {
+  for (const k of Object.keys(XLOOK)) if (!LOOK[k] && k !== 'corvane') LOOK[k] = XLOOK[k]; // so look('vale') works for the giver system too
   installHooks(S);
   defineCountingHouse(S);
   defineSafeDeposit(S);
@@ -936,7 +937,7 @@ function defineSafeDeposit(S) {
       }
       if (!P.inVehicle) { const v = m.vehicle('calder', P.x + 3, P.z, 0, { color: 0x3a3a44, parked: false }); P.enterVehicle(v, true); }
       // ---- the tail: a man on a motorcycle who thinks he is in a film
-      const dest = at(cf, 7, -6), f0 = m.before(3) ? { x: mp.street.x + 4, z: mp.street.z - 2 } : dest;
+      const dest = at(cf, 7, -6), f0 = m.before(3) ? roadNear(mp.door.x + 6, mp.door.z + 22) : dest;
       const fk = m.driven('wasp', f0.x, f0.z, Math.PI / 2, { look: xlook('fisk'), kind: 'suit', role: 'story', faction: 'civ', name: 'Fisk', invincible: true }, { color: 0xd8d8d8, invincible: true });
       fk.drv.halt(99999);
       if (m.before(3)) {
@@ -950,8 +951,12 @@ function defineSafeDeposit(S) {
       let sus = 0, far = 0;
       m.objective('Tail <u>Fisk</u>. Stay out of his mirrors.');
       m.chatter([14, [['VALE', 'Has he done the thing with his hair yet? At red lights. He does a thing.', { fx: 'phone' }], ['VINCENT', 'He\'s doing the thing.']], 10, [['VINCENT', 'He\'s going to Dot\'s. On Sixth.'], ['VALE', 'Lunch. Lang eats salad. He eats pastry where she can\'t see. We all have our rebellions.', { fx: 'phone' }]]]);
+      let stuck = 0;
       await m.until(() => {
         const v = fk.v, d = dist2(P.x, P.z, v.x, v.z);
+        // a motorcycle boxed in for long enough finds another way through
+        if (v.speed < 0.6) stuck += G.dt; else stuck = 0;
+        if (stuck > 10) { stuck = 0; fk.drv.haltT = 0; fk.drv.ignoreTraffic = true; if (!fk.drv.driveTo(dest.x, dest.z, 14, () => { arrived = true; })) arrived = true; }
         const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), rx = P.x - v.x, rz = P.z - v.z, behind = -(rx * fx + rz * fz), lat = Math.abs(rx * fz - rz * fx);
         const gain = (d < 16 ? 0.34 : 0) + (behind > 0 && behind < 30 && lat < 4 ? 0.1 * (1 - behind / 30) : 0);
         sus = gain > 0 ? Math.min(1, sus + gain * G.dt) : Math.max(0, sus - 0.07 * G.dt);
@@ -987,14 +992,13 @@ function defineSafeDeposit(S) {
       await reach(m, nearT, { r: 3.5, text: 'Get within <b>cloning range</b> of Fisk\'s table. Keep out of sight of Deke\'s man.', onFoot: true, as: 'spot' });
       let k = 0;
       m.objective('Stay close while the cloner copies <u>Fisk\'s</u> phone.');
-      const spotted = m.failIf(() => sn.spotted, '');
       await m.until(() => {
         const d = dist2(P.x, P.z, fisk.x, fisk.z);
         if (d < 9 && !sn.spotted) k = Math.min(1, k + G.dt * (G.timeScale ?? 1) / 20); else if (d >= 9) k = Math.max(0, k - G.dt * 0.05);
         m.meter(d < 9 ? 'CLONING' : 'OUT OF RANGE', k, d < 9 ? '#7ad0ff' : '#ff5a3a', d >= 9);
         return k >= 1 || sn.spotted;
       });
-      m.clearFail(spotted); m.meter(null); sn.stop();
+      m.meter(null); sn.stop();
       // ---- warm phone
       await scene(m, async () => {
         m.frame('cu', fisk, deke, { dur: 5 });
@@ -1271,7 +1275,7 @@ function defineSafeDeposit(S) {
           if (G.audio) { G.audio.play('wanted', 0.7); G.audio.play('glass', 0.5); }
           await m.say('COP', 'This is the Port Valencia Police Department! The building is surrounded! Release the hostages and come out with your hands where we can see them!', { fx: 'mega' });
           m.frame('cu', P, null, { dur: 4 });
-          await m.say('VINCENT', proH ? 'How long on the drill?' : 'How long?');
+          await m.say('VINCENT', 'How long on the drill?');
           if (proH) await m.say('IZZY', 'Ninety seconds. I\'ve put their radios on a loop of a man reading the weather. That buys you thirty more.', { fx: 'phone' });
           else await m.say('NEIL', 'Ninety seconds. Roughly. In drill time. Which is like dog years, but for drills.', { ch: neilP ? neilP.ch : null });
         });
