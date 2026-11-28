@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { G } from '../g.js';
 import { clamp, damp, sign, obbOverlap, closestOnObb, pick, rand, TAU } from '../util.js';
-import { VT, buildVehicleGeometry, wheelGeometry, occupantGeometry } from './vehicleTypes.js';
+import { VT, buildVehicleGeometry, wheelGeometry } from './vehicleTypes.js';
 import { groundHeight, isWater, WATER_Y, surfaceAt } from '../world/map.js';
 import { TEX } from '../world/textures.js';
 
@@ -431,7 +431,7 @@ function beamTexture() { // low-beam pattern: bright near the car (top of the ca
 }
 const A4 = (n) => new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);
 const A3 = (n) => new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
-const GLOWS = MAXV * 8, OCC = 72;
+const GLOWS = MAXV * 8;
 
 export class Vehicles {
   constructor(scene) {
@@ -462,11 +462,7 @@ export class Vehicles {
     // wheels: one instanced mesh per rim design in use, plus a distant one
     this.wheelSets = {}; for (const id in this.geo) { const g = this.geo[id]; if (!this.wheelSets[g.wheelKey]) this.wheelSets[g.wheelKey] = { im: mk(wheelGeometry(g.rim, g.rimDark), this.wheelMat, 160, 'wheel'), n: 0 }; }
     this.wheelSets.lod = { im: mk(wheelGeometry(5), this.wheelMat, MAXV * 4, 'wheel'), n: 0 }; this.wheelSets.lod.im.castShadow = false;
-    // seated occupants seen through the glass
-    { const og = occupantGeometry(); this.occSkin = A3(OCC); this.occShirt = A3(OCC); this.occHair = A3(OCC); og.setAttribute('aSkin', this.occSkin); og.setAttribute('aShirt', this.occShirt); og.setAttribute('aHair', this.occHair);
-      const om = new THREE.MeshLambertMaterial({ vertexColors: true });
-      om.onBeforeCompile = (s2) => { s2.vertexShader = s2.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aSkin; attribute vec3 aShirt; attribute vec3 aHair;').replace('#include <color_vertex>', '  vColor = vec4(aSkin * color.r + aShirt * color.g + aHair * color.b, 1.0);'); }; om.customProgramCacheKey = () => 'veh-occ';
-      this.occ = new THREE.InstancedMesh(og, om, OCC); this.occ.count = 0; this.occ.frustumCulled = false; this.occ.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(this.occ); }
+    // people in vehicles are drawn by the character batch (seated, with their own bodies)
     // lamp glows (points) — heads, tails, indicators, emergency bars
     { const g = new THREE.BufferGeometry(); this.glowPos = new Float32Array(GLOWS * 3); this.glowCol = new Float32Array(GLOWS * 3); this.glowSize = new Float32Array(GLOWS);
       g.setAttribute('position', new THREE.BufferAttribute(this.glowPos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.glowCol, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('size', new THREE.BufferAttribute(this.glowSize, 1).setUsage(THREE.DynamicDrawUsage));
@@ -622,20 +618,12 @@ export class Vehicles {
   }
 
   _glow(x, y, z, r, g, b, size) { const n = this.gn; if (n >= GLOWS) return; const P = this.glowPos, C = this.glowCol; P[n * 3] = x; P[n * 3 + 1] = y; P[n * 3 + 2] = z; C[n * 3] = r; C[n * 3 + 1] = g; C[n * 3 + 2] = b; this.glowSize[n] = size; this.gn = n + 1; }
-  _occupant(ped, seat, body) {
-    if (!ped || this.on >= OCC || !seat) return; const ch = ped.ch; if (!ch || ch.visible) return;
-    const lk = ch.look || {}, n = this.on++, dead = !!ped.dead, sc = seat[3] || 1, o = n * 3;
-    _e.set(dead ? 0.55 : -0.1 - (1 - sc) * 1.6, 0, dead ? 0.2 : 0); _q.setFromEuler(_e); _p.set(seat[0], seat[1], seat[2] + (1 - sc) * 0.25); _s.set(lk.bulk || 1, sc * (lk.height || 1), 1); _m3.compose(_p, _q, _s); _m3.premultiply(body); this.occ.setMatrixAt(n, _m3);
-    let a = this.occSkin.array; _c.setHex(lk.skin ?? 0xc68a5c); a[o] = _c.r; a[o + 1] = _c.g; a[o + 2] = _c.b;
-    a = this.occHair.array; _c2.setHex(lk.bald ? (lk.skin ?? 0xc68a5c) : lk.hat ? lk.hat : (lk.hair ?? 0x1a1410)); a[o] = _c2.r; a[o + 1] = _c2.g; a[o + 2] = _c2.b;
-    a = this.occShirt.array; _c.setHex(lk.jacket ? lk.jacket : (lk.shirt ?? 0x2a2a2e)); a[o] = _c.r; a[o + 1] = _c.g; a[o + 2] = _c.b;
-  }
   render(dt, cam) {
     const sky = G.sky, night = sky ? sky.lampsOn : 0, T = G.time, Q = G.quality;
     const cx = cam.position.x, cz = cam.position.z, far2 = (Q.far * 0.75) ** 2, lod2 = this.lodDist * this.lodDist, L = this.list;
     for (const id in this.byType) { const bt = this.byType[id]; bt.nh = bt.ng = bt.nl = 0; }
     for (const k in this.wheelSets) this.wheelSets[k].n = 0;
-    this.gn = 0; this.on = 0; let bn = 0, tn = 0, sn = 0;
+    this.gn = 0; let bn = 0, tn = 0, sn = 0;
     // nearest vehicles get the full model
     const near = this._near; near.length = 0;
     for (let i = 0; i < L.length; i++) { const v = L[i]; v._d2 = (v.x - cx) ** 2 + (v.z - cz) ** 2; v._hi = false; if (v._d2 < lod2 && !v.hidden) near.push(v); }
@@ -671,11 +659,6 @@ export class Vehicles {
       a = u.aLc.array; a[o] = sA; a[o + 1] = sB; a[o + 2] = sC; a[o + 3] = alive ? 1.5 : 0;
       a = u.dm.array; a[o] = v.crushF; a[o + 1] = v.crushR; a[o + 2] = v.hl; a[o + 3] = v.char > 0 ? 1 : 0;
       if (hi && bt.glass && !v.exploded && bt.ng < CAP) { const k = bt.ng++, ga = bt.glass.userData.dm.array, go = k * 4; bt.glass.setMatrixAt(k, _m2); ga[go] = v.crushF; ga[go + 1] = v.crushR; ga[go + 2] = v.hl; ga[go + 3] = 0; }
-      // ---- occupants
-      if (hi && !bike && (v.driver || v.passengers.length)) {
-        if (v.driver) this._occupant(v.driver === 'player' ? G.player : v.driver, g.seats[0], _m2);
-        for (let k = 0; k < v.passengers.length; k++) { const p = v.passengers[k]; this._occupant(p, g.seats[Math.min(g.seats.length - 1, p.seat || k + 1)], _m2); }
-      }
       // ---- wheels
       if (d2 < 200 * 200) {
         const ws = hi ? this.wheelSets[g.wheelKey] : this.wheelSets.lod, W = ws.im.instanceMatrix.array, cap = ws.im.instanceMatrix.count, ww = g.wheelW, r = s.wr, drop = v.onGround ? 0 : Math.min(0.08, (v.airTime || 0) * 0.5), spin = v.wheelSpin % TAU;
@@ -712,7 +695,6 @@ export class Vehicles {
       if (bt.glass) { bt.glass.count = bt.ng; if (bt.ng) { bt.glass.instanceMatrix.needsUpdate = true; bt.glass.userData.dm.needsUpdate = true; } }
     }
     for (const k in this.wheelSets) { const ws = this.wheelSets[k]; ws.im.count = ws.n; if (ws.n) ws.im.instanceMatrix.needsUpdate = true; }
-    this.occ.count = this.on; if (this.on) { this.occ.instanceMatrix.needsUpdate = true; this.occSkin.needsUpdate = this.occShirt.needsUpdate = this.occHair.needsUpdate = true; }
     const gg = this.glows.geometry; gg.setDrawRange(0, this.gn); if (this.gn) { gg.attributes.position.needsUpdate = true; gg.attributes.color.needsUpdate = true; gg.attributes.size.needsUpdate = true; }
     this.glowMat.uniforms.uScale.value = G.renderer.domElement.height * 0.55; if (G.scene && G.scene.fog && G.scene.fog.density !== undefined) this.glowMat.uniforms.fogDensity.value = G.scene.fog.density;
     const wet = sky ? sky.wetness || 0 : 0;
