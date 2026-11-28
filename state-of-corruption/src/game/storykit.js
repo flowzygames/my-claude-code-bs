@@ -26,8 +26,168 @@ export const LOOK = {
 };
 const NAMES = { rosa: 'Rosa', jax: 'Jax', saint: 'Saint', saintYoung: 'Saint', deke: 'Deke', elena: 'Elena', okafor: 'Okafor', petrov: 'Petrov', danny: 'Danny', dannyYoung: 'Danny', lang: 'Lang', pruitt: 'Pruitt', izzy: 'Izzy', aldane: 'Aldane', brandt: 'Brandt', kessler: 'Kessler' };
 export const look = (id) => (G.castLook && G.castLook(id)) || LOOK[id];
-// spawn a named cast member as a scene actor
-export const cast = (m, id, x, z, yaw = 0, o = {}) => m.ped({ x, z, yaw, look: look(id), name: NAMES[id], invincible: true, ...o });
+// spawn a named cast member as a scene actor. When the mission was started by walking up to this person (or someone
+// standing with them), the living person is handed over instead, left where they stand: no second copy, no pop.
+export function cast(m, id, x, z, yaw = 0, o = {}) {
+  const g = m.giver, base = id === 'saintYoung' ? 'saint' : id === 'dannyYoung' ? 'danny' : id;
+  if (g && !o.fresh) {
+    const cand = [g.ped, ...(g.extras || [])].find((p) => p && !p.removed && !p.adopted && !p.dead && p.person === base && id === base);
+    if (cand) return adopt(m, cand, o);
+  }
+  const p = m.ped({ x, z, yaw, look: look(id), name: NAMES[id], invincible: true, ...o, fresh: true }); p.person = base; p.homeYaw = yaw; return p;
+}
+// after a scene, someone goes back to what they were doing (kneeling at the wheel, on the phone), turning, not snapping
+export function backToWork(ped, anim = null) {
+  if (!ped || ped.removed || ped.dead) return; const sc = ped.scene || {}, a = anim || sc.anim || 'idle';
+  ped.lookTo = null; ped.stand(a); ped.idleAnim = a;
+  if (ped.homeYaw != null) ped.faceTarget = { x: ped.x + Math.sin(ped.homeYaw) * 6, z: ped.z + Math.cos(ped.homeYaw) * 6 };
+  if (ped.ch) { ped.ch.gest = sc.gest || ''; ped.ch.lookAt = null; ped.ch.weapon = sc.prop || 'none'; }
+}
+// Through the door together: Vincent (and whoever is with him) heads for the entrance with the camera walking beside
+// him, and the next scene (inside(), onSet()) fades in from the doorway. lines: banter on the way. o: { hold }
+export async function toDoor(m, poi, company = [], lines = null, o = {}) {
+  const P = m.P; if (!m.cineOn) m.cine(true);
+  if (P.inVehicle) { const v = P.vehicle; P.leaveVehicle(true); v.brakeIn = 0; v.handbrake = true; }
+  for (const c of company) if (c && c.vehicle) c.leaveVehicle(-1);
+  const d = { x: poi.door.x + poi.dir.x * 0.5, z: poi.door.z + poi.dir.z * 0.5 }, lx = poi.dir.z, lz = -poi.dir.x;
+  m.walk(P, d.x, d.z, { timeout: 6 });
+  company.forEach((c, i) => { if (c && !c.removed) { c.faceTarget = null; m.walk(c, d.x + lx * (i % 2 ? -0.9 : 0.9), d.z + lz * (i % 2 ? -0.9 : 0.9), { timeout: 6 }); } });
+  m.track(P, { side: o.side || 1, dist: 2.6, ahead: 1.2, with: company[0] || null, fov: 36, dur: 8 });
+  if (lines && lines.length) { for (const L of lines) await m.say(L[0], L[1], { ch: (L[0] === 'VINCENT' ? P : company[0] || P).ch }); }
+  else await m.wait(o.hold ?? 1.6);
+}
+// take over someone who was already standing in the world (a giver, their company): they keep their place
+export function adopt(m, p, o = {}) {
+  p.adopted = true; p.persist = true; p.invincible = o.invincible ?? true; p.role = o.role || 'story'; p.noFlee = true; p.faceTarget = null; p._lookP = 0;
+  if (p.ch) { p.ch.gest = ''; p.ch.lookAt = null; if (o.weapon) p.ch.weapon = o.weapon; }
+  if (o.anim) { p.idleAnim = o.anim; if (p.ch) p.ch.anim = o.anim; }
+  for (const k of ['kind', 'health', 'hostile', 'faction', 'accuracy']) if (o[k] !== undefined) p[k] = o[k];
+  if (!m.peds.includes(p)) m.peds.push(p);
+  return p;
+}
+// a car a giver was leaning on (or a car their scene had parked at the kerb), taken over by the script; null if none
+export function adoptProp(m, name = 'car') {
+  const g = m.giver; if (!g || !g.props) return null;
+  const v = g.props.find((q) => !q.removed && !q.adopted && (q.propName === name || name === '*')); if (!v) return null;
+  v.adopted = true; v.owner = 'mission'; v.mission = true; v.persist = true; v.locked = false; if (!m.vehicles.includes(v)) m.vehicles.push(v); return v;
+}
+// someone in a giver's company (Kessler beside Saint, Petrov's crew): by cast id or by tag
+export function companion(m, key) { const g = m.giver; if (!g) return null; const p = (g.extras || []).find((q) => !q.removed && !q.adopted && (q.person === key || q.tag === key)); return p ? adopt(m, p) : null; }
+
+// ====================================================================== openings: walking up to someone
+// The first beat of a mission given by someone in the world. With m.giver (the player walked or drove up to them) nobody is
+// teleported: the follow camera blends into a shot over Vincent's shoulder, he walks the last few metres, they notice him,
+// turn, and say their greeting (m.giver.greet). Without one (a retry, a direct start) the scene is staged the old way:
+// Vincent a few steps off, an establishing shot of the place, and the same walk.
+// who: the person (from cast()). o: { name (their speaker id), dist (talking distance, 1.9), notice (turn to face him, true),
+//   rise (stand up from a kneel or a seat when they notice), est: [poi, establish opts] (the staged version), noGreet,
+//   first: 'back' | 'ots' | 'two' | fn (the first shot), mark: {x,z} (where Vincent stops), wait (do not wait for the walk) }
+// Returns { mark, how } once Vincent is in place (or still walking, with o.wait === false).
+// a spot about k metres from `who` where Vincent can stand and talk: clear of walls and parked cars, in sight of them,
+// and as close as possible to the way he came in
+export function markNear(who, from, k = 1.9) {
+  const a0 = Math.atan2(from.x - who.x, from.z - who.z), ey = (who.y ?? M.groundHeight(who.x, who.z)) + 1.5;
+  let best = null, bs = Infinity;
+  for (let i = 0; i < 12; i++) {
+    const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 6), x = who.x + Math.sin(a) * k, z = who.z + Math.cos(a) * k;
+    if (G.col && G.col.pointBlocked(x, z, 0.4, M.groundHeight(x, z) + 0.3, M.groundHeight(x, z) + 1.6)) continue;
+    let inCar = false; if (G.vehicles) for (const v of G.vehicles.list) { if (v === G.player.vehicle) continue; const dx = x - v.x, dz = z - v.z; if (dx * dx + dz * dz > 25) continue; const s = Math.sin(v.yaw), c = Math.cos(v.yaw); if (Math.abs(dx * s + dz * c) < v.s.L / 2 + 0.55 && Math.abs(dx * c - dz * s) < v.s.W / 2 + 0.55) { inCar = true; break; } }
+    if (inCar) continue;
+    if (G.col && !G.col.lineOfSight(x, ey, z, who.x, ey, who.z)) continue;
+    const sc = Math.abs(i) + dist2(x, z, from.x, from.z) * 0.05; if (sc < bs) { bs = sc; best = { x, z }; }
+  }
+  return best || { x: who.x + Math.sin(a0) * k, z: who.z + Math.cos(a0) * k };
+}
+// the greeting a giver had ready when Vincent walked up (m.giver.greet), played once. name: their speaker id
+export async function greet(m, who, name) {
+  const g = m.giver, lines = g && g.greet; if (!lines || !lines.length) return; g.greet = null;
+  const P = m.P, actors = { VINCENT: P }; if (name) actors[name] = who;
+  for (const L of lines) if (!actors[L[0]] && L[0] !== 'VINCENT') actors[L[0]] = who;
+  const st = m.st; m.stage(actors, { face: false, noMaster: true });
+  for (const L of lines) await m.d(L[0], L[1], { shot: L[0] === 'VINCENT' ? 'ots' : 'cu', ...(L[2] || {}) });
+  if (st) m.st = st;
+}
+export async function opening(m, who, o = {}) {
+  const P = m.P, g = m.giver, name = o.name || (who && who.person ? who.person.toUpperCase() : null);
+  // walked up to them (or found them for this objective, so he is already close): nothing is teleported
+  const close = !o.staged && dist2(P.x, P.z, who.x, who.z) < 16;
+  if ((g && !g.place) || close) {
+    m.cine(true, { blend: o.blend ?? 1.0 });
+    if (P.inVehicle) P.leaveVehicle(true);
+    if (o.mood) m.mood(o.mood);
+    const mark = o.mark || markNear(who, P, o.dist ?? 1.9);
+    const first = o.first || (dist2(P.x, P.z, who.x, who.z) > 5 ? 'back' : 'ots');
+    if (typeof first === 'function') first(); else m.frame(first, first === 'back' ? P : who, first === 'back' ? who : P, { dur: 7, still: first === 'back' });
+    const walk = m.walk(P, mark.x, mark.z, { timeout: 7 });
+    if (o.notice !== false) {
+      await m.wait(0.45);
+      who.faceTarget = P; if (who.ch) who.ch.lookAt = null; who.lookTo = P;
+      if (o.rise && who.ch && (who.idleAnim === 'kneel' || who.idleAnim === 'sit')) m.pose(who, 'idle');
+    }
+    if (!o.noGreet) await greet(m, who, name);
+    if (o.wait !== false) await walk;
+    if (o.notice !== false) face(P, who);
+    return { mark, how: g ? g.how : 'foot' };
+  }
+  if (P.inVehicle) P.leaveVehicle(true);
+  // staged: no one walked up (a retry, a phone start, a place)
+  const mark = o.mark || (() => { const y = who.yaw ?? 0, k = o.dist ?? 1.9; return { x: who.x + Math.sin(y) * k, z: who.z + Math.cos(y) * k }; })();
+  m.cine(true, { blend: 0 }); // Vincent is about to be moved into place: a clean cut, not a swoop across the city
+  if (o.mood) m.mood(o.mood);
+  const yy = Math.atan2(mark.x - who.x, mark.z - who.z), back = o.back ?? 5;
+  m.put(P, mark.x + Math.sin(yy) * back, mark.z + Math.cos(yy) * back, yy + Math.PI);
+  if (o.est) m.establish(o.est[0], o.est[1] || {}); else m.frame('two', who, P, { dur: 7 });
+  const walk = m.walk(P, mark.x, mark.z, { timeout: 7 });
+  if (o.est) await m.wait(o.estHold ?? 2.6);
+  if (o.est && o.est[1] && o.est[1].credit) G.menus.credit('', '');
+  if (o.notice !== false) { who.faceTarget = P; who.lookTo = P; if (o.rise && (who.idleAnim === 'kneel' || who.idleAnim === 'sit')) m.pose(who, 'idle'); }
+  if (o.wait !== false) await walk;
+  if (o.notice !== false) face(P, who);
+  return { mark, how: 'staged' };
+}
+// a genuine time skip: fade out, move the clock, fade back in (on an establishing shot when given one). Skipped when the
+// hour is already close enough. o: { credit: [title, sub], est: [poi, opts], within (hours, 1.2), hold }
+export async function skipTo(m, hour, o = {}) {
+  const h = G.sky ? G.sky.hour : hour, gap = Math.abs(((hour - h + 36) % 24) - 12);
+  if (12 - gap <= (o.within ?? 1.2)) { G.sky.setTime(hour); G.sky.locked = true; return false; }
+  const wasCine = m.cineOn;
+  await m.fade(1, 0.7);
+  G.sky.setTime(hour); G.sky.locked = true; if (o.weather) G.sky.setWeather(o.weather, true, true);
+  if (o.then) o.then();
+  if (o.est) { if (!m.cineOn) m.cine(true); m.establish(o.est[0], { ...(o.est[1] || {}), credit: o.credit || null }); }
+  else if (o.credit) G.menus.credit(o.credit[0], o.credit[1] || '');
+  await m.fade(0, 0.9);
+  if (o.est || o.credit) { await m.wait(o.hold ?? 2.8); G.menus.credit('', ''); }
+  if (o.est && !wasCine) m.cine(false);
+  return true;
+}
+// "meet someone": put a person at their place doing their thing (the scene their giver keeps), blip them, and wait for
+// Vincent to walk up. Afterwards the mission carries on as if he had walked up to a giver (m.giver is set), so opening()
+// gives the same blend and walk-up. o: { text, scene (a scene to use instead), anim, name }
+export async function findPerson(m, S, giverId, id, o = {}) {
+  const slot = S.people.slotOf(giverId), d = slot && slot.d;
+  const sc = o.scene || (d ? (d.scenes.find((s) => !s.hours || (G.sky && ((s.hours[0] <= s.hours[1]) ? G.sky.hour >= s.hours[0] && G.sky.hour < s.hours[1] : G.sky.hour >= s.hours[0] || G.sky.hour < s.hours[1]))) || d.scenes[d.scenes.length - 1]) : { anim: 'idle' });
+  const poi = o.poi || (d && d.poi), sp = o.spot || (poi ? { ...at(poi, sc.fwd ?? 2.4, sc.side ?? 0), yaw: poi.faceYaw + (sc.yaw ?? 0) } : { x: m.P.x, z: m.P.z, yaw: 0 });
+  // somebody already standing there (a cast member, a giver): use them
+  let p = G.peds.list.find((q) => q.person === id && !q.removed && !q.dead && !q.vehicle && dist2(q.x, q.z, sp.x, sp.z) < 30);
+  if (p) { for (const s of S.people.slots) if (s.ped === p) s.ped = null; for (const c of S.people.cast) if (c.ped === p) { c.ped = null; if (c.rec) { G.markers.remove(c.rec); c.rec = null; } } adopt(m, p); }
+  else {
+    p = cast(m, id, sp.x, sp.z, sp.yaw, { anim: o.anim || sc.anim || 'idle', fresh: true }); p.scene = sc; if (sc.prop && p.ch) p.ch.weapon = sc.prop; if (sc.gest && p.ch) p.ch.gest = sc.gest;
+    // the car their scene leans on, if it is not already at the kerb
+    const c = sc.car; if (c && poi) { const q = at(poi, c.fwd ?? 3.7, c.side ?? 0); if (!G.vehicles.list.some((v) => dist2(v.x, v.z, q.x, q.z) < 2.5)) m.vehicle(c.type || 'calder', q.x, q.z, poi.faceYaw + (c.yaw ?? 0), { color: c.color, locked: true }); }
+  }
+  p.idleAnim = o.anim || sc.anim || 'idle'; if (p.ch) p.ch.anim = p.idleAnim;
+  await m.meet(p, { text: o.text, name: o.name || NAMES[id], color: o.color });
+  m.giver = { ped: p, who: NAMES[id], look: id, how: m.P.inVehicle ? 'car' : 'foot', greet: o.greet || null, props: [], extras: [] };
+  return p;
+}
+// walk-and-talk: someone falls in beside Vincent and talks on the way to the car; the banter carries on once they are
+// in it and he is driving. Returns the escort (clearFail it to stop following).
+export function walkTalk(m, ped, lines, dist = 2.2) {
+  const esc = escort(m, ped, dist); ped.runSpeed = Math.max(ped.runSpeed || 0, 5.8);
+  if (lines && lines.length) m.banter(lines);
+  return esc;
+}
 
 export const kb = () => G.input.lastDevice !== 'touch';
 // a spot in front of a building: fwd metres out from the door, side metres along the wall
@@ -116,7 +276,9 @@ export async function race(m, car, o) {
   let place = 1; const t0 = G.time;
   for (let i = 0; i < cps.length; i++) {
     const c = cps[i], last = i === cps.length - 1;
-    const b = m.blip({ x: c[0], z: c[1] }, 'race', '', true), mk = m.marker({ x: c[0], z: c[1], r: 10, color: last ? 0x9fe38a : 0xff9a3d, style: 'pillar', inVehicle: 'only' });
+    // a race gate across the road: two flare posts and a dashed line, square to the way the race comes in
+    const pv = i > 0 ? cps[i - 1] : [st.x, st.z], gy = Math.atan2(c[0] - pv[0], c[1] - pv[1]);
+    const b = m.blip({ x: c[0], z: c[1] }, 'race', '', true), mk = m.marker({ x: c[0], z: c[1], r: 10, color: last ? 0x9fe38a : 0xff9a3d, style: 'gate', yaw: gy, inVehicle: 'only' });
     await m.until(() => {
       for (const r of rivals) { if (!r.done && r.cp < cps.length) { const q = cps[r.cp]; if (dist2(r.v.x, r.v.z, q[0], q[1]) < 18) { r.cp++; if (r.cp >= cps.length) r.done = true; } } }
       place = 1 + rivals.filter((r) => r.cp > i || (r.cp === i && dist2(r.v.x, r.v.z, c[0], c[1]) < dist2(P.x, P.z, c[0], c[1]))).length;
@@ -141,31 +303,22 @@ export function escort(m, ped, dist = 2.6) {
 // ====================================================================== places
 // Where scenes are staged. Each set names the interior kind it plays in, and the marks inside it (metres from the room's
 // north-west corner). The world stream is building dedicated rooms; when one lands, change `kind` (and the marks) here.
+// The world builds these as dedicated story rooms (interiors.js); `stand` is what plays if a room is missing.
 export const SETS = {
-  diner: { kind: 'diner', mood: 'warm' },
-  // TODO(world): use 'newsroom' interior (the Ledger's city desk) when it exists
-  newsroom: { kind: 'office', mood: 'cool', want: 'newsroom', desk: [6.8, 3.4], window: [3.2, 1.6] },
-  // TODO(world): use 'anchorBack' interior (the Rusty Anchor back room) when it exists
-  anchorBack: { kind: 'bar', mood: 'warm', want: 'anchorBack' },
-  // TODO(world): use 'elysiumVip' interior (Saint's VIP room) when it exists
-  vip: { kind: 'club', mood: 'neon', want: 'elysiumVip' },
-  // TODO(world): use 'meridianExec' interior (Lang's executive floor) when it exists
-  exec: { kind: 'meridian', mood: 'cool', want: 'meridianExec' },
-  // TODO(world): use 'meridianLobby' interior when it exists
-  lobby: { kind: 'meridian', mood: 'warm', want: 'meridianLobby' },
-  // TODO(world): use 'bullpen' interior (precinct squad room) when it exists
-  bullpen: { kind: 'police', mood: 'cool', want: 'bullpen' },
-  // TODO(world): use 'interrogation' interior when it exists
-  interrogation: { kind: 'police', mood: 'cool', want: 'interrogation' },
-  // TODO(world): use 'ward' interior (Valencia General recovery ward) when it exists
-  ward: { kind: 'hospital', mood: 'cool', want: 'ward' },
-  // TODO(world): use 'rosaFlat' interior (Rosa's apartment above the diner) when it exists
-  rosaFlat: { kind: 'safehouse', mood: 'warm', want: 'rosaFlat' },
-  // TODO(world): use 'hangar7' interior when it exists
-  hangar: { kind: null, mood: 'cool', want: 'hangar7' },
+  diner: { kind: 'diner', mood: 'warm' },                                   // Rosa's; Dot's Coffee is the diner's cafe variant
+  newsroom: { kind: 'office', mood: 'cool' },                               // the Ledger's city desk: Elena's desk, the copier, the board
+  anchorBack: { kind: 'backroom', stand: 'bar', mood: 'warm' },            // the Rusty Anchor back room: card table, safe, desk
+  vip: { kind: 'vip', stand: 'club', mood: 'neon' },                       // Saint's room over the dance floor: U-sofa, bar, safe
+  exec: { kind: 'penthouse', stand: 'meridian', mood: 'cool' },            // Lang's floor of Meridian Tower: desk, visitor chairs, the model
+  lobby: { kind: 'meridian', mood: 'warm' },                                // the atrium, for the fundraiser
+  bullpen: { kind: 'bullpen', stand: 'police', mood: 'cool' },             // a precinct squad room: desks, board, the captain's office
+  interrogation: { kind: 'interrogation', stand: 'police', mood: 'cool' }, // suspect, cop, mirror
+  ward: { kind: 'ward', stand: 'hospital', mood: 'cool' },                 // a recovery ward: four beds and the nurses' station
+  rosaFlat: { kind: 'apartment', stand: 'safehouse', mood: 'warm' },       // Rosa's flat: sofa, table, window, bed
+  hangar: { kind: null, mood: 'cool' },                                     // no room: the hangar scenes play on the apron
 };
 // the interior kind a set plays in: the dedicated room when the world has it, the stand-in otherwise
-export function setKind(name) { const s = SETS[name]; if (!s) return name; const T = G.interiors && G.interiors.T; if (s.want && T && T[s.want] && s.ready) return s.want; return s.kind; }
+export function setKind(name) { const s = SETS[name]; if (!s) return name; const T = G.interiors && G.interiors.T; if (s.kind && T && !T[s.kind] && s.stand) return s.stand; return s.kind; }
 // stage a scene on a set: inside(), with the set's mood on the lights
 export function onSet(m, name, poi, fn, o = {}) { const s = SETS[name] || {}; return inside(m, setKind(name), poi, async (I, X, Z) => { m.mood(o.mood || s.mood || null); return fn(I, X, Z, s); }, o); }
 

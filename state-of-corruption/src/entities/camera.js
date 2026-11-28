@@ -3,12 +3,15 @@
 // the world and vehicles). In vehicles: chase / far / hood views (V cycles), speed-driven distance and FOV, look into
 // the slide, drift lean, look-back, and spring impulses for landings and crashes. Cinematic overrides for cutscenes.
 // Exposes dofFocus (metres) and speedBlur (0..1) for the post stack.
+// Blends: blendIn(dur) eases the picture from wherever the camera is now into the next cinematic shot, blendOut(dur)
+// eases a cinematic shot back into the follow camera. Both carry the start pose along with whatever the player is
+// standing in or driving, so a blend at speed does not leave the camera behind. No fades, no hard cuts.
 import * as THREE from 'three';
 import { G } from '../g.js';
 import { clamp, damp, dampAngle, lerp, rand, wrapAngle } from '../util.js';
 import { groundHeight, WATER_Y } from '../world/map.js';
 
-const _look = { x: 0, y: 0 }, _v = new THREE.Vector3(), _t = new THREE.Vector3();
+const _look = { x: 0, y: 0 }, _v = new THREE.Vector3(), _t = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _yq = new THREE.Quaternion(), _Y = new THREE.Vector3(0, 1, 0);
 // fan of parallel rays (right, up) so the near plane never pokes through a corner
 const FAN = [[0, 0], [0.26, 0.16], [-0.26, 0.16], [0.26, -0.16], [-0.26, -0.16]];
 const VIEWS = ['CHASE CAM', 'FAR CAM', 'HOOD CAM'];
@@ -59,8 +62,44 @@ export class Cam {
   // key < 0 hands the key light to the cutscene light rig (missions.js); focus = metres to the subject for depth of field.
   setCine(pos, look, fov = 50, roll = 0, sway = 0, key = 0, focus = 0) { this.cine = this.cine || { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50, roll: 0, sway: 0, key: 0, focus: 0 }; this.cine.pos.copy(pos); this.cine.look.copy(look); this.cine.fov = fov; this.cine.roll = roll; this.cine.sway = sway; this.cine.key = key; this.cine.focus = focus; this.mode = 'cine'; }
   endCine() { this.mode = 'follow'; this.first = true; this.dofFocus = 0; if (this.cine) { this.cine.key = 0; this.cine.focus = 0; } }
+  // ---- blends between the follow camera and cinematic shots
+  // Start from the picture on screen now and ease into whatever the camera does next, over dur seconds.
+  // The start pose rides with the player (or the car they are in), so it keeps up with a moving scene.
+  _blend(dur, kind) {
+    const cam = this.cam, P = G.player; if (!cam || !(dur > 0)) { this.bl = null; return; }
+    const ref = P ? (P.vehicle && P.state === 'vehicle' ? P.vehicle : P) : null, ry = ref ? (ref.yaw || 0) : 0;
+    _yq.setFromAxisAngle(_Y, -ry);
+    const rel = ref ? new THREE.Vector3(cam.position.x - ref.x, cam.position.y - (ref.y || 0), cam.position.z - ref.z).applyQuaternion(_yq) : cam.position.clone();
+    this.bl = { t: 0, dur, kind, ref, rel, q: _yq.clone().multiply(cam.quaternion), fov: cam.fov, focus: this.dofFocus || 8, abs: !ref };
+  }
+  blendIn(dur = 1) { this._blend(dur, 'in'); }
+  blendOut(dur = 0.9) { this._blend(dur, 'out'); }
+  get blending() { return !!this.bl; }
+  _applyBlend(dt) {
+    const b = this.bl; if (!b) return;
+    const cam = this.cam; b.t += dt;
+    const k0 = clamp(b.t / b.dur, 0, 1), k = k0 * k0 * k0 * (k0 * (k0 * 6 - 15) + 10); // smootherstep
+    if (k0 >= 1 || (b.ref && b.ref.removed)) { this.bl = null; return; }
+    // where the blend started, carried along with the player
+    const r = b.ref;
+    if (r) { _yq.setFromAxisAngle(_Y, r.yaw || 0); _t.copy(b.rel).applyQuaternion(_yq); _t.x += r.x; _t.y += r.y || 0; _t.z += r.z; _q.copy(_yq).multiply(b.q); }
+    else { _t.copy(b.rel); _q.copy(b.q); }
+    // a target that jumped across the city (a teleport under the blend) is not worth easing towards
+    if (_t.distanceToSquared(cam.position) > 70 * 70) { this.bl = null; return; }
+    _v.copy(cam.position); cam.position.lerpVectors(_t, _v, k);
+    // a gentle lift through the middle of a long move keeps the lens off heads and car roofs
+    const lift = Math.min(0.35, _t.distanceTo(_v) * 0.04); cam.position.y += Math.sin(k * Math.PI) * lift;
+    _q2.copy(cam.quaternion); cam.quaternion.slerpQuaternions(_q, _q2, k);
+    const fov = lerp(b.fov, cam.fov, k); if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    this.dofFocus = lerp(b.focus, this.dofFocus || b.focus, k);
+  }
 
   update(dt) {
+    this._update(dt);
+    // springs run on real time, so the blend keeps its pace in slow motion
+    if (this.bl) this._applyBlend(clamp(dt / Math.max(0.05, G.timeScale ?? 1), 0, 0.1) * (this.blendRate ?? 1)); // blendRate: tests slow it down to film it
+  }
+  _update(dt) {
     const cam = this.cam, P = G.player, inp = G.input;
     // key light: eases in for close character shots, out again for everything else
     const rig = this.mode === 'cine' && this.cine && this.cine.key < 0; // the cutscene rig drives the key light itself

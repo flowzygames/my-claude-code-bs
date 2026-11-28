@@ -21,7 +21,8 @@
   "COP": "male, 30s, patrol officer on a loudhailer; loud, by the book",
   "DISPATCH": "female, 40s, police radio dispatcher; flat, procedural, fast",
   "MEDIC": "female, 30s, emergency room nurse; brisk, calm",
-  "NEWS": "male, 40s, television news anchor; polished, neutral"
+  "NEWS": "male, 40s, television news anchor; polished, neutral",
+  "VALET": "male, early 20s, hotel valet in a waistcoat; outraged, voice cracking into a squeak"
  },
  "items": [
   {
@@ -494,10 +495,10 @@
    "group": "welcome"
   },
   {
-   "key": "ddec9753",
+   "key": "04ccd2b1",
    "kind": "line",
    "who": "VINCENT",
-   "text": "The black Brigand. That's a Cross family car.",
+   "text": "You're leaning on a Cross family car.",
    "group": "welcome"
   },
   {
@@ -554,6 +555,20 @@
    "kind": "line",
    "who": "DEKE",
    "text": "Keep it! Keep the car, legend! See how far you get in it!",
+   "group": "welcome"
+  },
+  {
+   "key": "fe4f0dd5",
+   "kind": "line",
+   "who": "DEKE",
+   "text": "Okay! Okay. Keys are in it. They're always in it. Saint says nobody's stupid enough.",
+   "group": "welcome"
+  },
+  {
+   "key": "3d56696d",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Tell Saint I said hello. Tell him I'm home.",
    "group": "welcome"
   },
   {
@@ -711,10 +726,17 @@
    "group": "threads"
   },
   {
-   "key": "2fa160e7",
+   "key": "02cf0ced",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Take the blue Calder out front. It's a loaner. Everything in here is a loaner, technically.",
+   "group": "threads"
+  },
+  {
+   "key": "af919fad",
    "kind": "line",
    "who": "VINCENT",
-   "text": "A laptop. A burner phone. And an envelope with my name on it. He still dots the i with a circle.",
+   "text": "My name on the envelope. He still dots the i with a circle.",
    "group": "threads"
   },
   {
@@ -746,17 +768,17 @@
    "group": "threads"
   },
   {
-   "key": "4ac99998",
-   "kind": "line",
-   "who": "VINCENT",
-   "text": "Two cars. Somebody was watching the unit.",
-   "group": "threads"
-  },
-  {
    "key": "66d78ab1",
    "kind": "line",
    "who": "THUG",
    "text": "That's him! Saint wants the laptop, and he wants him breathing! Mostly!",
+   "group": "threads"
+  },
+  {
+   "key": "f8c7dc10",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Somebody paid a lot of men to sit on one storage unit.",
    "group": "threads"
   },
   {
@@ -774,10 +796,10 @@
    "group": "threads"
   },
   {
-   "key": "ae9cf704",
+   "key": "f357e47a",
    "kind": "line",
    "who": "VINCENT",
-   "text": "Those were Saint's people at the storage. They were waiting for me.",
+   "text": "Saint had men sitting on that unit.",
    "group": "threads"
   },
   {
@@ -977,10 +999,24 @@
    "group": "oldfriends"
   },
   {
+   "key": "f5296180",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Patrol car. Eyes front. You are a man waiting for his wife.",
+   "group": "oldfriends"
+  },
+  {
    "key": "a2b92d05",
    "kind": "line",
    "who": "DEKE",
    "text": "Go! Go, go, go! Every cop in Crown is coming!",
+   "group": "oldfriends"
+  },
+  {
+   "key": "bac30b43",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Five years, and it is still four minutes.",
    "group": "oldfriends"
   },
   {
@@ -1009,6 +1045,69 @@
    "kind": "line",
    "who": "DEKE",
    "text": "Don't tell Saint I said that.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "00b1218d",
+   "kind": "line",
+   "who": "DEKE",
+   "text": "You know you chased me down Mercy Avenue like a dog.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "171aeb9d",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "You ran like one.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "c5152a28",
+   "kind": "line",
+   "who": "DEKE",
+   "text": "I had a cramp.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "9f1875c9",
+   "kind": "line",
+   "who": "DEKE",
+   "text": "That thing at the garage. I let you take the car, you know. I could have stopped you.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "ff036d7b",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Sure you could.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "e32fc300",
+   "kind": "line",
+   "who": "DEKE",
+   "text": "Saint talks about you like you're his kid brother. Like you're coming back for my chair.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "f86ffe86",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Keep the chair, Deke.",
+   "group": "oldfriends"
+  },
+  {
+   "key": "15b2875e",
+   "kind": "line",
+   "who": "DEKE",
+   "text": "Yeah? Then what do you want?",
+   "group": "oldfriends"
+  },
+  {
+   "key": "cab6dff1",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "My brother. And for you to stop touching the radio.",
    "group": "oldfriends"
   },
   {
@@ -1138,6 +1237,27 @@
    "group": "borrowed"
   },
   {
+   "key": "1826975a",
+   "kind": "line",
+   "who": "JAX",
+   "text": "I call shotgun. I always call shotgun. Danny never once let me have it.",
+   "group": "borrowed"
+  },
+  {
+   "key": "1bca334f",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Danny drives like a bus.",
+   "group": "borrowed"
+  },
+  {
+   "key": "d09b0f34",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Danny drives like a bus that is worried about you.",
+   "group": "borrowed"
+  },
+  {
    "key": "2185eb83",
    "kind": "line",
    "who": "JAX",
@@ -1187,6 +1307,20 @@
    "group": "borrowed"
   },
   {
+   "key": "9a021be8",
+   "kind": "line",
+   "who": "VALET",
+   "text": "Hey! Hey, that is not your car! That is Mister Dandridge's car!",
+   "group": "borrowed"
+  },
+  {
+   "key": "c36acb33",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Go, go, go! Oh, I'm going to cry. Don't scratch her.",
+   "group": "borrowed"
+  },
+  {
    "key": "bc52e2e4",
    "kind": "line",
    "who": "JAX",
@@ -1198,13 +1332,6 @@
    "kind": "line",
    "who": "JAX",
    "text": "Okay, that one I felt in my actual wallet.",
-   "group": "borrowed"
-  },
-  {
-   "key": "c36acb33",
-   "kind": "line",
-   "who": "JAX",
-   "text": "Go, go, go! Oh, I'm going to cry. Don't scratch her.",
    "group": "borrowed"
   },
   {
@@ -1278,10 +1405,45 @@
    "group": "borrowed"
   },
   {
+   "key": "031c8d41",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "No, I will not hold. I have been holding since Tuesday.",
+   "group": "papertrail"
+  },
+  {
+   "key": "7cd4bfd2",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "I quit in March. Then somebody parked a black Warden across the street.",
+   "group": "papertrail"
+  },
+  {
+   "key": "838b5116",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Elena Reyes?",
+   "group": "papertrail"
+  },
+  {
+   "key": "7febb762",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Not out here. Don't look at the car across the street. Look at me, and walk inside like you are delivering a sandwich.",
+   "group": "papertrail"
+  },
+  {
    "key": "04830fba",
    "kind": "line",
    "who": "ELENA",
    "text": "If you're from Meridian legal, the answer is still no. If you're here to break my fingers, the line starts by the copier.",
+   "group": "papertrail"
+  },
+  {
+   "key": "212e3497",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Sit anywhere that isn't paper. So, nowhere. Stand.",
    "group": "papertrail"
   },
   {
@@ -1383,6 +1545,13 @@
    "group": "papertrail"
   },
   {
+   "key": "957bf260",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Watch. He waves.",
+   "group": "papertrail"
+  },
+  {
    "key": "e46a0944",
    "kind": "line",
    "who": "THUG",
@@ -1401,6 +1570,27 @@
    "kind": "line",
    "who": "VINCENT",
    "text": "Then you're coming with me. Stay close.",
+   "group": "papertrail"
+  },
+  {
+   "key": "996d5b2e",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "You said we were leaving by the front.",
+   "group": "papertrail"
+  },
+  {
+   "key": "c83041b9",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "We did.",
+   "group": "papertrail"
+  },
+  {
+   "key": "765fc452",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Did that car just. Okay. Okay, I am writing that down.",
    "group": "papertrail"
   },
   {
@@ -1614,10 +1804,10 @@
    "group": "bluewall"
   },
   {
-   "key": "c270835a",
+   "key": "895506c5",
    "kind": "line",
    "who": "VINCENT",
-   "text": "He's heading into Ironside.",
+   "text": "He's not going home.",
    "group": "bluewall"
   },
   {
@@ -1625,6 +1815,20 @@
    "kind": "line",
    "who": "OKAFOR",
    "text": "The power plant. Of course. No cameras, no witnesses, and the turbines cover everything.",
+   "group": "bluewall"
+  },
+  {
+   "key": "c8fda051",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "He is looking in his mirror, Cross. Back off.",
+   "group": "bluewall"
+  },
+  {
+   "key": "34e1e10a",
+   "kind": "line",
+   "who": "THUG",
+   "text": "Somebody's in the yard! There! By the transformers!",
    "group": "bluewall"
   },
   {
@@ -1667,6 +1871,13 @@
    "kind": "line",
    "who": "PRUITT",
    "text": "All units, armed suspect fleeing Valencia Power. Suspect assaulted an officer. Shoot on sight.",
+   "group": "bluewall"
+  },
+  {
+   "key": "bbd4f473",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Not on the street. Inside.",
    "group": "bluewall"
   },
   {
@@ -1740,10 +1951,31 @@
    "group": "bluewall"
   },
   {
+   "key": "40557863",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Inside, wheelman. Out here the walls have only small ears, but there are many of them.",
+   "group": "dockside"
+  },
+  {
    "key": "dd1ec9fd",
    "kind": "line",
    "who": "PETROV",
    "text": "The wheelman. Come. Dmitri, a glass for the mechanic's son.",
+   "group": "dockside"
+  },
+  {
+   "key": "47b0d15a",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "My nephew says you brought him a yellow Vireo without a scratch. In my business, this is a reference.",
+   "group": "dockside"
+  },
+  {
+   "key": "03dc9f6b",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Hale's bald one gave you my name, I hear. He has a big mouth for such a small man.",
    "group": "dockside"
   },
   {
@@ -1810,6 +2042,13 @@
    "group": "dockside"
   },
   {
+   "key": "4e886f8f",
+   "kind": "line",
+   "who": "KOZAK",
+   "text": "Eight of them. Two of us. One of you. The old man says that is fair.",
+   "group": "dockside"
+  },
+  {
    "key": "6e3b4874",
    "kind": "line",
    "who": "KOZAK",
@@ -1824,10 +2063,31 @@
    "group": "dockside"
   },
   {
+   "key": "f586c0f1",
+   "kind": "line",
+   "who": "KOZAK",
+   "text": "More of them, from the cranes. Left side!",
+   "group": "dockside"
+  },
+  {
+   "key": "2ffb5540",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Keep their heads down. I'll take the car.",
+   "group": "dockside"
+  },
+  {
    "key": "6a3fade8",
    "kind": "line",
    "who": "PETROV",
    "text": "Bring it to Dockside Freight, on Tanner. Unless a man gets other ideas. Men do.",
+   "group": "dockside"
+  },
+  {
+   "key": "a2f4017b",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "I have one idea, Viktor. It involves not getting shot.",
    "group": "dockside"
   },
   {
@@ -1870,6 +2130,13 @@
    "kind": "line",
    "who": "PETROV",
    "text": "A man gets into a car by himself for two reasons. He trusts the driver. Or the driver knows something.",
+   "group": "dockside"
+  },
+  {
+   "key": "aa84aed4",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Leave the keys in it. A truck this honest should not be left alone on the street.",
    "group": "dockside"
   },
   {
@@ -1964,6 +2231,13 @@
    "group": "halloran"
   },
   {
+   "key": "e020eea3",
+   "kind": "line",
+   "who": "KESSLER",
+   "text": "Try to keep up, grandpa.",
+   "group": "halloran"
+  },
+  {
    "key": "74746cd8",
    "kind": "line",
    "who": "SAINT",
@@ -1989,6 +2263,13 @@
    "kind": "line",
    "who": "KESSLER",
    "text": "Eat it, grandpa!",
+   "group": "halloran"
+  },
+  {
+   "key": "353ae7df",
+   "kind": "line",
+   "who": "DISPATCH",
+   "text": "Street race on the Halloran, four vehicles eastbound. Units, intercept.",
    "group": "halloran"
   },
   {
@@ -2024,6 +2305,27 @@
    "kind": "line",
    "who": "SAINT",
    "text": "Two thousand, for your trouble. Kessler is insufferable now. I blame you.",
+   "group": "halloran"
+  },
+  {
+   "key": "b3241836",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "And thank you for the photographs. Pruitt looks terrible in all of them. I had one framed.",
+   "group": "halloran"
+  },
+  {
+   "key": "7f878ec3",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "You gave my Sergeant to the Okafor woman. I am not angry, Vin. I am taking notes.",
+   "group": "halloran"
+  },
+  {
+   "key": "a7d99d1d",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "I hear you are keeping some photographs of my Sergeant. Smart. Everybody in this city is holding something.",
    "group": "halloran"
   },
   {
@@ -2174,6 +2476,27 @@
    "group": "glasstower"
   },
   {
+   "key": "c210d746",
+   "kind": "line",
+   "who": "IZZY",
+   "text": "Forty-first floor. Their whole network, behind one door with a sticky note on it. Walk in like you belong there.",
+   "group": "glasstower"
+  },
+  {
+   "key": "e009f467",
+   "kind": "line",
+   "who": "IZZY",
+   "text": "They made you. Okay. Plan B is the same as plan A, but louder.",
+   "group": "glasstower"
+  },
+  {
+   "key": "6fdfb334",
+   "kind": "line",
+   "who": "GUARD",
+   "text": "Sir! Sir, stop right there!",
+   "group": "glasstower"
+  },
+  {
    "key": "1b9e49c8",
    "kind": "line",
    "who": "ALDANE",
@@ -2206,6 +2529,27 @@
    "kind": "line",
    "who": "GUARD",
    "text": "Terminal! Somebody's on the terminal! Take him down!",
+   "group": "glasstower"
+  },
+  {
+   "key": "900a60c6",
+   "kind": "line",
+   "who": "IZZY",
+   "text": "Front doors. They are coming in the front like it is a party.",
+   "group": "glasstower"
+  },
+  {
+   "key": "d16257f5",
+   "kind": "line",
+   "who": "IZZY",
+   "text": "Left stairwell. Three suits. I can see them on the cameras.",
+   "group": "glasstower"
+  },
+  {
+   "key": "3d628d70",
+   "kind": "line",
+   "who": "IZZY",
+   "text": "Service lift, right side. Ding.",
    "group": "glasstower"
   },
   {
@@ -2713,10 +3057,10 @@
    "group": "honor"
   },
   {
-   "key": "fcced322",
+   "key": "4e24c361",
    "kind": "line",
    "who": "VINCENT",
-   "text": "There he goes. One black Vesta, one babysitter.",
+   "text": "Home by ten. Somebody should tell Harold.",
    "group": "honor"
   },
   {
@@ -2801,6 +3145,76 @@
    "kind": "line",
    "who": "VINCENT",
    "text": "There it is.",
+   "group": "honor"
+  },
+  {
+   "key": "e9ee44bf",
+   "kind": "line",
+   "who": "ALDANE",
+   "text": "Where are we going? Tell me we are going somewhere with lawyers.",
+   "group": "honor"
+  },
+  {
+   "key": "287b4677",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Somewhere with a view.",
+   "group": "honor"
+  },
+  {
+   "key": "c4128099",
+   "kind": "line",
+   "who": "ALDANE",
+   "text": "I have seen the view. I approved the view. There is a plaque.",
+   "group": "honor"
+  },
+  {
+   "key": "3d35a762",
+   "kind": "line",
+   "who": "ALDANE",
+   "text": "Brandt said there were photographs. Pruitt and an envelope. That was you. Of course that was you.",
+   "group": "honor"
+  },
+  {
+   "key": "8b4ca4e3",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Smile, Your Honor.",
+   "group": "honor"
+  },
+  {
+   "key": "82788efe",
+   "kind": "line",
+   "who": "ALDANE",
+   "text": "Whatever Hale is paying you, I can double it. The city can double it.",
+   "group": "honor"
+  },
+  {
+   "key": "6b9fa95e",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "The city already paid. Ask the diner.",
+   "group": "honor"
+  },
+  {
+   "key": "9aae7c22",
+   "kind": "line",
+   "who": "ALDANE",
+   "text": "Do you know what it is like, being the only honest man in a room full of thieves?",
+   "group": "honor"
+  },
+  {
+   "key": "57612cc8",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "No. Do you?",
+   "group": "honor"
+  },
+  {
+   "key": "0c8d6e32",
+   "kind": "line",
+   "who": "ALDANE",
+   "text": "Fair.",
    "group": "honor"
   },
   {
@@ -2951,6 +3365,20 @@
    "group": "keeper"
   },
   {
+   "key": "0bfbddc9",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "The Mayor is in my cellar, eating my pickles. He sends his regards. He does not mean them.",
+   "group": "keeper"
+  },
+  {
+   "key": "1b5f5f4d",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "And Aldane is talking. To a stenographer, a priest and anybody else who will sit still.",
+   "group": "keeper"
+  },
+  {
    "key": "b2affedb",
    "kind": "line",
    "who": "ELENA",
@@ -2972,10 +3400,10 @@
    "group": "keeper"
   },
   {
-   "key": "bd632e0b",
+   "key": "74fdbfb1",
    "kind": "line",
    "who": "VINCENT",
-   "text": "Roadblock on the span. Hale knows I'm coming.",
+   "text": "So he knows I'm coming. Saves knocking.",
    "group": "keeper"
   },
   {
@@ -3119,6 +3547,27 @@
    "group": "keeper"
   },
   {
+   "key": "31942753",
+   "kind": "line",
+   "who": "DISPATCH",
+   "text": "Air unit is over the island. Brandt wants a visual on the Cross brothers.",
+   "group": "keeper"
+  },
+  {
+   "key": "1a340e68",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "Vin. Vin, that is a helicopter.",
+   "group": "keeper"
+  },
+  {
+   "key": "f0936b0f",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "They finally sent somebody who can keep up.",
+   "group": "keeper"
+  },
+  {
    "key": "4d21cfd9",
    "kind": "line",
    "who": "DANNY",
@@ -3221,6 +3670,20 @@
    "kind": "line",
    "who": "VINCENT",
    "text": "Dad's spot.",
+   "group": "letters"
+  },
+  {
+   "key": "d20cb597",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "You still drive with both hands at ten and two?",
+   "group": "letters"
+  },
+  {
+   "key": "658626ab",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "I drive with whatever's free.",
    "group": "letters"
   },
   {
@@ -3476,6 +3939,20 @@
    "group": "reckoning"
   },
   {
+   "key": "0c2a43ae",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "He has a plane waiting. Of course he has a plane waiting.",
+   "group": "reckoning"
+  },
+  {
+   "key": "233a0d84",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Careful, Vin. You always did drive like you had somewhere better to be.",
+   "group": "reckoning"
+  },
+  {
    "key": "a75f0b03",
    "kind": "line",
    "who": "SAINT",
@@ -3543,6 +4020,13 @@
    "kind": "line",
    "who": "VINCENT",
    "text": "Lang kept her tower. Aldane kept his podium. The Harbor project broke ground in the spring.",
+   "group": "reckoning"
+  },
+  {
+   "key": "21f2dbcd",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Aldane walked the four miles. He tells it now as a story about courage.",
    "group": "reckoning"
   },
   {
@@ -3651,6 +4135,13 @@
    "group": "crown"
   },
   {
+   "key": "23aca03e",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Jax never came back. Rosa still sets out his plate on Sundays.",
+   "group": "crown"
+  },
+  {
    "key": "f4b607af",
    "kind": "line",
    "who": "VINCENT",
@@ -3663,6 +4154,13 @@
    "who": "VINCENT",
    "text": "Dad used to say an engine doesn't care who turns the key. It turns out a city doesn't either.",
    "group": "crown"
+  },
+  {
+   "key": "6ff4145b",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Not yet. Before sunrise, when Brandt changes shifts. Go and sleep in your shoes.",
+   "group": "daylight"
   },
   {
    "key": "259f6c54",
@@ -3690,6 +4188,48 @@
    "kind": "line",
    "who": "OKAFOR",
    "text": "I never thought I would say this to a Cross. I am glad you are here.",
+   "group": "daylight"
+  },
+  {
+   "key": "5ec7a74d",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Car from the east. Two, maybe three inside.",
+   "group": "daylight"
+  },
+  {
+   "key": "c7959fb4",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "West end of the block! Behind the bus shelter!",
+   "group": "daylight"
+  },
+  {
+   "key": "bd680363",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "That is a patrol car. Those are not patrolmen.",
+   "group": "daylight"
+  },
+  {
+   "key": "351a85bc",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "North side. They are coming down from Sixth.",
+   "group": "daylight"
+  },
+  {
+   "key": "5309f0e6",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "East again. Heavier this time. Rifles.",
+   "group": "daylight"
+  },
+  {
+   "key": "6abaee65",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Last push, Cross. Everything they have left.",
    "group": "daylight"
   },
   {
@@ -3725,6 +4265,20 @@
    "kind": "line",
    "who": "DANNY",
    "text": "Ninety percent. Vin, the wire services are picking it up. It's out. It's getting out.",
+   "group": "daylight"
+  },
+  {
+   "key": "ca1cac33",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "Every name is out, Vin. Mine too. I put mine in.",
+   "group": "daylight"
+  },
+  {
+   "key": "4c5077f7",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Then let's go and get the last name.",
    "group": "daylight"
   },
   {
@@ -3784,6 +4338,13 @@
    "group": "daylight"
   },
   {
+   "key": "6c2f8b0a",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Okafor framed the picture of Pruitt and his envelope. It hangs over her desk.",
+   "group": "daylight"
+  },
+  {
    "key": "df903fdc",
    "kind": "line",
    "who": "VINCENT",
@@ -3796,6 +4357,349 @@
    "who": "VINCENT",
    "text": "Port Valencia isn't clean. It's just a little harder to buy. Some mornings, that's enough.",
    "group": "daylight"
+  },
+  {
+   "key": "64bb3cf3",
+   "kind": "line",
+   "who": "JAX",
+   "text": "You drove the Castellan job again? For Saint? I listened on the scanner. I ate a whole sleeve of crackers.",
+   "group": "calls"
+  },
+  {
+   "key": "91b85e8f",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Whoa. You're bleeding, man. I have a first aid kit. It is mostly tape.",
+   "group": "calls"
+  },
+  {
+   "key": "d857c10c",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Nobody calls a mechanic this late with good news. Nobody.",
+   "group": "calls"
+  },
+  {
+   "key": "b7c3b0db",
+   "kind": "line",
+   "who": "GUARD",
+   "text": "Hey. Cross. Mister Hale is asking for you. Don't make me come over there.",
+   "group": "calls"
+  },
+  {
+   "key": "cbdb35f1",
+   "kind": "line",
+   "who": "GUARD",
+   "text": "Keep walking, pal. Mister Hale doesn't see people with sirens attached.",
+   "group": "calls"
+  },
+  {
+   "key": "5c78a963",
+   "kind": "line",
+   "who": "GUARD",
+   "text": "Not here. Take it down the block.",
+   "group": "calls"
+  },
+  {
+   "key": "ffbd9490",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "You are bleeding on my pavement, Vin. Somebody find this man a napkin. A clean one.",
+   "group": "calls"
+  },
+  {
+   "key": "75dde052",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "There he is. The man who gives trucks to policemen. Relax. I am only a little hurt.",
+   "group": "calls"
+  },
+  {
+   "key": "2b6a19e7",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Broad daylight, and you walk straight up to me. Prison made you brave or stupid. Both sell.",
+   "group": "calls"
+  },
+  {
+   "key": "5d3519bc",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Nobody in there has slept. Rosa is on her fourth pot. Come and see what Izzy found.",
+   "group": "calls"
+  },
+  {
+   "key": "fb2fdcc4",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Izzy cracked it. She has been explaining it to Rosa for an hour. Rosa has been feeding her for an hour.",
+   "group": "calls"
+  },
+  {
+   "key": "800cfe01",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "You look like the diner. Get inside before Okafor sees you and opens a file.",
+   "group": "calls"
+  },
+  {
+   "key": "598e5430",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Everyone is in the back. Petrov is being charming. It is terrifying.",
+   "group": "calls"
+  },
+  {
+   "key": "7d1ccd0f",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "You are bleeding, Cross. I am going to decide that is ketchup. Inside.",
+   "group": "calls"
+  },
+  {
+   "key": "97537267",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "You came to meet Internal Affairs in a stolen police car. I am almost impressed. Inside.",
+   "group": "calls"
+  },
+  {
+   "key": "3a4b28e5",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. Night-shift coffee. It tastes like the inside of a radiator. Inside, the booth at the back.",
+   "group": "calls"
+  },
+  {
+   "key": "964903d8",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. I have been on this coffee since six, and you are not improving it. Inside, the booth at the back.",
+   "group": "calls"
+  },
+  {
+   "key": "aace0510",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Inside. Petrov has drawn the airport on a napkin. It is a very good napkin.",
+   "group": "calls"
+  },
+  {
+   "key": "103fbc1c",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. The Mayor's hangar is real. One jet, fuelled, a flight plan for six in the morning.",
+   "group": "calls"
+  },
+  {
+   "key": "c8865b93",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Where are you?",
+   "group": "calls"
+  },
+  {
+   "key": "94e1619e",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Outside the Rusty Anchor, drinking something Petrov swears is coffee. Get here.",
+   "group": "calls"
+  },
+  {
+   "key": "9682173a",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. Elena has the presses warm and Danny has the key. I have a building to hold, and four bullets.",
+   "group": "calls"
+  },
+  {
+   "key": "bc503bd3",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "The Valencia Ledger. Before sunrise. Bring everything you have left.",
+   "group": "calls"
+  },
+  {
+   "key": "0e509717",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Look at them. Fat, loud, and they take everything that is not nailed down. They remind me of the port authority.",
+   "group": "calls"
+  },
+  {
+   "key": "31fb2860",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "A man comes to the docks at night, he is a thief or a sailor. You do not walk like a sailor.",
+   "group": "calls"
+  },
+  {
+   "key": "fe156cf1",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "I tried to sleep. I counted your letters instead. I got to three and started again.",
+   "group": "calls"
+  },
+  {
+   "key": "ae87c306",
+   "kind": "line",
+   "who": "KOZAK",
+   "text": "Wheelman. The old man is on the phone. He wants to hear you say yes.",
+   "group": "calls"
+  },
+  {
+   "key": "d16854c3",
+   "kind": "line",
+   "who": "KOZAK",
+   "text": "Wheelman! Here. The old man sent us.",
+   "group": "calls"
+  },
+  {
+   "key": "053f4fb5",
+   "kind": "line",
+   "who": "KOZAK",
+   "text": "Police. No. Lose them, wheelman, then we talk.",
+   "group": "calls"
+  },
+  {
+   "key": "27041eac",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Vin! Yo! Over here, man!",
+   "group": "calls"
+  },
+  {
+   "key": "09e003d8",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Vincent! You don't walk past family. Come here.",
+   "group": "calls"
+  },
+  {
+   "key": "31d3ca27",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Vin! Over here. The sun is out, and so am I.",
+   "group": "calls"
+  },
+  {
+   "key": "d01cf0d7",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Vincent! Over here. I'm the one pretending not to be followed.",
+   "group": "calls"
+  },
+  {
+   "key": "40d018fd",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. Over here. I am not going to shout twice.",
+   "group": "calls"
+  },
+  {
+   "key": "7f260f90",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Wheelman! Come. An old man should not have to raise his voice.",
+   "group": "calls"
+  },
+  {
+   "key": "d9e5c818",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "Vin. Hey. Over here.",
+   "group": "calls"
+  },
+  {
+   "key": "b582c46f",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "Vincent! Come here and let me look at you.",
+   "group": "calls"
+  },
+  {
+   "key": "4fdf3174",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Nope. Not with the cops on you, man. Lose them, then come back.",
+   "group": "calls"
+  },
+  {
+   "key": "4367884e",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Is that gunfire? Go and be shot at somewhere else!",
+   "group": "calls"
+  },
+  {
+   "key": "0631ccc0",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Not with half the PVPD on your tail, Vin. Lose them first. I will keep the champagne cold.",
+   "group": "calls"
+  },
+  {
+   "key": "bb15feb7",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Finish your argument, Vin. I will wait. I am a very patient man.",
+   "group": "calls"
+  },
+  {
+   "key": "cb00a547",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Are those sirens yours? Go away. Come back without them.",
+   "group": "calls"
+  },
+  {
+   "key": "bb2f3b72",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Not now! Get your head down and get out of here!",
+   "group": "calls"
+  },
+  {
+   "key": "03fbb0f5",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. I am a police officer. Do not bring me a pursuit. Lose them.",
+   "group": "calls"
+  },
+  {
+   "key": "41ced6a8",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Shots fired, and you walk up to a cop. Go. Now.",
+   "group": "calls"
+  },
+  {
+   "key": "ca80c6eb",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "You bring police to my door? Go. Come back when you are alone.",
+   "group": "calls"
+  },
+  {
+   "key": "aecfb3b6",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Wheelman, the bullets are following you. Take them for a walk.",
+   "group": "calls"
+  },
+  {
+   "key": "abdf5cb5",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "Vin, they're right behind you. Lose them. I'll be here.",
+   "group": "calls"
+  },
+  {
+   "key": "94d4b432",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "Not here! Not in front of my diner! Go, and come back when it's quiet.",
+   "group": "calls"
   },
   {
    "key": "a8a44501",
@@ -3830,6 +4734,27 @@
    "kind": "line",
    "who": "JAX",
    "text": "Come by Wrench Works, in Ironside. I'm holding something of Danny's and I am way too nervous to keep holding it.",
+   "group": "calls"
+  },
+  {
+   "key": "80e203d6",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "Jax called me. He says you were in a gunfight. In Ironside. Before lunch.",
+   "group": "calls"
+  },
+  {
+   "key": "0968361c",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "It was after lunch.",
+   "group": "calls"
+  },
+  {
+   "key": "c3689bef",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "Come and eat dinner, then. Before the next one.",
    "group": "calls"
   },
   {
@@ -3977,6 +4902,307 @@
    "kind": "line",
    "who": "OKAFOR",
    "text": "Petrov owes me a favour. Do not ask.",
+   "group": "calls"
+  },
+  {
+   "key": "442306b8",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "I have your Mayor. He has asked for a lawyer, a blanket, and a list of countries without extradition. In that order.",
+   "group": "calls"
+  },
+  {
+   "key": "f7e1aba6",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Is he talking?",
+   "group": "calls"
+  },
+  {
+   "key": "47c21668",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross, he has not stopped.",
+   "group": "calls"
+  },
+  {
+   "key": "eea0573c",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "The Mayor is on my boat. He is seasick, and he is singing. Both are very bad.",
+   "group": "calls"
+  },
+  {
+   "key": "4727df5f",
+   "kind": "line",
+   "who": "JAX",
+   "text": "You know what this garage needs? A sign. A real one. With your dad's name on it.",
+   "group": "calls"
+  },
+  {
+   "key": "ae4a46b1",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Paint it the right blue this time.",
+   "group": "calls"
+  },
+  {
+   "key": "73091e53",
+   "kind": "line",
+   "who": "JAX",
+   "text": "I'm working on the thing. The heavy thing. Don't ask what it weighs. I don't know what it weighs.",
+   "group": "calls"
+  },
+  {
+   "key": "11e8325e",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Is Rosa talking to you?",
+   "group": "calls"
+  },
+  {
+   "key": "8dabe924",
+   "kind": "line",
+   "who": "JAX",
+   "text": "She sent soup. With a note. The note said, this is not forgiveness. It is soup.",
+   "group": "calls"
+  },
+  {
+   "key": "fcfeb608",
+   "kind": "line",
+   "who": "JAX",
+   "text": "The Brigand is purring. I mean actually purring. I put my ear on the hood and cried a little.",
+   "group": "calls"
+  },
+  {
+   "key": "0ec089ae",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Don't put your face on my car.",
+   "group": "calls"
+  },
+  {
+   "key": "6d488fe0",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Tony with the hammer came by. I paid him. He looked so disappointed.",
+   "group": "calls"
+  },
+  {
+   "key": "9a796968",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Izzy says the laptop is eating her alive. She loves it. She hasn't blinked since Tuesday.",
+   "group": "calls"
+  },
+  {
+   "key": "ebcc22b7",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Tell her to blink.",
+   "group": "calls"
+  },
+  {
+   "key": "4faa310d",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Your brother is a good boy. Too good. It is a family weakness. You have it also, only smaller.",
+   "group": "calls"
+  },
+  {
+   "key": "cc2e7e40",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "I hear you raced on my bridge. It is not my bridge. But I hear it.",
+   "group": "calls"
+  },
+  {
+   "key": "5cd68139",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Wheelman. Sit. Drink. A man who does not drink with Petrov is either a policeman or a fish.",
+   "group": "calls"
+  },
+  {
+   "key": "37e7fd22",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "I'm driving.",
+   "group": "calls"
+  },
+  {
+   "key": "87065990",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Fish, then.",
+   "group": "calls"
+  },
+  {
+   "key": "1e9c21b8",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "The floor is new. The bullet holes I kept. A diner needs a story.",
+   "group": "calls"
+  },
+  {
+   "key": "ccc37ec5",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "The reporter girl eats like a bird and talks like a parrot. I like her. Don't tell her.",
+   "group": "calls"
+  },
+  {
+   "key": "0faef80c",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "You eat today? Don't lie to me. I can see your belt.",
+   "group": "calls"
+  },
+  {
+   "key": "0dca2223",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "I ate.",
+   "group": "calls"
+  },
+  {
+   "key": "40afc3b3",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "A cigarette is not food, mijo.",
+   "group": "calls"
+  },
+  {
+   "key": "69164553",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "The Mayor called me four times last night. He wanted to know if custody has a gym.",
+   "group": "calls"
+  },
+  {
+   "key": "348994b7",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. I am off duty, which means I am only half a cop. Do not test which half.",
+   "group": "calls"
+  },
+  {
+   "key": "0cdb06f8",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Coffee any good?",
+   "group": "calls"
+  },
+  {
+   "key": "108f7109",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "It is terrible. That is why nobody from headquarters comes here.",
+   "group": "calls"
+  },
+  {
+   "key": "beabe5fe",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Whatever Lang told you up in that tower, she rehearsed it. Come and ask me something real.",
+   "group": "calls"
+  },
+  {
+   "key": "603b332c",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Where were you the night of the Castellan job, Marcus?",
+   "group": "calls"
+  },
+  {
+   "key": "048634a2",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Not that real.",
+   "group": "calls"
+  },
+  {
+   "key": "eb557b42",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Vin! Twice in one week. People will say we are friends again.",
+   "group": "calls"
+  },
+  {
+   "key": "065507eb",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Are we?",
+   "group": "calls"
+  },
+  {
+   "key": "30a5f8d4",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "People will say all kinds of things.",
+   "group": "calls"
+  },
+  {
+   "key": "f1fce1bb",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Kessler has been practising braking late. He has hit two lampposts. I sent flowers to both.",
+   "group": "calls"
+  },
+  {
+   "key": "ba145ca9",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Rosa says I can stay as long as I eat. I have gained four pounds and a mother.",
+   "group": "calls"
+  },
+  {
+   "key": "bc71c2d7",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "I have filed nothing in a week. My editor thinks I am dead. It is the most relaxed he has been in years.",
+   "group": "calls"
+  },
+  {
+   "key": "40e959e3",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Stay dead a while.",
+   "group": "calls"
+  },
+  {
+   "key": "a28fb70b",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "Petrov taught me a card game. I think I owe him a boat.",
+   "group": "calls"
+  },
+  {
+   "key": "1fd9496f",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Don't sign anything.",
+   "group": "calls"
+  },
+  {
+   "key": "bb670200",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "Rosa made me eat two slices of the pie. One for each year I didn't call.",
+   "group": "calls"
+  },
+  {
+   "key": "eb333164",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "It was five years.",
+   "group": "calls"
+  },
+  {
+   "key": "53ed91a8",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "She is pacing herself.",
    "group": "calls"
   },
   {
@@ -12052,6 +13278,2610 @@
    "kind": "bark",
    "who": "f2",
    "text": "Let's get him on the board.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "acf6ad79",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Hey. Let me know if you need anything.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "831ba892",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Hey. Let me know if you need anything.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c66f8288",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Hey. Let me know if you need anything.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "47674a3b",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Hey. Let me know if you need anything.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "92e3ad07",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Morning.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "b2d4b364",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Morning.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "045d5e12",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Morning.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "1f36d7d1",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Morning.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "0a087078",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Welcome in.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "20789c61",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Welcome in.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "f04bfa87",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Welcome in.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "7f8e9292",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Welcome in.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "54c89b85",
+   "kind": "bark",
+   "who": "m1",
+   "text": "How you doing today?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "24d2cb1e",
+   "kind": "bark",
+   "who": "m2",
+   "text": "How you doing today?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "56e190ac",
+   "kind": "bark",
+   "who": "f1",
+   "text": "How you doing today?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "97db83df",
+   "kind": "bark",
+   "who": "f2",
+   "text": "How you doing today?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "d8c68346",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Find everything okay?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "9adf2cdb",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Find everything okay?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "d6123259",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Find everything okay?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "a0a06270",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Find everything okay?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "9444a759",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Be right with you.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "cb8169a6",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Be right with you.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "84f59d64",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Be right with you.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "bc59a5a3",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Be right with you.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "602e43a0",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Thanks. Come again.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "f9c657a9",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Thanks. Come again.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "05c8e02f",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Thanks. Come again.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "445d0c72",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Thanks. Come again.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "9199523d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Have a good one.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "2a981db6",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Have a good one.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "aabd0ae8",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Have a good one.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "783511ab",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Have a good one.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "b3c77003",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Take care now.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "82925b38",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Take care now.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "cc006f3a",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Take care now.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "b0d7f3b1",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Take care now.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "fc019161",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Receipt's in the bag.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "03477a50",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Receipt's in the bag.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "7c803012",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Receipt's in the bag.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "11a4d0df",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Receipt's in the bag.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "d8740252",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Appreciate it.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "70eda4ed",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Appreciate it.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "6f2ff37f",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Appreciate it.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "0a173300",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Appreciate it.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "1d942950",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Whoa, whoa! Okay! Okay!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "61500391",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Whoa, whoa! Okay! Okay!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "45c015e3",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Whoa, whoa! Okay! Okay!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "63792546",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Whoa, whoa! Okay! Okay!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "a35ab6f0",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Don't shoot! I'll do it!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "afad7e1b",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Don't shoot! I'll do it!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "cb71dd81",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Don't shoot! I'll do it!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "35bccc1a",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Don't shoot! I'll do it!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "d6f1bbe3",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Easy! I got a family!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "4537c062",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Easy! I got a family!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "ee37434c",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Easy! I got a family!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "4bcb7db1",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Easy! I got a family!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "3702283a",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Please, man, take it easy!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c9e758b1",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Please, man, take it easy!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "e90c12d7",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Please, man, take it easy!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c127393c",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Please, man, take it easy!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "95f847fc",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Alright, alright, just stay calm!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c53ac421",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Alright, alright, just stay calm!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "ad662333",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Alright, alright, just stay calm!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "2511da82",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Alright, alright, just stay calm!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "4a59c895",
+   "kind": "bark",
+   "who": "m1",
+   "text": "It's not my money! Take it!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "a923c114",
+   "kind": "bark",
+   "who": "m2",
+   "text": "It's not my money! Take it!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "6693d4c2",
+   "kind": "bark",
+   "who": "f1",
+   "text": "It's not my money! Take it!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "670ab39f",
+   "kind": "bark",
+   "who": "f2",
+   "text": "It's not my money! Take it!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "98a9341d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "The drawer's stuck! I swear it's stuck!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "964ef0d4",
+   "kind": "bark",
+   "who": "m2",
+   "text": "The drawer's stuck! I swear it's stuck!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "6b27f8a6",
+   "kind": "bark",
+   "who": "f1",
+   "text": "The drawer's stuck! I swear it's stuck!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "0eb1608b",
+   "kind": "bark",
+   "who": "f2",
+   "text": "The drawer's stuck! I swear it's stuck!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "35428334",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I'm going, I'm going! My hands are shaking!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "dd00de61",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I'm going, I'm going! My hands are shaking!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "00406eb7",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I'm going, I'm going! My hands are shaking!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "19730b7e",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I'm going, I'm going! My hands are shaking!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "1d909bb4",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Hang on, it needs the manager key!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "65367f27",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Hang on, it needs the manager key!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "ae17ae2d",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Hang on, it needs the manager key!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "54e9f26e",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Hang on, it needs the manager key!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "811ceb99",
+   "kind": "bark",
+   "who": "m1",
+   "text": "It won't open! Give me a second!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "28811dfa",
+   "kind": "bark",
+   "who": "m2",
+   "text": "It won't open! Give me a second!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "eff15a68",
+   "kind": "bark",
+   "who": "f1",
+   "text": "It won't open! Give me a second!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "f3077523",
+   "kind": "bark",
+   "who": "f2",
+   "text": "It won't open! Give me a second!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "0db528b0",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Here! Take it! Take all of it!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c19ac49b",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Here! Take it! Take all of it!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "a84f2a2d",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Here! Take it! Take all of it!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "d5c6b706",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Here! Take it! Take all of it!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "f5f63d31",
+   "kind": "bark",
+   "who": "m1",
+   "text": "That's everything in the drawer!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "4009d11e",
+   "kind": "bark",
+   "who": "m2",
+   "text": "That's everything in the drawer!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "9f9f036c",
+   "kind": "bark",
+   "who": "f1",
+   "text": "That's everything in the drawer!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "d49ba7ab",
+   "kind": "bark",
+   "who": "f2",
+   "text": "That's everything in the drawer!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "8decbc4b",
+   "kind": "bark",
+   "who": "m1",
+   "text": "It's all there, I swear!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "f5fa15a0",
+   "kind": "bark",
+   "who": "m2",
+   "text": "It's all there, I swear!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "0483063e",
+   "kind": "bark",
+   "who": "f1",
+   "text": "It's all there, I swear!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "f01a5ab5",
+   "kind": "bark",
+   "who": "f2",
+   "text": "It's all there, I swear!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "5e2d9086",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Take it and go. Please.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "1660042b",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Take it and go. Please.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "94c3e179",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Take it and go. Please.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "f7ed8838",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Take it and go. Please.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "c087ff83",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Okay! I'm opening it!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "af7de536",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Okay! I'm opening it!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "691af5ac",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Okay! I'm opening it!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "d3b43d05",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Okay! I'm opening it!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "c76fe372",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Okay, okay! I know it. Don't hurt me.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "49669703",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Okay, okay! I know it. Don't hurt me.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "5c039aad",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Okay, okay! I know it. Don't hurt me.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "ed625260",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Okay, okay! I know it. Don't hurt me.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "e6eab287",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Fine! I'll write it down for you!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "e4b9e0ea",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Fine! I'll write it down for you!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "fb9f32dc",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Fine! I'll write it down for you!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "68576325",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Fine! I'll write it down for you!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "24f20def",
+   "kind": "bark",
+   "who": "m1",
+   "text": "The code? Yeah. Yeah, I know it.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "557f79bc",
+   "kind": "bark",
+   "who": "m2",
+   "text": "The code? Yeah. Yeah, I know it.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "7f612356",
+   "kind": "bark",
+   "who": "f1",
+   "text": "The code? Yeah. Yeah, I know it.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "bfb099e5",
+   "kind": "bark",
+   "who": "f2",
+   "text": "The code? Yeah. Yeah, I know it.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "40f3a438",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I don't know the code! Only the manager has it!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "932163e9",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I don't know the code! Only the manager has it!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "dbcb5867",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I don't know the code! Only the manager has it!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c2d752fa",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I don't know the code! Only the manager has it!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "27d98194",
+   "kind": "bark",
+   "who": "m1",
+   "text": "They don't trust me with the safe, man!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "e1e06a45",
+   "kind": "bark",
+   "who": "m2",
+   "text": "They don't trust me with the safe, man!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "44d48a6b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "They don't trust me with the safe, man!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "49b761ce",
+   "kind": "bark",
+   "who": "f2",
+   "text": "They don't trust me with the safe, man!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "a731d44c",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Ask the manager! He's in the back!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "af12fbd3",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Ask the manager! He's in the back!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "80f9ae1d",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Ask the manager! He's in the back!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "2fd167ba",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Ask the manager! He's in the back!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "01174ab0",
+   "kind": "bark",
+   "who": "m1",
+   "text": "The manager keeps it on a sticky note. In the office!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "7246f6a5",
+   "kind": "bark",
+   "who": "m2",
+   "text": "The manager keeps it on a sticky note. In the office!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "de5412df",
+   "kind": "bark",
+   "who": "f1",
+   "text": "The manager keeps it on a sticky note. In the office!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "24ea1d46",
+   "kind": "bark",
+   "who": "f2",
+   "text": "The manager keeps it on a sticky note. In the office!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "965f69e6",
+   "kind": "bark",
+   "who": "m1",
+   "text": "There's a note in the office. I've seen it!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "a13b2693",
+   "kind": "bark",
+   "who": "m2",
+   "text": "There's a note in the office. I've seen it!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "becefb69",
+   "kind": "bark",
+   "who": "f1",
+   "text": "There's a note in the office. I've seen it!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "8c9c81c0",
+   "kind": "bark",
+   "who": "f2",
+   "text": "There's a note in the office. I've seen it!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "d2f69647",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Nobody here can open it! It's on a timer!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "cdfbc00e",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Nobody here can open it! It's on a timer!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "00cdee18",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Nobody here can open it! It's on a timer!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "dc6fe1c5",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Nobody here can open it! It's on a timer!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "604f4841",
+   "kind": "bark",
+   "who": "m1",
+   "text": "It's a time lock, man! Nobody can open it!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c52110c2",
+   "kind": "bark",
+   "who": "m2",
+   "text": "It's a time lock, man! Nobody can open it!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "69347da0",
+   "kind": "bark",
+   "who": "f1",
+   "text": "It's a time lock, man! Nobody can open it!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "da9916d3",
+   "kind": "bark",
+   "who": "f2",
+   "text": "It's a time lock, man! Nobody can open it!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "55e09cfb",
+   "kind": "bark",
+   "who": "m1",
+   "text": "They're already on their way, you know.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "1f34bc0a",
+   "kind": "bark",
+   "who": "m2",
+   "text": "They're already on their way, you know.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "f62bd2c0",
+   "kind": "bark",
+   "who": "f1",
+   "text": "They're already on their way, you know.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "5288fcc5",
+   "kind": "bark",
+   "who": "f2",
+   "text": "They're already on their way, you know.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "fb486de4",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You hear that? That's your ride.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "a7dad10f",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You hear that? That's your ride.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "5c1bf2c9",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You hear that? That's your ride.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "72a732ca",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You hear that? That's your ride.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "6d253c4d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Cops'll be here any minute, pal.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "d8c54b52",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Cops'll be here any minute, pal.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "864b33a4",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Cops'll be here any minute, pal.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "fa7ba4e3",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Cops'll be here any minute, pal.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "3a81f2ee",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Not today!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "2717762d",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Not today!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "236c98a7",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Not today!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "f8772e0c",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Not today!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "29f0c7be",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Get out of my store!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "cb62c795",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Get out of my store!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "539757f7",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Get out of my store!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "d297caac",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Get out of my store!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "53497c07",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You picked the wrong store, pal!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "ec1a9228",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You picked the wrong store, pal!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "8c42f732",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You picked the wrong store, pal!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "a58cc905",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You picked the wrong store, pal!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "d0424642",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I've been robbed four times. Not five!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "d6f1da7d",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I've been robbed four times. Not five!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "20021ea7",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I've been robbed four times. Not five!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "149b7610",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I've been robbed four times. Not five!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "1322909c",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Hey! Staff only back there!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "118bda3d",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Hey! Staff only back there!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "1c783c83",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Hey! Staff only back there!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "effd6836",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Hey! Staff only back there!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "b4e5fcfe",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You can't go back there, sir.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "3b22ca53",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You can't go back there, sir.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "1824b991",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You can't go back there, sir.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "6bb5e7d8",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You can't go back there, sir.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "097912c6",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Employees only! Out!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c939ff49",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Employees only! Out!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "11780b8b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Employees only! Out!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "94ba7f9c",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Employees only! Out!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "fa13602c",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Hey! I'm calling somebody!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "1de3d72f",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Hey! I'm calling somebody!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "e47a78ad",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Hey! I'm calling somebody!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "d21e94c6",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Hey! I'm calling somebody!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "6fa4f947",
+   "kind": "bark",
+   "who": "m1",
+   "text": "It's him! He robbed us!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "fa68b38a",
+   "kind": "bark",
+   "who": "m2",
+   "text": "It's him! He robbed us!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "faa22110",
+   "kind": "bark",
+   "who": "f1",
+   "text": "It's him! He robbed us!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "b8965f29",
+   "kind": "bark",
+   "who": "f2",
+   "text": "It's him! He robbed us!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "aa3b62a7",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Oh no. Not you again.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "dc6192d2",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Oh no. Not you again.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "a6040a7c",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Oh no. Not you again.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "fea776e5",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Oh no. Not you again.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "1c864309",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I know that face! Somebody call the cops!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "790ab11c",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I know that face! Somebody call the cops!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "e499fd2e",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I know that face! Somebody call the cops!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "ccf147df",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I know that face! Somebody call the cops!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "8d6305d2",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Uh... can I help you?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "b416c093",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Uh... can I help you?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "d780bb39",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Uh... can I help you?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "d9686224",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Uh... can I help you?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "9ad04da4",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Whoa. Nice mask. Real nice.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "07f2d0f1",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Whoa. Nice mask. Real nice.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "47b0bf83",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Whoa. Nice mask. Real nice.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "cc40e7b2",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Whoa. Nice mask. Real nice.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "f75d3435",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Please tell me that's for a costume party.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "7b909f4e",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Please tell me that's for a costume party.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "277a9018",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Please tell me that's for a costume party.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "65d6fffb",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Please tell me that's for a costume party.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "36845d3f",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Security! Drop it!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "02de7450",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Security! Drop it!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "d5b9dcba",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Security! Drop it!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "4c25c755",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Security! Drop it!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "d3110feb",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Put the gun down! Now!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "af21c904",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Put the gun down! Now!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "f6e03b92",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Put the gun down! Now!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "4e4b9595",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Put the gun down! Now!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "e83c919e",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Don't even think about it!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "11680ef5",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Don't even think about it!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "43b0f9df",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Don't even think about it!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "4d6439d4",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Don't even think about it!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "b206dadb",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Freeze! Hands up!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "a254ae8a",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Freeze! Hands up!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "55eec560",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Freeze! Hands up!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "387637cd",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Freeze! Hands up!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "2327f24c",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Okay! I'm out! I'm out!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "879b1bd1",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Okay! I'm out! I'm out!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "9fb2c38b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Okay! I'm out! I'm out!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "869394da",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Okay! I'm out! I'm out!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "b0e25ae4",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I don't get paid enough for this!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "163c2ea5",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I don't get paid enough for this!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "4236b083",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I don't get paid enough for this!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "f99e8b7e",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I don't get paid enough for this!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "8781f773",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Gun's down! Gun's down!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "3eec2dee",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Gun's down! Gun's down!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "e4290ea0",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Gun's down! Gun's down!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "bb670ed9",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Gun's down! Gun's down!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "4ec856b0",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Keep your hands where I can see them.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "95a1047d",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Keep your hands where I can see them.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "b919525b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Keep your hands where I can see them.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "5c51c78a",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Keep your hands where I can see them.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "02cfbff8",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Browsing's fine. Touching is not.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "0ccd97a1",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Browsing's fine. Touching is not.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "1557f49b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Browsing's fine. Touching is not.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "9bd6b3f6",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Browsing's fine. Touching is not.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "66a5b3fb",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Have a nice day, sir.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "d6223a4e",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Have a nice day, sir.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "6c7491d0",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Have a nice day, sir.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "f0d322c9",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Have a nice day, sir.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "e915091d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Don't shoot!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "e307da02",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Don't shoot!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "5cdae570",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Don't shoot!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "116158b7",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Don't shoot!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "e17b7eab",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Everybody down!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "ef6bdc72",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Everybody down!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "b1b73e20",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Everybody down!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "b1541dbd",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Everybody down!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "3733abc4",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Get out, get out!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "1cb29e45",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Get out, get out!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "a52e80cf",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Get out, get out!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "70837fca",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Get out, get out!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "c7cf6725",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I'm filming this!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "0313ade0",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I'm filming this!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "312bc2f6",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I'm filming this!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "131ba827",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I'm filming this!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "71886732",
+   "kind": "bark",
+   "who": "m1",
+   "text": "This is going online, buddy.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "723feacd",
+   "kind": "bark",
+   "who": "m2",
+   "text": "This is going online, buddy.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "d0fee4d7",
+   "kind": "bark",
+   "who": "f1",
+   "text": "This is going online, buddy.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "5fb70580",
+   "kind": "bark",
+   "who": "f2",
+   "text": "This is going online, buddy.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "a658b42d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Say cheese.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "119d2284",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Say cheese.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "bbf5731e",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Say cheese.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "ede88cdb",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Say cheese.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "4812b6c1",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You're gonna be famous, man.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "56ed288a",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You're gonna be famous, man.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "3f065a5c",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You're gonna be famous, man.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "4793e99f",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You're gonna be famous, man.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "430631b4",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Do they have the big bag?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "d3fa3241",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Do they have the big bag?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "288a1587",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Do they have the big bag?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "e8adf6ce",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Do they have the big bag?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "538bedfa",
+   "kind": "bark",
+   "who": "m1",
+   "text": "This used to be cheaper.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "6d5f00c9",
+   "kind": "bark",
+   "who": "m2",
+   "text": "This used to be cheaper.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "26e218b3",
+   "kind": "bark",
+   "who": "f1",
+   "text": "This used to be cheaper.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "4e4332b0",
+   "kind": "bark",
+   "who": "f2",
+   "text": "This used to be cheaper.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "24180815",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Where do they keep the batteries?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "9e2a2ccc",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Where do they keep the batteries?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "df5866a6",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Where do they keep the batteries?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "7ec323e3",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Where do they keep the batteries?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "476105a2",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Huh. Pretty good price.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "1d000957",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Huh. Pretty good price.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "a97d8b99",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Huh. Pretty good price.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "b9755340",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Huh. Pretty good price.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "4d287db1",
+   "kind": "bark",
+   "who": "m1",
+   "text": "They moved everything again.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "05e448a2",
+   "kind": "bark",
+   "who": "m2",
+   "text": "They moved everything again.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "01b48e74",
+   "kind": "bark",
+   "who": "f1",
+   "text": "They moved everything again.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "5e06c727",
+   "kind": "bark",
+   "who": "f2",
+   "text": "They moved everything again.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "448febfb",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Fine. Here's the combination. Just go.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "dccd8814",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Fine. Here's the combination. Just go.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "450bd162",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Fine. Here's the combination. Just go.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "deb6bf35",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Fine. Here's the combination. Just go.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "c8dedf97",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You want the safe? Okay. Okay. I'll give you the code.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "3faf2ce4",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You want the safe? Okay. Okay. I'll give you the code.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "382887be",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You want the safe? Okay. Okay. I'll give you the code.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c363086d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You want the safe? Okay. Okay. I'll give you the code.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "638e2b21",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Over my dead body.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "19e9dfc2",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Over my dead body.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "a4e81e30",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Over my dead body.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "d04e881b",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Over my dead body.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "cdb40c47",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You're not getting the code.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "07bd7808",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You're not getting the code.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "fd9c14f2",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You're not getting the code.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "96ec220d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You're not getting the code.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "01c2a7d8",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Insurance pays for the register. Not the safe.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "8802d4cf",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Insurance pays for the register. Not the safe.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "9f532301",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Insurance pays for the register. Not the safe.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "7efa5b76",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Insurance pays for the register. Not the safe.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "a0aa986f",
+   "kind": "bark",
+   "who": "m1",
+   "text": "PVPD! Come out with your hands up!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "489e3e3c",
+   "kind": "bark",
+   "who": "m2",
+   "text": "PVPD! Come out with your hands up!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "f0c6c3a6",
+   "kind": "bark",
+   "who": "f1",
+   "text": "PVPD! Come out with your hands up!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "83352f65",
+   "kind": "bark",
+   "who": "f2",
+   "text": "PVPD! Come out with your hands up!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "f3e7f60b",
+   "kind": "bark",
+   "who": "m1",
+   "text": "We got an alarm at this address!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "3acd9630",
+   "kind": "bark",
+   "who": "m2",
+   "text": "We got an alarm at this address!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c420ce6a",
+   "kind": "bark",
+   "who": "f1",
+   "text": "We got an alarm at this address!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "f3f191a1",
+   "kind": "bark",
+   "who": "f2",
+   "text": "We got an alarm at this address!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "1068b2b5",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Police! Nobody move!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "e1f2cfbe",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Police! Nobody move!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "6fddb434",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Police! Nobody move!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "2636d337",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Police! Nobody move!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "a8698f8b",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Check the back! Check the back!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "999a9556",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Check the back! Check the back!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "440c1ea0",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Check the back! Check the back!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "2ecba0d9",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Check the back! Check the back!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "729e7fa9",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Hey! That's the guy from the tape!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "407d9502",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Hey! That's the guy from the tape!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "78322b58",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Hey! That's the guy from the tape!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "917a7f7b",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Hey! That's the guy from the tape!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "ea8e12fd",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Suspect matches the description!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "fab08276",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Suspect matches the description!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c02316f4",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Suspect matches the description!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "51b8862f",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Suspect matches the description!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "2dea5918",
+   "kind": "bark",
+   "who": "m1",
+   "text": "That's him! From the robbery!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "18bae6e1",
+   "kind": "bark",
+   "who": "m2",
+   "text": "That's him! From the robbery!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "02c51f6b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "That's him! From the robbery!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "cc2ecef6",
+   "kind": "bark",
+   "who": "f2",
+   "text": "That's him! From the robbery!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "3ce1dcc5",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Open the register! Now!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "678b4674",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Open the register! Now!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "5d59e44a",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Open the register! Now!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "3522334f",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Open the register! Now!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "100bc5f9",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Hands where I can see them!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "fff8f0f4",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Hands where I can see them!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "b34ac982",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Hands where I can see them!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "90060f73",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Hands where I can see them!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "b212ee46",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Nobody move!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "e2d07f79",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Nobody move!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "1295b8ff",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Nobody move!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "1de3f020",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Nobody move!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "c33ed2df",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Don't make me ask twice!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "7a485960",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Don't make me ask twice!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "289148d6",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Don't make me ask twice!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "0ad95cd1",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Don't make me ask twice!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "df334813",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Everybody on the floor!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "9196294a",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Everybody on the floor!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "38e02fd4",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Everybody on the floor!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "94e477b1",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Everybody on the floor!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "2ab28f57",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Move it! Now!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "1dcd105e",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Move it! Now!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "5e175804",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Move it! Now!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "99545811",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Move it! Now!",
    "group": "bk_f2"
   },
   {

@@ -238,6 +238,7 @@ export const WEAPON_SHAPES = {
   grenade: { sx: 0.07, sy: 0.09, sz: 0.07, oy: -0.05, oz: 0.0, col: 0x2a3a22, two: false },
   bag: { sx: 0.14, sy: 0.3, sz: 0.34, oy: -0.2, oz: 0.0, col: 0x2a2a30, two: false },
   phone: { sx: 0.02, sy: 0.13, sz: 0.07, oy: -0.04, oz: 0.0, col: 0x101014, two: false },
+  cup: { sx: 0.07, sy: 0.11, sz: 0.07, oy: -0.05, oz: 0.0, col: 0xf2efe6, two: false }, // a takeaway coffee (story scenes)
 };
 // weapon models in the hand frame: the barrel runs along -y (the forearm), +z is up when aiming. [part, x, y, z, sx, sy, sz, colour]
 const WEAPON_PARTS = {
@@ -250,6 +251,7 @@ const WEAPON_PARTS = {
   grenade: [['sphere', 0, -0.075, 0.02, 0.07, 0.085, 0.07, 0x2a3a22], ['cyl', 0, -0.075, 0.066, 0.03, 0.03, 0.03, 0x8a8a72]],
   bag: [['rbox', 0, -0.26, 0.0, 0.17, 0.26, 0.4, 0x2a2a30], ['box', 0, -0.1, 0.0, 0.02, 0.1, 0.16, 0x1c1c20]],
   phone: [['rbox', 0.012, -0.075, 0.01, 0.012, 0.14, 0.07, 0x101014]],
+  cup: [['cyl', 0, -0.06, 0.035, 0.036, 0.1, 0.036, 0xf2efe6], ['cyl', 0, -0.05, 0.035, 0.038, 0.035, 0.038, 0x8a5a32], ['cyl', 0, -0.112, 0.035, 0.039, 0.014, 0.039, 0x3a2a1c]],
 };
 
 export function randomLook(kind = 'civ', rng = Math.random) {

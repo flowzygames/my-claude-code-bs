@@ -4,7 +4,7 @@
 import { G } from '../g.js';
 import { POI } from '../world/map.js';
 import { clamp, rand, TAU } from '../util.js';
-import { at, look } from './storykit.js';
+import { People } from './people.js';
 import { defineAct1 } from './story_act1.js';
 import { defineAct2 } from './story_act2.js';
 import { defineAct3 } from './story_act3.js';
@@ -29,9 +29,11 @@ const NEWS = {
 export class Story {
   constructor() {
     this.done = new Set(); this.flags = {}; this.trust = { saint: 0, okafor: 0, petrov: 0, rosa: 10 }; this.givers = [];
-    this.pending = []; this.reactT = 0; this.castT = 0; this.cast = null; this.extraReq = {};
-    this._define(); this._givers();
+    this.pending = []; this.reactT = 0; this.extraReq = {}; this.lastDone = null;
+    this.people = new People(this);
+    this._define(); this._givers(); this._castDefs();
     G.missions.ambient = (dt) => this._ambient(dt);
+    G.missions.reclaim = (p) => this.people.reclaim(p); // people you know go back to their places after a mission
   }
   has(id) { return this.done.has(id); }
   get news() { return this.flags.news || []; }
@@ -78,46 +80,190 @@ export class Story {
   nextLead() {
     const a = (id) => this.available(id);
     if (!this.done.has('welcome')) return 'Find Rosa.';
-    if (a('threads')) return 'Jax at Wrench Works (Ironside) was Danny\'s friend. Start there. <b>[J]</b>';
+    if (a('threads')) return 'Jax at Wrench Works (Ironside) was Danny\'s friend. He is usually under somebody\'s car. <b>[J]</b>';
     const l = [];
-    if (a('oldfriends')) l.push('Saint Hale wants to see you at Club Elysium on Ocean Drive. <b>[S]</b>');
-    if (a('borrowed')) l.push('Jax needs a favour at Wrench Works. <b>[J]</b>');
-    if (a('papertrail')) l.push('Elena Reyes at the Valencia Ledger in Midtown knew Danny. <b>[E]</b>');
-    if (a('bluewall')) l.push('Detective Okafor takes her coffee at Dot\'s in Midtown. <b>[O]</b>');
-    if (a('dockside')) l.push('Viktor Petrov drinks at the Rusty Anchor, across from the container terminal. <b>[P]</b>');
-    if (a('halloran')) l.push('Saint has a wager for you at Club Elysium. <b>[S]</b>');
-    if (a('glasstower')) l.push('Elena has a way into Meridian Tower. Talk to her at Rosa\'s. <b>[E]</b>');
+    if (a('oldfriends')) l.push('Saint Hale wants to see you. His doorman at Club Elysium, on Ocean Drive, is expecting you. <b>[S]</b>');
+    if (a('borrowed')) l.push('Jax needs a favour at Wrench Works. He has been on the phone all day. <b>[J]</b>');
+    if (a('papertrail')) l.push('Elena Reyes of the Valencia Ledger knew Danny. She smokes on the Ledger steps, in Midtown. <b>[E]</b>');
+    if (a('bluewall')) l.push('Detective Okafor takes her coffee outside Dot\'s on Sixth, leaning on a grey unmarked car. <b>[O]</b>');
+    if (a('dockside')) l.push('Viktor Petrov holds court at the Rusty Anchor. By day he feeds the gulls out front. <b>[P]</b>');
+    if (a('halloran')) l.push('Saint has a wager for you. He is out on the pavement at Club Elysium. <b>[S]</b>');
+    if (a('glasstower')) l.push('Elena has a way into Meridian Tower. She is outside Rosa\'s. <b>[E]</b>');
     if (a('ashes')) l.push('Rosa\'s is under attack. <b>[!]</b>');
-    if (a('honor')) l.push('Everyone has gone to ground at the Rusty Anchor. Elena has an idea you will not like. <b>[E]</b>');
-    if (a('keeper')) l.push('Hangar Seven, before dawn. Okafor is waiting at the Rusty Anchor. <b>[O]</b>');
-    if (a('letters')) l.push('Danny is outside the Rusty Anchor. He is not sleeping either. <b>[D]</b>');
-    if (a('reckoning')) l.push('Saint is at his estate in Vista Heights. End it. <b>[!]</b>');
-    if (a('crown')) l.push('Petrov\'s men are waiting outside Club Elysium. Take the throne. <b>[!]</b>');
-    if (a('daylight')) l.push('Meet Okafor at the Valencia Ledger before sunrise. <b>[!]</b>');
+    if (a('honor')) l.push('Everyone has gone to ground at the Rusty Anchor. Elena is outside, with an idea you will not like. <b>[E]</b>');
+    if (a('keeper')) l.push('Hangar Seven, before dawn. Okafor will call; she is outside the Rusty Anchor. <b>[O]</b>');
+    if (a('letters')) l.push('Danny is outside the Rusty Anchor, leaning on the Brigand. He is not sleeping either. <b>[D]</b>');
+    if (a('reckoning')) l.push('Saint is at his estate in Vista Heights. Drive up to the gate and end it. <b>[!]</b>');
+    if (a('crown')) l.push('Petrov\'s crew is waiting down the block from Club Elysium. Take the throne. <b>[!]</b>');
+    if (a('daylight')) l.push('Okafor will call. Meet her at the Valencia Ledger before sunrise. <b>[!]</b>');
     return l.length ? l.join('<br>') : 'The city is yours to roam. Buy property, run jobs, find the last ledger pages.';
   }
   // ---- more missions from other files (heists, side stories). Call from a defineX(S) function run by _define():
   //   S.addMission({ id, title, sub, act, kind, run(m, opts), restart(), onPass: () => S.after(id) },
-  //                { requires: ['papertrail'] or () => boolean, giver: { poi, glyph, color, who, fwd, side } })
-  // The mission unlocks when `requires` is met, gets a giver marker with an explicit prompt, and is counted done by S.after(id).
+  //                { requires: ['papertrail'] or () => boolean, giver: { poi, glyph, color, who, fwd, side, ...optional } })
+  // The mission unlocks when `requires` is met and is counted done by S.after(id). While it is available, the giver is
+  // a living person standing in front of `poi` (fwd metres out from the door, side metres along the wall), blipped on
+  // the map. Walking up to them or pulling up beside them starts it; nothing glows in the street.
+  // Optional giver fields (all of them can be left out):
+  //   look      a cast id ('saint', 'izzy', 'kessler', ...) or a look object; by default the cast member called `who`, else a stranger
+  //   kind      ped kind for a stranger ('suit', 'hale', 'kozak', 'club', 'worker', ...)
+  //   speaker   their subtitle id (JAX, SAINT, ...), used by the stock call-outs and refusals
+  //   scene     what they are doing: { anim: 'smoke'|'phone'|'lean'|'kneel'|'sit'|'talk'|'idle', gest: 'arms', prop: 'phone'|'cup'|'bag',
+  //             yaw (relative to the street, 0 = facing it), car: { type, fwd, side, yaw, color, name } (a parked car they lean on;
+  //             the script can take it over with adoptProp), extras: [{ look | kind, fwd, side, yaw, anim, name }] (company),
+  //             gulls: { fwd, side, n } }
+  //   schedule  their hours: [{ hours: [from, to], ...scene fields, fwd, side }, ...]; the first match wins, the last is the default
+  //   greet     (ctx) => [[SPEAKER, 'line'], ...] or null: what they say as they notice Vincent. ctx has hour, night, dawn, morning,
+  //             day, evening, hurt, car, cop, brigand, bike, suit, rich, rain, last (the mission he finished last), flags, has(id), trust
+  //   callout   (ctx) => lines: shouted when he walks past within about 25 m
+  //   refuse    (ctx, 'wanted' | 'fight') => lines: how they wave him off when he turns up hot
+  //   prompt    the fallback hint shown right next to them ('Talk to Izzy')
+  //   phone     { caller: 'IZZY', lines: [[...]], text } rings him while he drives; the mission starts when the call ends (opts.via = 'phone')
+  //   place     { r } no person: arriving within r metres starts it (a hideout, an ambush site)
+  //   r, carR   how close is close enough, on foot (8.5) and in a car (15)
+  // In run(m), m.giver is set when the mission was started by walking up: { ped, who, look, how: 'foot'|'car', ctx, greet, props, extras }.
+  // Start the script with storykit's opening(m, person, o) to get the walk-up for free: the follow camera blends into the first
+  // shot, Vincent walks the last metres, they turn and say their greeting. cast(m, id, ...) hands you the living person instead
+  // of spawning a second one. Without m.giver (a retry, a direct start) opening() stages the scene the old way.
   addMission(def, o = {}) {
     const d = G.missions.define(def), req = o.requires;
     this.extraReq[d.id] = typeof req === 'function' ? req : () => (req || []).every((x) => this.done.has(x));
-    if (o.giver) { const g = o.giver; this.giver(d.id, g.poi, g.glyph || '?', g.color ?? 0xffd23d, g.who || 'them', g.fwd, g.side); }
+    if (o.giver) { const g = o.giver; this.giver(d.id, g.poi, g.glyph || '?', g.color ?? 0xffd23d, g.who || 'them', g.fwd, g.side, g); }
     return d;
   }
-  // a mission-giver marker in front of a place: talk to `who` to start mission `id` while it is available
-  giver(id, poi, glyph, color, who, fwd = 2.4, side = 0) { const p = at(poi, fwd, side); return G.markers.add({ x: p.x, z: p.z, r: 1.9, color, style: 'pillar', when: () => this.available(id) && !G.missions.busy && G.mode === 'play' && !this.pending.some((q) => q.start === id), prompt: () => `Talk to ${who} — start “${G.missions.defs.get(id).title}”`, onUse: () => { G.missions.start(id); }, blip: { type: 'mission', glyph, color: '#' + color.toString(16).padStart(6, '0'), far: true }, name: who }); }
+  // a mission giver: `who`, living their life in front of `poi`, with work for Vincent while mission `id` is available
+  giver(id, poi, glyph, color, who, fwd = 2.4, side = 0, o = {}) {
+    const key = (who || '').toLowerCase(), known = ['rosa', 'jax', 'saint', 'elena', 'okafor', 'petrov', 'danny', 'izzy', 'lang', 'kessler', 'aldane', 'deke'].includes(key);
+    const speaker = o.speaker || (known ? key.toUpperCase() : null);
+    const base = { fwd: o.fwd ?? fwd, side: o.side ?? side };
+    const scenes = o.schedule ? o.schedule.map((s) => ({ ...base, ...s })) : o.scenes ? o.scenes : [{ ...base, anim: 'idle', ...(o.scene || {}) }];
+    const g = this.people.addGiver(id, { ...o, who, poi, glyph, color, look: o.look || (known ? key : null), speaker, scenes,
+      callout: o.callout || ((c) => this._callout(speaker, c)), refuse: o.refuse || ((c, why) => this._refusal(speaker, c, why)) });
+    if (o.phone) this.people.addPhone(id, o.phone.caller, o.phone.lines, o.phone);
+    return g;
+  }
+  // ---- who gives what, where, and when they are there
   _givers() {
-    const add = (id, poi, glyph, color, who, fwd, side) => this.giver(id, poi, glyph, color, who, fwd, side);
-    add('threads', POI.jax, 'J', 0xff9a3d, 'Jax'); add('borrowed', POI.jax, 'J', 0xff9a3d, 'Jax');
-    add('oldfriends', POI.elysium, 'S', 0xff5a8a, 'Saint'); add('halloran', POI.elysium, 'S', 0xff5a8a, 'Saint');
-    add('papertrail', POI.ledger, 'E', 0x7ad0ff, 'Elena'); add('glasstower', POI.rosa, 'E', 0x7ad0ff, 'Elena');
-    add('bluewall', POI.cafe, 'O', 0x5a9bff, 'Okafor'); add('dockside', POI.anchor, 'P', 0xb8e06a, 'Petrov');
-    add('honor', POI.anchor, 'E', 0x7ad0ff, 'Elena'); add('keeper', POI.anchor, 'O', 0x5a9bff, 'Okafor'); add('letters', POI.anchor, 'D', 0x9fe38a, 'Danny', 3.4, 3);
-    const fin = (id, pos, glyph, label) => G.markers.add({ x: pos.x, z: pos.z, r: 3.2, color: 0xff4a3a, style: 'pillar', inVehicle: true, when: () => this.available(id) && !G.missions.busy && G.mode === 'play' && !this.pending.some((q) => q.start === id), prompt: () => `${label} — “${G.missions.defs.get(id).title}”`, onUse: () => G.missions.start(id), blip: { type: 'mission', glyph, color: '#ff4a3a', far: true } });
-    fin('ashes', at(POI.rosa, 30), '!', 'Get to Rosa\'s');
-    fin('reckoning', { x: POI.estate.gate.x, z: POI.estate.gate.z + 16 }, '!', 'Begin the finale'); fin('crown', at(POI.elysium, 14), '!', 'Begin the finale'); fin('daylight', at(POI.ledger, 8), '!', 'Begin the finale');
+    const KERB = -Math.PI / 2; // a car parked along the kerb, nose with the traffic (its front is at side -2.2)
+    const S = this;
+    // Jax, Wrench Works: kneeling at the front wheel of a customer's car by day, on the phone in the shop doorway at night
+    const JAX = [
+      { hours: [7, 20.5], fwd: 2.35, side: -1.35, yaw: 0, anim: 'kneel', car: { type: 'calder', fwd: 3.7, side: 0, yaw: KERB, color: 0x7a4a2a } },
+      { fwd: 0.25, side: 2.2, yaw: 0.35, anim: 'phone', prop: 'phone' },
+    ];
+    this.giver('threads', POI.jax, 'J', 0xff9a3d, 'Jax', 0, 0, { schedule: JAX });
+    this.giver('borrowed', POI.jax, 'J', 0xff9a3d, 'Jax', 0, 0, { scene: { fwd: 0.4, side: 1.5, yaw: 1.2, anim: 'phone', prop: 'phone' },
+      greet: (c) => c.last === 'oldfriends' ? [['JAX', 'You drove the Castellan job again? For Saint? I listened on the scanner. I ate a whole sleeve of crackers.']]
+        : c.hurt ? [['JAX', 'Whoa. You\'re bleeding, man. I have a first aid kit. It is mostly tape.']]
+          : c.night ? [['JAX', 'Nobody calls a mechanic this late with good news. Nobody.']] : null });
+    // Saint's doorman at Club Elysium (Saint himself is upstairs, holding court on a white sofa)
+    this.giver('oldfriends', POI.elysium, 'S', 0xff5a8a, 'the doorman', 0, 0, { kind: 'hale', speaker: 'GUARD', prompt: 'Talk to the doorman',
+      schedule: [
+        { hours: [19, 5], fwd: 0.5, side: 1.3, yaw: 0, anim: 'idle', gest: 'arms',
+          extras: [0, 1, 2, 3].map((i) => ({ kind: 'club', fwd: 1.4 + i * 0.1, side: -2.2 - i * 0.9, yaw: Math.PI / 2, anim: i % 2 ? 'phone' : 'talk', prop: i % 2 ? 'phone' : null })) },
+        { fwd: 0.5, side: 1.3, yaw: 0.2, anim: 'smoke' },
+      ],
+      callout: () => [['GUARD', 'Hey. Cross. Mister Hale is asking for you. Don\'t make me come over there.']],
+      refuse: (c, why) => why === 'wanted' ? [['GUARD', 'Keep walking, pal. Mister Hale doesn\'t see people with sirens attached.']] : [['GUARD', 'Not here. Take it down the block.']] });
+    // Saint at the kerb outside the club, three cars idling, Kessler leaning on his
+    this.giver('halloran', POI.elysium, 'S', 0xff5a8a, 'Saint', 0, 0, {
+      schedule: [
+        { hours: [19, 5], fwd: 1.6, side: 2.2, yaw: 0, anim: 'talk', extras: [{ look: 'kessler', name: 'Kessler', fwd: 2.4, side: -2.4, yaw: 0.2, anim: 'lean' }],
+          cars: [{ name: 'car', type: 'tempest', fwd: 3.7, side: 8, yaw: KERB, color: 0x2a4a9a }, { name: 'svc', type: 'vireo', fwd: 3.7, side: -9, yaw: KERB, color: 0xf0f0f0 }] },
+        { fwd: 0.8, side: 2.6, yaw: 0.4, anim: 'phone', prop: 'phone', extras: [{ look: 'kessler', name: 'Kessler', fwd: 2.4, side: -2.4, yaw: 0.2, anim: 'lean' }],
+          cars: [{ name: 'car', type: 'tempest', fwd: 3.7, side: 8, yaw: KERB, color: 0x2a4a9a }, { name: 'svc', type: 'vireo', fwd: 3.7, side: -9, yaw: KERB, color: 0xf0f0f0 }] },
+      ],
+      greet: (c) => c.hurt ? [['SAINT', 'You are bleeding on my pavement, Vin. Somebody find this man a napkin. A clean one.']]
+        : c.flags.truck === 'okafor' ? [['SAINT', 'There he is. The man who gives trucks to policemen. Relax. I am only a little hurt.']]
+          : c.day ? [['SAINT', 'Broad daylight, and you walk straight up to me. Prison made you brave or stupid. Both sell.']] : null });
+    // Elena Reyes on the Ledger steps: on the phone by day, smoking at night, watching the black car across the street
+    const ELENA = (fwd, side, yaw) => [{ hours: [7, 20], fwd, side, yaw, anim: 'phone', prop: 'phone' }, { fwd, side, yaw, anim: 'smoke' }];
+    this.giver('papertrail', POI.ledger, 'E', 0x7ad0ff, 'Elena', 0, 0, { schedule: ELENA(1.2, 2.4, 0.5) });
+    this.giver('glasstower', POI.rosa, 'E', 0x7ad0ff, 'Elena', 0, 0, { schedule: ELENA(1.0, 3.2, -0.4),
+      greet: (c) => c.night ? [['ELENA', 'Nobody in there has slept. Rosa is on her fourth pot. Come and see what Izzy found.']]
+        : [['ELENA', 'Izzy cracked it. She has been explaining it to Rosa for an hour. Rosa has been feeding her for an hour.']] });
+    this.giver('honor', POI.anchor, 'E', 0x7ad0ff, 'Elena', 0, 0, { schedule: ELENA(1.4, 3.0, 0.5),
+      greet: (c) => c.hurt ? [['ELENA', 'You look like the diner. Get inside before Okafor sees you and opens a file.']]
+        : [['ELENA', 'Everyone is in the back. Petrov is being charming. It is terrifying.']] });
+    // Detective Okafor, leaning on her unmarked car with a coffee
+    const OKAFOR = (side) => [{ fwd: 2.45, side: side + 0.7, yaw: Math.PI, anim: 'lean', prop: 'cup', car: { type: 'calder', fwd: 3.7, side, yaw: KERB, color: 0x4a4f58, name: 'unmarked' } }];
+    this.giver('bluewall', POI.cafe, 'O', 0x5a9bff, 'Okafor', 0, 0, { scenes: OKAFOR(0),
+      greet: (c) => c.hurt ? [['OKAFOR', 'You are bleeding, Cross. I am going to decide that is ketchup. Inside.']]
+        : c.cop ? [['OKAFOR', 'You came to meet Internal Affairs in a stolen police car. I am almost impressed. Inside.']]
+          : c.night ? [['OKAFOR', 'Cross. Night-shift coffee. It tastes like the inside of a radiator. Inside, the booth at the back.']]
+            : [['OKAFOR', 'Cross. I have been on this coffee since six, and you are not improving it. Inside, the booth at the back.']] });
+    this.giver('keeper', POI.anchor, 'O', 0x5a9bff, 'Okafor', 0, 0, { scenes: OKAFOR(-6.5),
+      greet: (c) => [['OKAFOR', 'Inside. Petrov has drawn the airport on a napkin. It is a very good napkin.']],
+      phone: { caller: 'OKAFOR', wait: 40, text: 'Hangar Seven is real. Outside the Rusty Anchor.', lines: [
+        ['OKAFOR', 'Cross. The Mayor\'s hangar is real. One jet, fuelled, a flight plan for six in the morning.'],
+        ['VINCENT', 'Where are you?'],
+        ['OKAFOR', 'Outside the Rusty Anchor, drinking something Petrov swears is coffee. Get here.']] } });
+    this.giver('daylight', POI.ledger, '!', 0xff4a3a, 'Okafor', 0, 0, { scenes: [{ fwd: 2.45, side: 3.7, yaw: Math.PI, anim: 'lean', prop: 'cup', car: { type: 'calder', fwd: 3.7, side: 3, yaw: KERB, color: 0x4a4f58, name: 'unmarked' } }],
+      phone: { caller: 'OKAFOR', wait: 25, text: 'The Ledger. Before sunrise.', lines: [
+        ['OKAFOR', 'Cross. Elena has the presses warm and Danny has the key. I have a building to hold, and four bullets.'],
+        ['OKAFOR', 'The Valencia Ledger. Before sunrise. Bring everything you have left.']] } });
+    // Viktor Petrov: feeding the gulls on the pavement by day, smoking in the doorway of the Rusty Anchor at night
+    const PETROV = [{ hours: [8, 19], fwd: 2.0, side: -5, yaw: 0.3, anim: 'idle', fidget: 'wave', gulls: { fwd: 2.6, side: -4.6, n: 6, r: 2.2 } }, { fwd: 1.0, side: -3.4, yaw: 0.3, anim: 'smoke' }];
+    this.giver('dockside', POI.anchor, 'P', 0xb8e06a, 'Petrov', 0, 0, { schedule: PETROV,
+      greet: (c) => c.day ? [['PETROV', 'Look at them. Fat, loud, and they take everything that is not nailed down. They remind me of the port authority.']]
+        : [['PETROV', 'A man comes to the docks at night, he is a thief or a sailor. You do not walk like a sailor.']] });
+    // Danny, outside the Rusty Anchor, leaning on the Brigand
+    this.giver('letters', POI.anchor, 'D', 0x9fe38a, 'Danny', 0, 0, { scenes: [{ fwd: 3.4, side: 3.0, yaw: -Math.PI / 2, anim: 'lean', car: { name: 'car', type: 'brigand', fwd: 3.7, side: 0, yaw: KERB, color: 0x1a1a1e } }],
+      greet: (c) => c.night || c.dawn ? null : [['DANNY', 'I tried to sleep. I counted your letters instead. I got to three and started again.']] });
+    // Petrov's crew, down the block from Club Elysium, waiting for the word
+    this.giver('crown', POI.elysium, '!', 0xff4a3a, 'Petrov\'s crew', 0, 0, { kind: 'kozak', speaker: 'KOZAK', prompt: 'Talk to Petrov\'s crew',
+      scenes: [{ fwd: 2.3, side: 15, yaw: -0.5, anim: 'smoke', extras: [{ kind: 'kozak', name: 'Kozak', fwd: 1.6, side: 16.4, yaw: -1.2, anim: 'idle', tag: 'crew' }, { kind: 'kozak', name: 'Kozak', fwd: 2.9, side: 16.8, yaw: -2.2, anim: 'phone', prop: 'phone', tag: 'crew' }],
+        car: { type: 'mesa', fwd: 3.7, side: 18, yaw: KERB, color: 0x1c2220 } }],
+      greet: () => [['KOZAK', 'Wheelman. The old man is on the phone. He wants to hear you say yes.']],
+      callout: () => [['KOZAK', 'Wheelman! Here. The old man sent us.']],
+      refuse: () => [['KOZAK', 'Police. No. Lose them, wheelman, then we talk.']] });
+    // places, not people: the Hale estate gate, and Rosa's when it is burning
+    this.giver('reckoning', { front: { x: POI.estate.gate.x, z: POI.estate.gate.z + 16 }, dir: { x: 0, z: 1 }, faceYaw: 0 }, '!', 0xff4a3a, 'the estate', 0, 0, { place: { r: 34 } });
+    this.giver('ashes', POI.rosa, '!', 0xff4a3a, 'Rosa\'s', 30, 0, { place: { r: 58 } });
+    void S;
+    // the same people keep the same hours between missions
+    this.SCENES = { jax: JAX, petrov: PETROV, okafor: OKAFOR(0), elenaRosa: ELENA(1.0, 3.2, -0.4) };
+    // a text when a mission has been waiting a while
+    const N = (id, from, body, t) => this.people.addNudge(id, from, body, t);
+    N('threads', 'Jax', 'still holding the thing for you. it is very heavy for something so small. wrench works, ironside.', 200);
+    N('oldfriends', 'Unknown number', 'The champagne is getting warm, Vin. So is my patience. Elysium. — S', 260);
+    N('borrowed', 'Jax', 'tony with the hammer measured my door today. why would he measure my door. please come by', 300);
+    N('papertrail', 'Unknown number', 'Elena Reyes smokes on the Ledger steps most nights. She thinks nobody notices. — a friend of Jax', 240);
+    N('bluewall', 'Okafor', 'Dot\'s Coffee, Sixth Street. I am the one by the grey car, pretending not to be a cop. — N.O.', 280);
+    N('dockside', 'Petrov', 'Wheelman. The Rusty Anchor. By day I feed the birds, by night the thieves. Come either way.', 280);
+    N('halloran', 'Unknown number', 'Ocean Drive, outside the club. Bring your nerve. Leave your brakes. — S', 300);
+    N('glasstower', 'Elena', 'Izzy found something. Rosa\'s. She won\'t say it twice, and Rosa won\'t let her leave.', 200);
+    N('honor', 'Elena', 'We are all at the Anchor. I have an idea. You will hate it.', 200);
+    N('letters', 'Danny', 'can\'t sleep. outside the anchor. if you\'re up.', 160);
+    N('crown', 'Petrov', 'My boys are on Ocean Drive. Bored men break things, wheelman.', 160);
+    N('reckoning', 'Elena', 'Saint is at the estate in Vista Heights. Whatever you do up there, come back down.', 160);
+  }
+  // shouted when Vincent walks past someone who has work for him
+  _callout(who, c) {
+    switch (who) {
+      case 'JAX': return [['JAX', 'Vin! Yo! Over here, man!']];
+      case 'SAINT': return c.night ? [['SAINT', 'Vincent! You don\'t walk past family. Come here.']] : [['SAINT', 'Vin! Over here. The sun is out, and so am I.']];
+      case 'ELENA': return [['ELENA', 'Vincent! Over here. I\'m the one pretending not to be followed.']];
+      case 'OKAFOR': return [['OKAFOR', 'Cross. Over here. I am not going to shout twice.']];
+      case 'PETROV': return [['PETROV', 'Wheelman! Come. An old man should not have to raise his voice.']];
+      case 'DANNY': return [['DANNY', 'Vin. Hey. Over here.']];
+      case 'ROSA': return [['ROSA', 'Vincent! Come here and let me look at you.']];
+      default: return null;
+    }
+  }
+  // how they wave him off when he turns up wanted, or in the middle of a fight
+  _refusal(who, c, why) {
+    const w = why === 'wanted';
+    switch (who) {
+      case 'JAX': return w ? [['JAX', 'Nope. Not with the cops on you, man. Lose them, then come back.']] : [['JAX', 'Is that gunfire? Go and be shot at somewhere else!']];
+      case 'SAINT': return w ? [['SAINT', 'Not with half the PVPD on your tail, Vin. Lose them first. I will keep the champagne cold.']] : [['SAINT', 'Finish your argument, Vin. I will wait. I am a very patient man.']];
+      case 'ELENA': return w ? [['ELENA', 'Are those sirens yours? Go away. Come back without them.']] : [['ELENA', 'Not now! Get your head down and get out of here!']];
+      case 'OKAFOR': return w ? [['OKAFOR', 'Cross. I am a police officer. Do not bring me a pursuit. Lose them.']] : [['OKAFOR', 'Shots fired, and you walk up to a cop. Go. Now.']];
+      case 'PETROV': return w ? [['PETROV', 'You bring police to my door? Go. Come back when you are alone.']] : [['PETROV', 'Wheelman, the bullets are following you. Take them for a walk.']];
+      case 'DANNY': return [['DANNY', 'Vin, they\'re right behind you. Lose them. I\'ll be here.']];
+      case 'ROSA': return [['ROSA', 'Not here! Not in front of my diner! Go, and come back when it\'s quiet.']];
+      default: return null;
+    }
   }
 
   // ---------------------------------------------------------------- between missions
@@ -141,8 +287,8 @@ export class Story {
       else if (q.news) { const n = this.flags.news || (this.flags.news = []); n.push(['VALENCIA LEDGER', q.news]); if (n.length > 8) n.shift(); G.hud.notify('VALENCIA LEDGER', q.news, 'info', 9); }
       else G.hud.notify(q.from, q.body, 'msg', 10);
     }
-    // people you know, out in front of their places
-    this.castT -= dt; if (this.castT <= 0) { this.castT = 1; try { this._castTick(); } catch (e) { console.error(e); } }
+    // people you know, out in front of their places: givers with work, friends between missions
+    try { this.people.update(dt); } catch (e) { console.error(e); }
     // the city notices what you do
     this.reactT -= dt; if (this.reactT > 0 || busy) return; this.reactT = 3;
     const f = this.flags, h = (x) => this.done.has(x);
@@ -156,7 +302,7 @@ export class Story {
   // everything that happens after a story mission is passed: calls, texts, headlines
   after(id) {
     const f = this.flags;
-    this.done.add(id); this.headline(id);
+    this.done.add(id); this.headline(id); this.lastDone = id;
     switch (id) {
       case 'welcome':
         this.call('JAX', [['JAX', 'Hello? Is this the brother? Don\'t hang up. It\'s Jax. Danny\'s Jax.'], ['JAX', 'Word is a ghost just ate breakfast at Rosa\'s.'], ['VINCENT', 'Word travels.'], ['JAX', 'It\'s the Narrows, man. Word is the only thing that does.'], ['JAX', 'Come by Wrench Works, in Ironside. I\'m holding something of Danny\'s and I am way too nervous to keep holding it.']], 9, 'Come by Wrench Works in Ironside. It\'s about Danny.');
@@ -198,52 +344,51 @@ export class Story {
   }
 
   // ---------------------------------------------------------------- the cast, out in the world between missions
-  // People you know hang around their places when they have nothing for you. Walk up and they talk: a short voiced
-  // exchange that changes with the story. Each set plays once, then the last one repeats.
+  // People you know hang around their places when they have nothing for you, keeping the same hours as when they do.
+  // Walk up and they talk: a short voiced exchange that changes with the story. Each set plays once, then the last repeats.
   _castDefs() {
-    const h = (x) => this.done.has(x), f = this.flags, T = this.trust;
-    return [
-      { id: 'jax', poi: POI.jax, fwd: 1.4, side: 3.2, look: 'jax', name: 'Jax', anim: 'kneel', color: 0xff9a3d,
+    const h = (x) => this.done.has(x), f = this.flags, T = this.trust, SC = this.SCENES;
+    const add = (d) => this.people.addCast(d);
+    const list = [
+      { id: 'jax', poi: POI.jax, scenes: SC.jax, look: 'jax', name: 'Jax', color: 0xff9a3d,
         when: () => h('threads') && f.jax !== 'gone' && !this.available('borrowed') && !this.available('threads'),
         sets: () => h('finale') ? [[['JAX', 'You know what this garage needs? A sign. A real one. With your dad\'s name on it.'], ['VINCENT', 'Paint it the right blue this time.']]]
           : h('ashes') ? [[['JAX', 'I\'m working on the thing. The heavy thing. Don\'t ask what it weighs. I don\'t know what it weighs.'], ['VINCENT', 'Is Rosa talking to you?'], ['JAX', 'She sent soup. With a note. The note said, this is not forgiveness. It is soup.']]]
           : h('borrowed') ? [[['JAX', 'The Brigand is purring. I mean actually purring. I put my ear on the hood and cried a little.'], ['VINCENT', 'Don\'t put your face on my car.']], [['JAX', 'Tony with the hammer came by. I paid him. He looked so disappointed.']]]
           : [[['JAX', 'Izzy says the laptop is eating her alive. She loves it. She hasn\'t blinked since Tuesday.'], ['VINCENT', 'Tell her to blink.']]] },
-      { id: 'petrov', poi: POI.anchor, fwd: 2.6, side: -3.4, look: 'petrov', name: 'Petrov', anim: 'smoke', color: 0xb8e06a,
+      { id: 'petrov', poi: POI.anchor, scenes: SC.petrov, look: 'petrov', name: 'Petrov', color: 0xb8e06a,
         when: () => h('dockside') && T.petrov > -30 && !this.available('honor') && !this.available('keeper') && !this.available('letters'),
         sets: () => h('keeper') ? [[['PETROV', 'Your brother is a good boy. Too good. It is a family weakness. You have it also, only smaller.']]]
           : h('halloran') ? [[['PETROV', 'I hear you raced on my bridge. It is not my bridge. But I hear it.']], [['PETROV', 'Wheelman. Sit. Drink. A man who does not drink with Petrov is either a policeman or a fish.'], ['VINCENT', 'I\'m driving.'], ['PETROV', 'Fish, then.']]]
           : [[['PETROV', 'Wheelman. Sit. Drink. A man who does not drink with Petrov is either a policeman or a fish.'], ['VINCENT', 'I\'m driving.'], ['PETROV', 'Fish, then.']]] },
-      { id: 'rosa', poi: POI.rosa, fwd: 1.8, side: -4.2, look: 'rosa', name: 'Rosa', anim: 'idle', color: 0xffd9a0,
+      // Rosa: in the doorway with her arms folded while the diner is open, smoking out by the side wall after dark
+      { id: 'rosa', poi: POI.rosa, scenes: [{ hours: [6, 21], fwd: 0.4, side: 1.4, yaw: 0, anim: 'idle', gest: 'arms' }, { fwd: 0.6, side: -9.5, yaw: 0.6, anim: 'smoke' }], look: 'rosa', name: 'Rosa', color: 0xffd9a0,
         when: () => (h('welcome') && !h('glasstower')) || h('finale'),
         sets: () => h('finale') ? [[['ROSA', 'The floor is new. The bullet holes I kept. A diner needs a story.']]]
           : h('papertrail') ? [[['ROSA', 'The reporter girl eats like a bird and talks like a parrot. I like her. Don\'t tell her.']], [['ROSA', 'You eat today? Don\'t lie to me. I can see your belt.'], ['VINCENT', 'I ate.'], ['ROSA', 'A cigarette is not food, mijo.']]]
           : [[['ROSA', 'You eat today? Don\'t lie to me. I can see your belt.'], ['VINCENT', 'I ate.'], ['ROSA', 'A cigarette is not food, mijo.']]] },
-      { id: 'okafor', poi: POI.cafe, fwd: 1.8, side: 3.4, look: 'okafor', name: 'Okafor', anim: 'phone', color: 0x5a9bff,
+      { id: 'okafor', poi: POI.cafe, scenes: SC.okafor, look: 'okafor', name: 'Okafor', color: 0x5a9bff,
         when: () => h('bluewall') && T.okafor >= 0 && !h('keeper') && !this.available('keeper'),
         sets: () => h('honor') && f.mayor === 'okafor' ? [[['OKAFOR', 'The Mayor called me four times last night. He wanted to know if custody has a gym.']]]
           : [[['OKAFOR', 'Cross. I am off duty, which means I am only half a cop. Do not test which half.'], ['VINCENT', 'Coffee any good?'], ['OKAFOR', 'It is terrible. That is why nobody from headquarters comes here.']]] },
+      // Saint outside his club, between the race and the night his crew hit the diner
+      { id: 'saint', poi: POI.elysium, scenes: [{ hours: [19, 5], fwd: 1.6, side: 2.2, yaw: 0, anim: 'talk', extras: [{ kind: 'club', fwd: 2.2, side: 3.4, yaw: -2.2, anim: 'phone', prop: 'phone' }] }, { fwd: 0.8, side: 2.6, yaw: 0.4, anim: 'phone', prop: 'phone' }], look: 'saint', name: 'Saint', color: 0xff5a8a,
+        when: () => h('halloran') && !h('ashes') && !this.available('halloran'),
+        sets: () => h('glasstower') ? [[['SAINT', 'Whatever Lang told you up in that tower, she rehearsed it. Come and ask me something real.'], ['VINCENT', 'Where were you the night of the Castellan job, Marcus?'], ['SAINT', 'Not that real.']]]
+          : [[['SAINT', 'Vin! Twice in one week. People will say we are friends again.'], ['VINCENT', 'Are we?'], ['SAINT', 'People will say all kinds of things.']], [['SAINT', 'Kessler has been practising braking late. He has hit two lampposts. I sent flowers to both.']]] },
+      // Elena hiding at Rosa's, the week after the Ledger
+      { id: 'elena', poi: POI.rosa, scenes: SC.elenaRosa, look: 'elena', name: 'Elena', color: 0x7ad0ff,
+        when: () => h('papertrail') && !h('glasstower') && !this.available('glasstower'),
+        sets: () => [[['ELENA', 'Rosa says I can stay as long as I eat. I have gained four pounds and a mother.']], [['ELENA', 'I have filed nothing in a week. My editor thinks I am dead. It is the most relaxed he has been in years.'], ['VINCENT', 'Stay dead a while.']]] },
+      // Danny, once he is home: outside the Anchor until it is over, at Rosa's after
+      { id: 'danny', poi: POI.anchor, scenes: [{ fwd: 1.4, side: 2.6, yaw: 0.4, anim: 'idle', gest: 'arms' }], look: 'danny', name: 'Danny', color: 0x9fe38a,
+        when: () => h('letters') && !h('finale'),
+        sets: () => [[['DANNY', 'Petrov taught me a card game. I think I owe him a boat.'], ['VINCENT', 'Don\'t sign anything.']]] },
+      { id: 'danny', poi: POI.rosa, scenes: [{ fwd: 1.2, side: 2.8, yaw: -0.3, anim: 'idle' }], look: 'danny', name: 'Danny', color: 0x9fe38a,
+        when: () => h('finale') && !this.flags.dannyGone && this.flags.ending !== 'power',
+        sets: () => [[['DANNY', 'Rosa made me eat two slices of the pie. One for each year I didn\'t call.'], ['VINCENT', 'It was five years.'], ['DANNY', 'She is pacing herself.']]] },
     ];
-  }
-  _castTick() {
-    const P = G.player, free = G.mode === 'play' && !G.missions.busy && !P.interior && this.done.has('welcome');
-    if (!this.cast) this.cast = this._castDefs().map((d) => ({ ...d, ped: null, mk: null, said: 0, key: '' }));
-    for (const d of this.cast) {
-      const p = at(d.poi, d.fwd, d.side), near = free && Math.hypot(P.x - p.x, P.z - p.z) < 70 && d.when();
-      if (near && !d.ped) {
-        d.ped = G.peds.spawn({ x: p.x, z: p.z, yaw: d.poi.faceYaw, look: look(d.look), name: d.name, persist: true, invincible: true, state: 'stand', role: 'story', anim: d.anim, noFlee: true });
-        d.ped.idleAnim = d.anim;
-        d.mk = G.markers.add({ x: p.x + d.poi.dir.x * 1.2, z: p.z + d.poi.dir.z * 1.2, r: 1.5, color: d.color, style: 'door', when: () => !G.missions.busy && G.mode === 'play' && !!d.ped, prompt: () => `Talk to ${d.name}`, onUse: () => this._castTalk(d) });
-      } else if (!near && d.ped && !d.talking) { G.peds.remove(d.ped); G.markers.remove(d.mk); d.ped = null; d.mk = null; }
-    }
-  }
-  _castTalk(d) {
-    if (d.talking || G.missions.talking || !d.ped) return;
-    const sets = d.sets(), key = sets.map((s) => s[0][1]).join('|'); if (key !== d.key) { d.key = key; d.said = 0; }
-    const lines = sets[Math.min(d.said, sets.length - 1)]; d.said++;
-    const ped = d.ped, P = G.player; d.talking = true;
-    ped.faceTarget = P; ped.stand('talk'); ped.faceTarget = P; if (ped.ch) { ped.ch.lookAt = { x: P.x, y: P.y + 1.7, z: P.z }; ped.ch.gest = 'talk'; }
-    G.missions.chat(lines).then(() => { d.talking = false; if (!ped.removed) { ped.stand(d.anim); ped.faceTarget = null; if (ped.ch) { ped.ch.gest = ''; ped.ch.lookAt = null; } } });
+    for (const d of list) add(d);
   }
 
   // ---------------------------------------------------------------- game flow
@@ -259,7 +404,7 @@ export class Story {
     G.preUpdate = null; G.sky.timeScale = 1 / 60; G.sky.locked = false; G.police.disabled = false; G.police.clear();
     const P = G.player; P.controlLocked = false; P.godMode = false; P.ch.visible = true; P.autoMove = null; P.idleAnim = null; G.cam.endCine(); G.hud.setCinema(false);
     this.pending.length = 0; G.missions.flushChat(); G.missions.cps = {};
-    if (this.cast) for (const d of this.cast) { if (d.ped && !d.ped.removed) G.peds.remove(d.ped); if (d.mk) G.markers.remove(d.mk); } this.cast = null;
+    this.people.clear();
     for (const v of G.vehicles.list.slice()) { if (!v.garage) G.vehicles.removeVehicle(v); } G.peds.clearAmbient(); G.traffic.parked.clear();
   }
   async newGame() {

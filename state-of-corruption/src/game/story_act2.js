@@ -4,7 +4,7 @@ import { G } from '../g.js';
 import { POI } from '../world/map.js';
 import { dist2, rand, pick, clamp } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { cast, look, at, lane, face, kb, inside, gangCar, deploy, chase, arriveAndDeploy, race, scriptedCops, onSet, setKind, exterior, stealth, viewfinder, viewfinderCount, flipCar, scriptedHeli, autopilot, waves, rooftopGunman, beat } from './storykit.js';
+import { cast, look, at, lane, face, kb, inside, gangCar, deploy, chase, arriveAndDeploy, race, scriptedCops, onSet, setKind, exterior, stealth, viewfinder, viewfinderCount, flipCar, scriptedHeli, autopilot, waves, rooftopGunman, beat, opening, greet, toDoor, adopt, adoptProp, backToWork, findPerson, companion, skipTo, walkTalk } from './storykit.js';
 
 let ashesStage = 0; // checkpoint inside "Ashes" (survives a retry)
 
@@ -18,11 +18,14 @@ export function defineAct2(S) {
     async run(m) {
       const P = m.P, cp = POI.cafe, pl = POI.plant, hq = POI.pd1, yard = pl.yard;
       m.onCleanup(() => viewfinder(false));
+      // Okafor, leaning on her unmarked car outside Dot's with a coffee (if he walked up to her)
+      let okOut = m.giver ? cast(m, 'okafor', cp.front.x, cp.front.z, cp.faceYaw) : null, okHome = okOut ? { x: okOut.x, z: okOut.z, yaw: okOut.homeYaw ?? okOut.yaw } : null;
       if (m.before(1)) {
-        await exterior(m, cp, ['Sixth Street', 'Dot\'s Coffee'], { r: 26, h: 10 });
+        if (okOut) { await opening(m, okOut, { name: 'OKAFOR', dist: 1.8 }); await toDoor(m, cp, [okOut]); }
+        else await exterior(m, cp, ['Sixth Street', 'Dot\'s Coffee'], { r: 26, h: 10 });
         // Dot's: a booth at the back, a detective with her coffee and a file she should not have
         await onSet(m, 'diner', cp, async (I, X, Z) => {
-          const ok = cast(m, 'okafor', X + 12.6, Z + 6.75, Math.PI);
+          const ok = okOut || cast(m, 'okafor', X + 12.6, Z + 6.75, Math.PI);
           m.seat(ok, X + 12.6, Z + 6.75, Math.PI); m.put(P, X + 7, Z + 8.3, Math.PI);
           m.shot({ x: X + 7.4, y: 1.7, z: Z + 2.6 }, { x: X + 12.4, y: 1.1, z: Z + 6.6 }, { to: { x: X + 8.6, y: 1.5, z: Z + 3.6 }, dur: 9, fov: 40, sway: 0.3, light: ok });
           await m.fade(0, 0.6);
@@ -42,6 +45,8 @@ export function defineAct2(S) {
           // she slides her camera across the table
           await m.d('OKAFOR', 'I want one honest photograph in a dishonest town. Stay back. Stay quiet. It is my own camera, so try not to get shot holding it.', { shot: 'ots', gest: 'point', do: () => { ok.ch.weapon = 'phone'; } });
           await m.d('OKAFOR', 'And Cross. Your brother\'s missing-persons report was closed the day it was filed. By the Chief\'s office. Help me, and I open it myself.', { shot: 'ecu', gest: '', push: 0.12, do: () => { ok.ch.weapon = 'none'; } });
+          // under the fade she goes back out to her car and her coffee, to wait for the photographs
+          m.unpin(ok); if (okHome) { m.put(ok, okHome.x, okHome.z, okHome.yaw); backToWork(ok, 'lean'); ok.ch.weapon = 'cup'; } else { G.peds.remove(ok); okOut = null; }
         }, { keepStaff: true });
         m.checkpoint(1, 'Dot\'s Coffee');
       }
@@ -49,10 +54,11 @@ export function defineAct2(S) {
       if (m.before(2)) {
         const pl0 = lane(hq); const pr = m.driven('cruiser', pl0.x, pl0.z, hq.parkYaw, { look: look('pruitt'), kind: 'cop', role: 'story', faction: 'civ', name: 'Pruitt', invincible: true }, { color: 0x2a2c32, owner: 'mission', invincible: true });
         pr.v.siren = false; pr.drv.halt(99999);
-        await m.goTo({ x: hq.park.x - 30, z: hq.park.z }, { r: 9, text: 'Go to <b>PVPD Headquarters</b>. You\'ll need a car.', anyVehicle: true });
+        // up the block from headquarters: the car rolls to a stop at the kerb and the lens finds the garage door
+        await m.arrive({ x: hq.park.x - 30, z: hq.park.z }, { r: 9, text: 'Go to <b>PVPD Headquarters</b>. You\'ll need a car.', anyVehicle: true, pull: true });
         // Pruitt comes out of the garage: a long-lens shot from the player's car
         if (P.inVehicle) {
-          m.cine(true); m.mood('day');
+          m.cine(true, { blend: 0.9 }); m.mood('day');
           m.shot({ x: P.x, y: P.y + 1.3, z: P.z }, { x: pr.v.x, y: 1.0, z: pr.v.z }, { lookEnt: pr.v, lookH: 1.1, dur: 4, fov: 18, sway: 0.5, light: null, focus: dist2(P.x, P.z, pr.v.x, pr.v.z) });
           pr.drv.haltT = 0;
           await m.say('OKAFOR', 'Grey unmarked, pulling out now. That is Pruitt. Three car lengths, Cross. He checks his mirrors like a man with a guilty conscience.', { fx: 'phone' });
@@ -98,10 +104,11 @@ export function defineAct2(S) {
       const spot = { x: pl.door.x + 26, z: pl.door.z + 30 };
       const seen = m.failIf(() => sneak.spotted, 'They saw you before you got the shot.');
       m.help('Guards walk a beat in the yard. Stay out of their <b>sight cones</b>; the meter fills while one can see you. The substation blocks give cover.', 10);
-      await m.goTo(spot, { r: 2.6, text: 'Sneak into the <b>power plant yard</b> and find a vantage point. Stay out of the guards\' sight.', onFoot: true, color: 0x7ad0ff });
+      // the vantage point is just a place on the map: get there unseen and the lens comes up by itself
+      await m.arrive(spot, { r: 3.2, text: 'Sneak into the <b>power plant yard</b> and find a vantage point. Stay out of the guards\' sight.', onFoot: true });
       m.clearFail(seen); sneak.stop();
       // ---- the shot: through her long lens
-      m.cine(true); m.mood('day');
+      m.cine(true, { blend: 1.1 }); m.mood('day');
       const lensAt = { x: spot.x, y: P.y + 1.55, z: spot.z };
       viewfinder(true, 'REC'); viewfinderCount(36);
       m.shot(lensAt, { x: yard.x, y: 1.4, z: yard.z }, { fov: 14, toLook: { x: yard.x, y: 1.5, z: yard.z }, fov1: 10, dur: 14, sway: 1.1, light: null, focus: dist2(spot.x, spot.z, yard.x, yard.z) });
@@ -121,10 +128,13 @@ export function defineAct2(S) {
       await m.until(() => dist2(P.x, P.z, yard.x, yard.z) > 120 || [gA, gB, gC].every((e) => e.dead));
       G.police.setLevel(2); m.radio('PRUITT', 'All units, armed suspect fleeing Valencia Power. Suspect assaulted an officer. Shoot on sight.');
       await m.loseWanted('Brandt\'s cops are on you. <b>Lose them</b>.');
-      await m.goTo(at(cp, 3), { r: 4, text: 'Bring the photos to <b>Okafor</b>.' });
-      if (P.inVehicle) P.leaveVehicle(true);
+      // she is out by her car where he left her: walk up, and in through the door together
+      const okw = okOut && !okOut.removed ? okOut : await findPerson(m, S, 'bluewall', 'okafor', { text: 'Bring the photos to <b>Okafor</b>.' });
+      if (okw === okOut) await m.meet(okw, { text: 'Bring the photos to <b>Okafor</b>.', name: 'Okafor' });
+      await opening(m, okw, { name: 'OKAFOR', noGreet: true, dist: 1.8 });
+      await toDoor(m, cp, [okw], [['OKAFOR', 'Not on the street. Inside.']]);
       await onSet(m, 'diner', cp, async (I, X, Z) => {
-        const ok = cast(m, 'okafor', X + 12.6, Z + 6.75, Math.PI);
+        const ok = okw; m.put(ok, X + 12.6, Z + 6.75, Math.PI);
         m.seat(ok, X + 12.6, Z + 6.75, Math.PI); m.seat(P, X + 12.6, Z + 5.25, 0);
         m.shot({ x: X + 9.0, y: 1.5, z: Z + 7.6 }, { x: X + 12.6, y: 1.05, z: Z + 6.0 }, { to: { x: X + 9.6, y: 1.4, z: Z + 7.0 }, dur: 7, fov: 40, sway: 0.3, light: ok });
         await m.fade(0, 0.6);
@@ -161,16 +171,26 @@ export function defineAct2(S) {
     restart() { const p = at(POI.anchor, 4); G.player.teleport(p.x, p.z, POI.anchor.faceYaw + Math.PI); },
     async run(m) {
       const P = m.P, ap = POI.anchor, yd = POI.yard, cl = yd.clear;
-      G.sky.setTime(22.5); G.sky.locked = true;
+      if (!m.giver) G.sky.setTime(22.5); G.sky.locked = true;
       if (m.before(1)) {
-      await exterior(m, ap, ['Tanner Street', 'The Rusty Anchor'], { mood: 'night' });
+      // Petrov out front, feeding the gulls by day or smoking in the doorway at night; he takes Vincent inside
+      const petOut = m.giver ? cast(m, 'petrov', ap.front.x, ap.front.z, ap.faceYaw) : null;
+      if (petOut) {
+        await opening(m, petOut, { name: 'PETROV', dist: 2.0, rise: true });
+        m.stage({ VINCENT: P, PETROV: petOut }, { face: false, noMaster: true });
+        await m.d('PETROV', 'Inside, wheelman. Out here the walls have only small ears, but there are many of them.', { shot: 'cu', gest: 'wave' });
+        m.unstage(); if (petOut.ch) petOut.ch.weapon = 'none';
+        await toDoor(m, ap, [petOut]);
+      } else await exterior(m, ap, ['Tanner Street', 'The Rusty Anchor'], { mood: 'night' });
       await onSet(m, 'anchorBack', ap, async (I, X, Z) => {
-        for (const p of G.interiors.npcs) if (!p.removed && dist2(p.x, p.z, X + 4.6, Z + 3.5) < 1.0) G.peds.remove(p);
-        const pet = cast(m, 'petrov', X + 4.6, Z + 3.5, 0);
-        m.seat(pet, X + 4.6, Z + 3.5, 0, { y: 0.26 }); m.put(P, X + 6, Z + 7.4, Math.PI);
-        m.shot({ x: X + 10.6, y: 1.8, z: Z + 7.8 }, { x: X + 4.6, y: 1.2, z: Z + 3.5 }, { to: { x: X + 9.4, y: 1.6, z: Z + 6.8 }, dur: 9, fov: 42, sway: 0.3, light: pet });
+        G.sky.setTime(22.5); // he came in by day, perhaps; he leaves at night
+        // the back room ('backroom': a card table under one bulb, the safe, the desk, crates of something): Petrov in the
+        // chair that faces the door, as he has for forty years
+        const pet = petOut || cast(m, 'petrov', X + 3.6, Z + 2.45, 0.4);
+        m.seat(pet, X + 3.6, Z + 2.45, 0.4, { y: 0.02 }); m.put(P, X + 4.2, Z + 6.5, Math.PI);
+        m.shot({ x: X + 7.1, y: 1.85, z: Z + 0.9 }, { x: X + 3.9, y: 1.15, z: Z + 3.6 }, { to: { x: X + 6.7, y: 1.65, z: Z + 1.7 }, dur: 9, fov: 44, sway: 0.3, light: pet });
         await m.fade(0, 0.6);
-        const w = m.walk(P, X + 5.6, Z + 5.4, { timeout: 6 });
+        const w = m.walk(P, X + 4.9, Z + 4.85, { timeout: 6 });
         m.stage({ VINCENT: P, PETROV: pet }, { face: false, noMaster: true });
         await m.d('PETROV', 'The wheelman. Come. Dmitri, a glass for the mechanic\'s son.', { shot: 'hold', gest: 'wave', after: () => { if (G.audio) G.audio.play('drink', 0.6); } });
         if (S.flags.cleanVireo) await m.d('PETROV', 'My nephew says you brought him a yellow Vireo without a scratch. In my business, this is a reference.', { shot: 'cu', expr: 'smile' });
@@ -189,15 +209,18 @@ export function defineAct2(S) {
       }
       let truck = null;
       if (m.before(2)) {
-      const a1 = m.ally(yd.gate.x - 6, yd.gate.z - 3, 'kozak', 'smg'), a2 = m.ally(yd.gate.x - 6, yd.gate.z + 3, 'kozak', 'shotgun');
+      // Petrov's two men are waiting at the gate, smoking in the dark: walk or drive up to them
+      const a1 = m.ally(yd.gate.x - 6, yd.gate.z - 3, 'kozak', 'smg', { anim: 'smoke' }), a2 = m.ally(yd.gate.x - 6, yd.gate.z + 3, 'kozak', 'shotgun');
+      a1.idleAnim = 'smoke'; a1.yaw = a2.yaw = Math.atan2(-1, 0);
       truck = m.vehicle('atlas', cl.x, cl.z + 4, Math.PI / 2, { color: 0x2a4a7a });
       const E = [];
       for (const [ox, oz, w] of [[-12, -8, 'smg'], [10, -10, 'pistol'], [-16, 10, 'pistol'], [14, 12, 'smg'], [0, -16, 'shotgun'], [22, 0, 'rifle'], [-24, 0, 'pistol'], [4, 16, 'smg']]) { const e = m.enemy(cl.x + ox, cl.z + oz, 'hale', w); e.alertRange = 34; E.push(e); }
       if (m.before(1.5)) {
-        await m.goTo({ x: yd.gate.x - 5, z: yd.gate.z }, { r: 7, text: 'Meet Petrov\'s men at the <b>container terminal gate</b>.' });
-        if (P.inVehicle) P.leaveVehicle(true);
+        await m.meet(a1, { text: 'Meet Petrov\'s men at the <b>container terminal gate</b>.', name: 'Petrov\'s men', r: 9, car: 16 });
         // the terminal at night: cranes, stacked steel, a blue truck under the floodlights
-        m.cine(true); m.mood('night');
+        m.cine(true, { blend: 1.1 }); m.mood('night');
+        if (P.inVehicle) P.leaveVehicle(true);
+        a1.faceTarget = P; a2.faceTarget = P; m.pose(a1, 'idle');
         m.establish({ x: cl.x, z: cl.z + 4 }, { r: 55, h: 30, r1: 26, h1: 9, dur: 7, lookY: 1.5, a: Math.PI * 1.5, credit: ['Port of Valencia', 'Container Terminal'] });
         await m.wait(3.4); G.menus.credit('', '');
         m.frame('cu', a1, P, { dur: 5 });
@@ -243,17 +266,19 @@ export function defineAct2(S) {
       m.chatter([5, [['OKAFOR', 'Cross. I hear you are sitting on a truck full of evidence. The Ninth Precinct has a loading dock. I am only saying.', { fx: 'phone' }]]]);
       await m.wait(3);
       const fp = POI.freight, pd = POI.pd2, ca = POI.crossauto;
-      const bs = [m.blip(fp.park, 'dest', 'Petrov', true), m.blip(pd.park, 'police', 'Okafor', false), m.blip(ca.park, 'garage', 'Keep it', false)];
-      const ms = [fp.park, pd.park, ca.park].map((p, i) => m.marker({ x: p.x, z: p.z, r: 7, color: [0xb8e06a, 0x5a9bff, 0xffd23d][i], style: 'pillar', inVehicle: 'only' }));
-      m.objective('Deliver the truck: <b>Petrov</b> at Dockside Freight, <i>Okafor</i> at the 9th Precinct, or keep it at <b>Cross Auto</b>.');
-      let pickI = -1;
-      await m.until(() => { if (P.vehicle !== truck || truck.speed > 3) return false; const pts = [fp.park, pd.park, ca.park]; for (let i = 0; i < 3; i++) if (dist2(P.x, P.z, pts[i].x, pts[i].z) < 9) { pickI = i; return true; } return false; });
-      for (const b of bs) m.unblip(b); for (const k of ms) m.unmarker(k);
-      m.fails.length = 0; m.stopChatter(); P.leaveVehicle(true); truck.locked = true;
-      for (const u of [u1, u2]) for (const c of u.crew) if (!c.dead && !c.removed) G.peds.remove(c);
-      m.cine(true);
+      // three places, and people waiting at two of them: Petrov at his gate, Okafor at the precinct's loading dock
+      const k0 = at(fp, 0.6), petW = cast(m, 'petrov', k0.x, k0.z, fp.faceYaw, { anim: 'smoke', fresh: true });
+      const o0 = at(pd, 1.2, 2.4), okW = cast(m, 'okafor', o0.x, o0.z, pd.faceYaw, { anim: 'lean', fresh: true }); if (okW.ch) okW.ch.weapon = 'cup';
+      const pickI = await m.arriveAny([{ ...fp.park, yaw: fp.parkYaw, name: 'Petrov', type: 'dest', color: 0xb8e06a }, { ...pd.park, yaw: pd.parkYaw, name: 'Okafor', type: 'police', color: 0x5a9bff, route: false }, { ...ca.park, yaw: ca.parkYaw, name: 'Keep it', type: 'garage', color: 0xffd23d, route: false }],
+        { r: 8, park: true, vehicle: truck, stop: true, text: 'Deliver the truck: <b>Petrov</b> at Dockside Freight, <i>Okafor</i> at the 9th Precinct, or keep it at <b>Cross Auto</b>.' });
+      m.fails.length = 0; m.stopChatter();
+      for (const u of [u1, u2]) for (const c of u.crew) if (!c.dead && !c.removed && dist2(c.x, c.z, P.x, P.z) > 30) G.peds.remove(c); else if (!c.dead && !c.removed) { c.hostile = false; c.flee(P.x, P.z); }
+      m.cine(true, { blend: 1.0 });
+      P.leaveVehicle(true); truck.locked = true;
+      if (pickI !== 0) G.peds.remove(petW); if (pickI !== 1) G.peds.remove(okW);
       if (pickI === 0) {
-        const k0 = at(fp, 0.6), pet = cast(m, 'petrov', k0.x, k0.z, fp.faceYaw); const pp = at(fp, 2.8); m.put(P, pp.x, pp.z);
+        const pet = petW, pp = at(fp, 2.8); m.pose(pet, 'idle'); pet.faceTarget = P;
+        m.frame('wide', pet, P, { dur: 6 }); await m.walk(P, pp.x, pp.z, { timeout: 4 }); face(P, pet);
         await m.talk({ VINCENT: P, PETROV: pet }, [
           ['PETROV', 'Not a scratch. You are your father\'s son.', { shot: 'two', expr: 'smile' }],
           ['PETROV', 'Your brother. The night he vanished, he came to my docks asking for a boat. He was not running from Hale, wheelman.', { shot: 'cu', expr: 'neutral' }],
@@ -263,10 +288,13 @@ export function defineAct2(S) {
         ]);
         m.passNote = 'Petrov\'s crew will stand with you.'; S.addTrust('petrov', 40); S.flags.truck = 'petrov'; m.reward(8000, 90); G.combat.give('smg', 96); G.hud.pickupText('Viper SMG — a gift from Petrov');
       } else if (pickI === 1) {
-        // inside the Ninth: the front desk, a sergeant pretending not to listen
+        // she meets him at the loading dock and walks him in; inside the Ninth, a sergeant pretending not to listen
+        m.pose(okW, 'idle'); okW.faceTarget = P; okW.ch.weapon = 'none';
+        await toDoor(m, pd, [okW], [['OKAFOR', 'Leave the keys in it. A truck this honest should not be left alone on the street.']]);
         await onSet(m, 'bullpen', pd, async (I, X, Z) => {
-          const ok = cast(m, 'okafor', X + 8.6, Z + 5.0, 0); m.put(P, X + 8.6, Z + 7.3, Math.PI);
-          m.shot({ x: X + 12.6, y: 2.2, z: Z + 8.8 }, { x: X + 8.6, y: 1.4, z: Z + 5.4 }, { to: { x: X + 11.6, y: 1.9, z: Z + 8.0 }, dur: 6, fov: 40, sway: 0.3, light: ok });
+          // the squad room ('bullpen': six desks, the board, the captain's glass box): in the aisle between the desks
+          const ok = okW; m.put(ok, X + 7.4, Z + 6.0, 0); m.put(P, X + 7.4, Z + 8.0, Math.PI);
+          m.shot({ x: X + 10.9, y: 2.2, z: Z + 10.6 }, { x: X + 7.4, y: 1.4, z: Z + 6.6 }, { to: { x: X + 10.2, y: 1.9, z: Z + 9.8 }, dur: 6, fov: 40, sway: 0.3, light: ok });
           await m.fade(0, 0.5);
           await m.talk({ VINCENT: P, OKAFOR: ok }, [
             ['OKAFOR', 'Serial numbers filed off. Cash banded with City Hall wrappers. This is a career, Cross. Mine or theirs.', { shot: 'two' }],
@@ -289,19 +317,19 @@ export function defineAct2(S) {
     restart() { const p = at(POI.elysium, 6); G.player.teleport(p.x, p.z, POI.elysium.faceYaw + Math.PI); },
     async run(m) {
       const P = m.P, ep = POI.elysium, pier = { x: -231, z: 938 };
-      if (P.inVehicle) P.leaveVehicle(true);
-      G.sky.setTime(22.0); G.sky.locked = true; G.sky.setWeather('clear', false, true);
+      // walked up at whatever hour: the race is at ten, and the clock jumps there after the briefing
+      if (!m.giver) { if (P.inVehicle) P.leaveVehicle(true); G.sky.setTime(22.0); } G.sky.locked = true; G.sky.setWeather('clear', false, true);
       const st = lane(ep, 0), syaw = ep.parkYaw;
       const resumed = !m.before(1);
-      const car = resumed && P.vehicle && P.vehicle.type === 'tempest' ? P.vehicle : m.vehicle('tempest', ep.park.x, ep.park.z + 8, ep.parkYaw, { color: 0x2a4a9a }); car.locked = !resumed; car.mission = true;
-      const svc = m.vehicle('vireo', ep.park.x, ep.park.z - 9, ep.parkYaw, { color: 0xf0f0f0 }); svc.locked = true;
+      // the cars at the kerb are the ones that were idling there when he walked up
+      const car = resumed && P.vehicle && P.vehicle.type === 'tempest' ? P.vehicle : adoptProp(m, 'car') || m.vehicle('tempest', ep.park.x, ep.park.z + 8, ep.parkYaw, { color: 0x2a4a9a }); car.locked = !resumed; car.mission = true;
+      const svc = adoptProp(m, 'svc') || m.vehicle('vireo', ep.park.x, ep.park.z - 9, ep.parkYaw, { color: 0xf0f0f0 }); svc.locked = true;
       const s0 = at(ep, 1.6, 2.2), k0 = at(ep, 2.4, -2.4);
       const saint = cast(m, 'saint', s0.x, s0.z, ep.faceYaw), kes = cast(m, 'kessler', k0.x, k0.z, ep.faceYaw, { anim: animOr('arms', 'lean') });
       if (!resumed) {
-      m.cine(true); const sp = at(ep, 4.2, 0.2); m.put(P, sp.x, sp.z, ep.faceYaw + Math.PI);
-      // Ocean Drive at night: three cars idling at the kerb, Saint holding court
-      m.establish(ep, { r: 30, h: 12, r1: 10, h1: 1.8, dur: 7, lookY: 1.6, a: Math.atan2(ep.dir.x, ep.dir.z) + 0.6 });
-      await m.wait(2.6);
+      // Ocean Drive: three cars at the kerb, Saint holding court on the pavement
+      await opening(m, saint, { name: 'SAINT', dist: 2.2, mark: m.giver ? null : at(ep, 4.2, 0.2), est: [ep, { r: 30, h: 12, r1: 10, h1: 1.8, dur: 7, lookY: 1.6, a: Math.atan2(ep.dir.x, ep.dir.z) + 0.6 }], estHold: 2.6 });
+      kes.faceTarget = P;
       await m.talk({ VINCENT: P, SAINT: saint, KESSLER: kes }, [
         ['SAINT', 'Vin! Come and meet your replacement. Kessler, this is the man whose poster is on your wall.', { shot: 'hold', gest: 'wave', expr: 'smile' }],
         ['KESSLER', 'I don\'t have a poster.', { shot: 'cu', to: 'SAINT' }],
@@ -313,9 +341,11 @@ export function defineAct2(S) {
         ['KESSLER', 'And when I win?', { shot: 'cu', to: 'SAINT' }],
         ['SAINT', 'Then I have overpaid for nostalgia. Take the blue one, Vin. Gentlemen. Try not to hit anything I own. That is most things.', { shot: 'cu', to: 'VINCENT', expr: 'smile' }],
       ]);
+      // by day the grid waits for dark: a cut to ten o'clock on Ocean Drive, the same cars, the neon on
+      if (m.giver) await skipTo(m, 22.0, { credit: ['Ocean Drive', '10:00 PM'], est: [ep, { r: 30, h: 12, r1: 12, h1: 2.2, dur: 6, lookY: 1.6, a: Math.atan2(ep.dir.x, ep.dir.z) - 0.5 }], hold: 2.6 });
       m.cine(false);
       }
-      G.peds.remove(kes);
+      if (!kes.removed) { kes.faceTarget = null; kes.goTo(st.x, st.z, false, null, 1.2); } // he wanders off to his car; the race intro takes him
       car.locked = false;
       if (P.vehicle !== car) await m.enterVehicle(car, 'Get in the blue <b>Tempest</b>.');
       m.checkpoint(1, 'The starting line');
@@ -326,7 +356,7 @@ export function defineAct2(S) {
         rivals: [{ type: 'tempest', color: 0xc83a32, speed: 34, ped: { look: look('kessler'), name: 'Kessler' } }, { type: 'vesta', color: 0x101014, speed: 30 }, { type: 'brigand', color: 0x6a6f78, speed: 31 }],
         // the grid: low along the line of idling cars, then Vincent at the wheel
         intro: async (rv) => {
-          m.cine(true); m.mood('night');
+          m.cine(true); m.mood('night'); G.peds.remove(kes);
           const k = rv[0].v; m.carShot(k, 'wheel', { dur: 4, sway: 0.4 });
           await m.say('KESSLER', 'Try to keep up, grandpa.', { fx: 'phone' });
           m.carShot(car, 'driver', { dur: 4, fov: 46, fov1: 40 });
@@ -407,9 +437,12 @@ export function defineAct2(S) {
     async run(m) {
       const P = m.P, rp = POI.rosa, mp = POI.meridian;
       if (m.before(1)) {
-      if (P.inVehicle) P.leaveVehicle(true);
+      // Elena out front of Rosa's, too wired to sit: she says hello and takes him in to Izzy
+      const elOut = m.giver ? cast(m, 'elena', rp.front.x, rp.front.z, rp.faceYaw) : null;
+      if (elOut) { await opening(m, elOut, { name: 'ELENA', dist: 1.9 }); if (elOut.ch) elOut.ch.weapon = 'none'; await toDoor(m, rp, [elOut]); }
+      else if (P.inVehicle) P.leaveVehicle(true);
       await onSet(m, 'diner', rp, async (I, X, Z) => {
-        const izzy = cast(m, 'izzy', X + 12.6, Z + 5.25, 0), el = cast(m, 'elena', X + 12.6, Z + 6.75, Math.PI), rosa = cast(m, 'rosa', X + 9.4, Z + 4.4, 1.2);
+        const izzy = cast(m, 'izzy', X + 12.6, Z + 5.25, 0), el = elOut || cast(m, 'elena', X + 12.6, Z + 6.75, Math.PI), rosa = cast(m, 'rosa', X + 9.4, Z + 4.4, 1.2);
         m.seat(izzy, X + 12.6, Z + 5.25, 0); m.seat(el, X + 12.6, Z + 6.75, Math.PI); m.put(P, X + 10.7, Z + 6.1, Math.PI / 2);
         m.shot({ x: X + 7.4, y: 1.8, z: Z + 8.6 }, { x: X + 12.2, y: 1.1, z: Z + 6 }, { to: { x: X + 8.4, y: 1.5, z: Z + 7.6 }, dur: 8, fov: 42, sway: 0.3 });
         await m.fade(0, 0.6);
@@ -426,6 +459,7 @@ export function defineAct2(S) {
           ['VINCENT', 'And when they notice me?', { shot: 'cu', to: 'ELENA' }],
           ['ELENA', 'Then you do whatever it is you do, and I write it up as a disturbance.', { shot: 'two', to: 'VINCENT', gest: 'shrug' }],
         ], { face: false });
+        G.sky.setTime(20.8); G.sky.locked = true; // the fundraiser is tonight: he leaves the diner in the evening
       });
       G.sky.setTime(20.8); G.sky.locked = true;
       m.checkpoint(1, 'Rosa\'s Diner');
@@ -434,10 +468,11 @@ export function defineAct2(S) {
       const formal = () => ['suit', 'white', 'kingpin'].includes(P.outfit);
       if (!formal()) { m.help('Meridian security won\'t let a mechanic\'s jacket through the door. <b>VOLT Atelier</b> across the street sells suits.', 10); const b = m.blip(POI.cloth1.front, 'clothes', 'VOLT Atelier', true); m.objective('Buy a <b>suit</b> at VOLT Atelier (Crown District).'); await m.until(() => formal()); m.unblip(b); }
       if (m.before(2)) {
-        await m.goTo(at(mp, 9), { r: 4, text: 'Go to <b>Meridian Tower</b>.' });
-        if (P.inVehicle) P.leaveVehicle(true);
+        // across the street from the tower: roll up and stop, or walk up, and the lens tilts up the glass
+        await m.arrive(at(mp, 9), { r: 6, text: 'Go to <b>Meridian Tower</b>.', pull: true });
         // the tower from the pavement: the camera tilts up the glass to the forty-first floor
-        m.cine(true); m.mood('night');
+        m.cine(true, { blend: 1.1 }); m.mood('night');
+        if (P.inVehicle) P.leaveVehicle(true);
         const t0 = at(mp, 14, -6);
         m.shot({ x: t0.x, y: 1.4, z: t0.z }, { x: mp.door.x, y: 3, z: mp.door.z }, { toLook: { x: mp.door.x - mp.dir.x * 10, y: 120, z: mp.door.z - mp.dir.z * 10 }, dur: 7, fov: 50, fov1: 44, sway: 0.25, light: null });
         G.menus.credit('Crown District', 'Meridian Tower');
@@ -446,7 +481,9 @@ export function defineAct2(S) {
         m.cine(false); m.mood(null);
         m.checkpoint(2, 'Meridian Tower');
       }
-      await m.goTo(at(mp, 2.2), { r: 3, text: 'Enter <b>Meridian Tower</b>.', onFoot: true });
+      // the revolving door is the trigger; he walks in with the donors
+      await m.door(mp, { text: 'Enter <b>Meridian Tower</b>.', r: 2.6 });
+      await toDoor(m, mp);
       await m.fade(1, 0.4);
       const I = G.interiors.enter(setKind('lobby'), mp, true); m.onCleanup(() => { if (P.interior && P.interior.poi === mp) G.interiors.leave(true); });
       // guests, guards on the rope line, two more walking the floor
@@ -454,6 +491,7 @@ export function defineAct2(S) {
       for (let i = 0; i < 12; i++) m.ped({ x: gx + rand(4, I.w - 4), z: gz + rand(14, 30), kind: 'suit', role: 'civ', anim: pick(['talk', 'idle', 'phone', 'talk']), state: 'stand', persist: true });
       const ald0 = { x: gx + I.w / 2 + 5, z: gz + 15 }, aldane = cast(m, 'aldane', ald0.x, ald0.z, Math.PI, { anim: 'talk', role: 'civ' });
       for (const [x, z, w] of [[8, 9, 'pistol'], [I.w - 8, 9, 'pistol'], [I.w / 2 - 4, 6, 'smg'], [I.w / 2 + 4, 6, 'smg']]) { const e = m.enemy(gx + x, gz + z, 'hale', w, { kind: 'suit', hostile: false, guard: false, health: 120 }); e.yaw = 0; guards.push(e); }
+      m.cine(false);
       await m.fade(0, 0.6);
       const sneak = stealth(m, [
         { ped: guards[0], route: [{ x: gx + 8, z: gz + 9 }, { x: gx + 8, z: gz + 22 }] },
@@ -463,7 +501,8 @@ export function defineAct2(S) {
       m.help('Guests give you cover. The guards on the rope line watch the room; the ones on the floor walk a beat. Stay out of their <b>sight cones</b> — or don\'t, and do it the loud way.', 10);
       m.chatter([3, [['ALDANE', 'Friends! Friends. When I look at this harbor, I do not see cranes. I see cradles. I see the future of Port Valencia!'], ['VINCENT', 'That\'s the Mayor. He looks smaller in person.']], 5, [['IZZY', 'Terminal\'s straight ahead, past the rope line. I can see you on their cameras. Nice suit. You look like a divorce lawyer.', { fx: 'phone' }]]]);
       const term = { x: gx + I.w / 2, z: gz + 3.2 };
-      await m.goTo(term, { r: 2, text: 'Reach the <b>executive terminal</b> behind the security line. Stay unseen if you can.', onFoot: true, color: 0x7ad0ff });
+      // the terminal's screen catches the eye from across the room: reach it
+      await m.arrive(term, { r: 2, text: 'Reach the <b>executive terminal</b> behind the security line. Stay unseen if you can.', onFoot: true, cue: 'glint', h: 1.15 });
       m.stopChatter(); sneak.stop();
       const quiet = !sneak.spotted;
       for (const e of guards) { e.hostile = true; if (!e.dead && e.state !== 'attack') e.attack(P); }
@@ -494,11 +533,13 @@ export function defineAct2(S) {
       // Lang: upstairs, on her own floor, with the city at her back
       await onSet(m, 'exec', mp, async (I2, X, Z) => {
         for (const p of G.interiors.npcs) if (!p.removed) G.peds.remove(p);
-        const tm = { x: X + I2.w / 2, z: Z + 3.2 };
-        const lang = cast(m, 'lang', tm.x + 2, tm.z + 12, Math.PI); m.put(P, tm.x, tm.z + 3.4, 0); face(lang, P);
-        m.shot({ x: tm.x - 5, y: 1.5, z: tm.z + 4.5 }, { x: tm.x, y: 1.5, z: tm.z + 12 }, { toLook: { x: tm.x, y: 1.5, z: tm.z + 7.4 }, dur: 5, fov: 40, sway: 0.4, light: lang }); sting('low');
+        // Lang's floor ('penthouse': glass on two sides, her desk on a rug, the harbour model under glass): she is at the
+        // window with the city at her back, and turns from it as he comes in past the model
+        const lang = cast(m, 'lang', X + 11.6, Z + 1.4, Math.PI); m.put(P, X + 12.6, Z + 10.4, Math.PI);
+        m.shot({ x: X + 7.0, y: 1.55, z: Z + 6.6 }, { x: X + 11.6, y: 1.5, z: Z + 1.4 }, { toLook: { x: X + 12.2, y: 1.5, z: Z + 5.4 }, dur: 6, fov: 40, sway: 0.4, light: lang }); sting('low');
         await m.fade(0, 0.5);
-        await m.walk(lang, tm.x, tm.z + 6.6, { timeout: 7 });
+        m.walk(P, X + 12.6, Z + 8.3, { timeout: 4 });
+        await m.walk(lang, X + 12.2, Z + 5.6, { timeout: 7 }); face(lang, P); face(P, lang);
         await m.talk({ VINCENT: P, LANG: lang }, [
           ['LANG', 'Mister Cross. Please. Lower that. You will frighten the cellist.', { shot: 'cu', gest: '' }],
           ['LANG', 'Victoria Lang. You have your father\'s hands, and your brother\'s regrettable initiative.', { shot: 'ots' }],
@@ -602,11 +643,11 @@ export function defineAct2(S) {
         let lastH = car.health, hitT = 0, hits = 0;
         m.failIf(() => { hitT -= G.dt; if (car.health < lastH - 9 && hitT <= 0) { hitT = 2.5; hits++; if (hits < 8) G.hud.timerEnd -= 4; m.help('<b>Easy!</b> Every crash costs Rosa time.', 2); G.cam.shake(0.4); if (hits === 1) m.banter([['ROSA', 'Ay! Who taught you to drive?'], ['VINCENT', 'You did. In the bread van.'], ['ROSA', 'I did, didn\'t I.']]); else if (hits === 3) m.banter([['ELENA', 'She\'s bleeding through the towel! Easy!']]); } lastH = car.health; return false; }, '');
         m.chatter([2, [['ELENA', 'Keep pressure on it. Rosa, talk to me.'], ['ROSA', 'The reporter is bossy. I like her.'], ['VINCENT', 'Don\'t talk.'], ['ROSA', 'First he says stay with me. Then he says don\'t talk. Make up your mind, mijo.']], 12, [['ROSA', 'Vincent. If I don\'t. The thing Danny tried to fix.'], ['VINCENT', 'You tell me at the hospital.'], ['ROSA', 'Stubborn. Like your father. Like both of you.']]]);
-        const b = m.blip(hp.park, 'hospital', 'Valencia General', true), mk = m.marker({ x: hp.park.x, z: hp.park.z, r: 8, color: 0xff5a5a, style: 'pillar', inVehicle: 'only' });
-        await m.until(() => dist2(P.x, P.z, hp.park.x, hp.park.z) < 10 && P.vehicle === car && car.speed < 4);
-        m.unblip(b); m.unmarker(mk); m.timer(null); m.fails.length = 0; m.stopChatter();
+        // the ambulance bay: a faint bay outline under the canopy, and the car brakes into it by itself
+        await m.arrive(hp.park, { r: 9, park: true, yaw: hp.parkYaw, vehicle: car, stop: true, type: 'hospital', name: 'Valencia General' });
+        m.timer(null); m.fails.length = 0; m.stopChatter();
         // ---- the emergency doors
-        m.cine(true);
+        m.cine(true, { blend: 0.9 });
         const md = cast(m, 'rosa', hp.door.x, hp.door.z, hp.faceYaw, { look: undefined, kind: 'medic', name: 'Nurse' }), md2 = m.ped({ x: hp.door.x + hp.dir.z * 1.5, z: hp.door.z - hp.dir.x * 1.5, yaw: hp.faceYaw, kind: 'medic', invincible: true });
         m.shot({ x: car.x + hp.dir.x * 9 + hp.dir.z * 6, y: 1.5, z: car.z + hp.dir.z * 9 - hp.dir.x * 6 }, { x: car.x, y: 1.2, z: car.z }, { to: { x: car.x + hp.dir.x * 7 + hp.dir.z * 3, y: 1.7, z: car.z + hp.dir.z * 7 - hp.dir.x * 3 }, dur: 8, fov: 38, sway: 0.9 });
         m.walk(md, car.x - hp.dir.x * 1.8, car.z - hp.dir.z * 1.8, { run: true, wait: false }); await m.walk(md2, car.x - hp.dir.x * 1.8 + 1, car.z - hp.dir.z * 1.8 + 1, { run: true, timeout: 5 });
@@ -634,17 +675,19 @@ export function defineAct2(S) {
       // ---- Wrench Works
       if (!car || car.removed || dist2(car.x, car.z, P.x, P.z) > 30) m.vehicle('calder', hp.park.x, hp.park.z, hp.parkYaw, { color: 0x3a3a44, parked: false });
       m.chatter([4, [['VINCENT', 'The storage unit. Elena\'s office. Rosa\'s.'], ['VINCENT', 'Every door I opened, they were already standing behind it.']]]);
-      await m.goTo(at(jp, 5), { r: 6, text: 'Go to <b>Wrench Works</b>.' });
+      // Jax is in the shop doorway in the half-dark, on his knees over a toolbox, and he hears the car before he sees it
+      const j0 = at(jp, 0.6, -1.0), jax = cast(m, 'jax', j0.x, j0.z, jp.faceYaw, { anim: 'kneel', fresh: true }); const mk2 = at(jp, 2.8);
+      await m.meet(jax, { text: 'Find <b>Jax</b> at Wrench Works.', name: 'Jax', r: 10, car: 18 });
+      m.cine(true, { blend: 1.0 }); m.mood('night');
       if (P.inVehicle) P.leaveVehicle(true);
-      m.cine(true); m.mood('night');
-      const j0 = at(jp, 0.6, -1.0), jax = cast(m, 'jax', j0.x, j0.z, jp.faceYaw, { anim: 'kneel' }); const sp = at(jp, 6.5), mk2 = at(jp, 2.8);
-      m.put(P, sp.x, sp.z, jp.faceYaw + Math.PI);
-      m.shot({ x: sp.x - jp.dir.z * 5 + jp.dir.x * 2, y: 1.3, z: sp.z + jp.dir.x * 5 + jp.dir.z * 2 }, { x: j0.x, y: 1.0, z: j0.z }, { dur: 6, fov: 36, sway: 0.5 });
-      m.walk(P, mk2.x, mk2.z, { timeout: 6 });
-      await m.wait(1.4);
+      // from the street, low, as Vincent walks into the light of the shop
+      { const c0 = at(jp, 6.5); m.shot({ x: c0.x - jp.dir.z * 5 + jp.dir.x * 2, y: 1.3, z: c0.z + jp.dir.x * 5 + jp.dir.z * 2 }, { x: j0.x, y: 1.0, z: j0.z }, { dur: 6, fov: 36, sway: 0.5 }); }
+      const wj = m.walk(P, mk2.x, mk2.z, { timeout: 7 });
+      await m.wait(1.4); jax.faceTarget = P;
+      if (dist2(P.x, P.z, mk2.x, mk2.z) > 4) await wj;
       await m.talk({ VINCENT: P, JAX: jax }, [
         ['JAX', 'I was going to tell you. I swear to God, Vin. I was going to tell you today.', { shot: 'cu', anim: 'handsup', expr: 'fear' }],
-        ['VINCENT', 'Rosa\'s in surgery.', { shot: 'cu', gest: '', expr: 'angry', do: () => { m.put(P, mk2.x, mk2.z); m.walks.length = 0; P.autoMove = null; } }],
+        ['VINCENT', 'Rosa\'s in surgery.', { shot: 'cu', gest: '', expr: 'angry', do: () => { m.walks.length = 0; P.autoMove = null; } }],
         ['JAX', 'I know. I know, I heard. They said nobody gets hurt. They said they only wanted to know where the laptop went.', { shot: 'ots', anim: 'idle' }],
         ['VINCENT', 'Who?', { shot: 'ecu', gest: '' }],
         ['JAX', 'Harborline. It\'s Hale. It was always Hale. They bought my note the week Danny disappeared.', { shot: 'cu', expr: 'sad' }],
