@@ -15,7 +15,7 @@ import { Body, PhysWorld, STEP, GRAV, stepNormal, _sn, CONTACT_KIND } from '../e
 import { groundHeight, surfaceAt, WATER_Y } from '../world/map.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const DYN_IN = 72, DYN_OUT = 92, MAX_STEPS = 10;
+const DYN_IN = 72, DYN_OUT = 92, MAX_STEPS = 12; // 12 steps = the 0.1 s frame clamp in main.js
 let WORLD = null;
 
 // ---------------------------------------------------------------- per-type physical spec, derived from vehicleTypes
@@ -306,7 +306,10 @@ function tyres(ph, h) {
       // longitudinal: drive (traction control for AI), brakes (ABS holds the tyre at its peak), rolling resistance, engine braking
       let fd = dF[i]; const afd = Math.abs(fd), sfd = fd < 0 ? -1 : 1;
       if (ai && afd > muX * 0.92) fd = sfd * muX * 0.92;
-      else if (!ai && afd > muX * 1.2) fd = sfd * (muX * 1.2 + (afd - muX * 1.2) * 0.25); // the player keeps some wheelspin
+      else if (!ai) { // the player keeps some wheelspin for burnouts and power slides, less of it when the tyre is busy cornering
+        const lat = Math.min(1, Math.abs(Fy) / (muY || 1)), cap = muX * (0.5 + 0.8 * Math.sqrt(Math.max(0, 1 - lat * lat)));
+        if (afd > cap) fd = sfd * (cap + (afd - cap) * 0.15);
+      }
       Fx = fd;
       if (wantBrake > 0 && avl > 0.05) Fx -= sgl * Math.min(wantBrake, muX * 0.98);
       if (hbDrag) Fx -= sgl * muX * (bike ? 0.5 : 0.42) * Math.min(1, avl * 0.5);

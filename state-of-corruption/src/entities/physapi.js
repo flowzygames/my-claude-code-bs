@@ -1,4 +1,16 @@
 // G.phys: the physics API other systems use (weapons, explosions, ragdolls, missions).
+//   G.phys.impulse(target, ix,iy,iz, px,py,pz)  impulse in N s at a world point (default: centre of mass). target: a
+//                                              vehicle (woken to a rigid body), a Body, a prop, or a ped (ragdoll).
+//   G.phys.explode(x,y,z, radius, force, opts)  force = N s on a 1500 kg car at the centre, linear fall-off; lifts and
+//                                              rolls vehicles, throws props, ragdolls peds (opts.peds === false skips
+//                                              them; opts.skip = a vehicle to leave alone).
+//   G.phys.query(x, z, r)                       nearby car / prop boxes (pose, extents, velocities, mass) + static boxes.
+//   G.phys.pedHit(ped, v, closing, nx, nz)      a car hitting a person (momentum both ways, ch.startRagdoll kind 'car').
+//   G.phys.flip(v, {side, up, push, turns})     a scripted flip that physics lands.
+//   G.phys.dynamic(v), bodyOf(t), setVelocity(t, ...), velocityAt(t, x,y,z), stats()
+// Per vehicle: v.q (THREE.Quaternion, interpolated chassis orientation) with v.yaw / v.pitch / v.roll (Euler YXZ);
+// v.wheelGrip[i] (0..1 grip multiplier) and v.tyreState[i] (0 intact, 1 flat, 2 rim), wheels [FL, FR, RL, RR]
+// (bikes [front, rear]); v.wheelY / v.wheelRot / v.wheelSteer for drawing the wheels.
 import { G } from '../g.js';
 import { Body, STEP, GRAV } from '../engine/physics.js';
 import { VehiclePhysics, specOf } from './vehphys.js';
