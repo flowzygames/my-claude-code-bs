@@ -175,6 +175,79 @@ export const BARKS = {
   copRecognise: ['Hey! That\'s the guy from the tape!', 'Suspect matches the description!', 'That\'s him! From the robbery!'],
   // ---- vincent: shouting during a hold-up
   robShout: ['Open the register! Now!', 'Hands where I can see them!', 'Nobody move!', 'Don\'t make me ask twice!', 'Everybody on the floor!', 'Move it! Now!'],
+
+  // ================================================================ venues (venues.js)
+  // ---- restaurant: the host at the door
+  restaurantHost: ['Table for one? We have a lovely one by the bathroom.', 'Right this way. Mind the busboy, he bites.', 'Reservation? No? Then it\'s your lucky night.', 'Sit anywhere the floor isn\'t sticky.'],
+  // ---- restaurant: the waiter at your table
+  restaurantWaiter: ['Kitchen says ten minutes. Kitchen lies.', 'Can I start you with something you can\'t pronounce?', 'Excellent choice. The other one would\'ve killed you.', 'Careful, the plate\'s hot. Everything here is hot.', 'Anything else, or are you just going to stare at me?', 'Chef says thank you. Chef has never said thank you.'],
+  // ---- restaurant: diners at their tables
+  restaurantDiner: ['They put cilantro in it. On purpose.', 'This is the third time this week. I have a problem.', 'Don\'t look now, that\'s the councilman. With his "niece".', 'If you finish your fries I\'m taking it personally.', 'The good booth was taken. My evening is ruined.', 'Split it? We\'re not splitting it.'],
+  // ---- restaurant: the cooks on the line
+  kitchenCook: ['Behind! Behind!', 'Two burgers, one pho, a miracle on table six!', 'Who touched my knife?', 'Hands! I need hands!', 'If that ticket\'s wrong, I quit. Again.', 'Corner! Hot pan coming through!'],
+
+  // ---- bookshop: the clerk
+  bookshopStaff: ['If you crease a spine, you buy the book.', 'True crime is in the back. Next to the exit, appropriately.', 'We don\'t have it, but we have something sadder.', 'The reading nook is for reading. Mostly.'],
+  // ---- bookshop: browsers and readers
+  bookshopPatron: ['Shh.', 'Spoiler: the butler was a cop.', 'I just come here for the chair.', 'This one\'s eight hundred pages about a boat. I\'m in.', 'Do they shelve these alphabetically or by vibes?'],
+
+  // ---- florist
+  floristStaff: ['Who are we apologising to today?', 'Roses say sorry. Lilies say sorry for your loss. Choose carefully.', 'Don\'t touch the orchids. They know.', 'Funeral or first date? The wrapping is different.'],
+
+  // ---- gym: the trainer at the desk
+  gymTrainer: ['First time? Don\'t drop anything on your face.', 'Wipe the bench when you\'re done. We have standards.', 'Day pass is fifteen. Regret is free.', 'Breathe out on the push. You\'re not a balloon.', 'Squat rack is for squats. Not for curls. Not for phone calls.'],
+  // ---- gym: people working out
+  gymGoer: ['One more. One more. Okay, three more.', 'Is anyone using this? I\'m using it.', 'Leg day. Pray for me.', 'You spotting me or just standing there?', 'My protein shake has a better personality than my ex.', 'Do you even— never mind.'],
+
+  // ---- arcade: the kid at the prize counter
+  arcadeStaff: ['Tokens are one for one. The claw machine is rigged. I didn\'t say that.', 'Six hundred tickets gets you the octopus. Nobody\'s ever got the octopus.', 'High score on Neon Run is some guy called "ASS". Every arcade has one.', 'No refunds on regret.'],
+  // ---- arcade: players at the cabinets
+  arcadePlayer: ['Lag! That was lag!', 'Watch this. Watch. Okay don\'t watch.', 'I\'ve put my rent in this machine.', 'Who taught you to play like that?', 'Player two has entered the game. Player two is going home crying.'],
+
+  // ---- nail salon
+  salonTech: ['Relax your hand. It\'s not a gun.', 'Who did your nails last time? I want a name.', 'Pick a colour. Not that one. Never that one.', 'You chew them. I can tell. We don\'t judge. We do judge.'],
+  salonClient: ['My sister-in-law is getting married again. Third time. Same dress.', 'I said almond shape. Does this look like an almond?', 'Don\'t tell my husband I come here.', 'Ten more minutes and I\'m a new woman.'],
+
+  // ---- offices: reception and the people at the desks
+  officeReception: ['Do you have an appointment? Nobody has an appointment.', 'Take a number. The machine is broken, so just remember one.', 'He\'s in a meeting. He\'s always in a meeting.', 'Sign in, please. Legibly. Lie if you have to.'],
+  officeWorker: ['Per my last email.', 'Who took my stapler? This is a crime scene.', 'Circle back? We\'ve circled so much I\'m dizzy.', 'Printer\'s jammed. Printer\'s always jammed.', 'Is it Friday yet? It feels like it should be Friday.'],
+
+  // ---- check cashing
+  cashingTeller: ['Next. Slide it under the glass.', 'ID first. Real ID.', 'We charge fourteen percent. You\'re welcome.', 'Don\'t lean on the glass. It\'s bulletproof, not you-proof.'],
+
+  // ---- bank: tellers, the banker, customers
+  bankTeller: ['Welcome to the Bank of Valencia. Our rates are criminal.', 'Next customer, please.', 'I\'ll need two forms of ID and your patience.', 'Would you like to hear about our savings account? Nobody ever does.'],
+  bankManager: ['Okay! Okay! The keycard, it\'s on my lanyard!', 'The code changes every day. Today it\'s on my desk. Don\'t tell head office.', 'Please. I have three weeks to my pension.', 'Take the card. Take the code. Leave me the dignity.'],
+  bankCustomer: ['This line hasn\'t moved since Tuesday.', 'Who still uses a bank? Me, apparently.', 'They charged me a fee for asking about fees.', 'I just want to deposit a cheque. Is that so much to ask?'],
+
+  // ---- hotel
+  hotelDesk: ['Welcome to the hotel. Check-in is at three. It\'s always three somewhere.', 'Elevators are for guests. Are you a guest? You could be a guest.', 'Your key card. Don\'t keep it next to your phone, it forgets who you are.', 'Room service until midnight. After midnight, it\'s me with a vending machine.'],
+  hotelGuest: ['The minibar wants eleven dollars for peanuts.', 'Our room has a view of another room.', 'Is that a bloodstain or the carpet pattern?', 'We\'re here for the conference. Which one? Doesn\'t matter.'],
+  hotelKnock: ['Do not disturb! It says it on the door!', 'If that\'s housekeeping, come back never.', 'Wrong room, buddy.', 'Is that the pizza? Tell me that\'s the pizza.', 'We\'re not here. Nobody is here.'],
+
+  // ---- office tower security
+  towerSecurity: ['Badge, please. No badge, no elevator.', 'Who are you here to see? First and last name.', 'The turnstiles are not decorative, sir.', 'Sign the book. Your real name. I said your real name.', 'Hey! Get back here! Over the barrier is still trespassing!'],
+
+  // ---- cinema
+  cinemaStaff: ['Large popcorn is a medium with confidence.', 'Screen one. Phones off, or I come in with a flashlight.', 'No outside food. Or inside food that came from outside.', 'Ticket? Ticket. Enjoy the film. I didn\'t.'],
+  cinemaPatron: ['Shh!', 'He\'s been in the rain for ninety minutes.', 'Can you move your head? Thanks.', 'I think she\'s the killer. I think everyone\'s the killer.'],
+
+  // ---- nightclubs: the bouncer at the door
+  bouncerCheck: ['Not dressed like that.', 'Name? You\'re not on the list. Nobody\'s on the list.', 'It\'s a cover tonight. Or a better jacket.', 'Shoes. Look at your shoes. Now look at me.'],
+  bouncerOk: ['Go on in.', 'Enjoy your night. Don\'t make me enjoy mine.', 'You\'re good. Keep it that way.', 'In you go. Bar\'s on the left, trouble\'s on the right.'],
+  bouncerRefuse: ['Not tonight.', 'Walk away, friend.', 'Line\'s closed. For you, it\'s always closed.', 'Back of the line. Back of the block, actually.'],
+  bouncerIdle: ['Keep the line straight.', 'Phones away when you get to the door.', 'Twenty minutes. Maybe forty. Maybe never.', 'No, I don\'t know who\'s playing. Loud people.'],
+  // ---- nightclubs: the queue outside
+  clubQueue: ['We\'ve been out here an hour.', 'I know the DJ. Like, I know OF him.', 'If we don\'t get in, we\'re going to Lotus.', 'My feet died twenty minutes ago.', 'Is that guy skipping the line? Who is he?'],
+  // ---- nightclubs: inside
+  clubBartender: ['What are we drinking?', 'Shout it. I can\'t hear a thing.', 'House cocktail glows in the dark. So will you.', 'Card or cash? Cash. Good answer.', 'Tip jar\'s hungry.'],
+  clubPatron: ['This track goes so hard.', 'Is that guy a cop? He\'s dancing like a cop.', 'I lost my friends. I lost my shoe.', 'One more drink and I\'m calling my ex.', 'VIP is where they keep the boring rich people.'],
+  clubDancer: ['Woo!', 'Don\'t stop!', 'Who is this DJ? I need to know.', 'Move with it! Move!', 'I\'m not drunk, I\'m interpreting.'],
+  clubDJ: ['Port Valencia, make some noise!', 'This one\'s for the night shift!', 'Hands up if you\'re still standing!', 'Last call is a lie, we play till four!'],
+  vipBouncer: ['VIP. You\'re not it.', 'Bottle service or bye.', 'Rope stays up unless I say so.', 'Enjoy the VIP, Mr. Big Shot.'],
+
+  // ---- car dealer
+  dealerSales: ['She runs like a dream. A dream with a check-engine light.', 'Low mileage. The odometer swears.', 'I\'ll throw in the floor mats. Some of them.', 'Congratulations. You\'ve made a decision.'],
 };
 const KIND_BY_DISTRICT = { CROWN: ['suit', 'suit', 'civ', 'suit', 'civ'], MIDTOWN: ['civ', 'civ', 'suit', 'civ', 'poor'], AZURE: ['beach', 'club', 'civ', 'beach', 'club'], NARROWS: ['poor', 'poor', 'civ', 'poor', 'worker'], IRONSIDE: ['worker', 'worker', 'poor', 'civ'], DOCKS: ['worker', 'worker', 'worker'], VISTA: ['civ', 'suit', 'civ', 'beach'], EASTBROOK: ['civ', 'civ', 'poor', 'worker'], AIRPORT: ['civ', 'suit', 'civ'] };
 const HOLD = { pistol: 14, smg: 12, shotgun: 8, rifle: 22 }; // preferred fighting distance by weapon

@@ -10,7 +10,7 @@ import * as M from '../world/map.js';
 import { POI } from '../world/map.js';
 import { world, MATS } from '../world/city.js';
 import { KINDS, districtInfo, NAMES, TOOLS, LOOT, CAPACITY, CATALOG, CLOTHES_TIER, POI_CLOTHES, TEMPER } from './shopdata.js';
-import { ShopInterior, seedOf } from '../world/shopint.js';
+import { ShopInterior, seedOf, OX as SOX, OZ as SOZ } from '../world/shopint.js';
 import { paintDyn, paintPanel, paintSafe, paintClosed } from '../world/shopatlas.js';
 import { ShopUI } from '../ui/shopui.js';
 import { SFX, LOOPS, falloff } from './shopsfx.js';
@@ -21,7 +21,19 @@ import { BARKS } from '../entities/peds.js';
 import { RNG, clamp, rand, randInt, pick, chance, dist2, wrapAngle, fmtMoney, fmtTime } from '../util.js';
 
 const POI_SHOPS = { store1: 'store', store2: 'store', store3: 'store', store4: 'store', store5: 'store', gun1: 'gunshop', gun2: 'gunshop', gun3: 'gunshop', cloth1: 'clothes', cloth2: 'clothes', cloth3: 'clothes', jewel: 'jeweller', cafe: 'cafe', rosa: 'diner' };
-const ALIAS = { jewelry: 'jeweller', jeweler: 'jeweller', guns: 'gunshop', gun: 'gunshop', clothing: 'clothes', boutique: 'clothes', deli: 'bodega', minimart: 'bodega', convenience: 'store', coffee: 'cafe', restaurant: 'diner', pub: 'bar', salon: 'barber', drugstore: 'pharmacy' };
+const ALIAS = { jewelry: 'jeweller', jeweler: 'jeweller', guns: 'gunshop', gun: 'gunshop', clothing: 'clothes', boutique: 'clothes', deli: 'bodega', minimart: 'bodega', convenience: 'store', coffee: 'cafe', pub: 'bar', nails: 'salon', drugstore: 'pharmacy', lobby: 'hotel', fuel: 'gas', showroom: 'dealer', bookshop: 'books', fitness: 'gym' };
+// the world's shopfront kinds (facade.js SHOP_KINDS) and what is really behind each door: the sign decides between a bank,
+// a check-cashing window and an office; between a hotel, a cinema and a tower lobby; and some bars in the nightlife
+// districts are clubs
+const CLUB_SHARE = { AZURE: 0.5, NARROWS: 0.3, MIDTOWN: 0.3, CROWN: 0.35 };
+export function resolveKind(e) {
+  const k = e.worldKind || e.kind, n = (e.name || '').toUpperCase();
+  if (k === 'office') return /BANK/.test(n) ? 'bank' : /CHECK CASH|CASH 4|QUICK CASH/.test(n) ? 'cashing' : 'office';
+  if (k === 'lobby') return /CINEMA|RIALTO/.test(n) ? 'cinema' : /TOWER|TRUST|GROUP|CAPITAL/.test(n) ? 'corporate' : 'hotel';
+  if (k === 'bar' && !e.poi && (seedOf(e.id + ':club') % 1000) / 1000 < (CLUB_SHARE[e.district] || 0)) return 'club';
+  if (KINDS[k]) return k;
+  return ALIAS[k] || 'store';
+}
 const ROSA = { skin: 0xc68a5c, hair: 0x9a9a98, shirt: 0xf0e8d8, jacket: 0xc8463c, pants: 0x4a2a2a, female: true, longHair: false, height: 0.94, hat: 0, hairStyle: 'bun' };
 const GUARD_LOOK = { shirt: 0x4a4e56, pants: 0x1c1e24, jacket: 0, hat: 0x1c1e24, hatStyle: 'cap', badge: true, belt: 0x101012, duty: true, top: 'shirt', tucked: true, boots: true, sleeves: true, glasses: 0, dress: false, skirt: 0, pack: 0 };
 const WIRE_COLS = ['#d81c1c', '#1c1c1c', '#2a6ad8', '#2fa852', '#f0c828', '#f0f0f0'];
@@ -49,7 +61,7 @@ export class Shops {
     const add = (e) => {
       if (e && e.poi) e.id = e.poi; // story shops keep their POI id (saves and scripts refer to them by it)
       if (!e || !e.id || this.byId.has(e.id)) return;
-      e.kind = KINDS[e.kind] ? e.kind : ALIAS[e.kind] || 'bodega';
+      e.worldKind = e.worldKind || e.kind; e.kind = resolveKind(e);
       if (!e.name) e.name = new RNG(seedOf(e.id)).pick(NAMES[e.kind]);
       if (!e.district) { const d = M.districtAt(e.x, e.z); e.district = d ? d.id : 'MIDTOWN'; }
       const l = Math.hypot(e.dirX, e.dirZ) || 1; e.dirX /= l; e.dirZ /= l; e.yaw = Math.atan2(e.dirX, e.dirZ);
@@ -146,6 +158,7 @@ export class Shops {
       this.fm.forEach((m, i) => { const q = fr[i]; m.shop = q ? q[1] : null; if (q) { m.x = q[2].x; m.z = q[2].z; m.y = M.groundHeight(m.x, m.z); m.color = this.isOpen(q[1]) ? 0xffd23d : 0x8a8a8a; } });
       this.bm.forEach((m, i) => { const q = bk[i]; m.shop = q ? q[1] : null; if (q) { m.x = q[2].ex; m.z = q[2].ez; m.y = M.groundHeight(m.x, m.z); } });
       this._kits(L);
+      if (G.venues) G.venues.outside(0.2, L);
     }
     // the exterior camera over the back door keeps rolling for a few seconds after you come out
     const ps = this.post; if (ps && this.ui.recOn === 'ALLEY CAM') this.ui.recOn = null; if (ps) { ps.t -= dt; if (ps.t <= 0 || P.interior) this.post = null; else if (!ps.dvrGone && ps.camAlive) { const b = ps.b, cx = b.x + b.nx * 0.25 + b.tx * 0.8, cz = b.z + b.nz * 0.25 + b.tz * 0.8, cy = 3.0; const dx = P.x - cx, dz = P.z - cz, d = Math.hypot(dx, dz); if (d < 11 && (dx * b.nx + dz * b.nz) / (d || 1) > 0.3 && G.col.lineOfSight(cx + b.nx * 0.3, cy, cz + b.nz * 0.3, P.x, P.y + 1.5, P.z)) { this.ui.recOn = 'ALLEY CAM'; const facing = (-dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw)) / (d || 1) > -0.2; if (facing && !P.ch.look.mask) { ps.tape += dt; if (ps.tape > 1.3 && !ps.done) { ps.done = true; if (ps.reported) this.identify(ps.shop, 'the alley camera'); else this.pend.push({ id: ps.shop.id, at: this._nextOpen(ps.shop), kind: 'tape' }); } } } } }
@@ -166,6 +179,7 @@ export class Shops {
     const P = G.player; if (!e || P.controlLocked || this.ui.open || P.inVehicle) return;
     if (G.police.level >= 2) { help('Not with the cops on your tail. <b>Lose the heat</b> first.', 3); return; }
     if (e.kind === 'gunshop' && e.poi && !G.economy.flags.gunshop) { help('"Members only, pal." Jax in Ironside might vouch for you.', 4); return; }
+    if (G.venues && G.venues.frontDoor(e)) return;
     const st = this.st(e); this._reopen(e, st);
     if (!this.isOpen(e)) { const sealed = st.closedUntil > abs(); help(sealed ? `<b>${e.name}</b> is sealed with police tape. It reopens tomorrow — the back door is round the side.` : `<b>${e.name}</b> is closed (${this.hoursText(e)}). The staff entrance is round the back.`, 5); SFX.bad(); return; }
     this.enterFade(e, 'front');
@@ -180,12 +194,50 @@ export class Shops {
     if (it.has('jammer')) opts.push({ label: 'Jam the alarm line from here', hint: q.jam > 0 ? `${q.jam} charges · 75 s` : 'no charges', disabled: q.jam <= 0 || (this.preJam && this.preJam.id === e.id && this.preJam.until > G.time) });
     const sub = (open ? '<span style="color:#ff8a7a">Open for business — staff are inside.</span> ' : 'Closed. The alarm will be set. ') + (it.has('scanner') ? `PVPD response here: ~${districtInfo(e.district).resp}s` : '');
     const i = await this.ui.menu(e.name.toUpperCase() + ' · BACK DOOR', sub, opts);
-    if (i === 0) { const ok = await this.ui.lockpick({ pins: pr.pins, picks: () => q.pick, onBreak: () => { q.pick = Math.max(0, q.pick - 1); } }); if (ok) this.enterFade(e, 'back', { picked: true }); }
+    if (i === 0) { const ok = await this.ui.lockpick({ pins: pr.pins - (G.venues && G.venues.perk('lock') ? 1 : 0), picks: () => q.pick, onBreak: () => { q.pick = Math.max(0, q.pick - 1); } }); if (ok) this.enterFade(e, 'back', { picked: true }); }
     else if (i === 1) { SFX.crowbar(); P.controlLocked = true; G.peds.alarm(P.x, P.z, 18, 'crash', null); setTimeout(() => { P.controlLocked = false; this.enterFade(e, 'back', { forced: true }); }, 900); }
     else if (i === 2) { q.jam--; this.preJam = { id: e.id, until: G.time + 75 }; SFX.good(); help('Jammer on. The panel inside can\'t call out for <b>75 seconds</b>.', 4); }
   }
-  enterFade(e, via, opts = {}) { const P = G.player; if (P.controlLocked) return; P.controlLocked = true; G.hud.fade(1, 0.3, () => { try { this.enter(e, via, opts); } catch (err) { console.error(err); } P.controlLocked = false; G.hud.fade(0, 0.45); }); if (G.audio) G.audio.play('door', 0.6); }
-  leaveFade(via) { const P = G.player; if (P.controlLocked) return; P.controlLocked = true; G.hud.fade(1, 0.3, () => { this.leave(false, false, via); P.controlLocked = false; G.hud.fade(0, 0.45); }); if (G.audio) G.audio.play('door', 0.6); }
+  // walking through a door is a cut, not a fade: the player comes out on the other side of the same doorway at the same
+  // offset, still moving the same way, with the camera on the same bearing relative to the door
+  enterFade(e, via, opts = {}) {
+    const P = G.player; if (P.controlLocked) return;
+    const from = this._doorFrame(e, via, false), pose = this._pose();
+    try { this.enter(e, via, opts); } catch (err) { console.error(err); return; }
+    const to = this._doorFrame(e, via, true); if (from && to) this._cutTo(from, to, pose, -1, via === 'back' ? 1.0 : 1.25);
+    if (G.audio) G.audio.play('door', 0.6);
+  }
+  leaveFade(via) {
+    const P = G.player, I = this.cur; if (P.controlLocked || !I) return;
+    const from = this._doorFrame(I.shop, via, true), pose = this._pose(), e = I.shop;
+    this.leave(false, false, via);
+    const to = via === 'back' && !this.back(e) ? null : this._doorFrame(e, via, false); if (from && to) this._cutTo(from, to, pose, 1, 1.05);
+    if (G.audio) G.audio.play('door', 0.6);
+  }
+  _pose() { const P = G.player, c = G.cam; return { x: P.x, z: P.z, yaw: P.yaw, cy: c ? c.yaw : P.yaw, cp: c ? c.pitch : 0.2 }; }
+  // a doorway as an origin and the unit normal pointing out to the street (or the alley)
+  _doorFrame(e, via, inside) {
+    if (!inside) { if (via === 'back') { const b = this.back(e); return b ? { x: b.x, z: b.z, nx: b.nx, nz: b.nz } : null; } return { x: e.x, z: e.z, nx: e.dirX, nz: e.dirZ }; }
+    const L = this.int.L; if (!L) return null;
+    if (via === 'back') { const d = L.doors.back, sp = L.spots.backExit; return d.axis === 'x' ? { x: sp.x, z: SOZ + d.at, nx: 0, nz: -d.n } : { x: SOX + d.at, z: sp.z, nx: -d.n, nz: 0 }; }
+    return { x: L.spots.frontExit.x, z: SOZ + L.D, nx: 0, nz: 1 };
+  }
+  // side -1: into the building, +1: out to the street
+  _cutTo(from, to, pose, side, depth) {
+    const P = G.player, dx = pose.x - from.x, dz = pose.z - from.z, lat = clamp(dx * from.nz - dz * from.nx, -0.45, 0.45);
+    const dYaw = Math.atan2(to.nx, to.nz) - Math.atan2(from.nx, from.nz);
+    const x = to.x + to.nz * lat + to.nx * depth * side, z = to.z - to.nx * lat + to.nz * depth * side;
+    P.teleport(x, z, pose.yaw + dYaw); const c = G.cam; if (c) { c.yaw = pose.cy + dYaw; c.pitch = pose.cp; c.first = true; }
+  }
+  // walk into a shop door and you go in (pressing the use key still works)
+  _walkIn(dt) {
+    const P = G.player; if (P.inVehicle || P.controlLocked || P.aiming || G.mode !== 'play' || this.ui.open || P.interior) { this.walkT = 0; return; }
+    let best = null; for (const e of this.near) { const dx = P.x - e.x, dz = P.z - e.z, dep = dx * e.dirX + dz * e.dirZ; if (dep < -0.3 || dep > 0.95) continue; if (Math.abs(dx * e.dirZ - dz * e.dirX) > 0.62) continue; best = e; break; }
+    if (this.walkLock && (!best || best.id !== this.walkLock)) this.walkLock = null;
+    if (!best || this.walkLock === best.id) { this.walkT = 0; return; }
+    const facing = -(Math.sin(P.yaw) * best.dirX + Math.cos(P.yaw) * best.dirZ), push = (P.stickY || 0) > 0.35 || Math.hypot(P.vx, P.vz) > 0.6;
+    if (facing > 0.55 && push) { this.walkT = (this.walkT || 0) + dt; if (this.walkT > 0.16) { this.walkT = 0; this.walkLock = best.id; if (best.poi && POI[best.poi] && POI[best.poi].kind && !this.handles(best.poi)) return; this.useFront(best); } } else this.walkT = 0;
+  }
 
   // ================================================================ enter / leave
   enter(e, via = 'front', opts = {}) {
@@ -203,8 +255,8 @@ export class Shops {
     G.sky.setInterior(true, L.tint, L.level * (night ? 0.5 : 1)); I.night = night;
     const lights = G.interiors.lights; L.lights.forEach((l, i) => { const Lt = lights[i]; if (!Lt) return; Lt.position.set(l[0], l[1], l[2]); Lt.color.setHex(l[3]); Lt.intensity = l[4] * 0.4 * (night ? (i === 2 ? 0.6 : 0.35) : 1); Lt.userData.base = Lt.intensity; Lt.distance = 26; });
     if (G.audio) G.audio.setMusic(open && K.music ? K.music : 'off');
-    const fg = { store: '#ffffff', jeweller: '#e8d090', gunshop: '#ffb03d', bar: '#ffc98a', tattoo: '#ff7ab8', diner: '#ffffff', cafe: '#f0e0c0' }[e.kind] || '#ffffff';
-    const bg = { store: '#1a7a44', jeweller: '#14121c', gunshop: '#161412', bar: '#1c1008', tattoo: '#140a14', diner: '#a8221c', cafe: '#22382c', pharmacy: '#1a7a44', liquor: '#3a1a4a', pawn: '#2a2410', electronics: '#10284a', hardware: '#7a3a10', laundromat: '#105a70', clothes: '#1c1c22', barber: '#2a1414', bodega: '#7a5a10' }[e.kind] || '#202020';
+    const fg = { store: '#ffffff', jeweller: '#e8d090', gunshop: '#ffb03d', bar: '#ffc98a', tattoo: '#ff7ab8', diner: '#ffffff', cafe: '#f0e0c0', bank: '#e8d07a', club: '#ff5af0', arcade: '#7affd8', cinema: '#ffd23d', hotel: '#f0d8a0', restaurant: '#ffd8a0', corporate: '#c8e0ff' }[e.kind] || '#ffffff';
+    const bg = { store: '#1a7a44', jeweller: '#14121c', gunshop: '#161412', bar: '#1c1008', tattoo: '#140a14', diner: '#a8221c', cafe: '#22382c', pharmacy: '#1a7a44', liquor: '#3a1a4a', pawn: '#2a2410', electronics: '#10284a', hardware: '#7a3a10', laundromat: '#105a70', clothes: '#1c1c22', barber: '#2a1414', bodega: '#7a5a10', restaurant: '#3a1a10', books: '#2a1a10', florist: '#2a4a2a', gym: '#1c1c20', arcade: '#1a0a2a', salon: '#4a1a3a', office: '#1a2a3a', cashing: '#1a4a2a', bank: '#0a1420', hotel: '#2a1a10', corporate: '#0a1420', cinema: '#2a0a0a', club: '#0a0610', gas: '#7a5a10', dealer: '#14141a' }[e.kind] || '#202020';
     const note = pr.note ? [pr.note !== 'safe' ? 'ALARM ' + pr.alarm : '', pr.note !== 'alarm' ? 'SAFE ' + pr.combo.map((c) => String(c).padStart(2, '0')).join('-') : '', 'do NOT lose'] : null;
     paintDyn(e, fg, bg, this.hoursText(e).replace(' – ', '\nto\n'), note);
     // the alarm: day mode guards the panic button, back door and safe; night mode adds the motion sensors
@@ -225,9 +277,10 @@ export class Shops {
     // people
     if (open) this._staffUp(I);
     this._markersIn(I); this.int.note.visible = !!pr.note;
+    if (G.venues) G.venues.onEnter(I);
     // returning to a shop you robbed unmasked
     if (open && st.sawFace && !P.ch.look.mask && I.clerk) setTimeout(() => { if (this.cur === I && I.clerk && !I.clerk.dead) this._recognised(I); }, 1600);
-    else if (open && I.clerk) setTimeout(() => { if (this.cur === I && I.clerk && !I.clerk.dead && !I.rob) I.clerk.say(P.ch.look.mask ? 'clerkMasked' : 'clerkGreet'); }, 900);
+    else if (open && I.clerk) setTimeout(() => { if (this.cur === I && I.clerk && !I.clerk.dead && !I.rob) I.clerk.say(P.ch.look.mask ? 'clerkMasked' : (G.venues && G.venues.greet(I)) || 'clerkGreet'); }, 900);
     if (G.missions) G.missions.emit('enterInterior', P.interior);
     return I;
   }
@@ -235,6 +288,7 @@ export class Shops {
     const I = this.cur, P = G.player; if (!I) return;
     if (this.ui.open) this.ui.close();
     try { this._settle(I, via); } catch (err) { console.error(err); }
+    try { if (G.venues) G.venues.onLeave(I, via); } catch (err) { console.error(err); }
     for (const p of I.npcs) if (!p.removed) G.peds.remove(p); I.npcs.length = 0; I.cust.length = 0;
     for (const p of G.peds.list.slice()) if (p.x > 8000 && !p.vehicle && !p.followPlayer) G.peds.remove(p);
     for (const m of I.markers) G.markers.remove(m); I.markers.length = 0;
@@ -297,7 +351,7 @@ export class Shops {
     if (I.L.kind === 'bar' || I.L.kind === 'diner' || I.L.kind === 'cafe') for (let i = 0; i < 2; i++) this._customer(I, true, seats, true);
   }
   _customer(I, initial, seats = I.L.seats.filter((s) => s.who !== 'barber' && s.who !== 'artist'), seatedOnly = false) {
-    const L = I.L; if (I.cust.length >= 6) return null;
+    const L = I.L; if (I.cust.filter((c) => !c.extra).length >= 6) return null;
     const d = M.districtAt(I.shop.x, I.shop.z), kinds = { CROWN: ['suit', 'civ'], AZURE: ['beach', 'club', 'civ'], NARROWS: ['poor', 'civ'], IRONSIDE: ['worker', 'poor'], DOCKS: ['worker'] }[d ? d.id : ''] || ['civ', 'civ', 'suit', 'poor'];
     const free = seats.filter((s) => !s.taken);
     if (free.length && (seatedOnly || !L.browse.length || chance(0.45))) { const s = pick(free); s.taken = true; const c = this._ped(s, pick(kinds), { shop: 'cust', anim: s.anim }); c.sm = { s: 'seated', t: rand(25, 80), seat: s }; I.cust.push(c); return c; }
@@ -371,7 +425,8 @@ export class Shops {
     const R = I.rob, P = G.player;
     if (R) { if (R.phase === 'done' && I.regs[0].bag && !I.regs[0].taken) return 'Grab the cash'; if (R.phase === 'done' && I.clerk && !I.clerk.dead && !R.asked) return 'Demand the safe code'; if (R.phase === 'done' && I.clerk && !I.clerk.dead && !R.askedA && I.al.st !== 'off') return 'Demand the alarm code'; return ''; }
     if (!I.open || !I.clerk || I.clerk.dead) return '';
-    return P.aiming && G.combat.current().ranged ? 'Keep the gun on the clerk…' : (I.K.cat === 'diner' || I.K.cat === 'cafe' || I.K.cat === 'bar' ? 'Order — ' : 'Shop — ') + I.shop.name;
+    const verb = { diner: 'Order', cafe: 'Order', bar: 'Order', restaurant: 'Takeaway', club: 'Bar', arcade: 'Prize counter', hotel: 'Front desk', gym: 'Front desk', corporate: 'Security desk', bank: 'Teller', cashing: 'Window', cinema: 'Tickets & snacks', office: 'Reception', salon: 'Reception', dealer: 'Sales desk' }[I.K.cat];
+    return P.aiming && G.combat.current().ranged ? 'Keep the gun on the clerk…' : (verb ? verb + ' — ' : 'Shop — ') + I.shop.name;
   }
   _counterUse(I) {
     const R = I.rob;
@@ -383,6 +438,7 @@ export class Shops {
     }
     if (!I.open || !I.clerk || I.clerk.dead) return;
     if (G.player.aiming) return;
+    if (G.venues && G.venues.counter(I)) return;
     this.openCounter(I);
   }
 
@@ -392,7 +448,8 @@ export class Shops {
     if (m && m.day === day) return m.c; const c = {}; this.stockMem[e.id] = { day, c }; return c;
   }
   openCounter(I) {
-    const e = I.shop, K = I.K, P = G.player, cat = CATALOG[K.cat], pm = e.poi ? 1 : districtInfo(e.district).price, stock = this._stock(I);
+    const e = I.shop, K = I.K, P = G.player, pm = e.poi ? 1 : districtInfo(e.district).price, stock = this._stock(I);
+    let cat = CATALOG[K.cat]; if (typeof cat === 'function') cat = cat(e);
     const tabs = [], byTab = {};
     const left = (it) => (stock[it.id] ?? (stock[it.id] = it.stock >= 99 ? 99 : Math.max(0, Math.round(it.stock * rand(0.5, 1)))));
     const price = (p) => Math.max(1, Math.round(p * pm));
@@ -418,7 +475,7 @@ export class Shops {
     const P = G.player, n = left(it), tool = it.tool ? TOOLS[it.tool] : null;
     const owned = tool && !tool.qty && P.items.has(it.tool), needs = tool && tool.needs && !P.items.has(tool.needs);
     let tag = null; if (tool && tool.qty) tag = `Have ${P.itemQty[tool.qty] || 0}`; else if (owned) tag = 'Owned';
-    return { name: it.name, desc: it.desc, price: price(it.price), stock: owned ? undefined : n, disabled: owned || needs || (it.fx === 'look' && this._wearing(it)), label: owned ? 'OWNED' : needs ? 'NEEDS JAMMER' : (it.fx === 'look' && this._wearing(it)) ? 'CURRENT' : null, tag, onBuy: () => { if (n !== 99) this._stock(I)[it.id] = n - 1; this._apply(it); this._bought(I); } };
+    return { name: it.name, desc: it.desc, price: price(it.price), stock: owned ? undefined : n, disabled: owned || needs || (it.fx === 'look' && this._wearing(it)), label: owned ? 'OWNED' : needs ? 'NEEDS JAMMER' : (it.fx === 'look' && this._wearing(it)) ? 'CURRENT' : (G.venues && G.venues.itemLabel(it)), tag, onBuy: () => { if (n !== 99) this._stock(I)[it.id] = n - 1; this._apply(it); this._bought(I); } };
   }
   _wearing(it) { const l = G.player.ch.look; for (const k in it.look) if (l[k] !== it.look[k]) return false; return true; }
   _bought(I) { this.stats.bought++; if (I.clerk && !I.clerk.dead && chance(0.5)) setTimeout(() => I.clerk && !I.clerk.dead && I.clerk.say('clerkThanks'), 300); }
@@ -434,7 +491,7 @@ export class Shops {
       case 'ink': l.tattoo = it.ink || 0; this.look = Object.assign(this.look || {}, { tattoo: l.tattoo }); G.hud.pickupText(it.ink ? 'Fresh ink' : 'Ink removed'); break;
       case 'wash': this.desc = null; G.hud.pickupText('Clothes clean. Smells like lavender and alibis.'); break;
       case 'rep': G.economy.addRep(it.v); G.hud.pickupText('The house salutes you'); break;
-      default: break;
+      default: if (G.venues) G.venues.apply(it, this.cur); break;
     }
   }
   _tip() {
@@ -625,7 +682,7 @@ export class Shops {
     const i = await this.ui.menu('SAFE', `${I.st.sec >= 2 ? 'A heavier model, with a time lock.' : 'Floor safe, dial lock.'}${I.al.st === 'armed' && I.al.jam <= 0 ? ' <span style="color:#ff8a7a">Alarmed.</span>' : ''}`, opts);
     if (this.cur !== I) return;
     if (i === 0 || i === 1) {
-      const ok = await this.ui.dial({ combo: pr.combo, tol: I.st.sec === 0 ? 1 : 0, auto: i === 0, sub: i === 0 ? 'Spinning in the combination' : 'Turn slowly. Feel for the clunk.', onTick: () => { this.int.safeDial.rotation.z += 0.0628; } });
+      const ok = await this.ui.dial({ combo: pr.combo, tol: (I.st.sec === 0 ? 1 : 0) + (G.venues && G.venues.perk('dial') ? 1 : 0), auto: i === 0, sub: i === 0 ? 'Spinning in the combination' : 'Turn slowly. Feel for the clunk.', onTick: () => { this.int.safeDial.rotation.z += 0.0628; } });
       if (!ok || this.cur !== I) return;
       if (i === 1) { this.stats.safes++; G.economy.addRep(4); } I.crime = true;
       if (pr.timeLock) { s.tl = 45; paintSafe('TIME LOCK ' + 45, '#7ab8ff'); help('<b>Time lock.</b> The door opens in 45 seconds. Hold your nerve.', 5); }
@@ -766,9 +823,9 @@ export class Shops {
   update(dt) {
     const P = G.player; if (!P || !this._ensure()) return;
     this.px = P.interior && P.interior.exitX !== undefined ? P.interior.exitX : P.x; this.pz = P.interior && P.interior.exitZ !== undefined ? P.interior.exitZ : P.z;
-    this._keys(dt); this._regen(dt); this._looks(); this._policeTick(dt); this._lootTick(dt);
+    this._keys(dt); this._regen(dt); this._looks(); this._policeTick(dt); this._lootTick(dt); if (G.venues) G.venues.update(dt);
     if (this._bi < this.list.length) this._indexBacks(60);
-    if (this.cur) this._inside(dt); else { this._outside(dt); this._blipTick(dt); this._hudOut(); }
+    if (this.cur) this._inside(dt); else { this._outside(dt); this._walkIn(dt); this._blipTick(dt); this._hudOut(); }
     if (this.bellAt) { if (G.time > this.bellAt.until) { this.bellAt = null; LOOPS.bell.set(false); } else if (!this.cur) LOOPS.bell.set(true, falloff(this.bellAt.x, 3, this.bellAt.z, 22) * 1.4); }
     const day = G.sky.dayCount; if (day !== this.lastDay) { if (this.lastDay >= 0 && P.items.has('burner')) setTimeout(() => this._tip(), 4000); this.lastDay = day; }
     for (let i = this.pend.length - 1; i >= 0; i--) { const q = this.pend[i]; if (abs() >= q.at) { this.pend.splice(i, 1); const e = this.byId.get(q.id); if (!e) continue; if (q.kind === 'tape') this.identify(e, 'the tape, found when they opened up'); else G.hud.notify('NEWS', `${e.name} was found cleaned out this morning. The PVPD has no suspects.`, 'info', 6); } }
@@ -830,6 +887,7 @@ export class Shops {
     const I = this.cur, P = G.player; I.t += dt;
     if (MATS.winlight && G.sky) { const dl = clamp(G.sky.daylight ?? 1, 0, 1); MATS.winlight.color.setRGB(0.035 + dl * 1.25, 0.045 + dl * 1.35, 0.08 + dl * 1.5); }
     this._people(I, dt); this._robTick(I, dt); this._alarmTick(I, dt); this._safeTick(I, dt); this._camTick(I, dt); this._doorsTick(I, dt);
+    if (G.venues) G.venues.onUpdate(I, dt);
     // channels (short "hold still" actions)
     if (I.chan) { const c = I.chan; c.t += dt; P.vx = P.vz = 0; if (c.t >= c.T) { I.chan = null; P.controlLocked = false; try { c.fn(); } catch (err) { console.error(err); } } }
     // staff notice you in the back during business hours
@@ -874,7 +932,7 @@ export class Shops {
   serialize() {
     const P = G.player, out = {}; const now = abs();
     for (const id in this.state) { const s = this.state[id]; if (s.sec || s.closedUntil > now || s.sawFace || s.safeEmpty || s.robCount || s.extCamDead) out[id] = { sec: s.sec, closedUntil: s.closedUntil, sawFace: s.sawFace, safeEmpty: s.safeEmpty, robCount: s.robCount, upgrade: s.upgrade, extCamDead: !!s.extCamDead }; }
-    return { v: 1, st: out, items: P.items ? [...P.items] : [], qty: P.itemQty || {}, loot: P.loot || { cash: 0, items: [] }, stash: this.stash, stats: this.stats, tips: this.tips, look: this.look, acc: this.acc };
+    return { v: 1, st: out, items: P.items ? [...P.items] : [], qty: P.itemQty || {}, loot: P.loot || { cash: 0, items: [] }, stash: this.stash, stats: this.stats, tips: this.tips, look: this.look, acc: this.acc, vn: G.venues ? G.venues.serialize() : null, bl: G.buildings ? G.buildings.serialize() : null };
   }
   deserialize(d) {
     this.reset(); if (!d || d.v !== 1) return; const P = G.player;
@@ -882,9 +940,11 @@ export class Shops {
     P.items = new Set(d.items || []); P.itemQty = Object.assign({ pick: 0, charge: 0, jam: 0 }, d.qty); P.loot = { cash: (d.loot && d.loot.cash) || 0, items: (d.loot && d.loot.items) || [] };
     this.stash = d.stash || []; this.stats = Object.assign(this._zeroStats(), d.stats); this.tips = d.tips || {}; this.look = d.look || null; this.acc = d.acc || {};
     const l = P.ch.look; if (this.look) Object.assign(l, this.look); Object.assign(l, this.acc); this.lastOutfit = P.outfit;
+    if (G.venues) G.venues.deserialize(d.vn); if (G.buildings) G.buildings.deserialize(d.bl);
   }
   reset() {
     if (this.cur) this.leave(true, true);
+    if (G.venues) G.venues.reset(); if (G.buildings) G.buildings.reset();
     this.state = {}; this.stats = this._zeroStats(); this.stash = []; this.tips = {}; this.ident = null; this.pend = []; this.acc = {}; this.look = null; this.stockMem = {}; this.post = null; this.regen = null; this.lastCrime = null; this.preJam = null; this.bellAt = null; LOOPS.bell.set(false); LOOPS.drill.set(false);
     const P = G.player; if (!P) return; P.items = new Set(); P.itemQty = { pick: 0, charge: 0, jam: 0 }; P.loot = { cash: 0, items: [] }; P.loadMul = 1; P.ch.look.mask = false; P.ch.look.tattoo = 0; this.lastOutfit = null;
     if (G.police && G.police.pending) G.police.pending.length = 0;

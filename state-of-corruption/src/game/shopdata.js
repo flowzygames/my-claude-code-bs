@@ -155,3 +155,121 @@ export const TEMPER = {
   sly: { rate: 0.9, empty: 0.9, label: 'presses the panic button' },
   hero: { rate: 0.75, empty: 0.9, label: 'goes for the shotgun' },
 };
+
+// ================================================================ venues: every other kind of shopfront, plus the clubs
+// Extra fields read by the interior generator: H ceiling height, bd [min,max] back-room depth, CL counter length.
+// venue: true hands the kind's people and gameplay to venues.js. door: 'club' puts a bouncer on the front door.
+Object.assign(KINDS, {
+  restaurant: { label: 'Restaurant', hours: [11, 24], light: 'warm', staff: 'civ', guard: 0, cams: [1, 2], reg: [380, 1100], safe: [1800, 4600], cust: [0, 1], cat: 'restaurant', w: [14, 16], sales: [10, 11.5], counter: 'back', glyph: '♨', color: '#ffb07a', music: 'diner', H: 3.6, bd: [6, 6.5], venue: true },
+  books: { label: 'Bookshop', hours: [9, 21], light: 'warm', staff: 'civ', guard: 0, cams: [1, 2], reg: [140, 460], safe: [700, 2000], cust: [1, 3], cat: 'books', w: [11, 13], sales: [9, 10.5], counter: 'side', glyph: '▤', color: '#d8c090', H: 3.8, venue: true },
+  florist: { label: 'Florist', hours: [8, 19], light: 'warm', staff: 'civ', guard: 0, cams: [1, 2], reg: [160, 520], safe: [700, 1900], cust: [0, 2], cat: 'florist', w: [9, 11], sales: [7, 8.5], counter: 'back', glyph: '❀', color: '#ff9ac8', venue: true },
+  gym: { label: 'Gym', hours: [5, 23], light: 'fluoro', staff: 'worker', guard: 0, cams: [2, 3], reg: [220, 700], safe: [1200, 3200], cust: [0, 0], cat: 'gym', w: [14, 16], sales: [11, 13], counter: 'front', glyph: '⚑', color: '#ff7a5a', H: 4.0, bd: [5.5, 6], venue: true },
+  arcade: { label: 'Arcade', hours: [11, 26], light: 'neon', staff: 'club', guard: 0, cams: [2, 3], reg: [300, 900], safe: [1600, 3800], cust: [0, 1], cat: 'arcade', w: [13, 15], sales: [10, 12], counter: 'side', glyph: '◈', color: '#7affd8', H: 3.6, venue: true },
+  salon: { label: 'Nail Salon', hours: [9, 20], light: 'fluoro', staff: 'civ', guard: 0, cams: [1, 2], reg: [200, 620], safe: [800, 2200], cust: [0, 1], cat: 'salon', w: [10, 12], sales: [8, 9.5], counter: 'front', glyph: '✿', color: '#ffa8e0', venue: true },
+  office: { label: 'Office', hours: [9, 18], light: 'fluoro', staff: 'suit', guard: 0, cams: [1, 2], reg: [120, 400], safe: [2200, 6400], cust: [0, 2], cat: 'office', w: [11, 13], sales: [8, 9.5], counter: 'front', glyph: '▣', color: '#c8d0d8', venue: true },
+  cashing: { label: 'Check Cashing', hours: [8, 21], light: 'fluoro', staff: 'poor', guard: 0.5, cams: [2, 3], reg: [1200, 3400], safe: [4200, 9800], cust: [1, 3], cat: 'cashing', w: [9, 11], sales: [7, 8.5], counter: 'back', glyph: '$', color: '#9ae07a', venue: true },
+  bank: { label: 'Bank', hours: [9, 17], light: 'fluoro', staff: 'suit', guard: 1, cams: [4, 5], reg: [2400, 6200], safe: [8000, 15000], cust: [2, 4], cat: 'bank', w: [17, 19], sales: [12, 13.5], counter: 'back', glyph: '⛃', color: '#e8d07a', H: 4.6, bd: [7.5, 8], CL: 9, venue: true },
+  hotel: { label: 'Hotel', hours: [0, 24], light: 'warm', staff: 'suit', guard: 0.4, cams: [2, 3], reg: [700, 1900], safe: [3200, 7400], cust: [1, 2], cat: 'hotel', w: [15, 17], sales: [10.5, 12], counter: 'back', glyph: '⌂', color: '#f0d8a0', H: 4.4, venue: true },
+  corporate: { label: 'Office Tower', hours: [7, 20], light: 'fluoro', staff: 'suit', guard: 0.8, cams: [3, 4], reg: [60, 200], safe: [6000, 14000], cust: [1, 3], cat: 'corporate', w: [16, 18], sales: [11, 13], counter: 'side', CL: 4, glyph: '▥', color: '#a8c8e8', H: 4.8, venue: true },
+  cinema: { label: 'Cinema', hours: [12, 26], light: 'neon', staff: 'club', guard: 0, cams: [2, 3], reg: [500, 1400], safe: [2000, 5200], cust: [1, 3], cat: 'cinema', w: [14, 16], sales: [9, 10.5], counter: 'back', glyph: '▶', color: '#ff6a6a', H: 4.0, venue: true },
+  club: { label: 'Nightclub', hours: [21, 28], light: 'neon', staff: 'club', guard: 1, cams: [2, 3], reg: [1500, 4200], safe: [8000, 19000], cust: [0, 0], cat: 'club', w: [20, 22], sales: [16, 17.5], counter: 'side', glyph: '♫', color: '#ff5af0', music: 'club', H: 5.2, bd: [5.5, 6], CL: 7.2, venue: true, door: 'club' },
+  gas: { label: 'Gas Station', hours: [0, 24], light: 'fluoro', staff: 'civ', guard: 0, cams: [2, 3], reg: [260, 760], safe: [1600, 4200], cust: [1, 3], cat: 'gas', w: [12, 14], sales: [8, 9.5], counter: 'front', glyph: '⛽', color: '#ffd23d', venue: true },
+  dealer: { label: 'Car Dealer', hours: [9, 20], light: 'fluoro', staff: 'suit', guard: 0.2, cams: [2, 3], reg: [300, 900], safe: [5000, 12000], cust: [0, 1], cat: 'dealer', w: [20, 22], sales: [14, 15], counter: 'side', glyph: '⛟', color: '#ff5a4a', H: 5.0, venue: true },
+});
+for (const k in KINDS) if (!KIND_IDS.includes(k)) KIND_IDS.push(k);
+Object.assign(NAMES, {
+  restaurant: ['Casa Lupita', 'Golden Wok', 'Trattoria Nonna', 'The Copper Pan'], books: ['Page Turner', 'Dog-Eared Books', 'The Last Chapter'], florist: ['Petal & Stem', 'Bloom Room', 'Fernando\'s Flowers'],
+  gym: ['Iron Temple Gym', 'Pulse Fitness', 'Knockout Boxing'], arcade: ['Orbit Arcade', 'Pixel Palace', 'Quarter Moon'], salon: ['Lacquer Lounge', 'Nail Envy', 'Salon Bella'],
+  office: ['Bayview Realty', 'Tax & Notary', 'Bail Bonds'], cashing: ['Check Cashing', 'Quick Cash'], bank: ['Bank of Valencia'], hotel: ['Hotel Miramar', 'The Seafarer Motel'],
+  corporate: ['Castellan Trust', 'Halcyon Tower', 'Oriel Group'], cinema: ['Cinema', 'The Rialto'], club: ['Velvet Static', 'Neon Tide', 'Low Frequency', 'The Pressure Room'],
+  gas: ['Bayside Fuel', 'Volta Gas & Go'], dealer: ['Bargain Motors', 'Second Wind Auto'],
+});
+// restaurants cook what the sign promises: [name, description, price, health]
+export const CUISINE = {
+  tacos: [['Carne asada tacos', 'Three of them. The salsa verde fights back.', 11, 50], ['Al pastor burrito', 'The size of a newborn.', 13, 65], ['Horchata', 'Cinnamon rice milk. Liquid calm.', 4, 15], ['Churros', 'Sugar, fried, dipped in more sugar.', 6, 25]],
+  wok: [['Kung pao chicken', 'Peanuts and a dare.', 13, 55], ['Pork fried rice', 'Wok hei, no mercy.', 10, 50], ['Egg rolls', 'Two. Crispy enough to hear across the room.', 6, 25], ['Jasmine tea', 'The pot is bottomless.', 3, 12]],
+  pizza: [['Slice, plain', 'Fold it like a local.', 4, 25], ['Whole pie, the works', 'Feeds four. Or you.', 22, 100], ['Garlic knots', 'Breath of a dragon.', 6, 25], ['Cannoli', 'Leave the gun.', 5, 20]],
+  sushi: [['Salmon nigiri', 'Six pieces of quiet.', 14, 45], ['Dragon roll', 'Eel, avocado, theatre.', 18, 60], ['Miso soup', 'Warm hands, warm heart.', 4, 15], ['Green tea', 'Refills come without asking.', 3, 10]],
+  pho: [['Pho tai', 'A bowl you could swim in.', 13, 70], ['Banh mi', 'Pickled carrot, pâté, bliss.', 9, 45], ['Spring rolls', 'Fresh, with peanut sauce.', 7, 25], ['Iced coffee', 'Condensed milk and rocket fuel.', 5, 20]],
+  burger: [['Barn burger', 'Double patty. Napkins are a suggestion.', 14, 70], ['Chili fries', 'Eat them with a fork, coward.', 7, 30], ['Milkshake', 'Thick enough to stand a straw up.', 6, 20], ['Onion rings', 'Ten golden halos.', 6, 25]],
+  noodle: [['Tonkotsu ramen', 'Pork broth simmered since Tuesday.', 15, 70], ['Dan dan noodles', 'Numbing, in a good way.', 12, 55], ['Gyoza', 'Pan-fried. Six.', 7, 25], ['Plum soda', 'Fizzy and sour.', 4, 12]],
+  curry: [['Lamb vindaloo', 'Bring a fire extinguisher.', 16, 70], ['Butter chicken', 'The whole city\'s favourite.', 15, 65], ['Garlic naan', 'Tear and share. Or don\'t.', 4, 20], ['Mango lassi', 'Puts out the fire.', 5, 15]],
+  bistro: [['Steak frites', 'Medium rare. Don\'t argue with the chef.', 28, 90], ['Mussels in white wine', 'A bucket of them.', 22, 70], ['Soup of the day', 'Ask. They won\'t tell you.', 8, 30], ['Crème brûlée', 'Crack the top. Feel powerful.', 9, 25]],
+};
+export function cuisineOf(name = '') {
+  const n = name.toUpperCase();
+  for (const [re, c] of [[/TACO|LUPITA|REY/, 'tacos'], [/WOK|DRAGON|JADE/, 'wok'], [/PIZZA|TONY|NONNA|TRATTORIA/, 'pizza'], [/SUSHI/, 'sushi'], [/PHO|SAIGON/, 'pho'], [/BURGER|BARN/, 'burger'], [/NOODLE|RAMEN/, 'noodle'], [/CURRY/, 'curry']]) if (re.test(n)) return c;
+  return 'bistro';
+}
+const menuOf = (c) => CUISINE[c].map(([name, desc, price, v], i) => ({ id: c + i, name, desc: desc + ` +${v} health.`, price, cat: 'Menu', fx: 'heal', v, stock: 99 }));
+const OFFICE_MENU = {
+  bail: [{ id: 'clear', name: 'Make the tape go away', desc: 'Our investigator loses the footage. You were never identified.', price: 2200, cat: 'Services', fx: 'clearIdent', stock: 99 }, { id: 'bond', name: 'Bond paperwork', desc: 'Forty pages that say you were somewhere else.', price: 60, cat: 'Services', fx: 'none', stock: 99 }],
+  tax: [{ id: 'launder', name: 'Run hot cash through a shell company', desc: 'Every hot dollar you carry comes out clean. We keep twenty cents of each.', price: 1, cat: 'Services', fx: 'launder', rate: 0.8, stock: 99 }, { id: 'notary', name: 'Notarise a document', desc: 'Stamped. Nobody reads it.', price: 15, cat: 'Services', fx: 'none', stock: 99 }],
+  travel: [{ id: 'tourist', name: 'Tourist kit', desc: 'Bucket hat and sunglasses. Nobody looks twice at a tourist.', price: 85, cat: 'Packages', fx: 'look', look: { hat: 0xe8d8a8, glasses: 'shades' }, stock: 5 }, { id: 'brochure', name: 'Calloway Island brochure', desc: 'Sun. Sand. No extradition jokes, please.', price: 1, cat: 'Packages', fx: 'none', stock: 99 }],
+  realty: [{ id: 'listing', name: 'Listing sheet', desc: 'Three-bed in Vista Heights. Asking price: your soul.', price: 1, cat: 'Listings', fx: 'none', stock: 99 }, { id: 'coffee2', name: 'Open-house coffee', desc: 'Free with a smile. +10 health.', price: 1, cat: 'Listings', fx: 'heal', v: 10, stock: 9 }],
+};
+export function officeType(name = '') { const n = name.toUpperCase(); return /BAIL/.test(n) ? 'bail' : /TAX|NOTARY/.test(n) ? 'tax' : /TRAVEL/.test(n) ? 'travel' : 'realty'; }
+const DRINK = (id, name, desc, price, v, d) => ({ id, name, desc, price, cat: 'Bar', fx: 'drink', v, drunk: d, stock: 99 });
+Object.assign(CATALOG, {
+  restaurant: (e) => menuOf(cuisineOf(e.name)),
+  books: [
+    { id: 'bk_lock', name: 'Picking Locks for Fun and Probation', desc: 'Chapter 4 changes everything. Lock picks need one fewer pin.', price: 45, cat: 'Books', fx: 'book', perk: 'lock', stock: 3 },
+    { id: 'bk_safe', name: 'Safecracking: A Love Story', desc: 'A romance novel with suspiciously accurate dial diagrams. Safe dials get more forgiving.', price: 38, cat: 'Books', fx: 'book', perk: 'dial', stock: 2 },
+    { id: 'bk_fit', name: 'Breathe: Yoga for High-Stress Careers', desc: 'You will sprint further. Chapter 9 is just a photo of a sunset.', price: 25, cat: 'Books', fx: 'book', perk: 'fit', stock: 4 },
+    { id: 'bk_hist', name: 'Port Valencia: A Crooked History', desc: 'Every mayor since 1911 was on somebody\'s payroll. +2 reputation for knowing it.', price: 30, cat: 'Books', fx: 'rep', v: 2, stock: 3 },
+    { id: 'bk_comic', name: 'Captain Nebula #44', desc: 'The one where he punches the moon.', price: 6, cat: 'Comics', fx: 'none', stock: 8 },
+    { id: 'bk_map', name: 'Port Valencia street atlas', desc: 'Outdated the day it was printed. Comforting anyway.', price: 12, cat: 'Comics', fx: 'none', stock: 6 },
+  ],
+  florist: [
+    { id: 'fl_rose', name: 'A dozen red roses', desc: 'Says sorry better than you do.', price: 60, cat: 'Flowers', fx: 'gift', stock: 6 },
+    { id: 'fl_sun', name: 'Sunflowers', desc: 'Loud, cheerful, impossible to hide behind.', price: 35, cat: 'Flowers', fx: 'gift', stock: 8 },
+    { id: 'fl_lily', name: 'Sympathy lilies', desc: 'For funerals. Possibly ones you caused.', price: 80, cat: 'Flowers', fx: 'gift', stock: 4 },
+    { id: 'fl_orchid', name: 'Orchid in a pot', desc: 'Water it once a week. It will outlive your career.', price: 45, cat: 'Flowers', fx: 'gift', stock: 3 },
+    { id: 'fl_carn', name: 'Single carnation', desc: 'For the lapel. Very best man at a mob wedding.', price: 4, cat: 'Flowers', fx: 'gift', stock: 20 },
+  ],
+  gym: [
+    { id: 'gy_pass', name: 'Day pass', desc: 'Use every machine on the floor today.', price: 15, cat: 'Membership', fx: 'gympass', stock: 99 },
+    { id: 'gy_member', name: 'Year membership', desc: 'Every gym in the city, every day. You will go twice.', price: 240, cat: 'Membership', fx: 'gymmember', stock: 99 },
+    { id: 'gy_shake', name: 'Protein shake', desc: 'Tastes like vanilla chalk. +25 health.', price: 8, cat: 'Fuel', fx: 'heal', v: 25, stock: 20 },
+    { id: 'gy_pre', name: 'Pre-workout', desc: 'Your heart sees colours. Stamina fully restored.', price: 12, cat: 'Fuel', fx: 'stamina', stock: 12 },
+  ],
+  arcade: [
+    { id: 'ar_t10', name: '10 tokens', desc: 'One token, one game.', price: 5, cat: 'Tokens', fx: 'tokens', v: 10, stock: 99 },
+    { id: 'ar_t60', name: '60 tokens', desc: 'The serious player\'s bag.', price: 25, cat: 'Tokens', fx: 'tokens', v: 60, stock: 99 },
+    { id: 'ar_slush', name: 'Blue slushie', desc: 'Brain freeze included. +10 health.', price: 4, cat: 'Snacks', fx: 'heal', v: 10, stock: 30 },
+  ],
+  salon: [
+    { id: 'sa_mani', name: 'Classic manicure', desc: 'Cuticles you could take to court. +15 health.', price: 25, cat: 'Nails', fx: 'pamper', v: 15, stock: 99 },
+    { id: 'sa_gel', name: 'Gel nails', desc: 'Lasts three weeks. Longer than your alibis. +25 health.', price: 45, cat: 'Nails', fx: 'pamper', v: 25, stock: 99 },
+    { id: 'sa_pedi', name: 'Pedicure', desc: 'Your feet have walked through a lot. +30 health.', price: 40, cat: 'Nails', fx: 'pamper', v: 30, stock: 99 },
+    { id: 'sa_skull', name: 'Nail art: tiny skulls', desc: 'Ten little reminders. +20 health.', price: 60, cat: 'Nails', fx: 'pamper', v: 20, stock: 99 },
+  ],
+  office: (e) => OFFICE_MENU[officeType(e.name)],
+  cashing: [
+    { id: 'cs_launder', name: 'Cash out hot money', desc: 'They don\'t ask where it came from. They take thirty percent for not asking.', price: 1, cat: 'Counter', fx: 'launder', rate: 0.7, stock: 99 },
+    { id: 'cs_order', name: 'Money order', desc: 'Pay the rent like it\'s 1985.', price: 5, cat: 'Counter', fx: 'none', stock: 99 },
+    { id: 'cs_lotto', name: 'Lucky Seven scratch card', desc: 'Somebody has to win.', price: 20, cat: 'Counter', fx: 'lotto', stock: 30 },
+  ],
+  bank: [
+    { id: 'bn_dep', name: 'Deposit hot cash', desc: 'Clean money in, clean money out. Anything over $10,000 gets reported, so the teller stops there.', price: 1, cat: 'Teller', fx: 'launder', rate: 0.95, cap: 10000, stock: 99 },
+    { id: 'bn_roll', name: 'Roll of quarters', desc: 'For the laundromat. Or a very bad fight.', price: 10, cat: 'Teller', fx: 'none', stock: 20 },
+  ],
+  hotel: (e) => [
+    { id: 'ht_room', name: 'A room for the night', desc: 'A bed, a shower, a lock on the door. Sleep and save upstairs.', price: { CROWN: 420, AZURE: 260, VISTA: 300, MIDTOWN: 180 }[e.district] || 110, cat: 'Rooms', fx: 'room', stock: 99 },
+    { id: 'ht_club', name: 'Room service: club sandwich', desc: 'Toothpicks and all. +45 health.', price: 18, cat: 'Room service', fx: 'heal', v: 45, stock: 20 },
+    { id: 'ht_mint', name: 'Pillow mint', desc: 'Officially complimentary. +2 health.', price: 1, cat: 'Room service', fx: 'heal', v: 2, stock: 9 },
+  ],
+  corporate: [{ id: 'co_pass', name: 'Visitor pass', desc: 'Sign in, clip it on, take the elevator. Security wants to know who you\'re seeing.', price: 1, cat: 'Front desk', fx: 'pass', stock: 99 }],
+  cinema: [
+    { id: 'ci_ticket', name: 'Ticket: NEON RAIN 2 (R)', desc: 'Two hours of a man in a coat being sad in the rain. Screen 1, through the doors.', price: 12, cat: 'Box office', fx: 'ticket', stock: 99 },
+    { id: 'ci_pop', name: 'Large popcorn', desc: 'Butter-flavoured topping, legally distinct from butter. +30 health.', price: 9, cat: 'Concessions', fx: 'heal', v: 30, stock: 40 },
+    { id: 'ci_soda', name: 'Bucket of Volt Cola', desc: 'It has a handle. +15 health.', price: 6, cat: 'Concessions', fx: 'heal', v: 15, stock: 40 },
+  ],
+  club: [
+    DRINK('cl_vodka', 'Vodka soda', 'Clear, cold, regrettable. +20 health.', 14, 20, 0.16), DRINK('cl_shot', 'Shot of Old Pier', 'Down in one. +25 health.', 10, 25, 0.22),
+    DRINK('cl_house', 'Neon Tide (house cocktail)', 'Glows under the lights. So will you. +30 health.', 22, 30, 0.3), DRINK('cl_water', 'Bottle of water', 'Eight dollars. The house always wins. Sobers you up.', 8, 10, -0.4),
+    { id: 'cl_bottle', name: 'Bottle service', desc: 'A bottle with a sparkler in it and a seat in the VIP. Everybody watches you sit down.', price: 600, cat: 'VIP', fx: 'vip', stock: 3 },
+  ],
+  gas: [...FOOD, MEDS[0], ...MISC, { id: 'gascan', name: 'Gas can', desc: 'Two gallons of unleaded and a bad idea.', price: 18, cat: 'Car', fx: 'none', stock: 6 }, { id: 'fresh', name: 'Pine tree air freshener', desc: 'Hides the smell. Not the stains.', price: 3, cat: 'Car', fx: 'none', stock: 20 }],
+  dealer: [{ id: 'dl_cars', name: 'Talk to a salesman', desc: 'Walk the floor and look at the cars. Each one has a price on the windscreen.', price: 1, cat: 'Showroom', fx: 'none', stock: 99 }],
+});
