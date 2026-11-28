@@ -1,10 +1,13 @@
-// Vincent Cross — the player: on-foot locomotion, driving, vehicle entry/exit, health and respawn.
+// Vincent Cross — the player: on-foot locomotion (momentum, turning arcs, stamina, vaults, dodge rolls, cover),
+// driving, vehicle entry/exit, health and respawn.
 import { G } from '../g.js';
-import { clamp, damp, dampAngle, wrapAngle, dist2, rand } from '../util.js';
+import { clamp, damp, dampAngle, wrapAngle, dist2, rand, closestOnObb } from '../util.js';
+import { PROP_COVER_H } from './combat.js';
 import { Character } from './character.js';
 import { groundHeight, WATER_Y, POI, surfaceAt, BOUNDS } from '../world/map.js';
 
-const _mv = { x: 0, y: 0 }, _p = { x: 0, z: 0 }, _d = { x: 0, z: 0 };
+const _mv = { x: 0, y: 0 }, _p = { x: 0, z: 0 }, _d = { x: 0, z: 0 }, _cp = { x: 0, z: 0, inside: false, lf: 0, lr: 0 }, _pl = [];
+const _cov = { box: {}, veh: {}, prop: {} };
 
 export const OUTFITS = {
   default: { name: 'Road-worn', shirt: 0x3a3f48, jacket: 0x2a2420, pants: 0x1c2230, shoes: 0x2a1c14, price: 0, style: { jacketStyle: 'jacket' } },
@@ -33,14 +36,20 @@ export class Player {
     this.deadT = 0; this.ragT = 0; this.lastDamageT = -99; this.lastShotT = -99; this.invulnT = 0; this.stepT = 0;
     this.interact = null; this.swimT = 0; this.fallStart = 0; this.godMode = false; this.lastVehicle = null; this.statDist = 0;
     this.isPlayer = true; this.faction = 'player'; this.radius = 0.34;
+    // movement feel
+    this.gs = 0; this.skidT = 0; this.stamina = 1; this.exhausted = false; this.sprintIdle = 0; this.landT = 0; this.stickX = 0; this.stickY = 0;
+    this.rolling = false; this.rollT = 0; this.rollCd = 0; this.rollDx = 0; this.rollDz = 1; this.vault = null;
+    this.cover = null; this.crouched = false; this.peekT = 0; this.exposed = false; this.teleported = false; this.wheelOpen = false; this.lungeT = 0; this.lungeV = 0;
+    this.ch.poseHook = (t, p, snap) => this._poseHook(t, p, snap);
   }
   get dead() { return this.state === 'dead' || this.state === 'busted'; }
   get inVehicle() { return this.state === 'vehicle'; }
   get speed() { return this.inVehicle ? this.vehicle.speed : Math.hypot(this.vx, this.vz); }
-  headY() { return this.y + 1.6; }
+  headY() { return this.y + (this.crouched ? 1.05 : 1.6); }
   setOutfit(id) { const o = OUTFITS[id]; if (!o) return; this.outfit = id; const l = this.ch.look; l.shirt = o.shirt; l.jacket = o.jacket; l.pants = o.pants; l.shoes = o.shoes; l.hat = o.hat || 0; l.tie = !!o.tie; l.sleeves = o.sleeves !== false; l.shorts = !!o.shorts; Object.assign(l, OUTFIT_STYLE, o.style); }
   teleport(x, z, yaw = this.yaw, y = null) {
     if (this.vehicle) this.leaveVehicle(true);
+    this._clearMoves(); this.gs = 0; this.teleported = true;
     this.x = x; this.z = z; this.y = y ?? groundHeight(x, z); this.yaw = yaw; this.vx = this.vz = this.vy = 0; this.state = 'foot'; this.onGround = true;
     this.ch.visible = true; this._sync(); if (G.cam) G.cam.snapBehind(yaw);
   }
@@ -150,6 +159,7 @@ export class Player {
   }
   knockDown(vx, vz, dmg, from) {
     if (this.dead || this.inVehicle || this.invulnT > 0) return;
+    this._clearMoves();
     this.state = 'ragdoll'; this.ragT = 1.0; this.ch.anim = 'ragdoll'; this.ch.actionT = 0; this.vx = vx; this.vz = vz; this.vy = 4; this.onGround = false; this.aiming = false;
     this.damage(dmg, from, 'car');
   }
@@ -159,7 +169,7 @@ export class Player {
     const inp = G.input, ch = this.ch;
     if (this.invulnT > 0) this.invulnT -= dt;
     if (this.dead) {
-      this.deadT += dt; this.vx = this.vz = 0;
+      this.deadT += dt; this.vx = this.vz = 0; this._clearMoves();
       if (this.y > groundHeight(this.x, this.z)) this.y = Math.max(groundHeight(this.x, this.z), this.y - 6 * dt);
       this._sync();
       if (this.deadT > 4.4) { const k = this.state; if (G.hud) G.hud.fade(1, 0.5, () => { this.respawn(k === 'busted' ? 'busted' : 'dead'); G.hud.fade(0, 0.9); }); this.deadT = -99; }
@@ -168,16 +178,18 @@ export class Player {
     // passive regeneration to a floor, out of combat
     if (this.health < 40 && G.time - this.lastDamageT > 7) this.health = Math.min(40, this.health + dt * 2.5);
 
-    if (this.state === 'vehicle') { this._updateVehicle(dt); return; }
+    if (this.state === 'vehicle') { this._clearMoves(); this.stamina = Math.min(1, this.stamina + dt * 0.3); this._updateVehicle(dt); return; }
     if (this.state === 'ragdoll') {
+      this._clearMoves();
       this.ragT -= dt; this.vy -= 18 * dt; this.x += this.vx * dt; this.z += this.vz * dt; this.y += this.vy * dt;
       const gh = Math.max(groundHeight(this.x, this.z), WATER_Y - 1.3);
-      if (this.y <= gh) { this.y = gh; this.vy = 0; this.vx *= Math.exp(-6 * dt); this.vz *= Math.exp(-6 * dt); if (ch.anim === 'ragdoll') { ch.anim = 'dead'; ch.deathDir = 1; } }
+      if (this.y <= gh) { if (this.vy < -4 && G.cam) G.cam.punch(0, -0.12, 0); this.y = gh; this.vy = 0; this.vx *= Math.exp(-6 * dt); this.vz *= Math.exp(-6 * dt); if (ch.anim === 'ragdoll') { ch.anim = 'dead'; ch.deathDir = 1; } }
       _p.x = this.x; _p.z = this.z; G.col.resolveCircle(_p, this.radius, this.y + 0.3, this.y + 1.2); this.x = _p.x; this.z = _p.z;
-      if (this.ragT <= 0 && this.y <= gh + 0.01) { this.state = 'foot'; ch.anim = 'stagger'; ch.actionT = 0; this.invulnT = 0.6; }
+      if (this.ragT <= 0 && this.y <= gh + 0.01) { this.state = 'foot'; ch.anim = 'stagger'; ch.actionT = 0; this.invulnT = 0.6; this.gs = 0; }
       this._sync(); return;
     }
     if (this.state === 'entering') {
+      this._clearMoves();
       const v = this.enterV; this.enterT += dt;
       if (!v || v.removed || v.exploded) { this.state = 'foot'; return; }
       v.doorPos(this.enterSide, _d);
@@ -192,6 +204,7 @@ export class Player {
     // ---- on foot
     const locked = this.controlLocked;
     inp.move(_mv); if (locked) { _mv.x = 0; _mv.y = 0; }
+    this.stickX = _mv.x; this.stickY = _mv.y;
     const cyaw = G.cam ? G.cam.yaw : this.yaw;
     const fx = Math.sin(cyaw), fz = Math.cos(cyaw), rx = -fz, rz = fx;
     let wx = fx * _mv.y + rx * _mv.x, wz = fz * _mv.y + rz * _mv.x;
@@ -200,27 +213,82 @@ export class Player {
     const gh0 = groundHeight(this.x, this.z);
     const deep = gh0 < WATER_Y - 1.05, wade = gh0 < WATER_Y - 0.15;
     const combat = G.combat, wdef = combat ? combat.current() : null;
-    const ranged = wdef && wdef.ranged;
-    this.aiming = !locked && !deep && ranged && (inp.down('aim') || G.time - this.lastShotT < 0.9) && !this.interiorNoWeapons;
-    this.sprinting = !this.aiming && inp.down('sprint') && mag > 0.5 && !deep;
-    if (G.isTouch && mag > 0.93 && inp.lastDevice === 'touch') this.sprinting = !this.aiming && !deep;
-    let speed = this.aiming ? 2.7 : this.sprinting ? 7.0 : mag > 0.55 ? 4.4 : 1.9;
-    if (this.interior) speed = Math.min(speed, 4.4);
-    if (deep) speed = 2.3; else if (wade) speed *= 0.6;
-    const tvx = mag > 0.05 ? wx / mag * speed * Math.min(1, mag * 1.4) : 0, tvz = mag > 0.05 ? wz / mag * speed * Math.min(1, mag * 1.4) : 0;
-    const accel = this.onGround ? 11 : 2.5;
-    this.vx = damp(this.vx, tvx, accel, dt); this.vz = damp(this.vz, tvz, accel, dt);
+    const ranged = wdef && wdef.ranged, meleeBusy = combat && combat.meleeT > 0;
+    // ---- vaulting: a scripted hop over a low obstacle
+    if (this.vault) { this._updateVault(dt); return; }
+    // ---- cover
+    if (!locked && !deep && !this.interior && inp.hit('cover')) { if (this.cover) this.leaveCover(); else this._tryCover(wx, wz, mag); }
+    if (this.cover && (locked || deep || this.interior)) this.leaveCover();
+    const inCover = !!this.cover;
+    const aimHeld = inp.down('aim') || (G.isTouch && inp.aimToggle);
+    this.aiming = !locked && !deep && ranged && !this.rolling && (aimHeld || (!inCover && G.time - this.lastShotT < 0.9)) && !this.interiorNoWeapons;
+    // ---- stamina
+    const wantSprint = !this.aiming && !inCover && !this.rolling && mag > 0.5 && !deep && (inp.down('sprint') || (G.isTouch && mag > 0.93 && inp.lastDevice === 'touch'));
+    if (wantSprint && !this.exhausted && this.onGround) { this.stamina -= dt * (this.interior ? 0.04 : 0.095); this.sprintIdle = 0; if (this.stamina <= 0) { this.stamina = 0; this.exhausted = true; if (G.audio) G.audio.play('grunt', 0.25, 1.2); } }
+    else { this.sprintIdle += dt; if (this.sprintIdle > 0.6) this.stamina = Math.min(1, this.stamina + dt * (this.exhausted ? 0.16 : 0.24)); }
+    if (this.exhausted && this.stamina > 0.35) this.exhausted = false;
+    this.sprinting = wantSprint && !this.exhausted;
+    // ---- dodge roll: jump while aiming, or the roll key
+    if (!locked && this.onGround && !deep && !this.rolling && !inCover && this.rollCd <= 0 && (inp.hit('dodge') || (this.aiming && inp.hit('jump') && mag > 0.2))) {
+      const l = mag > 0.2 ? mag : 1; this.rollDx = mag > 0.2 ? wx / l : Math.sin(this.yaw); this.rollDz = mag > 0.2 ? wz / l : Math.cos(this.yaw);
+      this.rolling = true; this.rollT = 0; this.rollCd = 0.75; this.yaw = Math.atan2(this.rollDx, this.rollDz); this.aiming = false;
+      if (G.audio) { G.audio.play('whoosh', 0.3); G.audio.play('thud', 0.18); }
+    }
+    if (this.rollCd > 0) this.rollCd -= dt;
+    if (inCover) { this._updateCover(dt, wx, wz, mag, cyaw, aimHeld); return; }
+
+    // ---- speed and heading: momentum, turning arcs, a skid when you reverse at a run
+    let top = this.aiming ? 2.6 : this.sprinting ? 7.3 : mag > 0.55 ? 4.6 : 1.9;
+    if (this.interior) top = Math.min(top, 4.4);
+    if (deep) top = 2.3; else if (wade) top *= 0.6;
+    if (meleeBusy) top *= 0.25;
+    if (this.landT > 0) { this.landT -= dt; top *= 0.45; }
+    const want = mag > 0.05 ? top * Math.min(1, mag * 1.4) : 0;
+    const curSp = this.gs;
+    if (this.rolling) {
+      this.rollT += dt; const k = this.rollT / 0.6;
+      const rs = 7.2 * (1 - k * 0.55);
+      this.vx = this.rollDx * rs; this.vz = this.rollDz * rs; this.gs = rs * 0.7;
+      if (k >= 1) { this.rolling = false; this.gs = Math.min(this.gs, want); }
+    } else if (!this.onGround) {
+      // air: keep momentum, a little steering
+      if (mag > 0.05) { this.vx += (wx / mag * want - this.vx) * Math.min(1, dt * 1.6); this.vz += (wz / mag * want - this.vz) * Math.min(1, dt * 1.6); }
+    } else if (this.aiming) {
+      // strafing: the body faces the crosshair, feet go where the stick says
+      const tvx = mag > 0.05 ? wx / mag * want : 0, tvz = mag > 0.05 ? wz / mag * want : 0;
+      this.vx = damp(this.vx, tvx, 12, dt); this.vz = damp(this.vz, tvz, 12, dt); this.gs = Math.hypot(this.vx, this.vz);
+    } else if (this.lungeT > 0) { // melee lunge: close the gap to the target
+      this.lungeT -= dt; this.gs = this.lungeV; this.vx = Math.sin(this.yaw) * this.gs; this.vz = Math.cos(this.yaw) * this.gs;
+    } else {
+      let gsT = want;
+      if (mag > 0.05 && !meleeBusy) {
+        const wantYaw = Math.atan2(wx, wz), diff = wrapAngle(wantYaw - this.yaw), ad = Math.abs(diff);
+        if (ad > 2.4 && curSp > 4.2 && this.skidT <= 0) { this.skidT = 0.26; if (G.audio && curSp > 6) G.audio.step(surfaceAt(this.x, this.z), 0.45, wade); }
+        let rate = curSp < 1.2 ? 16 : curSp < 3 ? 12 : curSp < 5 ? 8.5 : 5.6;
+        if (this.skidT > 0) { this.skidT -= dt; rate = this.skidT < 0.12 ? 18 : 2; gsT = 0.6; }
+        const before = this.yaw, step = clamp(diff, -rate * dt, rate * dt);
+        this.yaw = wrapAngle(this.yaw + step);
+        const yr = (this.yaw - before) / Math.max(dt, 1e-3);
+        ch.lean = damp(ch.lean, clamp(yr * curSp * 0.035, -1, 1), 10, dt);
+        gsT *= 0.3 + 0.7 * Math.max(0, Math.cos(Math.min(ad, Math.PI)));
+      } else ch.lean = damp(ch.lean, 0, 8, dt);
+      const acc = gsT > curSp ? (this.sprinting && curSp > 4 ? 6.5 : 13) : this.skidT > 0 ? 26 : (gsT < 0.1 ? 15 : 10);
+      this.gs = curSp + clamp(gsT - curSp, -acc * dt, acc * dt);
+      this.vx = Math.sin(this.yaw) * this.gs; this.vz = Math.cos(this.yaw) * this.gs;
+    }
     // facing
-    if (this.aiming) this.yaw = dampAngle(this.yaw, cyaw, 18, dt);
-    else if (mag > 0.1 && !(combat && combat.meleeT > 0)) { const before = this.yaw; this.yaw = dampAngle(this.yaw, Math.atan2(wx, wz), 11, dt); ch.lean = clamp(wrapAngle(this.yaw - before) / Math.max(dt, 0.001) * 0.12, -1, 1); }
-    else ch.lean = 0;
-    // jump
-    if (!locked && this.onGround && !deep && inp.hit('jump') && !this.interior) { this.vy = 5.6; this.onGround = false; if (G.audio) G.audio.play('jump', 0.3); }
-    // integrate with step-up check
+    if (this.aiming) { this.yaw = dampAngle(this.yaw, cyaw, 20, dt); ch.lean = damp(ch.lean, 0, 10, dt); }
+    // ---- jump, or vault when something low is in the way
+    if (!locked && this.onGround && !deep && inp.hit('jump') && !this.interior && !this.rolling && !this.aiming) {
+      if (!this._tryVault(mag > 0.2 ? wx / mag : Math.sin(this.yaw), mag > 0.2 ? wz / mag : Math.cos(this.yaw))) { this.vy = 5.4; this.onGround = false; if (G.audio) G.audio.play('jump', 0.3); }
+      else { this._sync(); return; }
+    }
+    // ---- integrate with step-up check
+    const ox = this.x, oz = this.z;
     const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
     const ghn = groundHeight(nx, nz);
     if (ghn - this.y > 0.62 && this.onGround) { // too tall to step up: slide along axes
-      if (groundHeight(nx, this.z) - this.y <= 0.62) this.x = nx; else if (groundHeight(this.x, nz) - this.y <= 0.62) this.z = nz; else { this.vx = 0; this.vz = 0; }
+      if (groundHeight(nx, this.z) - this.y <= 0.62) this.x = nx; else if (groundHeight(this.x, nz) - this.y <= 0.62) this.z = nz; else { this.vx = 0; this.vz = 0; this.gs = 0; }
     } else { this.x = nx; this.z = nz; }
     _p.x = this.x; _p.z = this.z;
     G.col.resolveCircle(_p, this.radius, this.y + 0.4, this.y + 1.7);
@@ -229,6 +297,8 @@ export class Player {
     if (hv && G.vehicles.hitSpeed > 4.2 && this.invulnT <= 0) { const s = G.vehicles.hitSpeed; this.x = _p.x; this.z = _p.z; this.knockDown(hv.vx * 0.8 + G.vehicles.hitNx * 2, hv.vz * 0.8 + G.vehicles.hitNz * 2, (s - 3) * 4.2, hv.driver); return; }
     if (G.peds) G.peds.pushApart(_p, this.radius, this);
     if (this.interior || _p.x > 3000) { this.x = _p.x; this.z = _p.z; } else { this.x = clamp(_p.x, BOUNDS.x0 + 2, BOUNDS.x1 - 2); this.z = clamp(_p.z, -44, BOUNDS.z1 - 2); }
+    // blocked by a wall: lose the momentum we couldn't use
+    if (dt > 0 && this.onGround && !this.aiming && !this.rolling) { const real = Math.hypot(this.x - ox, this.z - oz) / dt; if (real < this.gs * 0.5) this.gs = Math.max(real, this.gs * 0.85); }
     // vertical
     const gh = groundHeight(this.x, this.z);
     const isDeep = gh < WATER_Y - 1.05;
@@ -236,7 +306,7 @@ export class Player {
       const surf = WATER_Y - 0.2;
       if (this.y > surf + 0.05 && !this.onGround) { this.vy -= 17 * dt; this.y += this.vy * dt; if (this.y <= surf) { this.y = surf; if (this.vy < -3 && G.particles) { G.particles.burst('splash', this.x, WATER_Y, this.z, 14, 5); if (G.audio) G.audio.playAt('splash', this.x, 0, this.z, 0.7); } this.vy = 0; } }
       else { this.y = damp(this.y, surf, 6, dt); this.vy = 0; }
-      this.onGround = false; this.swimT += dt; this.state = 'swim';
+      this.onGround = false; this.swimT += dt; this.state = 'swim'; this.rolling = false;
       if (this.swimT > 45) this.damage(dt * 12, null, 'drown');
       if (this.x < BOUNDS.x0 + 30 || this.z > BOUNDS.z1 - 30 || this.x > BOUNDS.x1 - 30) this.damage(dt * 25, null, 'drown');
     } else {
@@ -247,13 +317,14 @@ export class Player {
         if (Math.abs(this.y - gh) < 0.01) this.y = gh;
       } else {
         this.vy -= 17 * dt; this.y += this.vy * dt;
-        if (this.y <= gh) { const fall = (this.fallStart || this.y) - gh; this.y = gh; this.onGround = true; if (this.vy < -11) this.damage((-this.vy - 10) * 6, null, 'fall'); this.vy = 0; void fall; if (G.audio) G.audio.play('land', 0.4); }
+        if (this.y <= gh) { this._land(gh); }
       }
     }
     if (this.onGround) this.fallStart = this.y;
-    // animation state
+    // ---- animation state
     const sp = Math.hypot(this.vx, this.vz);
-    if (!(combat && combat.meleeT > 0) && ch.anim !== 'stagger' || (ch.anim === 'stagger' && ch.actionT > 0.45)) {
+    if (this.rolling) { ch.anim = 'crouch'; ch.actionT = this.rollT; }
+    else if (!meleeBusy && ch.anim !== 'stagger' || (ch.anim === 'stagger' && ch.actionT > 0.45)) {
       if (this.state === 'swim') ch.anim = sp > 0.5 ? 'swim' : 'tread';
       else if (!this.onGround && Math.abs(this.vy) > 1.5) ch.anim = 'jump';
       else if (this.aiming) ch.anim = sp > 0.6 ? 'strafe' : 'aim';
@@ -262,11 +333,203 @@ export class Player {
     }
     ch.speed = sp; ch.aimPitch = this.aiming && G.cam ? clamp(-G.cam.pitch + 0.08, -0.9, 0.9) : 0;
     // footsteps
-    if (this.onGround && sp > 1 && G.audio) { this.stepT -= dt * (sp > 5.6 ? 1.5 : sp > 2.6 ? 1.2 : 0.75); if (this.stepT <= 0) { this.stepT = 0.36; G.audio.step(surfaceAt(this.x, this.z), sp > 5 ? 0.5 : 0.3, wade); } }
+    if (this.onGround && sp > 1 && G.audio && !this.rolling) { this.stepT -= dt * (sp > 5.6 ? 1.5 : sp > 2.6 ? 1.2 : 0.75); if (this.stepT <= 0) { this.stepT = 0.36; G.audio.step(surfaceAt(this.x, this.z), sp > 5 ? 0.5 : 0.3, wade); } }
     this.statDist += sp * dt;
     this._sync();
     // vehicle entry
     if (!locked && inp.hit('action') && !this.interact && !this.interior) { const v = this.findVehicle(); if (v) this.startEnter(v); }
+  }
+  _land(gh) {
+    const vy = this.vy;
+    this.y = gh; this.onGround = true; this.vy = 0;
+    if (vy < -11) this.damage((-vy - 10) * 6, null, 'fall');
+    if (vy < -6.5) { this.landT = clamp((-vy - 6) * 0.06, 0.08, 0.4); this.gs *= 0.5; if (vy < -9.5 && !this.dead) { this.ch.anim = 'stagger'; this.ch.actionT = 0.1; } }
+    if (G.cam && vy < -4) G.cam.punch(0, clamp(vy * 0.022, -0.32, -0.05), 0);
+    if (G.audio) G.audio.play('land', clamp(-vy / 14, 0.25, 0.8));
+  }
+  _clearMoves() { if (this.cover) this.leaveCover(true); this.rolling = false; this.vault = null; this.skidT = 0; }
+
+  // ---------------------------------------------------------------- vault
+  // height of whatever solid stands at (x,z) around waist level (0 = nothing). Boxes, car bodies and cover props.
+  _solidH(x, z) {
+    let h = 0; const y = this.y;
+    const L = G.col.query(x - 0.06, z - 0.06, x + 0.06, z + 0.06);
+    for (let i = 0; i < L.length; i++) { const b = L[i]; if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue; if (b.y1 < y + 0.25 || b.y0 > y + 0.9) continue; h = Math.max(h, b.y1); }
+    const VL = G.vehicles.list;
+    for (let i = 0; i < VL.length; i++) { const v = VL[i]; if (Math.abs(v.x - x) > v.hl + 0.5 || Math.abs(v.z - z) > v.hl + 0.5 || Math.abs(v.y - y) > 1.4) continue; closestOnObb(x, z, v.x, v.z, v.hw, v.hl, v.yaw, _cp); if (_cp.inside) h = Math.max(h, v.y + Math.min(v.s.H, 1.6) * (v.s.kind === 'box' ? 1 : 0.86)); }
+    const PL = G.props.near(x, z, 1.5, _pl);
+    for (let i = 0; i < PL.length; i++) { const q = PL[i], ch = PROP_COVER_H[q.type]; if (!ch) continue; const r = q.def.r * q.scale; if ((q.x - x) ** 2 + (q.z - z) ** 2 < r * r) h = Math.max(h, q.y + ch); }
+    return h > y + 0.25 ? h : 0;
+  }
+  _tryVault(dx, dz) {
+    let top = 0, enter = -1;
+    for (let d = 0.3; d <= 1.25; d += 0.15) { const h = this._solidH(this.x + dx * d, this.z + dz * d); if (h > 0) { top = h; enter = d; break; } }
+    if (enter < 0) return false;
+    const rise = top - this.y; if (rise < 0.35 || rise > 1.55) return false;
+    for (let d = enter + 0.15; d <= enter + 3.0; d += 0.15) {
+      const h = this._solidH(this.x + dx * d, this.z + dz * d); if (h > 0) { if (h - this.y > 1.6) return false; top = Math.max(top, h); continue; }
+      const ex = this.x + dx * (d + 0.4), ez = this.z + dz * (d + 0.4);
+      if (this._solidH(ex, ez) > 0) continue;
+      const gh = groundHeight(ex, ez);
+      if (gh > top - 0.2 || this.y - gh > 3.2 || gh < WATER_Y - 1.0) return false;
+      if (G.col.pointBlocked(ex, ez, 0.3, gh + 0.3, gh + 1.7)) return false;
+      const len = Math.hypot(ex - this.x, ez - this.z);
+      this.vault = { x0: this.x, z0: this.z, y0: this.y, x1: ex, z1: ez, y1: gh, top: top + 0.12, t: 0, T: clamp(0.34 + len * 0.07, 0.4, 0.62), sp: Math.max(this.gs, 3.6) };
+      this.yaw = Math.atan2(dx, dz); this.aiming = false;
+      if (G.audio) { G.audio.play('jump', 0.35); G.audio.play('whoosh', 0.25); }
+      return true;
+    }
+    return false;
+  }
+  _updateVault(dt) {
+    const V = this.vault, ch = this.ch; V.t += dt; const k = clamp(V.t / V.T, 0, 1), e = k * k * (3 - 2 * k);
+    const nx = V.x0 + (V.x1 - V.x0) * e, nz = V.z0 + (V.z1 - V.z0) * e;
+    this.vx = (nx - this.x) / Math.max(dt, 1e-3); this.vz = (nz - this.z) / Math.max(dt, 1e-3);
+    this.x = nx; this.z = nz;
+    // a hop: up to the top in the first 40%, then down to the far side
+    const up = V.top - 0.35;
+    this.y = k < 0.4 ? V.y0 + (up - V.y0) * Math.sin(k / 0.4 * Math.PI / 2) : up + (V.y1 - up) * ((k - 0.4) / 0.6) ** 1.6;
+    ch.anim = 'jump'; ch.speed = 4; this.onGround = false;
+    if (k >= 1) {
+      this.vault = null; this.y = V.y1; this.onGround = true; this.vy = 0; this.gs = V.sp * 0.85;
+      this.vx = Math.sin(this.yaw) * this.gs; this.vz = Math.cos(this.yaw) * this.gs;
+      if (G.cam) G.cam.punch(0, -0.08, 0); if (G.audio) G.audio.play('land', 0.4);
+    }
+    this._sync();
+  }
+
+  // ---------------------------------------------------------------- cover
+  // the best surface to put your back to near (x,z): walls, car bodies and solid street furniture.
+  _scanCover(x, z, px, pz, maxD, ref, minAl = -0.2) {
+    let best = null, bs = Infinity; const y = this.y, C = _cov;
+    const L = G.col.query(x - maxD, z - maxD, x + maxD, z + maxD);
+    for (let i = 0; i < L.length; i++) {
+      const b = L[i]; if (b.y1 < y + 0.85 || b.y0 > y + 0.5) continue;
+      const cx = clamp(x, b.x0, b.x1), cz = clamp(z, b.z0, b.z1), dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+      if (d > maxD || d < 0.02) continue;
+      const nx = dx / d, nz = dz / d, al = -(nx * px + nz * pz), s = d + (1 - al) * 1.4 + (ref && b !== ref ? 0.15 : 0);
+      if (al < minAl || s >= bs) continue;
+      bs = s; best = C.box; C.box.ref = b; C.box.nx = nx; C.box.nz = nz; C.box.cx = cx; C.box.cz = cz; C.box.h = Math.min(b.y1 - y, 3); C.box.kind = 'box';
+    }
+    const VL = G.vehicles.list;
+    for (let i = 0; i < VL.length; i++) {
+      const v = VL[i]; if (v.isPlayer || Math.abs(v.y - y) > 1.2) continue;
+      if (Math.abs(v.x - x) > v.hl + maxD || Math.abs(v.z - z) > v.hl + maxD) continue;
+      const d2 = closestOnObb(x, z, v.x, v.z, v.hw, v.hl, v.yaw, _cp); if (_cp.inside) continue;
+      const d = Math.sqrt(d2); if (d > maxD || d < 0.02) continue;
+      const nx = (x - _cp.x) / d, nz = (z - _cp.z) / d, al = -(nx * px + nz * pz), s = d + (1 - al) * 1.4 + (ref && v !== ref ? 0.15 : 0) - 0.1;
+      if (al < minAl || s >= bs) continue;
+      bs = s; best = C.veh; C.veh.ref = v; C.veh.nx = nx; C.veh.nz = nz; C.veh.cx = _cp.x; C.veh.cz = _cp.z; C.veh.h = v.s.H; C.veh.kind = 'veh';
+    }
+    const PL = G.props.near(x, z, maxD + 1, _pl);
+    for (let i = 0; i < PL.length; i++) {
+      const q = PL[i], ph = PROP_COVER_H[q.type]; if (!ph || !q.alive) continue; const r = q.def.r * q.scale; if (r < 0.3) continue;
+      const dx = x - q.x, dz = z - q.z, dd = Math.hypot(dx, dz), d = dd - r; if (d > maxD || dd < 0.01) continue;
+      const nx = dx / dd, nz = dz / dd, al = -(nx * px + nz * pz), s = d + (1 - al) * 1.4 + (ref && q !== ref ? 0.15 : 0);
+      if (al < minAl || s >= bs) continue;
+      bs = s; best = C.prop; C.prop.ref = q; C.prop.nx = nx; C.prop.nz = nz; C.prop.cx = q.x + nx * r; C.prop.cz = q.z + nz * r; C.prop.h = ph; C.prop.kind = 'prop';
+    }
+    return best;
+  }
+  _tryCover(wx, wz, mag) {
+    let px, pz; if (mag > 0.2) { px = wx / mag; pz = wz / mag; } else { const cy = G.cam ? G.cam.yaw : this.yaw; px = Math.sin(cy); pz = Math.cos(cy); }
+    const c = this._scanCover(this.x, this.z, px, pz, 2.2, null, -1.01);
+    if (!c || c.h < 0.8) return false;
+    const cyaw = G.cam ? G.cam.yaw : this.yaw, crx = -Math.cos(cyaw), crz = Math.sin(cyaw);
+    const tx = -c.nz, tz = c.nx; // tangent along the surface
+    this.cover = { kind: c.kind, ref: c.ref, nx: c.nx, nz: c.nz, h: c.h, low: c.h < 1.55, side: (tx * crx + tz * crz) * (G.cam ? G.cam.shoulder : 1) >= 0 ? 1 : -1, edge: 0, snapT: 0, sx: c.cx + c.nx * (this.radius + 0.1), sz: c.cz + c.nz * (this.radius + 0.1), pushT: 0, out: 0, blindT: 0 };
+    this.cover.side = G.cam ? G.cam.shoulder : 1; this.cover.px = this.x; this.cover.pz = this.z;
+    this.rolling = false; this.gs = 0; this.crouched = true;
+    if (G.audio) { G.audio.play('thud', 0.22); G.audio.step(surfaceAt(this.x, this.z), 0.4, false); }
+    if (G.hud && G.hud.coverHint) G.hud.coverHint(true);
+    return true;
+  }
+  leaveCover(silent = false) { if (!this.cover) return; this.cover = null; this.crouched = false; this.peekT = 0; if (G.hud && G.hud.coverHint) G.hud.coverHint(false); void silent; }
+  // cover: slide along the surface, stop at the edges, pop up over low cover or step out at an edge to aim, blind-fire otherwise
+  _updateCover(dt, wx, wz, mag, cyaw, aimHeld) {
+    const C = this.cover, ch = this.ch, inp = G.input;
+    const crx = -Math.cos(cyaw), crz = Math.sin(cyaw);
+    // re-find the surface (cars move; walls are made of several boxes)
+    if (C.px === undefined) { C.px = this.x; C.pz = this.z; }
+    const c = this._scanCover(C.px, C.pz, -C.nx, -C.nz, C.snapT < 0.6 ? 2.4 : 1.1, C.ref);
+    if (!c) { this.leaveCover(); return; }
+    C.kind = c.kind; C.ref = c.ref; C.h = c.h; C.low = c.h < 1.55;
+    C.nx = damp(C.nx, c.nx, 14, dt); C.nz = damp(C.nz, c.nz, 14, dt); { const l = Math.hypot(C.nx, C.nz) || 1; C.nx /= l; C.nz /= l; }
+    const tx = -C.nz, tz = C.nx;
+    // moving along the wall
+    const along = mag > 0.15 ? (wx * tx + wz * tz) : 0, away = mag > 0.15 ? (wx * C.nx + wz * C.nz) : 0;
+    if (away > 0.75 && Math.abs(along) < 0.45) { C.pushT += dt; if (C.pushT > 0.22) { this.leaveCover(); return; } } else C.pushT = 0;
+    if (inp.down('sprint') && mag > 0.6 && away > 0.2) { this.leaveCover(); return; }
+    let vAlong = 0; C.edge = 0;
+    const dir = along > 0.2 ? 1 : along < -0.2 ? -1 : 0;
+    if (dir) {
+      // the camera-relative side follows the way we move: peek that way
+      C.side = (tx * crx + tz * crz) * dir >= 0 ? 1 : -1;
+      const ax = C.px + tx * dir * 0.42 - C.nx * (this.radius + 0.25), az = C.pz + tz * dir * 0.42 - C.nz * (this.radius + 0.25);
+      if (this._solidH(ax, az) > 0 || c.kind === 'veh' && this._onVeh(ax, az, c.ref)) vAlong = dir * 2.1 * Math.min(1, Math.abs(along) * 1.3);
+      else C.edge = dir;
+    } else {
+      // standing still: are we at an edge on the peek side?
+      const sd = (tx * crx + tz * crz) >= 0 ? C.side : -C.side;
+      const ax = C.px + tx * sd * 0.42 - C.nx * (this.radius + 0.25), az = C.pz + tz * sd * 0.42 - C.nz * (this.radius + 0.25);
+      if (!(this._solidH(ax, az) > 0 || c.kind === 'veh' && this._onVeh(ax, az, c.ref))) C.edge = sd;
+    }
+    // target spot: hugging the surface
+    const gap = this.radius + 0.1, hx = c.cx + C.nx * gap, hz = c.cz + C.nz * gap;
+    C.snapT += dt;
+    const pull = C.snapT < 0.3 ? 9 : 16;
+    C.px = damp(C.px, hx, pull, dt) + tx * vAlong * dt; C.pz = damp(C.pz, hz, pull, dt) + tz * vAlong * dt;
+    // aiming: pop up over low cover, or lean out past the edge of high cover
+    const ranged = G.combat && G.combat.current().ranged && !this.interiorNoWeapons;
+    const aim = aimHeld && ranged;
+    const firingBlind = !aim && ranged && G.input.down('fire');
+    C.blindT = firingBlind ? 0.5 : Math.max(0, C.blindT - dt);
+    let exposed = false;
+    if (aim) {
+      if (C.low) exposed = true;
+      else if (C.edge || C.out > 0.2) { exposed = true; if (C.edge) C.outDir = C.edge; C.out = damp(C.out, 0.62, 12, dt); }
+    }
+    if (!(aim && !C.low && (C.edge || C.out > 0.2))) C.out = damp(C.out, 0, 10, dt);
+    const ex = tx * (C.outDir || 0) * C.out, ez = tz * (C.outDir || 0) * C.out;
+    this.x = C.px + ex; this.z = C.pz + ez;
+    _p.x = this.x; _p.z = this.z; G.col.resolveCircle(_p, this.radius, this.y + 0.4, this.y + 1.7); G.props.resolveCircle(_p, this.radius * 0.8); G.vehicles.collideCircle(_p, this.radius, this.y); this.x = _p.x; this.z = _p.z;
+    C.px = this.x - ex; C.pz = this.z - ez;
+    this.y = groundHeight(this.x, this.z); this.vx = tx * vAlong; this.vz = tz * vAlong; this.gs = 0;
+    this.aiming = aim; this.exposed = exposed || C.blindT > 0.3 && C.low; this.crouched = !exposed; this.peekT = exposed ? 1 : 0;
+    // facing: into the cover while hidden, at the crosshair while exposed
+    const into = Math.atan2(-C.nx, -C.nz);
+    this.yaw = dampAngle(this.yaw, exposed || firingBlind ? cyaw : into, 14, dt);
+    ch.lean = 0;
+    ch.anim = exposed ? 'aim' : firingBlind || C.blindT > 0 ? 'crouchAim' : 'crouch';
+    ch.speed = Math.abs(vAlong); ch.aimPitch = (exposed || C.blindT > 0) && G.cam ? clamp(-G.cam.pitch + 0.08, -0.9, 0.9) : 0;
+    if (vAlong && G.audio) { this.stepT -= dt * 0.8; if (this.stepT <= 0) { this.stepT = 0.36; G.audio.step(surfaceAt(this.x, this.z), 0.2, false); } }
+    this.sprinting = false; this.onGround = true; this.vy = 0;
+    this._sync();
+    // a vehicle while in cover behind it: F still gets in
+    if (!this.controlLocked && inp.hit('action') && !this.interact && !this.interior) { const v = this.findVehicle(); if (v) { this.leaveCover(); this.startEnter(v); } }
+  }
+  _onVeh(x, z, v) { if (!v || v.removed) return false; closestOnObb(x, z, v.x, v.z, v.hw, v.hl, v.yaw, _cp); return _cp.inside; }
+  // is the cover between us and a shooter at (sx,sz)?
+  coverShields(sx, sz) {
+    const C = this.cover; if (!C || this.exposed) return false;
+    const dx = sx - this.x, dz = sz - this.z, d = Math.hypot(dx, dz) || 1;
+    return -(dx * C.nx + dz * C.nz) / d > 0.25;
+  }
+
+  // ---------------------------------------------------------------- pose overlays (roll, vault, cover lean)
+  _poseHook(t, p, snap) {
+    if (this.rolling) {
+      const k = clamp(this.rollT / 0.6, 0, 1), a = k * Math.PI * 2, hc = 0.5 * (this.ch.look.height || 1);
+      t[0] = 0.42; t[3] = 1.05; t[6] = 0.5; t[13] = 1.95; t[16] = 1.95; t[15] = 2.3; t[18] = 2.3; t[7] = 1.4; t[10] = 1.4; t[9] = 1.9; t[12] = 1.9; t[8] = 0.25; t[11] = 0.25;
+      t[1] = a; p[1] = a; t[19] = hc * (1 - Math.cos(a)) * 0.9; p[19] = t[19];
+      this.ch.x -= Math.sin(this.yaw) * hc * Math.sin(a); this.ch.z -= Math.cos(this.yaw) * hc * Math.sin(a);
+      return 34;
+    }
+    if (p[1] > 3 || p[1] < -3) { p[1] = 0; t[1] = 0; } // unwound a full turn: snap back to upright without spinning
+    if (this.vault) { const k = clamp(this.vault.t / this.vault.T, 0, 1), s = Math.sin(k * Math.PI); t[3] = 0.35 + 0.4 * s; t[13] = 1.3 * s + 0.2; t[16] = 0.6 * s; t[15] = 1.6 * s; t[18] = 0.9 * s; t[7] = 0.6 + 0.5 * s; t[8] = 0.6; t[21] = 0.35 * s; return 26; }
+    // heavy punch: more wind-up through the hips and shoulders
+    if (this.ch.anim === 'punch' && G.combat && G.combat.meleeHeavy) { t[4] *= 1.7; t[20] *= 1.9; t[3] += 0.12; return 26; }
+    return snap;
   }
 
   _updateVehicle(dt) {
@@ -275,6 +538,7 @@ export class Player {
     this.x = v.x; this.z = v.z; this.y = v.y; this.yaw = v.yaw;
     const locked = this.controlLocked;
     v.throttle = locked ? 0 : inp.throttleAxis(); v.steerIn = locked ? 0 : -inp.steerAxis(); v.handbrake = locked ? true : inp.down('handbrake');
+    v.wheelieIn = !locked && v.s.kind === 'bike' && inp.down('sprint'); // Shift: lean back for a wheelie
     v.lights = G.sky ? G.sky.lampsOn > 0.3 || G.sky.w.rain > 0.4 : false;
     if (!locked && inp.down('horn')) { if (v.hornT <= 0) { if (v.owner0 === 'police' || v.s.police || v.s.lightbar) { if (inp.hit('horn')) { v.siren = !v.siren; } } else if (G.audio) G.audio.horn(v); v.hornT = 0.25; if (G.peds) G.peds.onHorn(v); } }
     const c = this.ch;

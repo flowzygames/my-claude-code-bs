@@ -28,20 +28,23 @@ npm run serve      # http://localhost:8080
 |---|---|---|
 | Move / steer | W A S D | Left stick |
 | Look / aim | Mouse (right button to aim) | Right stick / LT |
-| Sprint | Shift | LB |
-| Jump · Handbrake | Space | A |
+| Sprint (stamina) · Wheelie on a bike | Shift | L3 |
+| Jump · Vault · Handbrake | Space | A |
+| Dodge roll | Z, or Space while aiming | A while aiming |
+| Take / leave cover | Q | RB |
 | Enter, exit, interact | F or E | Y |
 | Fire · Punch | Left mouse | RT |
 | Reload | R | B |
-| Switch weapon | Q, mouse wheel, 1–8 | X |
+| Weapon wheel (slow motion) · Next weapon | Hold Tab · mouse wheel, 1–8 | Hold LB · X |
 | Horn / siren · Radio | H · T | |
-| Look behind · Camera distance | C · V | RB |
+| Look behind · Car camera / shoulder swap | C · V | RB · D-pad up |
+| Phone (messages, calls) | N | |
 | Start a taxi shift | G (in a Cabbie) | |
 | Map · Pause | M · Esc | Back · Start |
 
 Touch devices get an on-screen stick, a look area and context buttons, with aim assist. Landscape is recommended. In cutscenes the controls hide; tap to advance a line, or use SKIP.
 
-If the browser refuses mouse capture (some embedded frames do), the camera follows the car on its own and the arrow keys turn the view on foot.
+Click the game to capture the mouse. If the browser refuses (some embedded frames do), the camera follows the car on its own and the arrow keys turn and tilt the view on foot. On a laptop trackpad, set Aim button to Toggle and Aim assist to Light in Settings.
 
 ## What is in it
 
