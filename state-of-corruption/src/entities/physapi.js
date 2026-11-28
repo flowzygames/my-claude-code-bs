@@ -59,7 +59,7 @@ export function installPhysics() {
     // A blast. Vehicles are lifted and rolled away from it, dynamic props fly, people are thrown (opts.peds === false to skip).
     // force: the impulse (N s) given to a 1500 kg car at the centre; heavier cars take more impulse but move less;
     // it falls off linearly to `radius`. opts.skip: a vehicle to leave alone (the one that exploded).
-    explode(x, y, z, radius = 8, force = 24000, opts = {}) {
+    explode(x, y, z, radius = 8, force = 20000, opts = {}) {
       const skip = opts.skip || null;
       for (const v of G.vehicles.list) {
         if (v === skip || v.removed || v.hidden) continue;
@@ -68,7 +68,7 @@ export function installPhysics() {
         const ph = vp.makeDynamic(v), b = ph.body, k = Math.sqrt(b.m / 1500);
         let dx = b.x - x, dy = b.y - y, dz = b.z - z; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
         dy = Math.max(dy, 0) + 0.85; const l2 = Math.hypot(dx, dy, dz); dx /= l2; dy /= l2; dz /= l2;
-        let J = force * f * k; if (J / b.m > 15) J = 15 * b.m;
+        let J = force * f * k; if (J / b.m > 11) J = 11 * b.m;
         // pushed on the side nearest the blast, low down, so the car rolls away from it
         const px = b.x - dx * Math.min(b.hx, 0.9), pz = b.z - dz * Math.min(b.hz, 0.9), py = b.y - ph.S.cgH * 0.6;
         b.wake(); b.applyImpulse(dx * J, dy * J, dz * J, px, py, pz);

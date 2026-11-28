@@ -80,7 +80,7 @@ export class Vehicle {
     if (this.isPlayer && G.cam) G.cam.shake(clamp(imp / 30, 0.05, 0.7));
     // a hard hit unsettles the chassis: less grip, no stability help, so the car spins and slides for a moment
     const st0 = this.isPlayer || (other && other.isPlayer) ? 7 : 11; // AI-on-AI scrapes shouldn't turn into pile-ups
-    if (imp > st0) { this.stunT = Math.max(this.stunT || 0, clamp((imp - st0 + 1) * 0.07, 0, 1.3)); if (!this.dynamic) { this.rollV += (Math.random() - 0.5) * clamp(imp * 0.05, 0, 1); this.pitchV += clamp(imp * 0.03, 0, 0.6) * (lf > 0 ? 1 : -1); } }
+    if (imp > st0) { this.stunT = Math.max(this.stunT || 0, clamp((imp - st0 + 1) * (this.dynamic ? 0.1 : 0.07), 0, this.dynamic ? 1.8 : 1.3)); if (!this.dynamic) { this.rollV += (Math.random() - 0.5) * clamp(imp * 0.05, 0, 1); this.pitchV += clamp(imp * 0.03, 0, 0.6) * (lf > 0 ? 1 : -1); } }
     if (this.ai && this.ai.onHit) this.ai.onHit(imp, other);
   }
 

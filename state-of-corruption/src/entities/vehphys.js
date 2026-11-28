@@ -79,7 +79,7 @@ class Wheel {
     this.static = S.m * GRAV * share; const mq = S.m * share; this.k = mq * (2 * Math.PI * frq) ** 2; this.c = 2 * S.zeta * Math.sqrt(this.k * mq);
     this.x = 0; this.xp = 0; this.N = 0; this.contact = false; this.cx = 0; this.cy = 0; this.cz = 0; this.nx = 0; this.ny = 1; this.nz = 0; this.gy = 0;
     this.vlong = 0; this.vlat = 0; this.slipA = 0; this.spinV = 0; this.locked = false; this.spinning = false; this.steer = 0; this.rot = 0; this.surf = 0; this.fx = 0; this.fy = 0;
-    this.yRender = S.wr; this.drive = 0; this.brake = 0; this.kerbT = 0; this.sliding = 0; this.Fs = 0; this.was = false; this.hdx = 0; this.hdz = 1; this.surfT = 0;
+    this.yRender = S.wr; this.drive = 0; this.brake = 0; this.kerbT = 0; this.sliding = 0; this.Fs = 0; this.was = false; this.hdx = 0; this.hdz = 1; this.surfT = 0; this.gPrev = 0; this.tripT = 0;
   }
 }
 class VPhys {
@@ -111,13 +111,14 @@ function groundAt(b, x, z, ymax) {
   return g;
 }
 const PROF = [-0.8, -0.45, 0, 0.45, 0.8], PROF_AI = [-0.6, 0, 0.6];
+export const TUNE = { trip: 1.3 }; let TRIP_K = 1.3;
 // which wheels the engine drives, and each one's share of the drive
 function isDriven(S, W) { return S.bike ? !W.front : S.drive === 'a' ? true : S.drive === 'f' ? W.front : !W.front; }
 function driveShare(S, W) { return S.drive === 'a' ? (W.front ? 0.35 : 0.65) * 0.5 : S.bike ? 1 : 0.5; }
 // tyre grip multiplier: surface, rain, crash stun, tyre damage, and load sensitivity (a loaded tyre grips proportionally less)
 function gripOf(ph, S, W, wetK, stun) {
   const surf = W.surf, base = surf === 2 ? 0.66 : surf === 3 ? 0.74 : surf === 4 ? 0.4 : 1;
-  let m = base * wetK * (1 - stun * 0.35);
+  let m = base * wetK * (1 - stun * 0.55);
   const wg = ph.wg; if (wg) { const g = wg[W.i]; if (g !== undefined) m *= g; }
   const ts = ph.ts ? ph.ts[W.i] || 0 : 0; if (ts) m *= ts >= 2 ? 0.3 : 0.5; else if (ph.burst) m *= 0.7;
   const N0 = W.static; if (N0 > 0) { const k = 1 - S.loadSens * (W.N / N0 - 1); m *= k < 0.7 ? 0.7 : k > 1.12 ? 1.12 : k; }
@@ -225,6 +226,8 @@ function suspension(ph, h) {
       if (y > yreq) { yreq = y; bk = o; gb = g; }
     }
     if (gb - g0 > r * 0.62) nearStep = true; // too tall to roll over: the body meets it
+    // a tyre sliding sideways into a kerb cannot climb it: it stays on the low side and trips (see tyres())
+    if (w.tripT > 0 && gb > w.gPrev + 0.05) { yreq -= gb - w.gPrev; gb = w.gPrev; bk = 0; } else w.gPrev = gb;
     const sx = (hy - yreq) / Uy; // extension below the rest position
     if (sx > S.droop) { w.x = -S.droop; w.yRender = w.r - S.droop; w.spinV *= Math.exp(-1.5 * h); continue; }
     let xc = -sx; if (xc > S.bump) xc = S.bump; w.x = xc; if (xc > maxX) maxX = xc;
@@ -308,7 +311,7 @@ function tyres(ph, h) {
       if (wantBrake > 0 && avl > 0.05) Fx -= sgl * Math.min(wantBrake, muX * 0.98);
       if (hbDrag) Fx -= sgl * muX * (bike ? 0.5 : 0.42) * Math.min(1, avl * 0.5);
       if (thr === 0 && drv && avl > 0.3 && ph.engineOn && ph.alive) Fx -= sgl * S.ebrake / ph.nd * Math.min(1, avl / 3);
-      Fx -= sgl * S.rr * N * Math.min(1, avl);
+      { const ts = ph.ts ? ph.ts[i] || 0 : 0; Fx -= sgl * (ts ? (ts >= 2 ? 0.32 : 0.16) : S.rr) * N * Math.min(1, avl); } // a flat tyre or bare rim drags, so the car pulls to that side
       // wheelspin: torque beyond grip spins the tyre up to the limiter in this gear (revs, smoke, the tail steps out)
       if (drv && Math.abs(fd) > muX * 1.01 && N > 0 && !hbDrag) {
         w.spinning = true; const lim = Math.max(0, ph.vGear * 1.02 - avl), tgt = sfd * Math.min(lim, (Math.abs(fd) / muX - 1) * 9);
@@ -329,13 +332,15 @@ function tyres(ph, h) {
     b.addForce(dx * Fx + lx * Fy + nx * N, dy * Fx + ly * Fy + ny * N, dz * Fx + lz * Fy + nz * N, cx, cy, cz);
     const sl = w.locked ? w.sliding : w.spinning ? Math.abs(w.spinV) * 0.6 : w.sliding;
     if (sl > slipMax) slipMax = sl;
-    // kerb trip: a tyre sliding sideways into a step. The kerb stops the wheel, the body rolls over it.
-    if (!bike && Math.abs(vlat) > 1.2) {
+    // kerb trip: a tyre sliding sideways into a step. The kerb face stops the wheel (up to what the tyre and rim can
+    // take), the body pivots over it: a fast enough slide into a kerb rolls the car.
+    if (w.tripT > 0) w.tripT -= h;
+    if (!bike && Math.abs(vlat) > 1.2 && Math.abs(vlat) > Math.abs(vlong) * 0.5) {
       const sg = vlat > 0 ? 1 : -1, gs = groundHeight(cx + lx * sg * 0.24, cz + lz * sg * 0.24), step = gs - cy;
       if (step > 0.06 && step < 0.6) {
-        const tilt = step < w.r * 0.5 ? 0.42 : 0.18, c = Math.cos(tilt), sN = Math.sin(tilt);
+        const tilt = step < w.r * 0.5 ? 0.3 : 0.12, c = Math.cos(tilt), sN = Math.sin(tilt);
         const k = WORLD.contact(b, null, cx + lx * sg * 0.1, cy + Math.min(step, 0.12), cz + lz * sg * 0.1, -lx * sg * c, sN, -lz * sg * c, 0.0, 0.35, 0, CONTACT_KIND.KERB, null);
-        k.jmax = S.m * GRAV * S.ssf * 0.95 * h; w.kerbT = 0.3;
+        k.jmax = S.m * GRAV * S.ssf * TRIP_K * h; w.kerbT = 0.3; w.tripT = 0.12;
       }
     }
   }
@@ -356,8 +361,8 @@ function chassis(ph, h) {
     if (ai && S.tall) { const lim = S.ssf * GRAV * 0.75 / Math.max(avf, 5); want = clamp(want, -lim, lim); }
     let assist;
     if (!ai) assist = (hb && !bike ? 0 : ph.assistK * (Math.abs(ph.steerIn) < 0.1 ? 3.0 : 1.7) * (bike ? 2.6 : 1)) * (1 - stun);
-    else assist = 9 * (1 - stun * 0.7);
-    if (ph.parked && ph.driverless) assist = 0;
+    else assist = 9 * (1 - stun) * (1 - stun) * (G.time - b.touchT < 0.6 ? 0.3 : 1); // a car being shoved cannot be held straight
+    if (ph.driverless || !ph.alive) assist = 0; // nobody at the wheel: nothing holds the car straight
     const lim = S.m * GRAV * S.muLat * S.wb * 0.3, tq = clamp((want - wyb) * assist * S.Iy, -lim, lim) * (1 - lowK * 0.5);
     b.tx += ux * tq; b.ty += uy * tq; b.tz += uz * tq;
     // at walking pace the car rolls where it points (no slip): follow the steering
@@ -400,22 +405,26 @@ function bikeForces(ph, h, thr, brake, vf) {
   if (!R.contact && F.contact && pitch > 0.35) { const tq = S.Ix * (pitch - 0.35) * 18 + wp * S.Ix * 2; b.tx += ex * -tq; b.ty += ey * -tq; b.tz += ez * -tq; }
   void brake;
 }
+// water: the body is four columns (one per corner); each floats by how much of it is under the surface. Air trapped
+// in the cabin keeps the car up for a few seconds, then it floods and sinks.
 function waterForces(ph, h) {
   const v = ph.v, b = ph.body, S = ph.S;
   if (b.y - S.cgH - 0.5 > WATER_Y + 2.5) { ph.waterT = 0; return; }
   let sub = 0;
-  const V0 = S.m / 1000 * (S.bike ? 1.1 : 1.55) * Math.max(0.35, 1 - ph.waterT / 9), per = V0 * 1000 * GRAV / 8;
-  for (let k = 0; k < 8; k++) {
-    const lx = (k & 1 ? S.hx : -S.hx), ly = (k & 2 ? S.hy : -S.hy) + S.oy, lz = (k & 4 ? S.hz : -S.hz) + S.oz;
-    const px = b.wpx(lx, ly, lz), py = b.wpy(lx, ly, lz), pz = b.wpz(lx, ly, lz);
+  const V0 = S.m / 1000 * (S.bike ? 1.15 : 1.7) * Math.max(0.55, 1 - ph.waterT / 13), per = V0 * 1000 * GRAV / 4, H2 = S.hy * 2;
+  for (let k = 0; k < 4; k++) {
+    const lx = (k & 1 ? S.hx : -S.hx), lz = (k & 2 ? S.hz : -S.hz) + S.oz;
+    // the lower end of this column (whichever way up the car is)
+    const ya = b.wpy(lx, S.oy - S.hy, lz), yb = b.wpy(lx, S.oy + S.hy, lz), ly = (ya < yb ? -S.hy : S.hy) + S.oy;
+    const px = b.wpx(lx, ly, lz), py = Math.min(ya, yb), pz = b.wpz(lx, ly, lz);
     const d = WATER_Y - py; if (d <= 0) continue;
     if (groundHeight(px, pz) > WATER_Y - 0.3) continue; // shallows: just the ground
-    const f = per * Math.min(1, d / (S.hy * 2)); sub++;
+    const f = per * Math.min(1, d / H2); sub++;
     b.addForce(0, f, 0, px, py, pz);
-    // water drag at the corner
-    const k2 = 120 * S.m / 1500; b.addForce(-b.pvx(px, py, pz) * k2, -b.pvy(px, py, pz) * k2 * 1.5, -b.pvz(px, py, pz) * k2, px, py, pz);
+    // water drag at the column
+    const k2 = 240 * S.m / 1500 * Math.min(1, d / H2 + 0.2); b.addForce(-b.pvx(px, py, pz) * k2, -b.pvy(px, py, pz) * k2 * 1.2, -b.pvz(px, py, pz) * k2, px, py, pz);
   }
-  if (sub >= 3) { if (!v.inWater) v.enterWater(); ph.waterT += h; b.angDamp = 1.2; } else { if (sub === 0) ph.waterT = Math.max(0, ph.waterT - h); b.angDamp = 0.05; }
+  if (sub >= 2) { if (!v.inWater) v.enterWater(); ph.waterT += h; b.angDamp = 1.2; } else { if (sub === 0) ph.waterT = Math.max(0, ph.waterT - h); b.angDamp = 0.05; }
 }
 
 // ---------------------------------------------------------------- the manager: LOD, fixed step, sync, impacts
@@ -426,7 +435,7 @@ export class VehiclePhysics {
     this.acc = 0; this.alpha = 1; this.dyn = []; this.lodT = 0; this.ms = 0; this.msMax = 0; this.steps = 0; this.frameSteps = 0;
     this.world.preStep = (h) => this._pre(h);
     this.world.postStep = (h) => this._post(h);
-    this.hitList = []; // bodies with impacts this frame (each keeps its own record: no allocation per frame)
+    this.hitList = []; this.pending = []; // bodies with impacts this frame / crash events still building (records live on the bodies)
     this.extraPre = []; this.extraPost = [];
   }
   isDyn(v) { return !!(v.ph && v.ph.on); }
@@ -535,30 +544,43 @@ export class VehiclePhysics {
     if (b) this._hit(b, a, c.jn, c, 1.25);
   }
   _hit(body, other, J, c, k) {
-    let e = body.hitRec; if (!e) e = body.hitRec = { J: 0, max: 0, px: 0, py: 0, pz: 0, nx: 0, nz: 0, other: null, k: 1, scrape: 0, wall: false, live: false };
+    let e = body.hitRec; if (!e) e = body.hitRec = { J: 0, max: 0, px: 0, py: 0, pz: 0, nx: 0, nz: 0, other: null, k: 1, scrape: 0, wall: false, live: false, ev: 0, evN: 0, quiet: 0, epx: 0, epz: 0, eOther: null, eMax: 0, pend: false };
     if (!e.live) { e.live = true; e.J = 0; e.max = 0; e.other = null; e.scrape = 0; e.wall = false; this.hitList.push(body); }
-    e.J += J; if (J > e.max) { e.max = J; e.px = c.px; e.py = c.py; e.pz = c.pz; e.nx = c.nx; e.nz = c.nz; e.other = other; e.k = k; e.wall = !other && c.kind === CONTACT_KIND.WORLD; }
-    if (!other && c.kind === CONTACT_KIND.WORLD) { const tvx = body.vx - c.nx * (body.vx * c.nx + body.vz * c.nz), tvz = body.vz - c.nz * (body.vx * c.nx + body.vz * c.nz); e.scrape = Math.max(e.scrape, Math.hypot(tvx, tvz)); }
+    e.J += J * k; if (J > e.max) { e.max = J; e.px = c.px; e.py = c.py; e.pz = c.pz; e.nx = c.nx; e.nz = c.nz; e.other = other; e.k = k; e.wall = !other && c.kind === CONTACT_KIND.WORLD; }
+    if (!other && c.kind === CONTACT_KIND.WORLD) { const tvx = body.vx - c.nx * (body.vx * c.nx + body.vz * c.nz), tvz = body.vz - c.nz * (body.vx * c.nx + body.vz * c.nz); e.scrape = Math.max(e.scrape, Math.sqrt(tvx * tvx + tvz * tvz)); }
   }
+  // A crash is one event even when the solver spreads its impulse over a few steps (and frames): the change of speed
+  // is summed while it lasts, then handed to the damage, crush and sound hooks once.
   _impacts() {
-    const HL = this.hitList;
+    const HL = this.hitList, PE = this.pending;
     for (let hi = 0; hi < HL.length; hi++) {
       const body = HL[hi], e = body.hitRec; e.live = false;
       const v = body.kind === 'veh' ? body.owner : null;
       if (!v) { if (body.onImpact) body.onImpact(e); continue; }
-      const ph = v.ph; ph.contactT = G.time;
-      const dv = e.J / body.m * e.k; // change of speed this frame
+      v.ph.contactT = G.time;
       if (e.scrape > 1.5 && v.isPlayer && G.audio && G.audio.scrape) G.audio.scrape(v, e.scrape);
-      const ov = e.other && e.other.kind === 'veh' ? e.other.owner : null;
-      if (dv > 2.2) {
-        v.impact(dv, e.px, e.pz, ov || (e.other && e.other.owner && e.other.owner.isPropBody ? { mass: e.other.m / 1000 } : null));
-        if (ov) { if (!ov.awake) ov.wake(); v.awake = true; }
-        if (G.police && ov && dv > 4 && v.isPlayer) { if (ov.owner === 'police') G.police.crime('hitCop', ov.x, ov.z); else if (ov.driver) G.police.crime('hitCar', e.px, e.pz); }
-        if (ph.S.bike && !ph.down && dv > 7.5) bikeCrash(v, 'impact');
+      const dv = e.J / body.m; // change of speed this frame
+      if (dv > 0.6) {
+        e.ev += dv; e.evN++; e.quiet = 0; if (e.max > e.eMax) { e.eMax = e.max; e.epx = e.px; e.epz = e.pz; e.eOther = e.other; }
+        if (!e.pend) { e.pend = true; PE.push(body); }
       }
     }
     HL.length = 0;
+    for (let i = PE.length - 1; i >= 0; i--) {
+      const body = PE[i], e = body.hitRec, v = body.owner;
+      e.quiet++;
+      if (e.quiet < 2 && e.evN < 4) continue; // wait one quiet frame (or four frames of contact) before firing
+      PE.splice(i, 1); e.pend = false;
+      const dv = e.ev, ov = e.eOther && e.eOther.kind === 'veh' ? e.eOther.owner : null;
+      e.ev = 0; e.evN = 0; e.eMax = 0; const other = e.eOther; e.eOther = null;
+      if (v.removed || dv <= 2.2) continue;
+      v.impact(dv, e.epx, e.epz, ov || (other && other.owner && other.owner.isPropBody ? { mass: other.m / 1000 } : null));
+      if (ov) { if (!ov.awake) ov.wake(); v.awake = true; }
+      if (G.police && ov && dv > 4 && v.isPlayer) { if (ov.owner === 'police') G.police.crime('hitCop', ov.x, ov.z); else if (ov.driver) G.police.crime('hitCar', e.epx, e.epz); }
+      if (v.ph && v.ph.S.bike && !v.ph.down && dv > 7.5) bikeCrash(v, 'impact');
+    }
   }
+
   // ---- pose sync
   _syncIn(v) {
     const ph = v.ph, b = ph.body, s = ph.sync; if (!s) return;

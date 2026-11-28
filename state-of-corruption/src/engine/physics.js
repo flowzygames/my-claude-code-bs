@@ -358,6 +358,16 @@ export class PhysWorld {
     const n = boxBox(BA, BB, margin);
     if (!n) return;
     const mu = Math.sqrt(a.mu * b.mu), e = Math.max(a.e, b.e);
+    if (a.kind === 'veh' && b.kind === 'veh' && n > 1) {
+      // car against car: one contact at the depth-weighted centre of the patch. Two flat rigid panels would otherwise
+      // lock together face to face; real bodywork crumples, so a hit off the centre of mass spins the car it lands on.
+      let sx = 0, sy = 0, sz = 0, sw = 0, dm = -Infinity;
+      for (let q = 0; q < n; q++) { const d = OUT[q * 4 + 3], w = Math.max(0.02, d + 0.05); sx += OUT[q * 4] * w; sy += OUT[q * 4 + 1] * w; sz += OUT[q * 4 + 2] * w; sw += w; if (d > dm) dm = d; }
+      // at bumper height rather than half way up the doors (a side hit shoves a car more than it rolls it)
+      const cy = Math.min(sy / sw, Math.min(a.y, b.y) + 0.12);
+      this.contact(a, b, sx / sw, cy, sz / sw, _n.x, _n.y, _n.z, dm, mu, e, K_BODY, b);
+      return;
+    }
     for (let q = 0; q < n; q++) this.contact(a, b, OUT[q * 4], OUT[q * 4 + 1], OUT[q * 4 + 2], _n.x, _n.y, _n.z, OUT[q * 4 + 3], mu, e, K_BODY, b);
   }
   // box corners (and edge midpoints) against the terrain; steps taller than a kerb act as walls
