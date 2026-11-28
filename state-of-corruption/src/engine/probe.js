@@ -55,7 +55,10 @@ export class EnvProbe {
       if (!this.assigned && G.vehicles) {
         this.assigned = true;
         const V = G.vehicles;
-        for (const [m, k] of [[V.paintMat, 1], [V.glassMat, 1], [V.wheelMat, 1]]) if (m && (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) { m.envMap = this.rt.texture; m.envMapIntensity = (m.envMapIntensity || 1) * k; m.needsUpdate = true; }
+        // per-type body and glass materials (vehicles v2) as well as the shared ones
+        const mats = [[V.paintMat, 1], [V.glassMat, 1], [V.wheelMat, 1], [V.hubMat, 1]];
+        if (V.byType) for (const id in V.byType) { const bt = V.byType[id]; mats.push([bt.bodyMat, 1], [bt.glassMat, 1]); }
+        for (const [m, k] of mats) if (m && (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) { m.envMap = this.rt.texture; m.envMapIntensity = (m.envMapIntensity || 1) * k; m.needsUpdate = true; }
       }
     }
   }
