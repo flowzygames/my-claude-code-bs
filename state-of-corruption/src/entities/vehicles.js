@@ -575,7 +575,7 @@ export class Vehicles {
     this.glowMat.uniforms.uScale.value = G.renderer.domElement.height * 0.55; if (G.scene && G.scene.fog && G.scene.fog.density !== undefined) this.glowMat.uniforms.fogDensity.value = G.scene.fog.density;
     const wet = sky ? sky.wetness || 0 : 0;
     this.beams.count = bn; if (bn) this.beams.instanceMatrix.needsUpdate = true; this.beamMat.opacity = (0.26 + wet * 0.2) * night;
-    this.tails.count = tn; if (tn) this.tails.instanceMatrix.needsUpdate = true; this.tailMat.opacity = (0.22 + wet * 0.2) * night;
+    this.tails.count = tn; if (tn) this.tails.instanceMatrix.needsUpdate = true; this.tailMat.opacity = (0.09 + wet * 0.07) * night; // additive in HDR: keep it a faint wash, bloom does the rest
     if (this.blobs) { this.blobs.count = sn; this.blobs.instanceMatrix.needsUpdate = true; }
   }
 }
