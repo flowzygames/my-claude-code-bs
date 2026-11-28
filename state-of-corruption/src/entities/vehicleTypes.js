@@ -424,7 +424,7 @@ function carGeo(s, lod) {
       body.box(0.07, 0.05, 0.14, W2 - 0.3, yb - 0.02, -hl + 0.02, STEEL); body.box(wR * 2 - 0.3, 0.1, 0.1, 0, ry0 + 0.02, -hl - 0.03, CHROME); }
   }
   const wheelW = clamp(wr * 0.72, 0.21, 0.31), wx = W2 - wheelW * 0.5 - 0.035 - Math.max(st.flareF, st.flareR) * 0.3;
-  return { body: body.build(), glass: glass && glass.tris ? glass.build() : null, tris: body.tris + (glass ? glass.tris : 0), wheels: [[wx, xf, true], [-wx, xf, true], [wx, xr, false], [-wx, xr, false]], head: headPts, tail: tailPts, bar: barPts, wheelW, rim: st.rim, rimDark: !!st.rimDark, seats, kind: 'car', shadowL: s.L, shadowW: s.W };
+  return { body: body.build(), glass: glass && glass.tris ? glass.build() : null, tris: body.tris + (glass ? glass.tris : 0), wheels: [[wx, xf, true], [-wx, xf, true], [wx, xr, false], [-wx, xr, false]], head: headPts, tail: tailPts, bar: barPts, wheelW, rim: st.rim, rimDark: !!st.rimDark, seats, steer: [seatX, belt - 0.06, cowl - 0.52], kind: 'car', shadowL: s.L, shadowW: s.W };
 }
 
 // ------------------------------------------------------------------ vans, trucks, buses (one-box shells)
@@ -569,7 +569,7 @@ function boxGeo(s, lod) {
     }
     wheels.push([wx - wheelW * 1.02, xr, false], [-(wx - wheelW * 1.02), xr, false]);
   }
-  return { body: body.build(), glass: glass && glass.tris ? glass.build() : null, tris: body.tris + (glass ? glass.tris : 0), wheels, head: headPts, tail: tailPts, bar: barPts, wheelW, rim: st.rim, rimDark: !!st.rimDark, seats, kind: 'box', shadowL: s.L, shadowW: s.W };
+  return { body: body.build(), glass: glass && glass.tris ? glass.build() : null, tris: body.tris + (glass ? glass.tris : 0), wheels, head: headPts, tail: tailPts, bar: barPts, wheelW, rim: st.rim, rimDark: !!st.rimDark, seats, steer: [seatX, belt + 0.02, zWB - 0.62], kind: 'box', shadowL: s.L, shadowW: s.W };
 }
 
 // ------------------------------------------------------------------ motorcycle

@@ -315,7 +315,7 @@ export class Ped {
   goTo(x, z, run = true, cb = null, tol = 0.6) { this.tx = x; this.tz = z; this.goRun = run; this.goCb = cb; this.gotoTol = tol; this.setState('goto'); }
   follow(dist = 3) { this.followDist = dist; this.followPlayer = true; this.setState('follow'); }
   stand(anim = 'idle', yaw = null) { this.setState('stand'); this.idleAnim = anim; if (yaw !== null) this.yaw = yaw; this.vx = this.vz = 0; }
-  launch(vx, vy, vz) { if (this.vehicle) return; this._leaveAct(); this.air = true; this.vx = vx; this.vy = vy; this.vz = vz; this.ch.anim = 'ragdoll'; this.ch.actionT = 0; }
+  launch(vx, vy, vz, kind) { if (this.vehicle) return; this._leaveAct(); this.air = true; this.vx = vx; this.vy = vy; this.vz = vz; if (!this.dead) { this.ch.anim = 'ragdoll'; this.ch.actionT = 0; } if (this.ch.startRagdoll) this.ch.startRagdoll({ ix: vx, iy: vy, iz: vz, px: this.x, py: this.y + 0.9, pz: this.z, kind: kind || (vy > 5.5 ? 'explosion' : 'car') }); }
   // stand and look at something: rubbernecking, filming, helping
   gawk(x, z, time = 5, anim = 'idle', dist = 5) { if (this.dead || this.vehicle) return; this._leaveAct(); this.gx = x; this.gz = z; this.gawkT = time; this.gAnim = anim; this.gDist = dist; this.callT = 0; this.setState('gawk'); }
   _leaveAct() { if (this.sitProp) { if (this.sitProp.sitter === this) this.sitProp.sitter = null; this.sitProp = null; } this.crossing = false; if (this.ch.gest) this.ch.gest = ''; this.low = false; }
@@ -365,7 +365,11 @@ export class Ped {
     this.dead = true; this.health = 0; this.deadT = 0; this.state = 'dead'; this.target = null;
     const byPlayer = from === G.player || from === 'player';
     if (this.vehicle) { const v = this.vehicle; if (v.driver === this) { v.throttle = 0; v.brakeIn = 0.6; v.steerIn = rand(-0.3, 0.3); if (v.ai) { if (v.ai.release) v.ai.release(); v.ai = null; } v.hornT = 0; } }
-    else { this.ch.anim = 'dead'; this.ch.deathDir = (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) > 0 ? -1 : 1; this.ch.weapon = 'none'; if (kind === 'explosion' || kind === 'car') { /* launched by caller */ } else { this.vx = dx * 2; this.vz = dz * 2; } }
+    else {
+      this.ch.anim = 'dead'; this.ch.deathDir = (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) > 0 ? -1 : 1; this.ch.weapon = 'none';
+      if (kind === 'explosion' || kind === 'car') { /* launched by caller (launch() feeds the ragdoll) */ if (this.ch.startRagdoll) this.ch.startRagdoll({ ix: dx, iy: 0.5, iz: dz, kind }); }
+      else { this.vx = dx * 2; this.vz = dz * 2; const h = this.lastHit && G.time - this.lastHit.t < 0.25 ? this.lastHit : null, k = kind === 'melee' ? 'melee' : kind === 'fall' ? 'fall' : 'bullet', sp = k === 'melee' ? 3.2 : k === 'fall' ? 0.5 : 4.2; if (this.ch.startRagdoll && this.ch.startRagdoll({ ix: dx * sp, iy: 0.3, iz: dz * sp, px: h ? h.x : this.x, py: h ? h.y : this.y + 1.3, pz: h ? h.z : this.z, kind: k })) { this.vx = this.vz = 0; } }
+    }
     if (G.audio && !this.vehicle) G.audio.playAt('grunt', this.x, this.y + 1.5, this.z, 0.7, this.ch.look.female ? 1.5 : 1);
     if (byPlayer) {
       G.combat.stats.kills++;
@@ -457,6 +461,12 @@ export class Ped {
     const ch = this.ch, P = G.player;
     this.stateT += dt; if (this.barkT > 0) this.barkT -= dt; if (this.diveCd > 0) this.diveCd -= dt; if (this.dodgeCd > 0) this.dodgeCd -= dt; if (this.scareT > 0) this.scareT -= dt; if (this.tackleCd > 0) this.tackleCd -= dt;
     if (this.vehicle) { const v = this.vehicle; this.x = v.x; this.y = v.y; this.z = v.z; this.yaw = v.yaw; if (!this.hidden) { ch.x = v.x - Math.sin(v.yaw) * 0.32; ch.z = v.z - Math.cos(v.yaw) * 0.32; ch.y = v.y + 0.28; ch.yaw = v.yaw; ch.anim = this.dead ? 'dead' : 'ride'; } else { ch.x = this.x; ch.z = this.z; ch.y = this.y; } if (this.dead) this.deadT += dt; return; }
+    if (this.ch.ragdoll && (this.air || this.dead || this.downT > 0)) { const r = this.ch.ragdollPos(); if (r) { this.x = r.x; this.z = r.z; } }
+    if (this.air && this.ch.ragdolling) { // the ragdoll carries the body; land when it does
+      this.x = this.ch._rag.x; this.z = this.ch._rag.z; this.y = Math.max(M.groundHeight(this.x, this.z), M.WATER_Y - 1.4);
+      if (this.ch._rag.t > 0.6 && (this.ch._rag.calm > 0.25 || this.ch._rag.t > 2.2)) { this.air = false; this.vx = this.vz = this.vy = 0; if (!this.dead) this.downT = 1.0; ch.anim = 'dead'; ch.deathDir = 1; }
+      return;
+    }
     if (this.air) {
       this.vy -= 19 * dt; this.x += this.vx * dt; this.z += this.vz * dt; this.y += this.vy * dt;
       _p.x = this.x; _p.z = this.z; if (G.col.resolveCircle(_p, this.radius, this.y + 0.3, this.y + 1.2)) { this.vx *= 0.3; this.vz *= 0.3; } this.x = _p.x; this.z = _p.z;
@@ -464,8 +474,9 @@ export class Ped {
       if (this.y <= gh) { this.y = gh; this.air = false; this.vy = 0; if (!this.dead) { this.downT = 1.2; ch.anim = 'dead'; ch.deathDir = 1; } else { ch.anim = 'dead'; } this.vx *= 0.3; this.vz *= 0.3; }
       this._syncCh(); return;
     }
+    if (this.dead && this.ch.ragdoll) { this.deadT += dt; this.vx = this.vz = 0; this.y = Math.max(M.groundHeight(this.x, this.z), M.WATER_Y - 1.2); return; }
     if (this.dead) { this.deadT += dt; this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this.x += this.vx * dt; this.z += this.vz * dt; this.y = Math.max(M.groundHeight(this.x, this.z), M.WATER_Y - 1.2); this._syncCh(); return; }
-    if (this.downT > 0) { this.downT -= dt; this.vx = this.vz = 0; if (this.downT <= 0) { ch.anim = 'stagger'; ch.actionT = 0; this.stagT = 0.4; if (this.role === 'civ' && this.state !== 'attack') this.flee(P.x, P.z); } this._syncCh(); return; }
+    if (this.downT > 0) { this.downT -= dt; this.vx = this.vz = 0; if (this.downT <= 0) { if (ch.ragdoll) { const r = ch.ragdollPos(); this.x = r.x; this.z = r.z; this.y = M.groundHeight(this.x, this.z); ch.x = this.x; ch.z = this.z; ch.y = this.y; ch.stopRagdoll(0.4); } ch.anim = 'stagger'; ch.actionT = 0; this.stagT = 0.4; if (this.role === 'civ' && this.state !== 'attack') this.flee(P.x, P.z); } this._syncCh(); return; }
     if (this.stagT > 0) { this.stagT -= dt; this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this._integrate(dt, near); this._syncCh(); return; }
     if (this.evadeT > 0) { // diving clear
       this.evadeT -= dt; this._moveTo(this.x + this.evx * 6, this.z + this.evz * 6, this.runSpeed * 1.3, dt); this._integrate(dt, near);
