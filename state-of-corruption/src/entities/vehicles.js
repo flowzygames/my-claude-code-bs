@@ -6,7 +6,7 @@ import { VT, buildVehicleGeometry, wheelGeometry } from './vehicleTypes.js';
 import { groundHeight, isWater, WATER_Y, surfaceAt } from '../world/map.js';
 import { TEX } from '../world/textures.js';
 
-const CAP = 26, MAXV = 80;
+const CAP = 30, MAXV = 100;
 const GEAR_F = [0, 0.17, 0.33, 0.52, 0.74, 1.02];
 const _o = { nx: 0, nz: 0, depth: 0 }, _cp = { x: 0, z: 0, inside: false, lf: 0, lr: 0 };
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();

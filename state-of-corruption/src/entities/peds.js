@@ -255,8 +255,8 @@ export class Ped {
       this.fireT -= dt;
       if (this.fireT <= 0 && Math.abs(wrapAngle(want - this.yaw)) < 0.35) {
         G.combat.npcShoot(this, t, this.weapon, this.accuracy);
-        if (w.auto) { if (this.burst <= 0) this.burst = randInt(3, 6); this.burst--; this.fireT = this.burst > 0 ? w.rate * 1.2 : rand(0.9, 1.9); }
-        else this.fireT = w.rate * rand(2.0, 3.6);
+        if (w.auto) { if (this.burst <= 0) this.burst = randInt(3, 5); this.burst--; this.fireT = this.burst > 0 ? w.rate * 1.3 : rand(1.2, 2.4); }
+        else this.fireT = w.rate * rand(2.4, 4.2);
       }
     }
     return anim;

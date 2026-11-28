@@ -7,9 +7,9 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { G } from '../g.js';
 
 export const QUALITY = {
-  low: { id: 'low', level: 0, name: 'Low', pixelRatio: 1, tex: 256, aniso: 2, shadows: false, shadowMap: 0, shadowRange: 0, bloom: false, env: false, far: 700, fog: 0.0026, rain: 500, traffic: 10, peds: 12, parked: 8, msaa: 0 },
-  medium: { id: 'medium', level: 1, name: 'Medium', pixelRatio: 1.25, tex: 512, aniso: 4, shadows: true, shadowMap: 1024, shadowRange: 70, bloom: true, env: true, far: 1200, fog: 0.0015, rain: 1200, traffic: 16, peds: 20, parked: 12, msaa: 2 },
-  high: { id: 'high', level: 2, name: 'High', pixelRatio: 1.75, tex: 512, aniso: 8, shadows: true, shadowMap: 2048, shadowRange: 95, bloom: true, env: true, far: 2000, fog: 0.00105, rain: 2000, traffic: 24, peds: 30, parked: 16, msaa: 4 },
+  low: { id: 'low', level: 0, name: 'Low', pixelRatio: 1, tex: 256, aniso: 2, shadows: false, shadowMap: 0, shadowRange: 0, bloom: false, env: false, far: 700, fog: 0.0026, rain: 500, traffic: 16, peds: 16, parked: 10, msaa: 0 },
+  medium: { id: 'medium', level: 1, name: 'Medium', pixelRatio: 1.25, tex: 512, aniso: 4, shadows: true, shadowMap: 1024, shadowRange: 70, bloom: true, env: true, far: 1200, fog: 0.0015, rain: 1200, traffic: 24, peds: 26, parked: 14, msaa: 2 },
+  high: { id: 'high', level: 2, name: 'High', pixelRatio: 1.75, tex: 512, aniso: 8, shadows: true, shadowMap: 2048, shadowRange: 95, bloom: true, env: true, far: 2000, fog: 0.00105, rain: 2000, traffic: 32, peds: 36, parked: 17, msaa: 4 },
 };
 
 export function pickQuality(setting) {

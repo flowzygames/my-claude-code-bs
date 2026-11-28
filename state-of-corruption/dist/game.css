@@ -44,7 +44,7 @@ kbd{display:inline-block;min-width:1.5em;padding:.05em .4em;margin:0 .15em;borde
 .wname{font:700 15px var(--body);letter-spacing:.8px;text-transform:uppercase}
 .wammo{font:700 17px var(--body);color:var(--amber);min-width:1ch}
 .wicon{font-size:15px}
-.clock{margin-top:6px;font:600 14px var(--body);color:var(--dim);letter-spacing:.5px}
+.clock{margin-top:6px;font:600 14px var(--body);color:#dfe5ee;letter-spacing:.5px;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 8px rgba(0,0,0,.45)}
 .clock b{color:#fff;font-size:17px;margin-right:4px}
 
 .tl{position:absolute;left:24px;top:22px;max-width:min(430px,46vw);text-shadow:0 2px 6px rgba(0,0,0,.9)}

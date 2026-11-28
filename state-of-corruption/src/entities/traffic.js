@@ -211,7 +211,7 @@ export class Traffic {
       const dirs = []; for (let d = 0; d < 4; d++) if (n.links[d]) dirs.push(d); if (!dirs.length) continue;
       const dir = pick(dirs), link = n.links[dir], B = M.nodes.get(link.to), t = rand(0.25, 0.75);
       const x = n.x + (B.x - n.x) * t, z = n.z + (B.z - n.z) * t, dd = dist2(x, z, P.x, P.z);
-      if (dd < 95 || dd > 260) continue;
+      if (dd < 90 || dd > 215) continue;
       const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw); if (dd < 150 && ((x - P.x) * fx + (z - P.z) * fz) / dd > 0.35 && G.col.lineOfSight(P.x, P.y + 2, P.z, x, 2, z)) continue;
       const dist = M.districtAt(x, z); if (!dist) continue;
       let type = pick(TYPES_BY_DISTRICT[dist.id] || TYPES_BY_DISTRICT.MIDTOWN);
@@ -275,13 +275,13 @@ export class Traffic {
       d.update(dt);
       if (d.mode === 'cruise' && !v.persist && !v.mission) {
         const dd = dist2(v.x, v.z, P.x, P.z);
-        if (dd > 300 || (dd > 190 && d.blockedT > 6)) G.vehicles.removeVehicle(v); // releases this driver
+        if (dd > 250 || (dd > 180 && d.blockedT > 6)) G.vehicles.removeVehicle(v); // releases this driver
       }
     }
     if (!this.enabled || P.interior) return;
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
-      this.spawnT = 0.22;
+      this.spawnT = 0.16;
       let n = 0; for (const d of this.drivers) if (d.mode === 'cruise') n++;
       const hour = G.sky ? G.sky.hour : 12, dens = (hour > 6.5 && hour < 22 ? 1 : 0.5) * this.density;
       if (n < this.cap * dens) this._spawnAmbient();

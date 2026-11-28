@@ -236,7 +236,7 @@ export class Combat {
     let p = accuracy * clamp(1.15 - d / (w.range * 0.9), 0.08, 1);
     const tsp = target.speed !== undefined ? (typeof target.speed === 'number' ? target.speed : 0) : 0;
     p *= clamp(1 - tsp / 34, 0.25, 1);
-    if (target.isPlayer && target.ch.anim === 'sprint') p *= 0.75;
+    if (target.isPlayer) p *= target.ch.anim === 'sprint' ? 0.4 : 0.58; // the player gets a fighting chance
     const n = w.pellets ? 3 : 1;
     npc.ch.recoil = 1;
     if (G.audio) G.audio.gun(w.sound, mz.x, mz.y, mz.z, 0.8);
@@ -246,7 +246,7 @@ export class Combat {
       if (hit) {
         if (G.particles) G.particles.tracer(mz.x, mz.y, mz.z, tx, ty, tz, 1, 0.75, 0.4);
         if (inVeh) { inVeh.damage(w.dmg * 0.9, npc, true); if (G.particles) G.particles.burst('spark', inVeh.x + rand(-1, 1), inVeh.y + 1, inVeh.z + rand(-1, 1), 3, 3); if (G.audio) G.audio.playAt('metalHit', inVeh.x, inVeh.y + 1, inVeh.z, 0.35); if (Math.random() < 0.3) target.damage(w.dmg * 0.5, npc, 'bullet'); }
-        else { target.damage(w.dmg * rand(0.75, 1.05) * (target.isPlayer ? 0.62 : 1), npc, 'bullet', (tx - mz.x) / (d || 1), (tz - mz.z) / (d || 1)); if (G.particles && !target.isPlayer) G.particles.burst('blood', tx, ty, tz, 3, 2); }
+        else { target.damage(w.dmg * rand(0.75, 1.05) * (target.isPlayer ? 0.5 : 1), npc, 'bullet', (tx - mz.x) / (d || 1), (tz - mz.z) / (d || 1)); if (G.particles && !target.isPlayer) G.particles.burst('blood', tx, ty, tz, 3, 2); }
       } else {
         const mx = tx + rand(-1.6, 1.6), my = ty + rand(-0.9, 1.1), mzz = tz + rand(-1.6, 1.6);
         if (G.particles) { G.particles.tracer(mz.x, mz.y, mz.z, mx + (mx - mz.x) * 0.25, my, mzz + (mzz - mz.z) * 0.25, 1, 0.75, 0.4); if (Math.random() < 0.5) G.particles.burst('puff', mx, Math.max(groundHeight(mx, mzz) + 0.05, my - 1.1), mzz, 2, 1); }
