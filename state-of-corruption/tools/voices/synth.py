@@ -98,7 +98,7 @@ for n, it in enumerate(todo):
 if args.part or args.limit: sys.exit(0)
 
 # ---- packs
-out = os.path.join(ROOT, 'voice'); os.makedirs(out, exist_ok=True)
+out = os.path.join(ROOT, 'voice'); os.makedirs(out, exist_ok=True); written = {'index.js'}
 all_items = script['items']; groups = []; keys = {}; fxk = {}; total = 0; missing = 0
 for it in all_items:
     if it['group'] not in groups: groups.append(it['group'])
@@ -117,8 +117,10 @@ for gi, g in enumerate(groups):
         continue
     with open(name, 'w') as f:
         f.write('__SOCV_PACK(' + json.dumps(g) + ',' + json.dumps({'k': ks, 'o': offs, 'e': envs, 'd': base64.b64encode(bytes(blob)).decode()}, separators=(',', ':')) + ');\n')
-    total += len(blob); print(f'  {g}: {len(ks)} clips, {len(blob) / 1024:.0f} KB')
+    written.add(g + '.js'); total += len(blob); print(f'  {g}: {len(ks)} clips, {len(blob) / 1024:.0f} KB')
 with open(os.path.join(out, 'index.js'), 'w') as f:
     f.write('window.__SOCV_INDEX=' + json.dumps({'v': 1, 'groups': groups, 'keys': keys, 'fx': cast.get('fx', {}), 'fxk': fxk}, separators=(',', ':')) + ';\n')
+for f in os.listdir(out):   # packs from an older script
+    if f.endswith('.js') and f not in written: os.remove(os.path.join(out, f))
 mins = sum(v[1] for v in keys.values()) / 60000
 print(f'packed {len(keys)} clips, {mins:.1f} min, {total / 1048576:.1f} MB of MP3' + (f', {missing} missing' if missing else ''))

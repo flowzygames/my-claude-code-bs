@@ -8,14 +8,15 @@
  "speakers": {
   "VINCENT": {
    "mix": {
-    "am_michael": 0.6,
-    "am_fenrir": 0.4
+    "am_echo": 0.6,
+    "am_michael": 0.4
    },
-   "speed": 0.95
+   "speed": 0.94
   },
   "SKIP": {
    "mix": {
-    "am_puck": 1
+    "am_eric": 0.6,
+    "am_puck": 0.4
    },
    "speed": 1.12
   },
@@ -35,8 +36,8 @@
   },
   "CRANE": {
    "mix": {
-    "bm_george": 0.6,
-    "am_onyx": 0.4
+    "am_onyx": 0.6,
+    "bm_george": 0.4
    },
    "speed": 0.86
   },
@@ -77,17 +78,17 @@
   },
   "ROSA": {
    "mix": {
-    "af_sarah": 0.5,
-    "ef_dora": 0.5
+    "ef_dora": 0.55,
+    "af_kore": 0.45
    },
-   "speed": 0.94
+   "speed": 0.93
   },
   "DANNY": {
    "mix": {
-    "am_puck": 0.75,
-    "am_liam": 0.25
+    "am_liam": 0.6,
+    "am_fenrir": 0.4
    },
-   "speed": 1.06
+   "speed": 1.05
   },
   "SAINT": {
    "mix": {
@@ -98,10 +99,10 @@
   },
   "JAX": {
    "mix": {
-    "am_echo": 0.6,
-    "am_liam": 0.4
+    "am_puck": 0.7,
+    "am_eric": 0.3
    },
-   "speed": 1.13
+   "speed": 1.14
   },
   "ELENA": {
    "mix": {
@@ -112,17 +113,17 @@
   },
   "OKAFOR": {
    "mix": {
-    "bf_emma": 0.55,
-    "af_aoede": 0.45
+    "af_nova": 0.5,
+    "bf_emma": 0.5
    },
    "speed": 0.94
   },
   "PETROV": {
    "mix": {
-    "bm_george": 0.7,
-    "am_santa": 0.3
+    "bm_lewis": 0.7,
+    "am_onyx": 0.3
    },
-   "speed": 0.85
+   "speed": 0.84
   },
   "LANG": {
    "mix": {
@@ -133,8 +134,8 @@
   },
   "DEKE": {
    "mix": {
-    "am_fenrir": 0.7,
-    "am_adam": 0.3
+    "am_adam": 0.6,
+    "am_onyx": 0.4
    },
    "speed": 1.0
   },
@@ -147,15 +148,15 @@
   },
   "ALDANE": {
    "mix": {
-    "am_santa": 0.5,
-    "am_michael": 0.5
+    "am_santa": 0.45,
+    "bm_daniel": 0.55
    },
    "speed": 1.0
   },
   "BRANDT": {
    "mix": {
-    "bm_lewis": 0.5,
-    "am_fenrir": 0.5
+    "bm_daniel": 0.6,
+    "am_onyx": 0.4
    },
    "speed": 1.02
   },
@@ -175,8 +176,8 @@
   },
   "THUG": {
    "mix": {
-    "am_fenrir": 0.5,
-    "am_eric": 0.5
+    "am_adam": 0.6,
+    "am_fenrir": 0.4
    },
    "speed": 1.08
   },
@@ -260,8 +261,8 @@
   },
   "g1": {
    "mix": {
-    "am_fenrir": 0.7,
-    "am_adam": 0.3
+    "am_adam": 0.6,
+    "am_echo": 0.4
    },
    "speed": 1.05
   },
@@ -307,7 +308,309 @@
    "m2",
    "f1",
    "f2"
+  ],
+  "bump": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "sorry": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "shove": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "stare": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "record": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "callCops": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "flee": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "cower": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "dead": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "gawk": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "help": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "dodge": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "chat": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "phone": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "rain": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "hail": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "flirt": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "insult": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "thanks": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "horn": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "fight": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "nearmiss": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "jack": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "rage": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "crash": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "honk": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "medic": [
+   "m1",
+   "m2",
+   "f1",
+   "f2"
+  ],
+  "hale": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "thug": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "gangCover": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "gangFlank": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "gangReload": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "gangHit": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "gangLost": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "gangSearch": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "gangFound": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "gangDown": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "gangGrenade": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "gangPanic": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "gangTaunt": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "gangMelee": [
+   "g1",
+   "g2",
+   "g3"
+  ],
+  "kozak": [
+   "g2",
+   "g1"
+  ],
+  "cop": [
+   "cop1",
+   "cop2",
+   "copf"
+  ],
+  "copOrder": [
+   "cop1",
+   "cop2",
+   "copf"
+  ],
+  "copWeapon": [
+   "cop1",
+   "cop2",
+   "copf"
+  ],
+  "copChase": [
+   "cop1",
+   "cop2",
+   "copf"
+  ],
+  "copTackle": [
+   "cop1",
+   "cop2",
+   "copf"
+  ],
+  "copShoot": [
+   "cop1",
+   "cop2",
+   "copf"
+  ],
+  "copCover": [
+   "cop1",
+   "cop2",
+   "copf"
+  ],
+  "copSearch": [
+   "cop1",
+   "cop2",
+   "copf"
+  ],
+  "copFound": [
+   "cop1",
+   "cop2",
+   "copf"
+  ],
+  "copDown": [
+   "cop1",
+   "cop2",
+   "copf"
+  ],
+  "copGang": [
+   "cop1",
+   "cop2",
+   "copf"
+  ],
+  "megaphone": [
+   "cop1",
+   "cop2"
+  ],
+  "heli": [
+   "cop2",
+   "cop1"
   ]
  },
- "megaCategories": []
+ "megaCategories": [
+  "megaphone",
+  "heli"
+ ]
 }

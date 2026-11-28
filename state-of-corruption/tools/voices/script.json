@@ -3991,2156 +3991,8068 @@
    "kind": "bark",
    "who": "m1",
    "text": "Hey! Watch it!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "e9613ce0",
    "kind": "bark",
    "who": "m2",
    "text": "Hey! Watch it!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "04260ace",
    "kind": "bark",
    "who": "f1",
    "text": "Hey! Watch it!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "11c17e59",
    "kind": "bark",
    "who": "f2",
    "text": "Hey! Watch it!",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "217e7dca",
    "kind": "bark",
    "who": "m1",
    "text": "Excuse you!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "8334c7ff",
    "kind": "bark",
    "who": "m2",
    "text": "Excuse you!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "d7b11a15",
    "kind": "bark",
    "who": "f1",
    "text": "Excuse you!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "422072f4",
    "kind": "bark",
    "who": "f2",
    "text": "Excuse you!",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "75f1d518",
    "kind": "bark",
    "who": "m1",
    "text": "You blind?",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "43772477",
    "kind": "bark",
    "who": "m2",
    "text": "You blind?",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "f37ad86d",
    "kind": "bark",
    "who": "f1",
    "text": "You blind?",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "19e1f2b2",
    "kind": "bark",
    "who": "f2",
    "text": "You blind?",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "e0eb2996",
    "kind": "bark",
    "who": "m1",
    "text": "Easy, pal.",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "2275c911",
    "kind": "bark",
    "who": "m2",
    "text": "Easy, pal.",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "60f002f7",
    "kind": "bark",
    "who": "f1",
    "text": "Easy, pal.",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "f17e55b8",
    "kind": "bark",
    "who": "f2",
    "text": "Easy, pal.",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "5ba17f4a",
    "kind": "bark",
    "who": "m1",
    "text": "Personal space!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "caa02d7b",
    "kind": "bark",
    "who": "m2",
    "text": "Personal space!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "87140035",
    "kind": "bark",
    "who": "f1",
    "text": "Personal space!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "62d635b0",
    "kind": "bark",
    "who": "f2",
    "text": "Personal space!",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "3ce2ca2f",
    "kind": "bark",
    "who": "m1",
    "text": "Seriously?",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "05ee83a8",
    "kind": "bark",
    "who": "m2",
    "text": "Seriously?",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "b2fa2aaa",
    "kind": "bark",
    "who": "f1",
    "text": "Seriously?",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "170e12cd",
    "kind": "bark",
    "who": "f2",
    "text": "Seriously?",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "debab715",
    "kind": "bark",
    "who": "m1",
    "text": "Watch where you're going!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "46cca1fc",
    "kind": "bark",
    "who": "m2",
    "text": "Watch where you're going!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "dd5c9df2",
    "kind": "bark",
    "who": "f1",
    "text": "Watch where you're going!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "386d8d1f",
    "kind": "bark",
    "who": "f2",
    "text": "Watch where you're going!",
-   "group": "common"
+   "group": "bk_f2"
+  },
+  {
+   "key": "68f425b8",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Whoa, slow down!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "24451c53",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Whoa, slow down!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "f33090c1",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Whoa, slow down!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "dbc9b0c2",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Whoa, slow down!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "404f4864",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Sidewalk's big enough for both of us.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "067e4135",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Sidewalk's big enough for both of us.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "1d0c5d93",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Sidewalk's big enough for both of us.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c7a12ade",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Sidewalk's big enough for both of us.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "1c29fc9b",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Rude.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "d67aafbe",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Rude.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c8e31458",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Rude.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "02528de9",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Rude.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "6766174e",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Do you mind?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "6b549a69",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Do you mind?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "0f83473f",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Do you mind?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "82643d70",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Do you mind?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "e863ebf0",
+   "kind": "bark",
+   "who": "m1",
+   "text": "What is your problem?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "4b166725",
+   "kind": "bark",
+   "who": "m2",
+   "text": "What is your problem?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "e6e4438f",
+   "kind": "bark",
+   "who": "f1",
+   "text": "What is your problem?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "cd7ea6ce",
+   "kind": "bark",
+   "who": "f2",
+   "text": "What is your problem?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "11414065",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Sorry! My fault.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "811f8bea",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Sorry! My fault.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "73b09f98",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Sorry! My fault.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "d8132cf7",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Sorry! My fault.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "6f8e0fee",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Oh! Excuse me.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "7df20419",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Oh! Excuse me.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "a8c20347",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Oh! Excuse me.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "a6ab3590",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Oh! Excuse me.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "d577e7ff",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Sorry, sorry.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "0249cf4a",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Sorry, sorry.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "15cfdfc0",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Sorry, sorry.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "3ab02e31",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Sorry, sorry.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "8243662d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Didn't see you there.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "df567c04",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Didn't see you there.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "12593b16",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Didn't see you there.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "44a22b4b",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Didn't see you there.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "05901c2a",
+   "kind": "bark",
+   "who": "m1",
+   "text": "My bad.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "4e02a073",
+   "kind": "bark",
+   "who": "m2",
+   "text": "My bad.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "8a0acd2d",
+   "kind": "bark",
+   "who": "f1",
+   "text": "My bad.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c89f3d68",
+   "kind": "bark",
+   "who": "f2",
+   "text": "My bad.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "f4ac061f",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Touch me again. Go on.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "fa72dc1c",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Touch me again. Go on.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "27d69882",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Touch me again. Go on.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "93970401",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Touch me again. Go on.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "96387780",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You want to try that twice?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "d6bfe939",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You want to try that twice?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "59f6798b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You want to try that twice?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "7eceb8e6",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You want to try that twice?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "4b63216a",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Back off!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "2ad7184b",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Back off!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "71b7e7a5",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Back off!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c3129b50",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Back off!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "d9ce9225",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Hands to yourself, tough guy.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "8b79ca18",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Hands to yourself, tough guy.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "7dd31576",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Hands to yourself, tough guy.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "1bf2da87",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Hands to yourself, tough guy.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "312e509f",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Keep walking.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "013d127a",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Keep walking.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "3bcce324",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Keep walking.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "78bf465d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Keep walking.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "c2d2b974",
+   "kind": "bark",
+   "who": "m1",
+   "text": "One more time and we have a problem.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "94288d63",
+   "kind": "bark",
+   "who": "m2",
+   "text": "One more time and we have a problem.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "651abdfd",
+   "kind": "bark",
+   "who": "f1",
+   "text": "One more time and we have a problem.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "cf10867a",
+   "kind": "bark",
+   "who": "f2",
+   "text": "One more time and we have a problem.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "83587934",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Is that a gun?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "aafc1767",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Is that a gun?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "5cdb5a0d",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Is that a gun?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "f012c92e",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Is that a gun?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "8bda7139",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Whoa, whoa. Easy.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "dc90a3f0",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Whoa, whoa. Easy.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "71ad33ee",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Whoa, whoa. Easy.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c23e2973",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Whoa, whoa. Easy.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "9912be29",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I don't want any trouble.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "d6befe40",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I don't want any trouble.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "ef95e74a",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I don't want any trouble.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "ef5501c7",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I don't want any trouble.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "f51f5a1f",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Okay. Okay. Backing up.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "80abe0a2",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Okay. Okay. Backing up.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "0243350c",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Okay. Okay. Backing up.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "b06d2ab5",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Okay. Okay. Backing up.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "7c6482cd",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Put that away, man.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "8e05d880",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Put that away, man.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "efb9de66",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Put that away, man.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "3240cb7f",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Put that away, man.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "77bb6091",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Nope. Not today.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "a9e84072",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Nope. Not today.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "a9458894",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Nope. Not today.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "e72a381f",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Nope. Not today.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "0bb20a9c",
+   "kind": "bark",
+   "who": "m1",
+   "text": "He's carrying. Don't look.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "5b6cdc1f",
+   "kind": "bark",
+   "who": "m2",
+   "text": "He's carrying. Don't look.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "1b206b71",
+   "kind": "bark",
+   "who": "f1",
+   "text": "He's carrying. Don't look.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "cbb063fa",
+   "kind": "bark",
+   "who": "f2",
+   "text": "He's carrying. Don't look.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "e2c0ba8e",
+   "kind": "bark",
+   "who": "m1",
+   "text": "This is going straight online.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c5602221",
+   "kind": "bark",
+   "who": "m2",
+   "text": "This is going straight online.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "4fcc3af3",
+   "kind": "bark",
+   "who": "f1",
+   "text": "This is going straight online.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "6e5f87d4",
+   "kind": "bark",
+   "who": "f2",
+   "text": "This is going straight online.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "fb128c24",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You getting this? I'm getting this.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "07d4cabd",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You getting this? I'm getting this.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "1fc4538f",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You getting this? I'm getting this.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "26bff7aa",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You getting this? I'm getting this.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "757ad30b",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Hold still, I'm filming.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "4f6cf1c4",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Hold still, I'm filming.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "a796f63e",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Hold still, I'm filming.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "dc3001e9",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Hold still, I'm filming.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "b1286976",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Port Valencia, everybody.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "fcbffc0b",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Port Valencia, everybody.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "032c4c1d",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Port Valencia, everybody.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "ffde1904",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Port Valencia, everybody.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "42975dd3",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Nobody's gonna believe this.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "a2678574",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Nobody's gonna believe this.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "4ec91a4a",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Nobody's gonna believe this.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c2dfbf05",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Nobody's gonna believe this.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "db62875e",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Say hi to the internet.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "3351da53",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Say hi to the internet.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "8eaf57f5",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Say hi to the internet.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "0d6e301c",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Say hi to the internet.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "7e135e2b",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Yes, hello? There's a man with a gun.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "31086792",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Yes, hello? There's a man with a gun.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "e1680250",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Yes, hello? There's a man with a gun.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "cbaac775",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Yes, hello? There's a man with a gun.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "7d62cf05",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I need the police. Right now.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "5a067bfc",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I need the police. Right now.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "658a1396",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I need the police. Right now.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "b6989fb3",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I need the police. Right now.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "9308691d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Nine-one-one? Somebody's shooting.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "b35d88da",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Nine-one-one? Somebody's shooting.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "891a8824",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Nine-one-one? Somebody's shooting.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c71f3713",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Nine-one-one? Somebody's shooting.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "487868da",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Send somebody! He's still here!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "0d776893",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Send somebody! He's still here!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "bb826e1d",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Send somebody! He's still here!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "7a03fa98",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Send somebody! He's still here!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "2b872f54",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I'm looking right at him. Hurry.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c98b6977",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I'm looking right at him. Hurry.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "853818bd",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I'm looking right at him. Hurry.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "26d7bc2e",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I'm looking right at him. Hurry.",
+   "group": "bk_f2"
   },
   {
    "key": "f60a1ae6",
    "kind": "bark",
    "who": "m1",
    "text": "He's got a gun!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "f29d340b",
    "kind": "bark",
    "who": "m2",
    "text": "He's got a gun!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "3304de65",
    "kind": "bark",
    "who": "f1",
    "text": "He's got a gun!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "9e45954c",
    "kind": "bark",
    "who": "f2",
    "text": "He's got a gun!",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "91ea9df5",
    "kind": "bark",
    "who": "m1",
    "text": "Run!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "c0cdb84e",
    "kind": "bark",
    "who": "m2",
    "text": "Run!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "7075747c",
    "kind": "bark",
    "who": "f1",
    "text": "Run!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "4c909d17",
    "kind": "bark",
    "who": "f2",
    "text": "Run!",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "45c5b751",
    "kind": "bark",
    "who": "m1",
    "text": "Oh my god!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "8d9d10ce",
    "kind": "bark",
    "who": "m2",
    "text": "Oh my god!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "23bc9fb8",
    "kind": "bark",
    "who": "f1",
    "text": "Oh my god!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "99dc84a7",
    "kind": "bark",
    "who": "f2",
    "text": "Oh my god!",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "da0fdcae",
    "kind": "bark",
    "who": "m1",
    "text": "Somebody call the cops!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "c305e647",
    "kind": "bark",
    "who": "m2",
    "text": "Somebody call the cops!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "1bbbf959",
    "kind": "bark",
    "who": "f1",
    "text": "Somebody call the cops!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "30ff5f14",
    "kind": "bark",
    "who": "f2",
    "text": "Somebody call the cops!",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "1178e880",
    "kind": "bark",
    "who": "m1",
    "text": "Get down!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "d878bc01",
    "kind": "bark",
    "who": "m2",
    "text": "Get down!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "e42a0f13",
    "kind": "bark",
    "who": "f1",
    "text": "Get down!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "c1299d9e",
    "kind": "bark",
    "who": "f2",
    "text": "Get down!",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "bbe4f591",
    "kind": "bark",
    "who": "m1",
    "text": "Not again!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "8c00578a",
    "kind": "bark",
    "who": "m2",
    "text": "Not again!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "747353c8",
    "kind": "bark",
    "who": "f1",
    "text": "Not again!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "5865f9bb",
    "kind": "bark",
    "who": "f2",
    "text": "Not again!",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "ae11c7f0",
    "kind": "bark",
    "who": "m1",
    "text": "Move, move!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "5129fb41",
    "kind": "bark",
    "who": "m2",
    "text": "Move, move!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "5225838b",
    "kind": "bark",
    "who": "f1",
    "text": "Move, move!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "be00baee",
    "kind": "bark",
    "who": "f2",
    "text": "Move, move!",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
-   "key": "e2141f18",
+   "key": "689d9b7e",
    "kind": "bark",
    "who": "m1",
-   "text": "My car!",
-   "group": "common"
+   "text": "Go, go, go!",
+   "group": "bk_m1"
   },
   {
-   "key": "4471c4e9",
+   "key": "1fa0f237",
    "kind": "bark",
    "who": "m2",
-   "text": "My car!",
-   "group": "common"
+   "text": "Go, go, go!",
+   "group": "bk_m2"
   },
   {
-   "key": "819a0cb3",
+   "key": "ac104d71",
    "kind": "bark",
    "who": "f1",
-   "text": "My car!",
-   "group": "common"
+   "text": "Go, go, go!",
+   "group": "bk_f1"
   },
   {
-   "key": "e05ae2f6",
+   "key": "0591e8cc",
    "kind": "bark",
    "who": "f2",
-   "text": "My car!",
-   "group": "common"
+   "text": "Go, go, go!",
+   "group": "bk_f2"
   },
   {
-   "key": "5837635a",
+   "key": "e85603d1",
    "kind": "bark",
    "who": "m1",
-   "text": "Take it! Just don't hurt me!",
-   "group": "common"
+   "text": "Get out of here!",
+   "group": "bk_m1"
   },
   {
-   "key": "13d69a61",
+   "key": "ccd40a5a",
    "kind": "bark",
    "who": "m2",
-   "text": "Take it! Just don't hurt me!",
-   "group": "common"
+   "text": "Get out of here!",
+   "group": "bk_m2"
   },
   {
-   "key": "f3fea0db",
+   "key": "d220bbcc",
    "kind": "bark",
    "who": "f1",
-   "text": "Take it! Just don't hurt me!",
-   "group": "common"
+   "text": "Get out of here!",
+   "group": "bk_f1"
   },
   {
-   "key": "ec47ad88",
+   "key": "9db5548f",
    "kind": "bark",
    "who": "f2",
-   "text": "Take it! Just don't hurt me!",
-   "group": "common"
+   "text": "Get out of here!",
+   "group": "bk_f2"
   },
   {
-   "key": "851d4fe1",
+   "key": "b72e5a41",
    "kind": "bark",
    "who": "m1",
-   "text": "Hey! That's mine!",
-   "group": "common"
+   "text": "Shooter! Shooter!",
+   "group": "bk_m1"
   },
   {
-   "key": "5fd5a36c",
+   "key": "f5aa5130",
    "kind": "bark",
    "who": "m2",
-   "text": "Hey! That's mine!",
-   "group": "common"
+   "text": "Shooter! Shooter!",
+   "group": "bk_m2"
   },
   {
-   "key": "d7b59e1a",
+   "key": "f466e14a",
    "kind": "bark",
    "who": "f1",
-   "text": "Hey! That's mine!",
-   "group": "common"
+   "text": "Shooter! Shooter!",
+   "group": "bk_f1"
   },
   {
-   "key": "820a43a3",
+   "key": "162126cf",
    "kind": "bark",
    "who": "f2",
-   "text": "Hey! That's mine!",
-   "group": "common"
+   "text": "Shooter! Shooter!",
+   "group": "bk_f2"
   },
   {
-   "key": "0d8c32c8",
+   "key": "00cca78c",
    "kind": "bark",
    "who": "m1",
-   "text": "Are you serious?!",
-   "group": "common"
+   "text": "Leave the bags, just run!",
+   "group": "bk_m1"
   },
   {
-   "key": "644d355d",
+   "key": "2e419eb5",
    "kind": "bark",
    "who": "m2",
-   "text": "Are you serious?!",
-   "group": "common"
+   "text": "Leave the bags, just run!",
+   "group": "bk_m2"
   },
   {
-   "key": "10c99be3",
+   "key": "e12fdb6f",
    "kind": "bark",
    "who": "f1",
-   "text": "Are you serious?!",
-   "group": "common"
+   "text": "Leave the bags, just run!",
+   "group": "bk_f1"
   },
   {
-   "key": "97cd04e2",
+   "key": "62980592",
    "kind": "bark",
    "who": "f2",
-   "text": "Are you serious?!",
-   "group": "common"
+   "text": "Leave the bags, just run!",
+   "group": "bk_f2"
   },
   {
-   "key": "dda0f213",
+   "key": "3860e7a4",
    "kind": "bark",
    "who": "m1",
-   "text": "I'm still paying that off!",
-   "group": "common"
+   "text": "This city, I swear!",
+   "group": "bk_m1"
   },
   {
-   "key": "c73cb24c",
+   "key": "9ce6264d",
    "kind": "bark",
    "who": "m2",
-   "text": "I'm still paying that off!",
-   "group": "common"
+   "text": "This city, I swear!",
+   "group": "bk_m2"
   },
   {
-   "key": "8b5e42ae",
+   "key": "6cdac7bb",
    "kind": "bark",
    "who": "f1",
-   "text": "I'm still paying that off!",
-   "group": "common"
+   "text": "This city, I swear!",
+   "group": "bk_f1"
   },
   {
-   "key": "5e98f0d1",
+   "key": "043bb986",
    "kind": "bark",
    "who": "f2",
-   "text": "I'm still paying that off!",
-   "group": "common"
-  },
-  {
-   "key": "b13fe919",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Maniac!",
-   "group": "common"
-  },
-  {
-   "key": "b6b8814c",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Maniac!",
-   "group": "common"
-  },
-  {
-   "key": "3a983096",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Maniac!",
-   "group": "common"
-  },
-  {
-   "key": "5fe9efef",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Maniac!",
-   "group": "common"
-  },
-  {
-   "key": "8e6a46b5",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Learn to drive!",
-   "group": "common"
-  },
-  {
-   "key": "58043004",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Learn to drive!",
-   "group": "common"
-  },
-  {
-   "key": "f346bb62",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Learn to drive!",
-   "group": "common"
-  },
-  {
-   "key": "a8f77d6f",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Learn to drive!",
-   "group": "common"
-  },
-  {
-   "key": "43a56fdd",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Whoa!",
-   "group": "common"
-  },
-  {
-   "key": "f76a616c",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Whoa!",
-   "group": "common"
-  },
-  {
-   "key": "c6aca90e",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Whoa!",
-   "group": "common"
-  },
-  {
-   "key": "d5cad7d3",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Whoa!",
-   "group": "common"
-  },
-  {
-   "key": "63364b16",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Watch the road!",
-   "group": "common"
-  },
-  {
-   "key": "986cecd3",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Watch the road!",
-   "group": "common"
-  },
-  {
-   "key": "207acc3d",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Watch the road!",
-   "group": "common"
-  },
-  {
-   "key": "51bf7994",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Watch the road!",
-   "group": "common"
-  },
-  {
-   "key": "c9758285",
-   "kind": "bark",
-   "who": "m1",
-   "text": "You trying to kill somebody?",
-   "group": "common"
-  },
-  {
-   "key": "3939b466",
-   "kind": "bark",
-   "who": "m2",
-   "text": "You trying to kill somebody?",
-   "group": "common"
-  },
-  {
-   "key": "33f81b80",
-   "kind": "bark",
-   "who": "f1",
-   "text": "You trying to kill somebody?",
-   "group": "common"
-  },
-  {
-   "key": "39ae1a9b",
-   "kind": "bark",
-   "who": "f2",
-   "text": "You trying to kill somebody?",
-   "group": "common"
-  },
-  {
-   "key": "6502e3e0",
-   "kind": "bark",
-   "who": "m1",
-   "text": "You picked the wrong guy!",
-   "group": "common"
-  },
-  {
-   "key": "21a2d419",
-   "kind": "bark",
-   "who": "m2",
-   "text": "You picked the wrong guy!",
-   "group": "common"
-  },
-  {
-   "key": "808be9c7",
-   "kind": "bark",
-   "who": "f1",
-   "text": "You picked the wrong guy!",
-   "group": "common"
-  },
-  {
-   "key": "eebfce1a",
-   "kind": "bark",
-   "who": "f2",
-   "text": "You picked the wrong guy!",
-   "group": "common"
-  },
-  {
-   "key": "6c19fc08",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Come on then!",
-   "group": "common"
-  },
-  {
-   "key": "190a1a5d",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Come on then!",
-   "group": "common"
-  },
-  {
-   "key": "0c13ab4b",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Come on then!",
-   "group": "common"
-  },
-  {
-   "key": "446cf80a",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Come on then!",
-   "group": "common"
-  },
-  {
-   "key": "11a40168",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Big mistake!",
-   "group": "common"
-  },
-  {
-   "key": "b55896f7",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Big mistake!",
-   "group": "common"
-  },
-  {
-   "key": "ebf88b45",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Big mistake!",
-   "group": "common"
-  },
-  {
-   "key": "7f89b452",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Big mistake!",
-   "group": "common"
-  },
-  {
-   "key": "358d6c77",
-   "kind": "bark",
-   "who": "m1",
-   "text": "You want some?",
-   "group": "common"
-  },
-  {
-   "key": "7e0c2020",
-   "kind": "bark",
-   "who": "m2",
-   "text": "You want some?",
-   "group": "common"
-  },
-  {
-   "key": "f4daa3e6",
-   "kind": "bark",
-   "who": "f1",
-   "text": "You want some?",
-   "group": "common"
-  },
-  {
-   "key": "1c1adc71",
-   "kind": "bark",
-   "who": "f2",
-   "text": "You want some?",
-   "group": "common"
-  },
-  {
-   "key": "1506f868",
-   "kind": "bark",
-   "who": "m1",
-   "text": "PVPD! Freeze!",
-   "group": "common"
-  },
-  {
-   "key": "047f81b1",
-   "kind": "bark",
-   "who": "m2",
-   "text": "PVPD! Freeze!",
-   "group": "common"
-  },
-  {
-   "key": "3a941793",
-   "kind": "bark",
-   "who": "f1",
-   "text": "PVPD! Freeze!",
-   "group": "common"
-  },
-  {
-   "key": "f4239cee",
-   "kind": "bark",
-   "who": "f2",
-   "text": "PVPD! Freeze!",
-   "group": "common"
-  },
-  {
-   "key": "100bc5f9",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Hands where I can see them!",
-   "group": "common"
-  },
-  {
-   "key": "fff8f0f4",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Hands where I can see them!",
-   "group": "common"
-  },
-  {
-   "key": "b34ac982",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Hands where I can see them!",
-   "group": "common"
-  },
-  {
-   "key": "90060f73",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Hands where I can see them!",
-   "group": "common"
-  },
-  {
-   "key": "9fb867e4",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Drop it!",
-   "group": "common"
-  },
-  {
-   "key": "50a02aeb",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Drop it!",
-   "group": "common"
-  },
-  {
-   "key": "511a3831",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Drop it!",
-   "group": "common"
-  },
-  {
-   "key": "634cdbae",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Drop it!",
-   "group": "common"
-  },
-  {
-   "key": "aa68aca0",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Suspect on foot!",
-   "group": "common"
-  },
-  {
-   "key": "4c1c0afb",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Suspect on foot!",
-   "group": "common"
-  },
-  {
-   "key": "110172c9",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Suspect on foot!",
-   "group": "common"
-  },
-  {
-   "key": "cffb09ba",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Suspect on foot!",
-   "group": "common"
-  },
-  {
-   "key": "3806a6dc",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Stop right there!",
-   "group": "common"
-  },
-  {
-   "key": "74e896bd",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Stop right there!",
-   "group": "common"
-  },
-  {
-   "key": "d08cfed3",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Stop right there!",
-   "group": "common"
-  },
-  {
-   "key": "ac68771e",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Stop right there!",
-   "group": "common"
-  },
-  {
-   "key": "84f97431",
-   "kind": "bark",
-   "who": "m1",
-   "text": "On the ground, now!",
-   "group": "common"
-  },
-  {
-   "key": "38fff910",
-   "kind": "bark",
-   "who": "m2",
-   "text": "On the ground, now!",
-   "group": "common"
-  },
-  {
-   "key": "c5c6f5a6",
-   "kind": "bark",
-   "who": "f1",
-   "text": "On the ground, now!",
-   "group": "common"
-  },
-  {
-   "key": "d6a4399b",
-   "kind": "bark",
-   "who": "f2",
-   "text": "On the ground, now!",
-   "group": "common"
-  },
-  {
-   "key": "61dec2df",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Shots fired! Shots fired!",
-   "group": "common"
-  },
-  {
-   "key": "1d8f99be",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Shots fired! Shots fired!",
-   "group": "common"
-  },
-  {
-   "key": "84ff80f0",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Shots fired! Shots fired!",
-   "group": "common"
-  },
-  {
-   "key": "17138415",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Shots fired! Shots fired!",
-   "group": "common"
-  },
-  {
-   "key": "c538d23b",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Take him down!",
-   "group": "common"
-  },
-  {
-   "key": "98bc0694",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Take him down!",
-   "group": "common"
-  },
-  {
-   "key": "0f1a6ce2",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Take him down!",
-   "group": "common"
-  },
-  {
-   "key": "ea019c1d",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Take him down!",
-   "group": "common"
-  },
-  {
-   "key": "b91f030d",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Officer needs backup!",
-   "group": "common"
-  },
-  {
-   "key": "c3f221d4",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Officer needs backup!",
-   "group": "common"
-  },
-  {
-   "key": "29312c8e",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Officer needs backup!",
-   "group": "common"
-  },
-  {
-   "key": "7a22c7cb",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Officer needs backup!",
-   "group": "common"
-  },
-  {
-   "key": "a9e210a0",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Suspect is armed!",
-   "group": "common"
-  },
-  {
-   "key": "94d7ab09",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Suspect is armed!",
-   "group": "common"
-  },
-  {
-   "key": "2c23110f",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Suspect is armed!",
-   "group": "common"
-  },
-  {
-   "key": "8ff3f0ea",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Suspect is armed!",
-   "group": "common"
-  },
-  {
-   "key": "3dd5c3b4",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Saint sends his regards!",
-   "group": "common"
-  },
-  {
-   "key": "0eeb2623",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Saint sends his regards!",
-   "group": "common"
-  },
-  {
-   "key": "b7d84121",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Saint sends his regards!",
-   "group": "common"
-  },
-  {
-   "key": "df4aa68e",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Saint sends his regards!",
-   "group": "common"
-  },
-  {
-   "key": "ad9891f2",
-   "kind": "bark",
-   "who": "m1",
-   "text": "That's Cross! Get him!",
-   "group": "common"
-  },
-  {
-   "key": "9b324c21",
-   "kind": "bark",
-   "who": "m2",
-   "text": "That's Cross! Get him!",
-   "group": "common"
-  },
-  {
-   "key": "270514b7",
-   "kind": "bark",
-   "who": "f1",
-   "text": "That's Cross! Get him!",
-   "group": "common"
-  },
-  {
-   "key": "ed67aa8c",
-   "kind": "bark",
-   "who": "f2",
-   "text": "That's Cross! Get him!",
-   "group": "common"
-  },
-  {
-   "key": "c55736e2",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Waste him!",
-   "group": "common"
-  },
-  {
-   "key": "4ecf72c1",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Waste him!",
-   "group": "common"
-  },
-  {
-   "key": "a5304a2f",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Waste him!",
-   "group": "common"
-  },
-  {
-   "key": "16dc6714",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Waste him!",
-   "group": "common"
-  },
-  {
-   "key": "64a541a1",
-   "kind": "bark",
-   "who": "m1",
-   "text": "You should've stayed gone!",
-   "group": "common"
-  },
-  {
-   "key": "776e56c2",
-   "kind": "bark",
-   "who": "m2",
-   "text": "You should've stayed gone!",
-   "group": "common"
-  },
-  {
-   "key": "ffec0954",
-   "kind": "bark",
-   "who": "f1",
-   "text": "You should've stayed gone!",
-   "group": "common"
-  },
-  {
-   "key": "4ca960b7",
-   "kind": "bark",
-   "who": "f2",
-   "text": "You should've stayed gone!",
-   "group": "common"
-  },
-  {
-   "key": "935d19af",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Nobody walks out on Saint!",
-   "group": "common"
-  },
-  {
-   "key": "680a7d88",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Nobody walks out on Saint!",
-   "group": "common"
-  },
-  {
-   "key": "d3b295f6",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Nobody walks out on Saint!",
-   "group": "common"
-  },
-  {
-   "key": "6a8edc21",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Nobody walks out on Saint!",
-   "group": "common"
-  },
-  {
-   "key": "7dfb8d5d",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Wrong docks, friend!",
-   "group": "common"
-  },
-  {
-   "key": "3a774f46",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Wrong docks, friend!",
-   "group": "common"
-  },
-  {
-   "key": "80aacccc",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Wrong docks, friend!",
-   "group": "common"
-  },
-  {
-   "key": "87bbd527",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Wrong docks, friend!",
-   "group": "common"
-  },
-  {
-   "key": "260af40f",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Petrov wants his head!",
-   "group": "common"
-  },
-  {
-   "key": "55b1fea4",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Petrov wants his head!",
-   "group": "common"
-  },
-  {
-   "key": "1be47e76",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Petrov wants his head!",
-   "group": "common"
-  },
-  {
-   "key": "8ea839c5",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Petrov wants his head!",
-   "group": "common"
-  },
-  {
-   "key": "1c08e7c6",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Kill him!",
-   "group": "common"
-  },
-  {
-   "key": "745e6e23",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Kill him!",
-   "group": "common"
-  },
-  {
-   "key": "44d10c31",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Kill him!",
-   "group": "common"
-  },
-  {
-   "key": "1c5a2480",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Kill him!",
-   "group": "common"
-  },
-  {
-   "key": "f8d5fc5b",
-   "kind": "bark",
-   "who": "m1",
-   "text": "You are far from home!",
-   "group": "common"
-  },
-  {
-   "key": "7d208b6c",
-   "kind": "bark",
-   "who": "m2",
-   "text": "You are far from home!",
-   "group": "common"
-  },
-  {
-   "key": "ed2de7d2",
-   "kind": "bark",
-   "who": "f1",
-   "text": "You are far from home!",
-   "group": "common"
-  },
-  {
-   "key": "5e1b5a0d",
-   "kind": "bark",
-   "who": "f2",
-   "text": "You are far from home!",
-   "group": "common"
-  },
-  {
-   "key": "b3c3ff59",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Run your pockets!",
-   "group": "common"
-  },
-  {
-   "key": "a9d2c7e8",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Run your pockets!",
-   "group": "common"
-  },
-  {
-   "key": "34688172",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Run your pockets!",
-   "group": "common"
-  },
-  {
-   "key": "2a44326f",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Run your pockets!",
-   "group": "common"
-  },
-  {
-   "key": "77cc1d0b",
-   "kind": "bark",
-   "who": "m1",
-   "text": "This is our block!",
-   "group": "common"
-  },
-  {
-   "key": "a520a2d8",
-   "kind": "bark",
-   "who": "m2",
-   "text": "This is our block!",
-   "group": "common"
-  },
-  {
-   "key": "ab723916",
-   "kind": "bark",
-   "who": "f1",
-   "text": "This is our block!",
-   "group": "common"
-  },
-  {
-   "key": "2e7cfa95",
-   "kind": "bark",
-   "who": "f2",
-   "text": "This is our block!",
-   "group": "common"
-  },
-  {
-   "key": "f388e040",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Get him!",
-   "group": "common"
-  },
-  {
-   "key": "be2cc14b",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Get him!",
-   "group": "common"
-  },
-  {
-   "key": "c40d76ad",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Get him!",
-   "group": "common"
-  },
-  {
-   "key": "df84c2ce",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Get him!",
-   "group": "common"
-  },
-  {
-   "key": "f443d8d3",
-   "kind": "bark",
-   "who": "m1",
-   "text": "...and the rent goes up again.",
-   "group": "common"
-  },
-  {
-   "key": "6291d1ac",
-   "kind": "bark",
-   "who": "m2",
-   "text": "...and the rent goes up again.",
-   "group": "common"
-  },
-  {
-   "key": "be7d7eda",
-   "kind": "bark",
-   "who": "f1",
-   "text": "...and the rent goes up again.",
-   "group": "common"
-  },
-  {
-   "key": "ab61581d",
-   "kind": "bark",
-   "who": "f2",
-   "text": "...and the rent goes up again.",
-   "group": "common"
-  },
-  {
-   "key": "68f5eeb1",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Aldane's a crook. Everybody knows it.",
-   "group": "common"
-  },
-  {
-   "key": "24a3711c",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Aldane's a crook. Everybody knows it.",
-   "group": "common"
-  },
-  {
-   "key": "f2ee66ca",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Aldane's a crook. Everybody knows it.",
-   "group": "common"
-  },
-  {
-   "key": "82bb36f3",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Aldane's a crook. Everybody knows it.",
-   "group": "common"
-  },
-  {
-   "key": "7654532d",
-   "kind": "bark",
-   "who": "m1",
-   "text": "You see the game last night?",
-   "group": "common"
-  },
-  {
-   "key": "f40423fa",
-   "kind": "bark",
-   "who": "m2",
-   "text": "You see the game last night?",
-   "group": "common"
-  },
-  {
-   "key": "eacfa62c",
-   "kind": "bark",
-   "who": "f1",
-   "text": "You see the game last night?",
-   "group": "common"
-  },
-  {
-   "key": "22d315a3",
-   "kind": "bark",
-   "who": "f2",
-   "text": "You see the game last night?",
-   "group": "common"
-  },
-  {
-   "key": "7a62ebb6",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Meridian bought the whole block.",
-   "group": "common"
-  },
-  {
-   "key": "54f8e25d",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Meridian bought the whole block.",
-   "group": "common"
-  },
-  {
-   "key": "c6989f43",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Meridian bought the whole block.",
-   "group": "common"
-  },
-  {
-   "key": "d472ca08",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Meridian bought the whole block.",
-   "group": "common"
-  },
-  {
-   "key": "f84c91fc",
-   "kind": "bark",
-   "who": "m1",
-   "text": "The Ledger's onto something, I'm telling you.",
-   "group": "common"
-  },
-  {
-   "key": "dd15b829",
-   "kind": "bark",
-   "who": "m2",
-   "text": "The Ledger's onto something, I'm telling you.",
-   "group": "common"
-  },
-  {
-   "key": "5615992b",
-   "kind": "bark",
-   "who": "f1",
-   "text": "The Ledger's onto something, I'm telling you.",
-   "group": "common"
-  },
-  {
-   "key": "681409a2",
-   "kind": "bark",
-   "who": "f2",
-   "text": "The Ledger's onto something, I'm telling you.",
-   "group": "common"
-  },
-  {
-   "key": "91c70c34",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Nice day for it.",
-   "group": "common"
-  },
-  {
-   "key": "6d04abc3",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Nice day for it.",
-   "group": "common"
-  },
-  {
-   "key": "a3a471a1",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Nice day for it.",
-   "group": "common"
-  },
-  {
-   "key": "0e1e7b76",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Nice day for it.",
-   "group": "common"
-  },
-  {
-   "key": "eb8b86b7",
-   "kind": "bark",
-   "who": "m1",
-   "text": "They're tearing down the old cannery.",
-   "group": "common"
-  },
-  {
-   "key": "0d21357a",
-   "kind": "bark",
-   "who": "m2",
-   "text": "They're tearing down the old cannery.",
-   "group": "common"
-  },
-  {
-   "key": "97223d94",
-   "kind": "bark",
-   "who": "f1",
-   "text": "They're tearing down the old cannery.",
-   "group": "common"
-  },
-  {
-   "key": "f367ebf5",
-   "kind": "bark",
-   "who": "f2",
-   "text": "They're tearing down the old cannery.",
-   "group": "common"
-  },
-  {
-   "key": "2cfc1bc3",
-   "kind": "bark",
-   "who": "m1",
-   "text": "My cousin got a job on the Harbor project.",
-   "group": "common"
-  },
-  {
-   "key": "e3dba9e8",
-   "kind": "bark",
-   "who": "m2",
-   "text": "My cousin got a job on the Harbor project.",
-   "group": "common"
-  },
-  {
-   "key": "da820e76",
-   "kind": "bark",
-   "who": "f1",
-   "text": "My cousin got a job on the Harbor project.",
-   "group": "common"
-  },
-  {
-   "key": "3182673d",
-   "kind": "bark",
-   "who": "f2",
-   "text": "My cousin got a job on the Harbor project.",
-   "group": "common"
-  },
-  {
-   "key": "b940b70d",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Can't park anywhere in this city.",
-   "group": "common"
-  },
-  {
-   "key": "5c495cec",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Can't park anywhere in this city.",
-   "group": "common"
-  },
-  {
-   "key": "e346dde6",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Can't park anywhere in this city.",
-   "group": "common"
-  },
-  {
-   "key": "6e654133",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Can't park anywhere in this city.",
-   "group": "common"
-  },
-  {
-   "key": "28efce7e",
-   "kind": "bark",
-   "who": "m1",
-   "text": "I heard Elysium waters the drinks.",
-   "group": "common"
-  },
-  {
-   "key": "cec61c49",
-   "kind": "bark",
-   "who": "m2",
-   "text": "I heard Elysium waters the drinks.",
-   "group": "common"
-  },
-  {
-   "key": "a96c8bbf",
-   "kind": "bark",
-   "who": "f1",
-   "text": "I heard Elysium waters the drinks.",
-   "group": "common"
-  },
-  {
-   "key": "e2028ef8",
-   "kind": "bark",
-   "who": "f2",
-   "text": "I heard Elysium waters the drinks.",
-   "group": "common"
-  },
-  {
-   "key": "7cf6c86d",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Third blackout this month in the Narrows.",
-   "group": "common"
-  },
-  {
-   "key": "8794b488",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Third blackout this month in the Narrows.",
-   "group": "common"
-  },
-  {
-   "key": "ff492c62",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Third blackout this month in the Narrows.",
-   "group": "common"
-  },
-  {
-   "key": "123fc6db",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Third blackout this month in the Narrows.",
-   "group": "common"
-  },
-  {
-   "key": "1f24ffb7",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Traffic on the Halloran was murder.",
-   "group": "common"
-  },
-  {
-   "key": "715db6ce",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Traffic on the Halloran was murder.",
-   "group": "common"
-  },
-  {
-   "key": "c8ca2f78",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Traffic on the Halloran was murder.",
-   "group": "common"
-  },
-  {
-   "key": "e0ead69d",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Traffic on the Halloran was murder.",
-   "group": "common"
-  },
-  {
-   "key": "33764c4c",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Perfect. Rain.",
-   "group": "common"
-  },
-  {
-   "key": "3fca0773",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Perfect. Rain.",
-   "group": "common"
-  },
-  {
-   "key": "0b9cce85",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Perfect. Rain.",
-   "group": "common"
-  },
-  {
-   "key": "043c1c7a",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Perfect. Rain.",
-   "group": "common"
-  },
-  {
-   "key": "4d427fec",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Should've brought an umbrella.",
-   "group": "common"
-  },
-  {
-   "key": "59ee5123",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Should've brought an umbrella.",
-   "group": "common"
-  },
-  {
-   "key": "c5c2f061",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Should've brought an umbrella.",
-   "group": "common"
-  },
-  {
-   "key": "ade876e6",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Should've brought an umbrella.",
-   "group": "common"
-  },
-  {
-   "key": "b8465125",
-   "kind": "bark",
-   "who": "m1",
-   "text": "This weather...",
-   "group": "common"
-  },
-  {
-   "key": "c5d29e24",
-   "kind": "bark",
-   "who": "m2",
-   "text": "This weather...",
-   "group": "common"
-  },
-  {
-   "key": "2703dbf6",
-   "kind": "bark",
-   "who": "f1",
-   "text": "This weather...",
-   "group": "common"
-  },
-  {
-   "key": "cec8b9ab",
-   "kind": "bark",
-   "who": "f2",
-   "text": "This weather...",
-   "group": "common"
-  },
-  {
-   "key": "5a8de119",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Is he... dead?",
-   "group": "common"
-  },
-  {
-   "key": "594c2a6a",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Is he... dead?",
-   "group": "common"
-  },
-  {
-   "key": "b0dbb5fc",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Is he... dead?",
-   "group": "common"
-  },
-  {
-   "key": "496163af",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Is he... dead?",
-   "group": "common"
-  },
-  {
-   "key": "863c2f8f",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Somebody help!",
-   "group": "common"
-  },
-  {
-   "key": "c572d05c",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Somebody help!",
-   "group": "common"
-  },
-  {
-   "key": "a02bb50a",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Somebody help!",
-   "group": "common"
-  },
-  {
-   "key": "44850ad9",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Somebody help!",
-   "group": "common"
-  },
-  {
-   "key": "a4471291",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Oh no, oh no...",
-   "group": "common"
-  },
-  {
-   "key": "14d1cbb8",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Oh no, oh no...",
-   "group": "common"
-  },
-  {
-   "key": "2a1b127e",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Oh no, oh no...",
-   "group": "common"
-  },
-  {
-   "key": "a4106b0b",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Oh no, oh no...",
-   "group": "common"
-  },
-  {
-   "key": "bea984ef",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Thank you!",
-   "group": "common"
-  },
-  {
-   "key": "0466ea8c",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Thank you!",
-   "group": "common"
-  },
-  {
-   "key": "0110227e",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Thank you!",
-   "group": "common"
-  },
-  {
-   "key": "69935565",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Thank you!",
-   "group": "common"
-  },
-  {
-   "key": "5fb3e6ae",
-   "kind": "bark",
-   "who": "m1",
-   "text": "You saved me!",
-   "group": "common"
-  },
-  {
-   "key": "6ffd644f",
-   "kind": "bark",
-   "who": "m2",
-   "text": "You saved me!",
-   "group": "common"
-  },
-  {
-   "key": "5531f2d5",
-   "kind": "bark",
-   "who": "f1",
-   "text": "You saved me!",
-   "group": "common"
-  },
-  {
-   "key": "e42b8cf0",
-   "kind": "bark",
-   "who": "f2",
-   "text": "You saved me!",
-   "group": "common"
-  },
-  {
-   "key": "dc9b0da0",
-   "kind": "bark",
-   "who": "m1",
-   "text": "I owe you one.",
-   "group": "common"
-  },
-  {
-   "key": "762f5a23",
-   "kind": "bark",
-   "who": "m2",
-   "text": "I owe you one.",
-   "group": "common"
-  },
-  {
-   "key": "5a10b321",
-   "kind": "bark",
-   "who": "f1",
-   "text": "I owe you one.",
-   "group": "common"
-  },
-  {
-   "key": "897f65fa",
-   "kind": "bark",
-   "who": "f2",
-   "text": "I owe you one.",
-   "group": "common"
-  },
-  {
-   "key": "ccca2576",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Alright, alright!",
-   "group": "common"
-  },
-  {
-   "key": "5186459b",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Alright, alright!",
-   "group": "common"
-  },
-  {
-   "key": "c29d0155",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Alright, alright!",
-   "group": "common"
-  },
-  {
-   "key": "c59b1f64",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Alright, alright!",
-   "group": "common"
-  },
-  {
-   "key": "532fe20e",
-   "kind": "bark",
-   "who": "m1",
-   "text": "I'm walking here!",
-   "group": "common"
-  },
-  {
-   "key": "f082a06f",
-   "kind": "bark",
-   "who": "m2",
-   "text": "I'm walking here!",
-   "group": "common"
-  },
-  {
-   "key": "99fac2c9",
-   "kind": "bark",
-   "who": "f1",
-   "text": "I'm walking here!",
-   "group": "common"
-  },
-  {
-   "key": "9922e244",
-   "kind": "bark",
-   "who": "f2",
-   "text": "I'm walking here!",
-   "group": "common"
-  },
-  {
-   "key": "39049490",
-   "kind": "bark",
-   "who": "m1",
-   "text": "Relax!",
-   "group": "common"
-  },
-  {
-   "key": "4fac465b",
-   "kind": "bark",
-   "who": "m2",
-   "text": "Relax!",
-   "group": "common"
-  },
-  {
-   "key": "8eb277e5",
-   "kind": "bark",
-   "who": "f1",
-   "text": "Relax!",
-   "group": "common"
-  },
-  {
-   "key": "f85d1256",
-   "kind": "bark",
-   "who": "f2",
-   "text": "Relax!",
-   "group": "common"
+   "text": "This city, I swear!",
+   "group": "bk_f2"
   },
   {
    "key": "bb991f5c",
    "kind": "bark",
    "who": "m1",
    "text": "Please don't!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "1e8d5ab1",
    "kind": "bark",
    "who": "m2",
    "text": "Please don't!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "5a9ff33b",
    "kind": "bark",
    "who": "f1",
    "text": "Please don't!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "f03e124a",
    "kind": "bark",
    "who": "f2",
    "text": "Please don't!",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "b72f960a",
    "kind": "bark",
    "who": "m1",
    "text": "I have kids!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "e79f300d",
    "kind": "bark",
    "who": "m2",
    "text": "I have kids!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "8f5df3d7",
    "kind": "bark",
    "who": "f1",
    "text": "I have kids!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "2c529f10",
    "kind": "bark",
    "who": "f2",
    "text": "I have kids!",
-   "group": "common"
+   "group": "bk_f2"
   },
   {
    "key": "7202dfb2",
    "kind": "bark",
    "who": "m1",
    "text": "Take whatever you want!",
-   "group": "common"
+   "group": "bk_m1"
   },
   {
    "key": "d0111e7f",
    "kind": "bark",
    "who": "m2",
    "text": "Take whatever you want!",
-   "group": "common"
+   "group": "bk_m2"
   },
   {
    "key": "f4e4f105",
    "kind": "bark",
    "who": "f1",
    "text": "Take whatever you want!",
-   "group": "common"
+   "group": "bk_f1"
   },
   {
    "key": "e0ffca34",
    "kind": "bark",
    "who": "f2",
    "text": "Take whatever you want!",
-   "group": "common"
+   "group": "bk_f2"
+  },
+  {
+   "key": "c9dd14ca",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Don't shoot, don't shoot!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "d7d3ce4f",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Don't shoot, don't shoot!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "611d3539",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Don't shoot, don't shoot!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "a39d5450",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Don't shoot, don't shoot!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "c4ae6b4c",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I didn't see anything!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "7457efbb",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I didn't see anything!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "1e5ef361",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I didn't see anything!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "03bd0936",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I didn't see anything!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "f2b07955",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Please, I just work here.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "25f579f4",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Please, I just work here.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "f26dc9f2",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Please, I just work here.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c8c70247",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Please, I just work here.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "5a8de119",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Is he... dead?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "594c2a6a",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Is he... dead?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "b0dbb5fc",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Is he... dead?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "496163af",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Is he... dead?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "863c2f8f",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Somebody help!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c572d05c",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Somebody help!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "a02bb50a",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Somebody help!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "44850ad9",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Somebody help!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "a4471291",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Oh no, oh no...",
+   "group": "bk_m1"
+  },
+  {
+   "key": "14d1cbb8",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Oh no, oh no...",
+   "group": "bk_m2"
+  },
+  {
+   "key": "2a1b127e",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Oh no, oh no...",
+   "group": "bk_f1"
+  },
+  {
+   "key": "a4106b0b",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Oh no, oh no...",
+   "group": "bk_f2"
+  },
+  {
+   "key": "c4949119",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Don't look, don't look.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "1559ae10",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Don't look, don't look.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c5d83f36",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Don't look, don't look.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "71fc08db",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Don't look, don't look.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "1ff7fbb5",
+   "kind": "bark",
+   "who": "m1",
+   "text": "He's not moving.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "ac313202",
+   "kind": "bark",
+   "who": "m2",
+   "text": "He's not moving.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "87a69ae4",
+   "kind": "bark",
+   "who": "f1",
+   "text": "He's not moving.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "537c997b",
+   "kind": "bark",
+   "who": "f2",
+   "text": "He's not moving.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "fca9e1b5",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Call an ambulance!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "a815daf2",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Call an ambulance!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "2253cdb4",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Call an ambulance!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "905c57bb",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Call an ambulance!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "6aef8a37",
+   "kind": "bark",
+   "who": "m1",
+   "text": "What happened here?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "f0cbd452",
+   "kind": "bark",
+   "who": "m2",
+   "text": "What happened here?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "52b5da54",
+   "kind": "bark",
+   "who": "f1",
+   "text": "What happened here?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "953eddb5",
+   "kind": "bark",
+   "who": "f2",
+   "text": "What happened here?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "3e6c1804",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Did you see that?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "35a7b1f1",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Did you see that?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "d2ae7a67",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Did you see that?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "cd0c47e6",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Did you see that?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "336f946c",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Somebody's having a bad day.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "693186df",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Somebody's having a bad day.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "4349f919",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Somebody's having a bad day.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "73baa58a",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Somebody's having a bad day.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "9f510172",
+   "kind": "bark",
+   "who": "m1",
+   "text": "That's coming out of somebody's insurance.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "4be00221",
+   "kind": "bark",
+   "who": "m2",
+   "text": "That's coming out of somebody's insurance.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "4d1508e3",
+   "kind": "bark",
+   "who": "f1",
+   "text": "That's coming out of somebody's insurance.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "f5fe86f0",
+   "kind": "bark",
+   "who": "f2",
+   "text": "That's coming out of somebody's insurance.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "1ca35cfe",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Look at that mess.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "9d6e413d",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Look at that mess.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "3222615b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Look at that mess.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "fd4982a8",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Look at that mess.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "e4e00169",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I saw the whole thing.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "dbebe42a",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I saw the whole thing.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "4630438c",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I saw the whole thing.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "2f905617",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I saw the whole thing.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "9bac05f7",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Unbelievable.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "08ba0516",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Unbelievable.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "8a8e7b7c",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Unbelievable.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "881e7a01",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Unbelievable.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "aadeb3f3",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Stay with me, okay?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "8374d566",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Stay with me, okay?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "6cd4ee24",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Stay with me, okay?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "70d39f5d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Stay with me, okay?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "3a8086f6",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Hey. Hey! Can you hear me?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "d52f95fd",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Hey. Hey! Can you hear me?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "865e419b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Hey. Hey! Can you hear me?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "8fb53ea0",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Hey. Hey! Can you hear me?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "efa25b30",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Help's coming. Hang on.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "96a6e8e1",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Help's coming. Hang on.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "3159e0eb",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Help's coming. Hang on.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "72a5a65e",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Help's coming. Hang on.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "a7781088",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Don't try to move.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c728cf0b",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Don't try to move.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "74eb9159",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Don't try to move.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "ab841422",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Don't try to move.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "9ded3c37",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Somebody get a medic!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "5c81ceda",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Somebody get a medic!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "e8efa0ac",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Somebody get a medic!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "b9a4da95",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Somebody get a medic!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "43a56fdd",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Whoa!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "f76a616c",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Whoa!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c6aca90e",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Whoa!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "d5cad7d3",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Whoa!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "ebf6a988",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Jesus!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "7e7fdf33",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Jesus!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "d35387ad",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Jesus!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "2f858446",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Jesus!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "208b19d0",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Watch it!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "daa8d51d",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Watch it!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "5f3f2b8f",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Watch it!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "dd9d9a36",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Watch it!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "2806be4f",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Are you crazy?!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "b25c0236",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Are you crazy?!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "4f931aa0",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Are you crazy?!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "73b2af75",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Are you crazy?!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "d4488e36",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You almost killed me!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "9123a237",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You almost killed me!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "8d3a0a11",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You almost killed me!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "7148c4c4",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You almost killed me!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "0adb725c",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Sidewalk! This is a sidewalk!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "5e1849a9",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Sidewalk! This is a sidewalk!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "34fbc053",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Sidewalk! This is a sidewalk!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "70603622",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Sidewalk! This is a sidewalk!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "f443d8d3",
+   "kind": "bark",
+   "who": "m1",
+   "text": "...and the rent goes up again.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "6291d1ac",
+   "kind": "bark",
+   "who": "m2",
+   "text": "...and the rent goes up again.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "be7d7eda",
+   "kind": "bark",
+   "who": "f1",
+   "text": "...and the rent goes up again.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "ab61581d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "...and the rent goes up again.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "68f5eeb1",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Aldane's a crook. Everybody knows it.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "24a3711c",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Aldane's a crook. Everybody knows it.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "f2ee66ca",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Aldane's a crook. Everybody knows it.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "82bb36f3",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Aldane's a crook. Everybody knows it.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "7654532d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You see the game last night?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "f40423fa",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You see the game last night?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "eacfa62c",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You see the game last night?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "22d315a3",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You see the game last night?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "7a62ebb6",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Meridian bought the whole block.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "54f8e25d",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Meridian bought the whole block.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c6989f43",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Meridian bought the whole block.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "d472ca08",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Meridian bought the whole block.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "f84c91fc",
+   "kind": "bark",
+   "who": "m1",
+   "text": "The Ledger's onto something, I'm telling you.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "dd15b829",
+   "kind": "bark",
+   "who": "m2",
+   "text": "The Ledger's onto something, I'm telling you.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "5615992b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "The Ledger's onto something, I'm telling you.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "681409a2",
+   "kind": "bark",
+   "who": "f2",
+   "text": "The Ledger's onto something, I'm telling you.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "91c70c34",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Nice day for it.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "6d04abc3",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Nice day for it.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "a3a471a1",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Nice day for it.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "0e1e7b76",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Nice day for it.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "eb8b86b7",
+   "kind": "bark",
+   "who": "m1",
+   "text": "They're tearing down the old cannery.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "0d21357a",
+   "kind": "bark",
+   "who": "m2",
+   "text": "They're tearing down the old cannery.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "97223d94",
+   "kind": "bark",
+   "who": "f1",
+   "text": "They're tearing down the old cannery.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "f367ebf5",
+   "kind": "bark",
+   "who": "f2",
+   "text": "They're tearing down the old cannery.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "2cfc1bc3",
+   "kind": "bark",
+   "who": "m1",
+   "text": "My cousin got a job on the Harbor project.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "e3dba9e8",
+   "kind": "bark",
+   "who": "m2",
+   "text": "My cousin got a job on the Harbor project.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "da820e76",
+   "kind": "bark",
+   "who": "f1",
+   "text": "My cousin got a job on the Harbor project.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "3182673d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "My cousin got a job on the Harbor project.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "b940b70d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Can't park anywhere in this city.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "5c495cec",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Can't park anywhere in this city.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "e346dde6",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Can't park anywhere in this city.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "6e654133",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Can't park anywhere in this city.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "28efce7e",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I heard Elysium waters the drinks.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "cec61c49",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I heard Elysium waters the drinks.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "a96c8bbf",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I heard Elysium waters the drinks.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "e2028ef8",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I heard Elysium waters the drinks.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "7cf6c86d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Third blackout this month in the Narrows.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "8794b488",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Third blackout this month in the Narrows.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "ff492c62",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Third blackout this month in the Narrows.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "123fc6db",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Third blackout this month in the Narrows.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "1f24ffb7",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Traffic on the Halloran was murder.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "715db6ce",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Traffic on the Halloran was murder.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c8ca2f78",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Traffic on the Halloran was murder.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "e0ead69d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Traffic on the Halloran was murder.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "2c2b8935",
+   "kind": "bark",
+   "who": "m1",
+   "text": "They want two grand for a studio. In the Narrows.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "4e779014",
+   "kind": "bark",
+   "who": "m2",
+   "text": "They want two grand for a studio. In the Narrows.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "98a82ba2",
+   "kind": "bark",
+   "who": "f1",
+   "text": "They want two grand for a studio. In the Narrows.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "74b64b47",
+   "kind": "bark",
+   "who": "f2",
+   "text": "They want two grand for a studio. In the Narrows.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "1d0a2f7f",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Saint Hale bought another building. Cash.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "54b8b0b2",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Saint Hale bought another building. Cash.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "58a5e3d8",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Saint Hale bought another building. Cash.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c67b9f99",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Saint Hale bought another building. Cash.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "048c517e",
+   "kind": "bark",
+   "who": "m1",
+   "text": "My brother swears the mayor's on the take.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "9cdc9ed5",
+   "kind": "bark",
+   "who": "m2",
+   "text": "My brother swears the mayor's on the take.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "a5643883",
+   "kind": "bark",
+   "who": "f1",
+   "text": "My brother swears the mayor's on the take.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "b9ac7af0",
+   "kind": "bark",
+   "who": "f2",
+   "text": "My brother swears the mayor's on the take.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "e34008f1",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You try the new place on Mercy? Overrated.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "218df9ca",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You try the new place on Mercy? Overrated.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "3dd29994",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You try the new place on Mercy? Overrated.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "5412c6cf",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You try the new place on Mercy? Overrated.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "5580b7ec",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I'm telling you, the bridge toll is a scam.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "2a8ce509",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I'm telling you, the bridge toll is a scam.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c3eb655b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I'm telling you, the bridge toll is a scam.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "2ca08a4a",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I'm telling you, the bridge toll is a scam.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "6121443a",
+   "kind": "bark",
+   "who": "m1",
+   "text": "She said yes. Can you believe it?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "36c850f3",
+   "kind": "bark",
+   "who": "m2",
+   "text": "She said yes. Can you believe it?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "01d9d6dd",
+   "kind": "bark",
+   "who": "f1",
+   "text": "She said yes. Can you believe it?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "ed336578",
+   "kind": "bark",
+   "who": "f2",
+   "text": "She said yes. Can you believe it?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "8220be99",
+   "kind": "bark",
+   "who": "m1",
+   "text": "If the bus is late again, I'm walking.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "eb468aa2",
+   "kind": "bark",
+   "who": "m2",
+   "text": "If the bus is late again, I'm walking.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "caebcb50",
+   "kind": "bark",
+   "who": "f1",
+   "text": "If the bus is late again, I'm walking.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "94f56623",
+   "kind": "bark",
+   "who": "f2",
+   "text": "If the bus is late again, I'm walking.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "0dc8d0c7",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I don't go to Azure after dark anymore.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "a814ece2",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I don't go to Azure after dark anymore.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "742a7474",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I don't go to Azure after dark anymore.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "861dd71d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I don't go to Azure after dark anymore.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "e274d80e",
+   "kind": "bark",
+   "who": "m1",
+   "text": "He works nights at the port. Says it's weird down there.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "a3bc1f59",
+   "kind": "bark",
+   "who": "m2",
+   "text": "He works nights at the port. Says it's weird down there.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "6c386ae7",
+   "kind": "bark",
+   "who": "f1",
+   "text": "He works nights at the port. Says it's weird down there.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "99c429e8",
+   "kind": "bark",
+   "who": "f2",
+   "text": "He works nights at the port. Says it's weird down there.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "d960b37e",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Coffee first. Then we talk.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "8ee66457",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Coffee first. Then we talk.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "6986c7a9",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Coffee first. Then we talk.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "ba050d14",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Coffee first. Then we talk.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "b65ea82e",
+   "kind": "bark",
+   "who": "m1",
+   "text": "No, I said Thursday. Thursday.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "20fa7bd1",
+   "kind": "bark",
+   "who": "m2",
+   "text": "No, I said Thursday. Thursday.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "ae3bc033",
+   "kind": "bark",
+   "who": "f1",
+   "text": "No, I said Thursday. Thursday.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "6ae830fc",
+   "kind": "bark",
+   "who": "f2",
+   "text": "No, I said Thursday. Thursday.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "f6f99d88",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I'm on Mercy. Where are you?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "d6a2c62f",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I'm on Mercy. Where are you?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "9731eaa1",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I'm on Mercy. Where are you?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "2cfcf85e",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I'm on Mercy. Where are you?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "6c155eb3",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Tell him I'll call back.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "5aeed29c",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Tell him I'll call back.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "fa603502",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Tell him I'll call back.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "4fc9b10d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Tell him I'll call back.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "0960b5e3",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Uh-huh. Uh-huh. No. Absolutely not.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "7d242896",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Uh-huh. Uh-huh. No. Absolutely not.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "157f70c4",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Uh-huh. Uh-huh. No. Absolutely not.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "a552bbfd",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Uh-huh. Uh-huh. No. Absolutely not.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "e680dcb0",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I can't hear you, there's sirens.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "3b50d66d",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I can't hear you, there's sirens.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "fb6d8ce3",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I can't hear you, there's sirens.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c50181c2",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I can't hear you, there's sirens.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "ab3729ab",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Just put it on the card.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "88b3dff8",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Just put it on the card.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "3066978a",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Just put it on the card.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "8e948799",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Just put it on the card.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "3d469edc",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Mom. Mom. I'm fine.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "2dfa1791",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Mom. Mom. I'm fine.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "3ebb70f3",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Mom. Mom. I'm fine.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "eedf2afa",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Mom. Mom. I'm fine.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "0e2c1e58",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You're breaking up.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "e914adcd",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You're breaking up.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "36edd0eb",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You're breaking up.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "3452cb62",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You're breaking up.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "adae2742",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I'll be there in ten.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "077991a3",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I'll be there in ten.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "69ecfb65",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I'll be there in ten.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "2214fa88",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I'll be there in ten.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "c588c550",
+   "kind": "bark",
+   "who": "m1",
+   "text": "He said what?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "4493b6e5",
+   "kind": "bark",
+   "who": "m2",
+   "text": "He said what?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "4cba736b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "He said what?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "4c6e738a",
+   "kind": "bark",
+   "who": "f2",
+   "text": "He said what?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "33764c4c",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Perfect. Rain.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "3fca0773",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Perfect. Rain.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "0b9cce85",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Perfect. Rain.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "043c1c7a",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Perfect. Rain.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "4d427fec",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Should've brought an umbrella.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "59ee5123",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Should've brought an umbrella.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c5c2f061",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Should've brought an umbrella.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "ade876e6",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Should've brought an umbrella.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "b8465125",
+   "kind": "bark",
+   "who": "m1",
+   "text": "This weather...",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c5d29e24",
+   "kind": "bark",
+   "who": "m2",
+   "text": "This weather...",
+   "group": "bk_m2"
+  },
+  {
+   "key": "2703dbf6",
+   "kind": "bark",
+   "who": "f1",
+   "text": "This weather...",
+   "group": "bk_f1"
+  },
+  {
+   "key": "cec8b9ab",
+   "kind": "bark",
+   "who": "f2",
+   "text": "This weather...",
+   "group": "bk_f2"
+  },
+  {
+   "key": "98d1e236",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Every time I wash the car.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "0aa3d4e9",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Every time I wash the car.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "fdda8f73",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Every time I wash the car.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "acef65fc",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Every time I wash the car.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "c7a8ff33",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I'm soaked.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "f0398e62",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I'm soaked.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "a5af5f20",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I'm soaked.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "52a027ad",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I'm soaked.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "51c9d153",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Come on, let's get inside.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "e4615ed0",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Come on, let's get inside.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "05627dfe",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Come on, let's get inside.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "7072f44d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Come on, let's get inside.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "da8e78fc",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Taxi!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "f0cf5e65",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Taxi!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "4b5c8c17",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Taxi!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "2f322ef2",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Taxi!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "af44710d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Hey! Cab!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "ed6bcf24",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Hey! Cab!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "09c343f6",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Hey! Cab!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "a015baeb",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Hey! Cab!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "57fb6d02",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Over here!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "42b77f75",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Over here!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "f3fcc7e3",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Over here!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "0b38f18c",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Over here!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "146f01b9",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Taxi! Come on...",
+   "group": "bk_m1"
+  },
+  {
+   "key": "6dcbc8ea",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Taxi! Come on...",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c3449cfc",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Taxi! Come on...",
+   "group": "bk_f1"
+  },
+  {
+   "key": "fb8a7c67",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Taxi! Come on...",
+   "group": "bk_f2"
+  },
+  {
+   "key": "4c66231f",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Hey there.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "34bf4c9c",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Hey there.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "7a14278a",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Hey there.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "3ec68199",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Hey there.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "4fc60044",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Nice jacket.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "8ab6d263",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Nice jacket.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "b974add1",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Nice jacket.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "a86fdbfe",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Nice jacket.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "98a1c7c6",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You from around here?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "f16843e3",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You from around here?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "bdc34dd1",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You from around here?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "8befe580",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You from around here?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "5f14e107",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Buy me a drink sometime.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "fd917160",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Buy me a drink sometime.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "1f5b27d2",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Buy me a drink sometime.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "3e0d515d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Buy me a drink sometime.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "24819b27",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Looking good.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "d65f1982",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Looking good.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "5cfdb390",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Looking good.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "4f4ab2e1",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Looking good.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "bf584891",
+   "kind": "bark",
+   "who": "m1",
+   "text": "What are you looking at?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "6adef88e",
+   "kind": "bark",
+   "who": "m2",
+   "text": "What are you looking at?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c2e3e368",
+   "kind": "bark",
+   "who": "f1",
+   "text": "What are you looking at?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "a2e91cff",
+   "kind": "bark",
+   "who": "f2",
+   "text": "What are you looking at?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "8a1c6397",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Get a job.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "3dd08d94",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Get a job.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "dca7e13e",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Get a job.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "de15387d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Get a job.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "1c9637d1",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Keep it moving.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "3ec65250",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Keep it moving.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "3503ff8a",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Keep it moving.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "5917dc07",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Keep it moving.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "2d94f4e7",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Nice face. Shame about the rest.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "bb927a34",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Nice face. Shame about the rest.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "7a4ee62e",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Nice face. Shame about the rest.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "0d91e7bd",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Nice face. Shame about the rest.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "cdd6de0e",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Go back to the Narrows.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "0640c523",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Go back to the Narrows.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "cfae48d1",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Go back to the Narrows.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c899cf28",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Go back to the Narrows.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "bea984ef",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Thank you!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "0466ea8c",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Thank you!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "0110227e",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Thank you!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "69935565",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Thank you!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "5fb3e6ae",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You saved me!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "6ffd644f",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You saved me!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "5531f2d5",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You saved me!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "e42b8cf0",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You saved me!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "dc9b0da0",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I owe you one.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "762f5a23",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I owe you one.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "5a10b321",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I owe you one.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "897f65fa",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I owe you one.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "0633ff20",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I thought I was done for.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "f13fe185",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I thought I was done for.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "5412d52f",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I thought I was done for.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "50d23536",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I thought I was done for.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "ab7d2f63",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Bless you.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "87d1fe84",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Bless you.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "bce89fae",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Bless you.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "fdcbe811",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Bless you.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "ccca2576",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Alright, alright!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "5186459b",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Alright, alright!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c29d0155",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Alright, alright!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c59b1f64",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Alright, alright!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "532fe20e",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I'm walking here!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "f082a06f",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I'm walking here!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "99fac2c9",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I'm walking here!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "9922e244",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I'm walking here!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "39049490",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Relax!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "4fac465b",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Relax!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "8eb277e5",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Relax!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "f85d1256",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Relax!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "5e12d67a",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Lean on it a little more, why don't you.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "82242d2d",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Lean on it a little more, why don't you.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "4cd68fcf",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Lean on it a little more, why don't you.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "8c11b470",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Lean on it a little more, why don't you.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "07c818d3",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Yeah, yeah, I heard you.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "70103d44",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Yeah, yeah, I heard you.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c5412376",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Yeah, yeah, I heard you.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "ad44b5f9",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Yeah, yeah, I heard you.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "6502e3e0",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You picked the wrong guy!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "21a2d419",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You picked the wrong guy!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "808be9c7",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You picked the wrong guy!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "eebfce1a",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You picked the wrong guy!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "6c19fc08",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Come on then!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "190a1a5d",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Come on then!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "0c13ab4b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Come on then!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "446cf80a",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Come on then!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "11a40168",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Big mistake!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "b55896f7",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Big mistake!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "ebf88b45",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Big mistake!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "7f89b452",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Big mistake!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "358d6c77",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You want some?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "7e0c2020",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You want some?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "f4daa3e6",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You want some?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "1c1adc71",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You want some?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "2309ed69",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I've been waiting all day for this.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "1f63b6e4",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I've been waiting all day for this.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "48e15186",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I've been waiting all day for this.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "742b57df",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I've been waiting all day for this.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "2a148046",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Square up!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "4288c38d",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Square up!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "eabcd4cb",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Square up!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "79787400",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Square up!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "b13fe919",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Maniac!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "b6b8814c",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Maniac!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "3a983096",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Maniac!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "5fe9efef",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Maniac!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "8e6a46b5",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Learn to drive!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "58043004",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Learn to drive!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "f346bb62",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Learn to drive!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "a8f77d6f",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Learn to drive!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "63364b16",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Watch the road!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "986cecd3",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Watch the road!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "207acc3d",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Watch the road!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "51bf7994",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Watch the road!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "c9758285",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You trying to kill somebody?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "3939b466",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You trying to kill somebody?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "33f81b80",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You trying to kill somebody?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "39ae1a9b",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You trying to kill somebody?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "cc1502ad",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Where'd you get your license?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "ac88f270",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Where'd you get your license?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "15a4161e",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Where'd you get your license?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "b9dc7bd7",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Where'd you get your license?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "53f85542",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Pick a lane!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "5d2a1119",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Pick a lane!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "1fcb0833",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Pick a lane!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "3b86a9a0",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Pick a lane!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "ed4f4d86",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Eyes up, moron!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "f451839f",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Eyes up, moron!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "84737f05",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Eyes up, moron!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "b2149960",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Eyes up, moron!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "e2141f18",
+   "kind": "bark",
+   "who": "m1",
+   "text": "My car!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "4471c4e9",
+   "kind": "bark",
+   "who": "m2",
+   "text": "My car!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "819a0cb3",
+   "kind": "bark",
+   "who": "f1",
+   "text": "My car!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "e05ae2f6",
+   "kind": "bark",
+   "who": "f2",
+   "text": "My car!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "5837635a",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Take it! Just don't hurt me!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "13d69a61",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Take it! Just don't hurt me!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "f3fea0db",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Take it! Just don't hurt me!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "ec47ad88",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Take it! Just don't hurt me!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "851d4fe1",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Hey! That's mine!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "5fd5a36c",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Hey! That's mine!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "d7b59e1a",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Hey! That's mine!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "820a43a3",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Hey! That's mine!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "0d8c32c8",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Are you serious?!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "644d355d",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Are you serious?!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "10c99be3",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Are you serious?!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "97cd04e2",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Are you serious?!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "dda0f213",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I'm still paying that off!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c73cb24c",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I'm still paying that off!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "8b5e42ae",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I'm still paying that off!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "5e98f0d1",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I'm still paying that off!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "7aaf74ff",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Not the car, come on!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "9eed35ce",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Not the car, come on!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "fd787c10",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Not the car, come on!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "25a84e1d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Not the car, come on!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "8396e269",
+   "kind": "bark",
+   "who": "m1",
+   "text": "My phone's in there!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "e790b33e",
+   "kind": "bark",
+   "who": "m2",
+   "text": "My phone's in there!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "7ec4a184",
+   "kind": "bark",
+   "who": "f1",
+   "text": "My phone's in there!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "3e040893",
+   "kind": "bark",
+   "who": "f2",
+   "text": "My phone's in there!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "5a50c993",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Get out of the car! Get out!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "810f69e4",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Get out of the car! Get out!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c8244bd2",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Get out of the car! Get out!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "31d89a0d",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Get out of the car! Get out!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "24f8843b",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You hit me! You hit me!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "da46395e",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You hit me! You hit me!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c3938db8",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You hit me! You hit me!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "12e54c99",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You hit me! You hit me!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "b126ac95",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I'm gonna break your face!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "64db230e",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I'm gonna break your face!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "d2cc708c",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I'm gonna break your face!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "928b4ac7",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I'm gonna break your face!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "1f88346d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "That's it. That is it.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "a745f02e",
+   "kind": "bark",
+   "who": "m2",
+   "text": "That's it. That is it.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "fb73e6f8",
+   "kind": "bark",
+   "who": "f1",
+   "text": "That's it. That is it.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "cee2b2db",
+   "kind": "bark",
+   "who": "f2",
+   "text": "That's it. That is it.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "00b8f5cd",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You're paying for that!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "99831734",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You're paying for that!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "42534a4e",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You're paying for that!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "1981796b",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You're paying for that!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "a2f82930",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Come here!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "0a59b8bb",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Come here!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "e86e9665",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Come here!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "2a680a4e",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Come here!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "7efa7acd",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Look what you did!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "885d97be",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Look what you did!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "3e29d298",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Look what you did!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "7ef7f593",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Look what you did!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "9fb3ef0d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "That's a new bumper!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "54fe7016",
+   "kind": "bark",
+   "who": "m2",
+   "text": "That's a new bumper!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "ecbb8e54",
+   "kind": "bark",
+   "who": "f1",
+   "text": "That's a new bumper!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "d4d956df",
+   "kind": "bark",
+   "who": "f2",
+   "text": "That's a new bumper!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "d65efffa",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Are you blind?",
+   "group": "bk_m1"
+  },
+  {
+   "key": "ab6441c9",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Are you blind?",
+   "group": "bk_m2"
+  },
+  {
+   "key": "475ac623",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Are you blind?",
+   "group": "bk_f1"
+  },
+  {
+   "key": "04e9d438",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Are you blind?",
+   "group": "bk_f2"
+  },
+  {
+   "key": "97b91a5d",
+   "kind": "bark",
+   "who": "m1",
+   "text": "I want your insurance. Now.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "a3d97db8",
+   "kind": "bark",
+   "who": "m2",
+   "text": "I want your insurance. Now.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "66518902",
+   "kind": "bark",
+   "who": "f1",
+   "text": "I want your insurance. Now.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "8e9cfcfb",
+   "kind": "bark",
+   "who": "f2",
+   "text": "I want your insurance. Now.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "0c5b2a03",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Unbelievable. Un-be-lievable.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "ce68fa6a",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Unbelievable. Un-be-lievable.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "b356f0c4",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Unbelievable. Un-be-lievable.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "9c87a3f9",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Unbelievable. Un-be-lievable.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "c912b30c",
+   "kind": "bark",
+   "who": "m1",
+   "text": "You came out of nowhere!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "3775b2e3",
+   "kind": "bark",
+   "who": "m2",
+   "text": "You came out of nowhere!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "dfb03e75",
+   "kind": "bark",
+   "who": "f1",
+   "text": "You came out of nowhere!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "3cf9369a",
+   "kind": "bark",
+   "who": "f2",
+   "text": "You came out of nowhere!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "eb4a085c",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Move it!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "51596353",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Move it!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "d1462d91",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Move it!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "e8a886ae",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Move it!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "8c7292db",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Green means go!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c80220d2",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Green means go!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "bded0a80",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Green means go!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "276b54bd",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Green means go!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "43c632b2",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Today, pal!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "fe5e10bb",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Today, pal!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "5c5a52d9",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Today, pal!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "852c441c",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Today, pal!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "8dd5e936",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Come on, come on!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "d386b1e3",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Come on, come on!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "bf96536d",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Come on, come on!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "21c17be4",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Come on, come on!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "eca1a904",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Drive or park, pick one!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "5d43708f",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Drive or park, pick one!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "f8754bad",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Drive or park, pick one!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "c1b1e6e6",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Drive or park, pick one!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "73f598e2",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Saint sends his regards!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "4b6f7485",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Saint sends his regards!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "04db0818",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Saint sends his regards!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "620fe540",
+   "kind": "bark",
+   "who": "g1",
+   "text": "That's Cross! Get him!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "879e3b5b",
+   "kind": "bark",
+   "who": "g2",
+   "text": "That's Cross! Get him!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "876e1e96",
+   "kind": "bark",
+   "who": "g3",
+   "text": "That's Cross! Get him!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "de1eb468",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Waste him!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "ba461933",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Waste him!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "48d69066",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Waste him!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "06294f5b",
+   "kind": "bark",
+   "who": "g1",
+   "text": "You should've stayed gone!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "6ed7a008",
+   "kind": "bark",
+   "who": "g2",
+   "text": "You should've stayed gone!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "d5775055",
+   "kind": "bark",
+   "who": "g3",
+   "text": "You should've stayed gone!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "8fdc363d",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Nobody walks out on Saint!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "98688302",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Nobody walks out on Saint!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "dfa8653b",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Nobody walks out on Saint!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "16554a20",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Five years wasn't long enough, Cross!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "1746be5d",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Five years wasn't long enough, Cross!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "4693c06e",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Five years wasn't long enough, Cross!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "d0bbf419",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Saint wants him breathing. Mostly.",
+   "group": "bk_g1"
+  },
+  {
+   "key": "1d63bc42",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Saint wants him breathing. Mostly.",
+   "group": "bk_g2"
+  },
+  {
+   "key": "9ffda01b",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Saint wants him breathing. Mostly.",
+   "group": "bk_g3"
+  },
+  {
+   "key": "be177d68",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Wrong docks, friend!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "039ff423",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Wrong docks, friend!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "dff335a2",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Petrov wants his head!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "e9468491",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Petrov wants his head!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "16a219f5",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Kill him!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "0984a384",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Kill him!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "5d30d3f6",
+   "kind": "bark",
+   "who": "g2",
+   "text": "You are far from home!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "d4314601",
+   "kind": "bark",
+   "who": "g1",
+   "text": "You are far from home!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "5c58ae9f",
+   "kind": "bark",
+   "who": "g2",
+   "text": "This pier has an owner!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "d74c1e16",
+   "kind": "bark",
+   "who": "g1",
+   "text": "This pier has an owner!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "53221561",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Break his legs first!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "6a67dd38",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Break his legs first!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "7e3e46e3",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Run your pockets!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "666a2746",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Run your pockets!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "6909d28d",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Run your pockets!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "b7f221a1",
+   "kind": "bark",
+   "who": "g1",
+   "text": "This is our block!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "a7d04ee2",
+   "kind": "bark",
+   "who": "g2",
+   "text": "This is our block!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "b35744b7",
+   "kind": "bark",
+   "who": "g3",
+   "text": "This is our block!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "e8183942",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Get him!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "9031a121",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Get him!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "e279c8d4",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Get him!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "5c23fd3a",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Wrong street, tourist!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "af6fb5fd",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Wrong street, tourist!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "076e5950",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Wrong street, tourist!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "8fbe8b2d",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Nobody's coming to help you!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "5fb82e32",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Nobody's coming to help you!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "256edd63",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Nobody's coming to help you!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "c53a385b",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Cover me!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "964ec6fa",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Cover me!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "faf68c5d",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Cover me!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "38739c69",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Keep him pinned!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "420d86ce",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Keep him pinned!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "557048ab",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Keep him pinned!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "83c27bea",
+   "kind": "bark",
+   "who": "g1",
+   "text": "I'm moving, cover!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "271176a1",
+   "kind": "bark",
+   "who": "g2",
+   "text": "I'm moving, cover!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "38da099c",
+   "kind": "bark",
+   "who": "g3",
+   "text": "I'm moving, cover!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "0430913f",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Keep his head down!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "a3a981ae",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Keep his head down!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "1a6054bd",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Keep his head down!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "fb99ec5b",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Going up! Shoot!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "e62000cc",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Going up! Shoot!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "e57e362d",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Going up! Shoot!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "a9013e35",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Go around! Go around!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "ddf6d460",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Go around! Go around!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "eb8c968f",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Go around! Go around!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "cd9dbf7e",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Take the left side!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "aef6513f",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Take the left side!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "6555850c",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Take the left side!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "7d940c9a",
+   "kind": "bark",
+   "who": "g1",
+   "text": "I'll get behind him!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "b3ab5d11",
+   "kind": "bark",
+   "who": "g2",
+   "text": "I'll get behind him!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "1b7a16f0",
+   "kind": "bark",
+   "who": "g3",
+   "text": "I'll get behind him!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "119a997c",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Circle him!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "99299a59",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Circle him!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "af7aaaea",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Circle him!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "e4dd3845",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Cut him off!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "8c708b02",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Cut him off!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "a85e9b23",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Cut him off!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "71d0c6e1",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Reloading!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "c1a65f72",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Reloading!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "d1fa0c2f",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Reloading!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "d9d74cf0",
+   "kind": "bark",
+   "who": "g1",
+   "text": "I'm out! Loading!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "653b65c9",
+   "kind": "bark",
+   "who": "g2",
+   "text": "I'm out! Loading!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "6d47515e",
+   "kind": "bark",
+   "who": "g3",
+   "text": "I'm out! Loading!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "48ddfe8b",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Changing mags!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "843cb45c",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Changing mags!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "80bc0c65",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Changing mags!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "dccb7a4e",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Hold on, I'm dry!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "d66bb923",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Hold on, I'm dry!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "24d0b01c",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Hold on, I'm dry!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "a8b71cf6",
+   "kind": "bark",
+   "who": "g1",
+   "text": "I'm hit!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "94a83e61",
+   "kind": "bark",
+   "who": "g2",
+   "text": "I'm hit!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "061719f0",
+   "kind": "bark",
+   "who": "g3",
+   "text": "I'm hit!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "20ca30b3",
+   "kind": "bark",
+   "who": "g1",
+   "text": "He got me!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "343e7784",
+   "kind": "bark",
+   "who": "g2",
+   "text": "He got me!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "3d675019",
+   "kind": "bark",
+   "who": "g3",
+   "text": "He got me!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "24dbc5a7",
+   "kind": "bark",
+   "who": "g1",
+   "text": "I'm bleeding here!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "e812d320",
+   "kind": "bark",
+   "who": "g2",
+   "text": "I'm bleeding here!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "001070a9",
+   "kind": "bark",
+   "who": "g3",
+   "text": "I'm bleeding here!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "390d1832",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Ah! My arm!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "52bf6c8f",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Ah! My arm!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "66da8d70",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Ah! My arm!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "6184813d",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Took one! Took one!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "f3b7e08c",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Took one! Took one!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "4a3ad147",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Took one! Took one!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "8c52c9d3",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Where'd he go?",
+   "group": "bk_g1"
+  },
+  {
+   "key": "96507598",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Where'd he go?",
+   "group": "bk_g2"
+  },
+  {
+   "key": "84143501",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Where'd he go?",
+   "group": "bk_g3"
+  },
+  {
+   "key": "8e448c1d",
+   "kind": "bark",
+   "who": "g1",
+   "text": "I lost him!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "2df8b290",
+   "kind": "bark",
+   "who": "g2",
+   "text": "I lost him!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "e0eaad07",
+   "kind": "bark",
+   "who": "g3",
+   "text": "I lost him!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "4c97687f",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Anybody see him?",
+   "group": "bk_g1"
+  },
+  {
+   "key": "fd3d18e0",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Anybody see him?",
+   "group": "bk_g2"
+  },
+  {
+   "key": "8a1fe539",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Anybody see him?",
+   "group": "bk_g3"
+  },
+  {
+   "key": "5ae3bad0",
+   "kind": "bark",
+   "who": "g1",
+   "text": "He was right there!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "57d53ae1",
+   "kind": "bark",
+   "who": "g2",
+   "text": "He was right there!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "5fd2d8fe",
+   "kind": "bark",
+   "who": "g3",
+   "text": "He was right there!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "58e7bced",
+   "kind": "bark",
+   "who": "g1",
+   "text": "He's gone quiet.",
+   "group": "bk_g1"
+  },
+  {
+   "key": "12deee6e",
+   "kind": "bark",
+   "who": "g2",
+   "text": "He's gone quiet.",
+   "group": "bk_g2"
+  },
+  {
+   "key": "25ecd7cb",
+   "kind": "bark",
+   "who": "g3",
+   "text": "He's gone quiet.",
+   "group": "bk_g3"
+  },
+  {
+   "key": "0cda9307",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Check behind the cars.",
+   "group": "bk_g1"
+  },
+  {
+   "key": "435ced1c",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Check behind the cars.",
+   "group": "bk_g2"
+  },
+  {
+   "key": "790b2ae9",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Check behind the cars.",
+   "group": "bk_g3"
+  },
+  {
+   "key": "baf8f9a3",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Spread out. He's close.",
+   "group": "bk_g1"
+  },
+  {
+   "key": "79b146de",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Spread out. He's close.",
+   "group": "bk_g2"
+  },
+  {
+   "key": "27d36385",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Spread out. He's close.",
+   "group": "bk_g3"
+  },
+  {
+   "key": "4ebcc358",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Look everywhere.",
+   "group": "bk_g1"
+  },
+  {
+   "key": "1b938a4b",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Look everywhere.",
+   "group": "bk_g2"
+  },
+  {
+   "key": "9e478926",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Look everywhere.",
+   "group": "bk_g3"
+  },
+  {
+   "key": "b65e3e8b",
+   "kind": "bark",
+   "who": "g1",
+   "text": "He didn't just vanish.",
+   "group": "bk_g1"
+  },
+  {
+   "key": "aa45881c",
+   "kind": "bark",
+   "who": "g2",
+   "text": "He didn't just vanish.",
+   "group": "bk_g2"
+  },
+  {
+   "key": "d4326c91",
+   "kind": "bark",
+   "who": "g3",
+   "text": "He didn't just vanish.",
+   "group": "bk_g3"
+  },
+  {
+   "key": "75084eba",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Come on out, Cross...",
+   "group": "bk_g1"
+  },
+  {
+   "key": "39fcd867",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Come on out, Cross...",
+   "group": "bk_g2"
+  },
+  {
+   "key": "0f249cb8",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Come on out, Cross...",
+   "group": "bk_g3"
+  },
+  {
+   "key": "4c537e79",
+   "kind": "bark",
+   "who": "g1",
+   "text": "You take that side.",
+   "group": "bk_g1"
+  },
+  {
+   "key": "b861dcac",
+   "kind": "bark",
+   "who": "g2",
+   "text": "You take that side.",
+   "group": "bk_g2"
+  },
+  {
+   "key": "ef35c88b",
+   "kind": "bark",
+   "who": "g3",
+   "text": "You take that side.",
+   "group": "bk_g3"
+  },
+  {
+   "key": "1a30f485",
+   "kind": "bark",
+   "who": "g1",
+   "text": "There he is!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "802baf4a",
+   "kind": "bark",
+   "who": "g2",
+   "text": "There he is!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "d0b14c4b",
+   "kind": "bark",
+   "who": "g3",
+   "text": "There he is!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "a62fe56b",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Got him! Over here!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "d24310a6",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Got him! Over here!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "9ea14b65",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Got him! Over here!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "a079149b",
+   "kind": "bark",
+   "who": "g1",
+   "text": "He's by the wall!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "27413196",
+   "kind": "bark",
+   "who": "g2",
+   "text": "He's by the wall!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "abbbb34d",
+   "kind": "bark",
+   "who": "g3",
+   "text": "He's by the wall!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "c20ef8aa",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Found him!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "675024e9",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Found him!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "8e99301c",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Found him!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "e5779335",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Eyes on!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "8764699e",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Eyes on!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "9a5aa5ef",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Eyes on!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "fcef742a",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Man down!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "853f9d17",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Man down!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "fcff078c",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Man down!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "724328c4",
+   "kind": "bark",
+   "who": "g1",
+   "text": "They got him!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "10a9ee19",
+   "kind": "bark",
+   "who": "g2",
+   "text": "They got him!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "3a526f46",
+   "kind": "bark",
+   "who": "g3",
+   "text": "They got him!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "74c6503a",
+   "kind": "bark",
+   "who": "g1",
+   "text": "We're losing guys!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "407978e1",
+   "kind": "bark",
+   "who": "g2",
+   "text": "We're losing guys!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "d5656b6c",
+   "kind": "bark",
+   "who": "g3",
+   "text": "We're losing guys!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "46895fad",
+   "kind": "bark",
+   "who": "g1",
+   "text": "He just dropped him!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "763f51ea",
+   "kind": "bark",
+   "who": "g2",
+   "text": "He just dropped him!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "f5b0614b",
+   "kind": "bark",
+   "who": "g3",
+   "text": "He just dropped him!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "2872fd70",
+   "kind": "bark",
+   "who": "g1",
+   "text": "That's another one down!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "2fca20f7",
+   "kind": "bark",
+   "who": "g2",
+   "text": "That's another one down!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "c977f84e",
+   "kind": "bark",
+   "who": "g3",
+   "text": "That's another one down!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "b047ee1a",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Grenade!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "0dda9d99",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Grenade!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "91ec639c",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Grenade!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "bd5b1025",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Move! Move!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "32919b24",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Move! Move!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "f17dfdbf",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Move! Move!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "da92b69f",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Get clear!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "4ba2c094",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Get clear!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "e3b955d1",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Get clear!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "2ee6c662",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Bomb!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "ef88963f",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Bomb!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "8fd564b8",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Bomb!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "db0636a9",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Screw this, I'm out!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "5c7e7d2e",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Screw this, I'm out!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "bd8cbc9b",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Screw this, I'm out!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "dbeba8c3",
+   "kind": "bark",
+   "who": "g1",
+   "text": "I'm not dying for Saint!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "bf06b174",
+   "kind": "bark",
+   "who": "g2",
+   "text": "I'm not dying for Saint!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "345394a1",
+   "kind": "bark",
+   "who": "g3",
+   "text": "I'm not dying for Saint!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "8fc9e3c1",
+   "kind": "bark",
+   "who": "g1",
+   "text": "He killed everybody!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "898c0732",
+   "kind": "bark",
+   "who": "g2",
+   "text": "He killed everybody!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "b634a67b",
+   "kind": "bark",
+   "who": "g3",
+   "text": "He killed everybody!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "5e75e6b9",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Forget this!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "42ccb3ba",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Forget this!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "b336e95b",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Forget this!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "e4505939",
+   "kind": "bark",
+   "who": "g1",
+   "text": "They're all dead!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "6094752c",
+   "kind": "bark",
+   "who": "g2",
+   "text": "They're all dead!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "acc5c433",
+   "kind": "bark",
+   "who": "g3",
+   "text": "They're all dead!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "3099d4d7",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Come out and play, Cross!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "138969ce",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Come out and play, Cross!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "f8eda79d",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Come out and play, Cross!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "9ba91207",
+   "kind": "bark",
+   "who": "g1",
+   "text": "You can't hide all night!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "83fada22",
+   "kind": "bark",
+   "who": "g2",
+   "text": "You can't hide all night!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "e47a14a9",
+   "kind": "bark",
+   "who": "g3",
+   "text": "You can't hide all night!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "2eb2ffb6",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Tired yet?",
+   "group": "bk_g1"
+  },
+  {
+   "key": "aa8c33e9",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Tired yet?",
+   "group": "bk_g2"
+  },
+  {
+   "key": "57ef011c",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Tired yet?",
+   "group": "bk_g3"
+  },
+  {
+   "key": "831fa57b",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Is that all you got?",
+   "group": "bk_g1"
+  },
+  {
+   "key": "9f199160",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Is that all you got?",
+   "group": "bk_g2"
+  },
+  {
+   "key": "26e5dd85",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Is that all you got?",
+   "group": "bk_g3"
+  },
+  {
+   "key": "f2907cd8",
+   "kind": "bark",
+   "who": "g1",
+   "text": "You're boxed in!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "e5e9f207",
+   "kind": "bark",
+   "who": "g2",
+   "text": "You're boxed in!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "535bdfc6",
+   "kind": "bark",
+   "who": "g3",
+   "text": "You're boxed in!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "52a17f95",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Let's dance.",
+   "group": "bk_g1"
+  },
+  {
+   "key": "eca9f332",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Let's dance.",
+   "group": "bk_g2"
+  },
+  {
+   "key": "760d4db7",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Let's dance.",
+   "group": "bk_g3"
+  },
+  {
+   "key": "23902e4b",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Just you and me.",
+   "group": "bk_g1"
+  },
+  {
+   "key": "0aa71884",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Just you and me.",
+   "group": "bk_g2"
+  },
+  {
+   "key": "b9d17ad5",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Just you and me.",
+   "group": "bk_g3"
+  },
+  {
+   "key": "ac2d1e0a",
+   "kind": "bark",
+   "who": "g1",
+   "text": "I'm gonna enjoy this.",
+   "group": "bk_g1"
+  },
+  {
+   "key": "b0e4a4b7",
+   "kind": "bark",
+   "who": "g2",
+   "text": "I'm gonna enjoy this.",
+   "group": "bk_g2"
+  },
+  {
+   "key": "119c980c",
+   "kind": "bark",
+   "who": "g3",
+   "text": "I'm gonna enjoy this.",
+   "group": "bk_g3"
+  },
+  {
+   "key": "01d38a33",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Swing, hero.",
+   "group": "bk_g1"
+  },
+  {
+   "key": "635fc708",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Swing, hero.",
+   "group": "bk_g2"
+  },
+  {
+   "key": "b3bbd675",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Swing, hero.",
+   "group": "bk_g3"
+  },
+  {
+   "key": "6128d2af",
+   "kind": "bark",
+   "who": "g1",
+   "text": "Stay still!",
+   "group": "bk_g1"
+  },
+  {
+   "key": "7c9638b6",
+   "kind": "bark",
+   "who": "g2",
+   "text": "Stay still!",
+   "group": "bk_g2"
+  },
+  {
+   "key": "22ad7e69",
+   "kind": "bark",
+   "who": "g3",
+   "text": "Stay still!",
+   "group": "bk_g3"
+  },
+  {
+   "key": "0975a51f",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "PVPD! Freeze!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "3a948ada",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "PVPD! Freeze!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "42367bbe",
+   "kind": "bark",
+   "who": "copf",
+   "text": "PVPD! Freeze!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "e0c9d596",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Hands where I can see them!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "0fca3d27",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Hands where I can see them!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "5241e403",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Hands where I can see them!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "a80206ad",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Drop it!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "482a82da",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Drop it!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "12f2e1de",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Drop it!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "3d971145",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Suspect on foot!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "2cf39176",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Suspect on foot!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "fda8fa4a",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Suspect on foot!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "085ba427",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Stop right there!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "4cdff462",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Stop right there!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "0b344cee",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Stop right there!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "1186a0ca",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "On the ground, now!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "132a203f",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "On the ground, now!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "d5e4c8cb",
+   "kind": "bark",
+   "who": "copf",
+   "text": "On the ground, now!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "de6fed13",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Police! Don't move!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "f9bf01ce",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Police! Don't move!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "31cbef02",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Police! Don't move!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "8f779e55",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Show me your hands!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "b93604f0",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Show me your hands!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "130f2b94",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Show me your hands!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "1fa0348c",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "PVPD! Stop where you are!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "153ba73d",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "PVPD! Stop where you are!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "2c334a31",
+   "kind": "bark",
+   "who": "copf",
+   "text": "PVPD! Stop where you are!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "11a8734e",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "You. Stay right there.",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "942e1c31",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "You. Stay right there.",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "24fb19ed",
+   "kind": "bark",
+   "who": "copf",
+   "text": "You. Stay right there.",
+   "group": "bk_copf"
+  },
+  {
+   "key": "9bc03cd7",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Don't make me chase you.",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "bc9f7c80",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Don't make me chase you.",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "3cabe064",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Don't make me chase you.",
+   "group": "bk_copf"
+  },
+  {
+   "key": "a2e1632a",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Turn around. Slowly.",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "5cd3310d",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Turn around. Slowly.",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "c9702dd1",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Turn around. Slowly.",
+   "group": "bk_copf"
+  },
+  {
+   "key": "523607f3",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Hands on your head!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "1d3b73d2",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Hands on your head!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "b818bd36",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Hands on your head!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "18ebaf53",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Last warning!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "a6eb7252",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Last warning!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "9e0e85e6",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Last warning!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "d13cd953",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Holster that weapon!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "33ed0170",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Holster that weapon!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "dcff76dc",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Holster that weapon!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "e105f44c",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Sir! Put the gun away!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "f77f38a7",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Sir! Put the gun away!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "8b91a7a3",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Sir! Put the gun away!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "104b0e4a",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Weapon! He's got a weapon!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "871f73cd",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Weapon! He's got a weapon!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "fb087761",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Weapon! He's got a weapon!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "ca524050",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Put it down. Slowly.",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "186019f7",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Put it down. Slowly.",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "52764c3b",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Put it down. Slowly.",
+   "group": "bk_copf"
+  },
+  {
+   "key": "cc3394f5",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "He's running!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "eb4e5a3c",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "He's running!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "96513f98",
+   "kind": "bark",
+   "who": "copf",
+   "text": "He's running!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "7705e141",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Suspect fleeing on foot!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "2c227f86",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Suspect fleeing on foot!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "5272c2aa",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Suspect fleeing on foot!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "05f65e9e",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Stop! Police!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "a171c857",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Stop! Police!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "99b7d303",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Stop! Police!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "311ba727",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "In pursuit, on foot!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "16555b78",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "In pursuit, on foot!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "c0e1b1dc",
+   "kind": "bark",
+   "who": "copf",
+   "text": "In pursuit, on foot!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "86541232",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Why do they always run?",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "77337e77",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Why do they always run?",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "5d1bbd7b",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Why do they always run?",
+   "group": "bk_copf"
+  },
+  {
+   "key": "07937378",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Got you!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "5c49ec8b",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Got you!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "2e8d79bf",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Got you!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "16af93f6",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Stay down!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "f8625869",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Stay down!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "e06ac5ed",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Stay down!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "38238a21",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Stop resisting!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "8410e2b0",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Stop resisting!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "f251d954",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Stop resisting!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "959aae72",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "You're done!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "63cc9b5d",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "You're done!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "98755819",
+   "kind": "bark",
+   "who": "copf",
+   "text": "You're done!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "c89bc37c",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Shots fired! Shots fired!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "8ce24a91",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Shots fired! Shots fired!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "21d23945",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Shots fired! Shots fired!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "3ac3b32e",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Take him down!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "fb936169",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Take him down!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "2c3edc2d",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Take him down!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "42596be2",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Officer needs backup!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "8e8b497f",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Officer needs backup!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "5a57be7b",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Officer needs backup!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "c516abdb",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Suspect is armed!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "39398db6",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Suspect is armed!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "84b2317a",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Suspect is armed!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "49e9d968",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Weapons free!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "9ed2a2e9",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Weapons free!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "874d6825",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Weapons free!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "68a5dbc8",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Put him down!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "b602a9b1",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Put him down!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "e024759d",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Put him down!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "4063fcce",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Taking cover!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "6913289b",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Taking cover!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "525c70ff",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Taking cover!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "6b7791b2",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Get behind the unit!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "27ca51b1",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Get behind the unit!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "711e85e5",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Get behind the unit!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "7a8e11d9",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Use the car!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "87d62216",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Use the car!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "ca5d2f22",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Use the car!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "b9b610a2",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Stay low!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "505bf9b3",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Stay low!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "fd128017",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Stay low!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "306d473c",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Lost visual.",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "a38e6fa7",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Lost visual.",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "e8bf07ab",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Lost visual.",
+   "group": "bk_copf"
+  },
+  {
+   "key": "1362342a",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Fan out. Check the alleys.",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "722507c9",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Fan out. Check the alleys.",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "064c4e8d",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Fan out. Check the alleys.",
+   "group": "bk_copf"
+  },
+  {
+   "key": "a7d72477",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "He couldn't have gone far.",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "a983b700",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "He couldn't have gone far.",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "4309bcec",
+   "kind": "bark",
+   "who": "copf",
+   "text": "He couldn't have gone far.",
+   "group": "bk_copf"
+  },
+  {
+   "key": "e036c3b4",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Sweep the block.",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "38c0f833",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Sweep the block.",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "0e0179df",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Sweep the block.",
+   "group": "bk_copf"
+  },
+  {
+   "key": "4a4e12d7",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Anybody got eyes?",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "1895161a",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Anybody got eyes?",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "fc4c51f6",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Anybody got eyes?",
+   "group": "bk_copf"
+  },
+  {
+   "key": "81497b1e",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Got eyes on him!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "a2d13b99",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Got eyes on him!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "bc828ba5",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Got eyes on him!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "06405f8a",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Suspect located!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "1e8e6299",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Suspect located!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "464dbdc5",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Suspect located!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "c7c42e6c",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "There! Move in!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "80c0eef1",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "There! Move in!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "3fb4a765",
+   "kind": "bark",
+   "who": "copf",
+   "text": "There! Move in!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "f4eaf084",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Visual! Visual!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "c527a79d",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Visual! Visual!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "6e6f53f1",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Visual! Visual!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "5b2888a0",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Officer down! Officer down!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "767cffc9",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Officer down! Officer down!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "891ddb8d",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Officer down! Officer down!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "3f0e6bb0",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "We need a medic here!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "f146d90d",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "We need a medic here!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "8f7d8309",
+   "kind": "bark",
+   "who": "copf",
+   "text": "We need a medic here!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "e3848612",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Ten-ninety-nine! Officer down!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "fb47a8bd",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Ten-ninety-nine! Officer down!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "98b1a4e9",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Ten-ninety-nine! Officer down!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "cec00da9",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Drop the weapon!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "ced674c6",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Drop the weapon!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "96ff2b02",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Drop the weapon!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "c467bee6",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "PVPD! Put it down!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "07cd7d45",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "PVPD! Put it down!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "a8d050b9",
+   "kind": "bark",
+   "who": "copf",
+   "text": "PVPD! Put it down!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "34d5c5b1",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Guns down, all of you!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "771a53ea",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Guns down, all of you!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "9ff62e46",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Guns down, all of you!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "a20d4aec",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Get on the ground!",
+   "group": "bk_cop1"
+  },
+  {
+   "key": "2c7d8917",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Get on the ground!",
+   "group": "bk_cop2"
+  },
+  {
+   "key": "9a750c43",
+   "kind": "bark",
+   "who": "copf",
+   "text": "Get on the ground!",
+   "group": "bk_copf"
+  },
+  {
+   "key": "8d7ab299",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Driver! Pull over now!",
+   "group": "bk_cop1",
+   "fx": "mega"
+  },
+  {
+   "key": "e608a6fe",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Driver! Pull over now!",
+   "group": "bk_cop2",
+   "fx": "mega"
+  },
+  {
+   "key": "1238c666",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "This is the PVPD. Stop your vehicle.",
+   "group": "bk_cop1",
+   "fx": "mega"
+  },
+  {
+   "key": "a1e473c9",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "This is the PVPD. Stop your vehicle.",
+   "group": "bk_cop2",
+   "fx": "mega"
+  },
+  {
+   "key": "a3ed1413",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Kill the engine and step out!",
+   "group": "bk_cop1",
+   "fx": "mega"
+  },
+  {
+   "key": "8d658726",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Kill the engine and step out!",
+   "group": "bk_cop2",
+   "fx": "mega"
+  },
+  {
+   "key": "4eeec174",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Pull it over! You are only making this worse!",
+   "group": "bk_cop1",
+   "fx": "mega"
+  },
+  {
+   "key": "0be8afb5",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Pull it over! You are only making this worse!",
+   "group": "bk_cop2",
+   "fx": "mega"
+  },
+  {
+   "key": "3cb856d0",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Stop the car!",
+   "group": "bk_cop1",
+   "fx": "mega"
+  },
+  {
+   "key": "09caa7a1",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Stop the car!",
+   "group": "bk_cop2",
+   "fx": "mega"
+  },
+  {
+   "key": "b15239b8",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Air One has a visual.",
+   "group": "bk_cop2",
+   "fx": "mega"
+  },
+  {
+   "key": "bdec496d",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Air One has a visual.",
+   "group": "bk_cop1",
+   "fx": "mega"
+  },
+  {
+   "key": "9b92dd29",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Suspect is heading into traffic.",
+   "group": "bk_cop2",
+   "fx": "mega"
+  },
+  {
+   "key": "0ac277ba",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Suspect is heading into traffic.",
+   "group": "bk_cop1",
+   "fx": "mega"
+  },
+  {
+   "key": "9b4c7355",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "Stay on him.",
+   "group": "bk_cop2",
+   "fx": "mega"
+  },
+  {
+   "key": "d17a7176",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "Stay on him.",
+   "group": "bk_cop1",
+   "fx": "mega"
+  },
+  {
+   "key": "971c7aa8",
+   "kind": "bark",
+   "who": "cop2",
+   "text": "We see you. Give it up.",
+   "group": "bk_cop2",
+   "fx": "mega"
+  },
+  {
+   "key": "23c5536d",
+   "kind": "bark",
+   "who": "cop1",
+   "text": "We see you. Give it up.",
+   "group": "bk_cop1",
+   "fx": "mega"
+  },
+  {
+   "key": "90243dda",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Give us room!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "26d4350b",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Give us room!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "acc1d3dd",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Give us room!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "69cd7258",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Give us room!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "d5bb714e",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Coming through!",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c357899f",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Coming through!",
+   "group": "bk_m2"
+  },
+  {
+   "key": "f423ace5",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Coming through!",
+   "group": "bk_f1"
+  },
+  {
+   "key": "5dd46298",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Coming through!",
+   "group": "bk_f2"
+  },
+  {
+   "key": "e1799656",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Step back, please.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "991bd735",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Step back, please.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "4ab42e5b",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Step back, please.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "db3b1dc8",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Step back, please.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "9a7da5eb",
+   "kind": "bark",
+   "who": "m1",
+   "text": "We've got a pulse.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "c7357420",
+   "kind": "bark",
+   "who": "m2",
+   "text": "We've got a pulse.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "c56c70ba",
+   "kind": "bark",
+   "who": "f1",
+   "text": "We've got a pulse.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "b0adffa1",
+   "kind": "bark",
+   "who": "f2",
+   "text": "We've got a pulse.",
+   "group": "bk_f2"
+  },
+  {
+   "key": "b0f5418a",
+   "kind": "bark",
+   "who": "m1",
+   "text": "Let's get him on the board.",
+   "group": "bk_m1"
+  },
+  {
+   "key": "a9cd751b",
+   "kind": "bark",
+   "who": "m2",
+   "text": "Let's get him on the board.",
+   "group": "bk_m2"
+  },
+  {
+   "key": "aef5bbe1",
+   "kind": "bark",
+   "who": "f1",
+   "text": "Let's get him on the board.",
+   "group": "bk_f1"
+  },
+  {
+   "key": "bcc3eb3c",
+   "kind": "bark",
+   "who": "f2",
+   "text": "Let's get him on the board.",
+   "group": "bk_f2"
   },
   {
    "key": "dab2d2df",
@@ -6192,10 +12104,10 @@
    "group": "radio"
   },
   {
-   "key": "16d37167",
+   "key": "695d9a41",
    "kind": "line",
    "who": "SKIP",
-   "text": "Ninety-eight point one, the sound of the coast, brought to you by Lang Development. Lang Development. We're probably building on your block right now.",
+   "text": "Ninety-eight point one, the sound of the coast, brought to you by the Meridian Group. Meridian. We're probably building on your block right now.",
    "group": "radio"
   },
   {
@@ -6367,10 +12279,10 @@
    "group": "radio"
   },
   {
-   "key": "34015bff",
+   "key": "8b8bdb9b",
    "kind": "line",
    "who": "AD_F",
-   "text": "Imagine waking up above it all. Harborview Residences, by Lang Development. Floor to ceiling glass. Private elevators. And a breathtaking view of the neighborhood we replaced.",
+   "text": "Imagine waking up above it all. Harborview Residences, by the Meridian Group. Floor to ceiling glass. Private elevators. And a breathtaking view of the neighborhood we replaced.",
    "group": "radio"
   },
   {
@@ -6553,6 +12465,90 @@
    "kind": "line",
    "who": "NEWS",
    "text": "Valencia News Radio. Forecasters expect sunshine, followed by rain, followed by an apology. Carry a jacket. Carry an umbrella. Carry on.",
+   "group": "radio"
+  },
+  {
+   "key": "4e807cf7",
+   "kind": "line",
+   "who": "NEWS",
+   "text": "Valencia News Radio. Castellan Jewelers in the Crown District was robbed last night, for the second time in five years. The owner told reporters he is, quote, starting to take it personally.",
+   "group": "radio"
+  },
+  {
+   "key": "b8f6b338",
+   "kind": "line",
+   "who": "NEWS",
+   "text": "Valencia News Radio. A sports car worth more than most apartments was stolen in broad daylight yesterday. The owner described the thief as, quote, fast.",
+   "group": "radio"
+  },
+  {
+   "key": "211e700e",
+   "kind": "line",
+   "who": "NEWS",
+   "text": "Valencia News Radio. Shots were fired inside the offices of the Valencia Ledger last night. The paper says it will publish tomorrow as normal, with a few more holes than usual.",
+   "group": "radio"
+  },
+  {
+   "key": "40578645",
+   "kind": "line",
+   "who": "NEWS",
+   "text": "Valencia News Radio. A gun battle at the Port of Valencia container yard left several men dead overnight. Police Chief Harlan Brandt called it an isolated dispute between forklift operators.",
+   "group": "radio"
+  },
+  {
+   "key": "d40fa709",
+   "kind": "line",
+   "who": "NEWS",
+   "text": "Valencia News Radio. An illegal street race shut down the Halloran Bridge last night. Police say they are reviewing the footage, mostly because it is extremely good.",
+   "group": "radio"
+  },
+  {
+   "key": "e15f77d9",
+   "kind": "line",
+   "who": "NEWS",
+   "text": "Valencia News Radio. A fundraiser at Meridian Tower ended early last night after what the company called a minor security matter. Guests were asked to leave by the stairs.",
+   "group": "radio"
+  },
+  {
+   "key": "28e33222",
+   "kind": "line",
+   "who": "NEWS",
+   "text": "Valencia News Radio. Rosa's Diner, a Narrows landmark for thirty years, was shot up last night by armed men. The owner is in stable condition. Callers to this station say officers were ordered to stand down. The department has no comment.",
+   "group": "radio"
+  },
+  {
+   "key": "addeff39",
+   "kind": "line",
+   "who": "NEWS",
+   "text": "Valencia News Radio. Mayor Thomas Aldane missed a ribbon-cutting on Azure Pier last night after his car was forced off the road. His office says the Mayor is resting, and will not be taking questions. Possibly ever.",
+   "group": "radio"
+  },
+  {
+   "key": "cf487112",
+   "kind": "line",
+   "who": "NEWS",
+   "text": "Valencia News Radio. Gunfire was reported overnight at Port Valencia International, near a private hangar leased to the Meridian Group. The airport described the incident as a gas leak. Witnesses described the gas as very loud.",
+   "group": "radio"
+  },
+  {
+   "key": "eac4f93d",
+   "kind": "line",
+   "who": "NEWS",
+   "text": "Valencia News Radio. Marcus Hale, the nightclub owner long rumoured to run this city's underworld, is dead. Police have no suspects. Nobody we called seemed surprised.",
+   "group": "radio"
+  },
+  {
+   "key": "eea3f457",
+   "kind": "line",
+   "who": "NEWS",
+   "text": "Valencia News Radio. Club Elysium reopened last night under new management. Asked who the new owner is, staff would say only that he drives himself.",
+   "group": "radio"
+  },
+  {
+   "key": "8619fa80",
+   "kind": "line",
+   "who": "NEWS",
+   "text": "Valencia News Radio. The Valencia Ledger has published what it calls the Meridian ledger. The Mayor has resigned. Chief Brandt and Victoria Lang are in custody. On Narrows eighty-eight three, Auntie Dee called it, quote, about time.",
    "group": "radio"
   }
  ]

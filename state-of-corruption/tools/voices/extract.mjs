@@ -62,7 +62,7 @@ walk.simple(parse('src/entities/peds.js'), { VariableDeclarator(n) {
     const cat = p.key.name || p.key.value; if (p.value.type !== 'ArrayExpression') continue;
     const voices = cast.barkCategories[cat] || cast.barkCategories['*'];
     if (!cast.barkCategories[cat]) warn.push(`bark category '${cat}' has no voices in cast.json (using default)`);
-    for (const e of p.value.elements) { const t = str(e); if (!t) continue; nb++; for (const v of voices) add('bark', v, t, 'common', (cast.megaCategories || []).includes(cat) ? { fx: 'mega' } : {}); }
+    for (const e of p.value.elements) { const t = str(e); if (!t) continue; nb++; for (const v of voices) add('bark', v, t, 'bk_' + v, (cast.megaCategories || []).includes(cat) ? { fx: 'mega' } : {}); } // one pack per bark voice, loaded as that voice is first heard
   }
 } });
 

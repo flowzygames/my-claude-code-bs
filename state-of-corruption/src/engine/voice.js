@@ -7,7 +7,8 @@ import { clamp } from '../util.js';
 import { vnorm, lineKey, barkKey } from './vkey.js';
 
 const now = () => performance.now() / 1000;
-const POOLS = { copm: ['cop1', 'cop2'], copf: ['copf', 'f2', 'f1'], gang: ['g1', 'g2', 'g3'], m: ['m1', 'm2', 'm3'], f: ['f1', 'f2', 'f3'] };
+const POOLS = { copm: ['cop1', 'cop2'], copf: ['copf'], gang: ['g1', 'g2', 'g3'], m: ['m1', 'm2'], f: ['f1', 'f2'] };
+const ANY = ['cop1', 'cop2', 'copf', 'g1', 'g2', 'g3', 'm1', 'm2', 'f1', 'f2']; // last resort: a line recorded by some other voice
 const CACHE_MAX = 30;
 
 export class Voice {
@@ -19,7 +20,9 @@ export class Voice {
       this.index = ok && window.__SOCV_INDEX ? window.__SOCV_INDEX : null;
       if (!this.index) return;
       for (const g of this._want) this.preload(g);
-      this.preload('common');
+      // street voices load one after another in the background; gang and police voices load when first heard
+      const street = this.index.groups.filter((g) => /^bk_[mf]/.test(g)); let chain = Promise.resolve();
+      for (const g of street) chain = chain.then(() => this._pack(g));
     });
   }
   get base() { return window.__VOICE_BASE || 'voice/'; }
@@ -117,23 +120,24 @@ export class Voice {
     if (!ped._vp) {
       const f = !!(ped.ch && ped.ch.look && ped.ch.look.female), cop = ped.role === 'cop' || ped.kind === 'cop' || ped.kind === 'swat';
       const pool = cop ? (f ? POOLS.copf : POOLS.copm) : f ? POOLS.f : (ped.role && ped.role !== 'civ') ? POOLS.gang : POOLS.m, k = this._n++ % pool.length;
-      ped._vp = [pool[k], ...pool.filter((v, i) => i !== k), ...(f ? POOLS.f : POOLS.m)];
+      ped._vp = [pool[k], ...pool.filter((v, i) => i !== k), ...(f ? POOLS.f : POOLS.m), ...ANY];
     }
     return ped._vp;
   }
   bark(ped, text) {
     const ix = this.index, A = G.audio; if (!ix || !this.enabled || !ped || !A || !A.ready || G.paused) return false;
-    const cam = G.camera.position, d = Math.hypot(ped.x - cam.x, ped.z - cam.z); if (d > 34) return false;
     const t0 = now(); if (this.barks.length >= 2) return false;
     let key = null, e = null; for (const v of this._voices(ped)) { const k = barkKey(v, text); if (ix.keys[k]) { key = k; e = ix.keys[k]; break; } }
     if (!key) return false;
+    const loud = !!(ix.fxk && ix.fxk[key]), far = loud ? 4 : 1; // loudspeakers and the helicopter carry much further
+    const cam = G.camera.position, d = Math.hypot(ped.x - cam.x, ped.z - cam.z); if (d > 34 * far) return false;
     const b = { ch: ped.ch, t0, dur: e[1] / 1000, env: null }; this.barks.push(b);
     this._clip(ix.groups[e[0]], key, true).then((c) => {
       if (!c || G.paused || now() - b.t0 > 0.6) return;
       b.env = c.env;
       try {
         const ctx = A.ctx, src = ctx.createBufferSource(), g = ctx.createGain(), dd = Math.hypot(ped.x - cam.x, ped.z - cam.z); src.buffer = c.buf;
-        g.gain.value = clamp(1.2 / (1 + (dd / 10) ** 2), 0, 1) * (this.speaking ? 0.4 : 1) * (G.player && G.player.interior && !ped.interior ? 0.3 : 1);
+        g.gain.value = clamp(1.2 / (1 + (dd / (10 * far)) ** 2), 0, 1) * (this.speaking ? 0.4 : 1) * (G.player && G.player.interior && !ped.interior ? 0.3 : 1);
         let out = g; src.connect(g);
         if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(), yaw = G.cam ? G.cam.yaw : 0; p.pan.value = clamp(((ped.x - cam.x) * -Math.cos(yaw) + (ped.z - cam.z) * Math.sin(yaw)) / (dd + 4), -0.8, 0.8); g.connect(p); out = p; }
         this._fx(out, ix.fxk && ix.fxk[key]).connect(this.bus()); src.start();
