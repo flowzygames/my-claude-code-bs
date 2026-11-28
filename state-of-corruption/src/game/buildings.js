@@ -125,7 +125,7 @@ export class Buildings {
     P.interior = { id: 'bldg', shop: true, bldg: true, name: e.name, x0: L.bounds.x0, z0: L.bounds.z0, w: L.bounds.x1 - L.bounds.x0, d: L.bounds.z1 - L.bounds.z0, exitX: this.front(e).x, exitZ: this.front(e).z, exitYaw: Math.atan2(e.dirX, e.dirZ), noWeapons: false };
     const first = e.kind === 'apartment' ? 'lobby' : e.kind === 'house' ? 'house' : e.kind === 'garage' ? 'deck0' : 'main';
     if (veh) I.spawned = true; this._area(I, first, true);
-    const door = this._doorIn(I); if (veh) { this._driveIn(I, veh); } else if (door) S._cutTo(from, door, pose, -1, 1.2);
+    const door = this._doorIn(I); if (veh) { this._driveIn(I, veh); } else if (door) S._cutTo(from, door, pose, -1, e.kind === 'garage' ? 3.0 : 1.45);
     if (G.audio) { G.audio.play('door', 0.55); G.audio.setMusic('off'); }
     this._populate(I); this._marks(I);
     if (o.loud) this._noise(I, 6);
@@ -163,9 +163,9 @@ export class Buildings {
     });
   }
   _area(I, area) {
-    const A = I.L.areas[area] || I.L.areas.main; I.area = area; const lights = G.interiors.lights, dark = I.night && I.e.kind !== 'garage' && I.e.kind !== 'firestation' ? (area === 'hall' || area === 'lobby' ? 0.7 : 0.35) : 1;
+    const A = I.L.areas[area] || I.L.areas.main; I.area = area; const lights = G.interiors.lights, dark = I.night && I.e.kind !== 'garage' && I.e.kind !== 'firestation' ? (area === 'hall' || area === 'lobby' ? 0.7 : area === 'flat' || area === 'house' ? 0.22 : 0.35) : 1;
     A.lights.forEach((l, i) => { const Lt = lights[i]; if (!Lt) return; Lt.position.set(l[0], l[1], l[2]); Lt.color.setHex(l[3]); Lt.intensity = Lt.userData.base = l[4] * 0.4 * dark; Lt.distance = 26; });
-    G.sky.setInterior(true, A.tint, A.level * (dark < 1 ? 0.55 : 1));
+    G.sky.setInterior(true, dark < 0.3 ? 0x8a9ab8 : A.tint, A.level * (dark < 0.3 ? 0.32 : dark < 1 ? 0.55 : 1));
     if (!I.spawned) { I.spawned = true; const sp = A.spawn; G.player.teleport(sp.x, sp.z, sp.yaw ?? 0, 0); }
   }
 
@@ -195,7 +195,7 @@ export class Buildings {
     } else if (k === 'firestation') {
       const fl = { shirt: 0x1c2a4a, pants: 0x1c2a4a, jacket: 0, hat: 0, top: 'shirt' }; for (const s of sp.mess) if (r.chance(0.75)) this._ped(I, s, 'worker', 'sitTalk', { bRole: 'firefighter', look: fl }); this._ped(I, sp.gear, 'worker', 'idle', { bRole: 'firefighter', look: fl }); if (night) this._ped(I, sp.bunk, 'worker', 'dead', { bRole: 'firefighter', look: fl });
     } else if (k === 'garage') {
-      const bays = (L.bays || []).filter((b) => b.lv === 0); for (const b of bays) if (r.chance(0.38) && I.cars.length < 12) { const types = ['mesa', 'calder', 'vesta', 'brigand', 'vireo']; const v = G.vehicles.spawn(r.pick(types), b.x, b.z, b.yaw, { parked: true, owner: 'parked', locked: r.chance(0.6) }); if (v) { v.y = 0.06; I.cars.push(v); } }
+      const bays = (L.bays || []).filter((b) => b.lv === 0); for (const b of bays) if (r.chance(0.3) && I.cars.length < 7) { const types = ['mesa', 'calder', 'vesta', 'brigand', 'vireo']; const v = G.vehicles.spawn(r.pick(types), b.x, b.z, b.yaw, { parked: true, owner: 'parked', locked: r.chance(0.6) }); if (v) { v.y = 0.06; I.cars.push(v); } }
     }
     // the loot that is still here
     I.loot = (L.loot || []).map((l) => ({ ...l, taken: I.st.robbedUntil > G.sky.dayCount * 24 && chance(0.7) }));
@@ -207,7 +207,7 @@ export class Buildings {
     const ok = () => this.cur === I && !S.ui.open && !P.controlLocked, inA = (a) => () => this.cur === I && I.area === a;
     const sp = L.spots, k = e.kind;
     // the way out
-    const out = sp.street || sp.front; if (out) add({ x: out.x, z: out.z + (k === 'garage' ? 1.5 : 0.85), r: k === 'garage' ? 2.2 : 0.75, style: 'door', color: 0x6fd08c, auto: true, when: () => inA(k === 'apartment' ? 'lobby' : k === 'garage' ? 'deck0' : k === 'house' ? 'house' : 'main')() && !P.inVehicle, onEnter: () => this.cur === I && !P.controlLocked && this.leaveDoor(I) });
+    const dIn = this._doorIn(I); if (dIn) add({ x: dIn.x, z: dIn.z - 0.4, r: k === 'garage' ? 0.9 : 0.6, style: 'door', color: 0x6fd08c, auto: true, when: () => inA(k === 'apartment' ? 'lobby' : k === 'garage' ? 'deck0' : k === 'house' ? 'house' : 'main')() && !P.inVehicle, onEnter: () => this.cur === I && !P.controlLocked && this.leaveDoor(I) });
     if (k === 'apartment') {
       const fl = (sp.lift ? 'Elevator' : 'Stairs');
       for (const s of [sp.stairs, sp.lift]) if (s) add({ x: s.x, z: s.z, r: 1.0, when: inA('lobby'), prompt: () => `${s === sp.lift ? 'Elevator' : 'Stairs'} — up`, onUse: () => ok() && this._floorMenu(I) });

@@ -60,7 +60,8 @@ function table4(L, x, z, top, cloth, chairCol, who, n = 4) {
   if (cloth) SI.deco(x - 0.47, 0.6, z - 0.47, x + 0.47, 0.765, z + 0.47, cloth, 'flat', { noTop: false });
   SI.addCol(x - 0.42, z - 0.42, x + 0.42, z + 0.42, 0, 0.78);
   const T = { x: X(x), z: Z(z) }, sides = n === 2 ? [[0, -0.72, 0], [0, 0.72, Math.PI]] : [[0, -0.72, 0], [0, 0.72, Math.PI], [-0.72, 0, Math.PI / 2], [0.72, 0, -Math.PI / 2]];
-  for (const [dx, dz, yaw] of sides) seatAt(L, x + dx, z + dz, yaw, who, chairCol, 0.05, { table: T });
+  for (const [dx, dz, yaw] of sides) { seatAt(L, x + dx, z + dz, yaw, who, chairCol, 0.05, { table: T }); const px = x + dx * 0.42, pz = z + dz * 0.42; SI.cyl('flat', px, pz, 0.12, 0.12, 0.765, 0.78, 10, 0xf6f6f2, false); if (SI.R.chance(0.6)) SI.qy('venueAtlas', px - 0.08, px + 0.08, pz - 0.07, pz + 0.07, 0.782, VUV.food); SI.deco(px + 0.15, 0.765, pz - 0.08, px + 0.17, 0.77, pz + 0.08, [0.8, 0.8, 0.84], 'shiny'); }
+  SI.cyl('shopGlass', x + 0.2, z + 0.15, 0.035, 0.03, 0.765, 0.9, 6, [0.8, 0.9, 1]);
   SI.cyl('neon', x, z, 0.025, 0.025, 0.76, 0.84, 6, [2.6, 1.6, 0.6]); // a candle
 }
 function booth(L, x, z, axis, n, col, top, who) { // a two-sided booth with its table, seats along the axis
@@ -70,6 +71,7 @@ function booth(L, x, z, axis, n, col, top, who) { // a two-sided booth with its 
   p(a - 0.32, a + 0.32, u - 0.55, u + 0.55, 0.72, 0.77, top, 'wood'); p(a - 0.04, a + 0.04, u - 0.04, u + 0.04, 0, 0.72, 0x2a2a2e);
   if (axis === 'z') SI.addCol(u - 0.6, a - 0.95, u + 0.6, a + 0.95, 0, 0.95); else SI.addCol(a - 0.95, u - 0.6, a + 0.95, u + 0.6, 0, 0.95);
   const T = axis === 'z' ? { x: X(u), z: Z(a) } : { x: X(a), z: Z(u) };
+  for (const s of [-1, 1]) { const aa = a + s * 0.3; if (axis === 'z') { SI.cyl('flat', u, aa, 0.12, 0.12, 0.77, 0.785, 10, who === 'booth' ? 0x101014 : 0xf6f6f2, false); if (who !== 'booth') SI.qy('venueAtlas', u - 0.08, u + 0.08, aa - 0.07, aa + 0.07, 0.787, VUV.food); else SI.cyl('neon', u + 0.1, aa, 0.03, 0.03, 0.785, 0.9, 6, [0.4, 1.4, 1.6]); } }
   for (const s of [-1, 1]) { const aa = a + s * 0.62; L.v.seats.push(axis === 'z' ? { x: X(u + n * 0.1), z: Z(aa), yaw: s < 0 ? 0 : Math.PI, y: 0.05, anim: 'sit', who, table: T } : { x: X(aa), z: Z(u + n * 0.1), yaw: s < 0 ? Math.PI / 2 : -Math.PI / 2, y: 0.05, anim: 'sit', who, table: T }); }
 }
 function bucket(x, z, y0, hue, R) { SI.cyl('flat', x, z, 0.13, 0.15, y0, y0 + 0.3, 8, R.pick([0x5a6a72, 0x7a8a92, 0x3a4a52])); SI.deco(x - 0.1, y0 + 0.28, z - 0.1, x + 0.1, y0 + 0.5, z + 0.1, 0x2f6a2a); for (let k = 0; k < 6; k++) { const a = R.range(0, TAU), rr = R.range(0.02, 0.12), bx = x + Math.cos(a) * rr, bz = z + Math.sin(a) * rr, by = y0 + R.range(0.45, 0.62); SI.deco(bx - 0.04, by, bz - 0.04, bx + 0.04, by + 0.07, bz + 0.04, R.pick(hue)); } }
