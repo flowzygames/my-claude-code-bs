@@ -689,7 +689,7 @@ export function renderWeapon(id, mods, finish, w = 256, h = 96, view = null, out
   R.mesh.position.set(0, -cy, -cz); R.mesh.updateMatrixWorld(true);
   let cam;
   if (!view) { const ext = Math.max(len / 2 / (w / h), ht / 2) * 1.08; cam = R.ortho; cam.left = -ext * w / h; cam.right = ext * w / h; cam.top = ext; cam.bottom = -ext; cam.updateProjectionMatrix(); cam.position.set(-3, 0, 0); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0); }
-  else { cam = R.persp; cam.aspect = w / h; cam.fov = 26; cam.updateProjectionMatrix(); const d = Math.max(len * 0.5 / Math.tan(13 * Math.PI / 180) / Math.max(1, w / h) * 1.15, 0.45), yw = view.yaw || 0, pt = view.pitch ?? 0.25; cam.position.set(-Math.cos(yw) * Math.cos(pt) * d, Math.sin(pt) * d, Math.sin(yw) * Math.cos(pt) * d); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0); }
+  else { cam = R.persp; cam.aspect = w / h; cam.fov = 26; cam.updateProjectionMatrix(); const d = Math.max(len * 0.5 / Math.tan(13 * Math.PI / 180) / Math.max(1, w / h) * 1.5, 0.45), yw = view.yaw || 0, pt = view.pitch ?? 0.25; cam.position.set(-Math.cos(yw) * Math.cos(pt) * d, Math.sin(pt) * d, Math.sin(yw) * Math.cos(pt) * d); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0); }
   const prevT = r.getRenderTarget(), prevA = r.getClearAlpha(); r.getClearColor(_cc); const env = R.sc.environment;
   R.sc.environment = (G.scene && G.scene.environment) || null;
   r.setRenderTarget(R.rt); r.setClearColor(0x000000, 0); r.clear(); r.render(R.sc, cam);

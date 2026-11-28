@@ -94,7 +94,7 @@ export class Combat {
   }
   addAmmo(id, n) { const it = this.inv[id]; if (it && it.have) it.ammo = Math.min(999, it.ammo + n); }
   confiscate() { for (const id in this.inv) { if (id !== 'fists') { const it = this.inv[id]; it.ammo = Math.floor(it.ammo * 0.5); } } }
-  select(id) { if (!this.has(id) || this.cur === id) return; this.cur = id; this.reloadT = 0; this.cool = Math.max(this.cool, 0.2); this.sprayN = 0; this._applyShape(); if (G.audio) G.audio.play('switch', 0.4); if (G.hud) G.hud.weaponChanged(); }
+  select(id) { if (!this.has(id) || this.cur === id) return; this.cur = id; this.reloadT = 0; this.scopeK = 0; this.cool = Math.max(this.cool, 0.2); this.sprayN = 0; this._applyShape(); if (G.audio) G.audio.play('switch', 0.4); if (G.hud) G.hud.weaponChanged(); }
   cycle(dir) {
     const owned = WEAPON_ORDER.filter((w) => this.has(w) && (!WEAPONS[w].thrown || this.inv[w].ammo > 0));
     let i = owned.indexOf(this.cur); i = (i + dir + owned.length) % owned.length; this.select(owned[i]);
@@ -262,11 +262,12 @@ export class Combat {
     this.scopeK = clamp(this.scopeK + (want ? dt * 8 : -dt * 10), 0, 1);
     const on = want && this.scopeK > 0.5;
     if (on !== this.scopeOn) {
-      this.scopeOn = on; if (this.scEl) { this.scEl.classList.toggle('on', on); if (on) { this.scEl.querySelector('.ret').innerHTML = RET[w.opticId] || RET.x4; } }
+      this.scopeOn = on; if (this.scEl) this.scEl.classList.toggle('on', on);
       if (G.hud && G.hud.root) G.hud.root.classList.toggle('scoped', on);
       if (P && P.ch) { if (on) { this._chWas = P.ch.visible; P.ch.visible = false; } else if (!(G.cam && G.cam._hidP)) P.ch.visible = true; }
       if (!on && G.cam) G.cam.first = false;
     }
+    if (on && this.scEl && this._ret !== w.opticId) { this._ret = w.opticId; this.scEl.querySelector('.ret').innerHTML = RET[w.opticId] || RET.x4; } // each optic its own reticle
     // red dot: a small HUD dot while aimed through it
     if (this.dotEl) this.dotEl.classList.toggle('on', !!(P && w.opticId === 'dot' && P.aiming && G.cam && G.cam.aimK > 0.7 && !this.scopeOn));
     // sway: stronger with magnification, calmer crouched; sprint key holds the breath for a few seconds
