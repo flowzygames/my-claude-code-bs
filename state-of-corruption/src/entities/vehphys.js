@@ -155,8 +155,9 @@ function gather(ph, h) {
   if (thr < 0 && fwd) thr = 0; if (thr > 0 && back) thr = 0;
   ph.thr = thr; ph.brake = brake;
   v.braking = brake > 0.1 || (ph.handbrake && ph.hasDriver);
-  // a rider eases the front brake as the back wheel lifts (a stoppie, not a somersault)
-  if (S.bike) { const pitch = -Math.asin(clamp(ph.fy, -1, 1)); ph.stopK = pitch > 0.015 ? clamp(1 - (pitch - 0.015) * 14, 0.15, 1) : 1; }
+  // a rider eases the front brake as the back wheel goes light (a stoppie, not a somersault): by the rear tyre's load,
+  // so fork dive and downhill roads don't count
+  if (S.bike) { const r = ph.w[1], share = r.contact ? r.N / (S.m * GRAV) : 0, k = clamp((share - 0.025) / 0.08, 0.2, 1); ph.stopK += (k - ph.stopK) * (k < ph.stopK ? 0.6 : 0.15); }
 }
 // steering: speed-sensitive lock, a rate-limited rack, and extra lock with the tail out (so a slide can be caught)
 function steering(ph, h) {
