@@ -207,7 +207,10 @@ export class Services {
     const P = G.player; if (P.interior || G.police.level >= 2 || (G.missions && G.missions.active)) return;
     for (const v of G.vehicles.list) {
       if (v._svcFire || dist2(v.x, v.z, P.x, P.z) > 170) continue;
-      if (v.exploded && v.removeT > 30 && !v.inWater) {
+      if (v.burning > 0 && !v.exploded && !v.inWater && !v._ev) { // still burning (a car that stopped dead keeps smouldering): the crew can save it
+        const f = this.fx.fire(v.x, v.y + 0.9, v.z, 1.0, { heat: 0.7, grow: 0.02, follow: v, oy: 0.9, wreck: v, life: 160 }); v._svcFire = f;
+        if (this.cool.fire <= 0 || this.busy('fire', v.x, v.z, 120)) { this.cool.fire = 40; this.fire(f, rand(6, 11)); }
+      } else if (v.exploded && v.removeT > 30 && !v.inWater) {
         const f = this.fx.fire(v.x, v.y + 0.7, v.z, 1.2, { heat: 0.9, grow: 0.02, follow: v, oy: 0.7, wreck: v, life: 160 }); v._svcFire = f;
         if (this.cool.fire <= 0 || this.busy('fire', v.x, v.z, 120)) { this.cool.fire = 40; this.fire(f, rand(7, 13)); }
       }

@@ -134,12 +134,13 @@ export class EvFx {
     const f = { x, y, z, size, heat: o.heat ?? 0.35, grow: o.grow ?? 0.05, out: false, steam: 0, t: 0, emT: 0, follow: o.follow || null, oy: o.oy || 0, window: !!o.window, nx: o.nx || 0, nz: o.nz || 0, burnR: o.burnR ?? size * 1.4, hosed: 0, owner: o.owner || null, wreck: o.wreck || null, life: o.life || 0 };
     this.fires.push(f); return f;
   }
-  douse(f, amount) { if (!f || f.out) return; f.heat -= amount; f.hosed = 0.4; if (f.heat <= 0) { f.heat = 0; f.out = true; f.steam = 7; if (f.wreck && !f.wreck.removed) f.wreck.removeT = Math.min(f.wreck.removeT || 40, 45); } }
+  douse(f, amount) { if (!f || f.out) return; f.heat -= amount; f.hosed = 0.4; if (f.heat <= 0) { f.heat = 0; f.out = true; f.steam = 7; if (f.wreck && !f.wreck.removed) { if (f.wreck.exploded) f.wreck.removeT = Math.min(f.wreck.removeT || 40, 45); else f.wreck.burning = 0; } } }
   _fires(dt) {
     const cam = G.camera.position, P = G.player, PS = G.particles, lq = this.lq;
     for (let i = this.fires.length - 1; i >= 0; i--) {
       const f = this.fires[i]; f.t += dt; if (f.hosed > 0) f.hosed -= dt;
       if (f.owner && f.owner.dead && Math.hypot(f.x - cam.x, f.z - cam.z) > 260) { this.fires.splice(i, 1); continue; } // an ended event's fire nobody is watching
+      if (f.wreck && f.wreck.exploded && !f.wreck._svcBoom && !f.out && f.heat < 0.8) { f.wreck._svcBoom = true; f.heat = 0.9; } // it went up before the crew got there
       if (f.follow) { if (f.follow.removed) { this.fires.splice(i, 1); continue; } f.x = f.follow.x; f.z = f.follow.z; f.y = f.follow.y + f.oy; }
       if (f.life && f.t > f.life && !f.out) { f.out = true; f.steam = 3; }
       if (f.out) { f.steam -= dt; if (PS && f.steam > 0) { f.emT -= dt; if (f.emT <= 0) { f.emT = 0.12; PS.spawn('smoke', f.x + rand(-0.4, 0.4), f.y + 0.4, f.z + rand(-0.4, 0.4), rand(-0.3, 0.3), rand(1.2, 2.2), rand(-0.3, 0.3), f.size * 1.2); } } if (f.steam <= 0) this.fires.splice(i, 1); continue; }

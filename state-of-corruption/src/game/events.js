@@ -125,6 +125,7 @@ export class Events {
   // ---------------------------------------------------------------- automated play (tests): do what an engaged player would
   _auto(e) {
     const P = G.player;
+    if (!e.started && e.near > 62 && !e.track && !(e.def.car === true)) { this.goto(e.x + 10, e.z + 10, P.inVehicle); return; } // walk up to it first
     try { if (e.def.auto && e.def.auto(e) !== false) return; } catch (err) { if (!isAbort(err)) console.error(err); return; }
     if (!e.started) { if (e.near > 60) this.goto(e.x + 12, e.z + 12, false); return; }
     const m = e.markers.find((q) => q.onUse && q.when());

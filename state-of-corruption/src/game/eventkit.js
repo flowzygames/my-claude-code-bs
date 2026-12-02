@@ -21,6 +21,7 @@ export const readTime = (t) => clamp(1.2 + t.length * 0.055, 1.7, 6.5);
 export function heading() {
   const P = G.player;
   if (P.inVehicle) { const v = P.vehicle; return v.speed > 3 ? Math.atan2(v.vx, v.vz) : v.yaw; }
+  if (Math.hypot(P.vx, P.vz) > 1) return Math.atan2(P.vx, P.vz); // walking: where the feet are going
   return G.cam ? G.cam.yaw : P.yaw;
 }
 // staging distance band: far enough to arrive at, close enough to matter
@@ -224,8 +225,8 @@ export class Ev {
     for (let i = this.watch.length - 1; i >= 0; i--) { const w = this.watch[i]; let ok = false; try { ok = w.pred(); } catch (e) { console.error(e); ok = true; } if (ok) { this.watch.splice(i, 1); w.res(true); } else if (w.t != null) { w.t -= dt; if (w.t <= 0) { this.watch.splice(i, 1); w.res('timeout'); } } }
     for (let i = this.ons.length - 1; i >= 0; i--) {
       const w = this.ons[i]; let fire = false;
-      if (w.every) { w.acc += dt; if (w.acc >= w.every) { w.acc -= w.every; fire = true; } } else if (w.at !== undefined) fire = this.t >= w.at; else { try { fire = w.pred(); } catch (e) { console.error(e); fire = false; this.ons.splice(i, 1); continue; } }
-      if (fire) { if (!w.every) this.ons.splice(i, 1); try { w.fn(); } catch (e) { if (!isAbort(e)) console.error(e); } if (this.dead) return; }
+      if (w.every !== undefined) { w.acc += dt; if (w.acc >= w.every) { w.acc -= w.every; fire = true; } } else if (w.at !== undefined) fire = this.t >= w.at; else { try { fire = w.pred(); } catch (e) { console.error(e); fire = false; this.ons.splice(i, 1); continue; } }
+      if (fire) { if (w.every === undefined) this.ons.splice(i, 1); try { w.fn(); } catch (e) { if (!isAbort(e)) console.error(e); } if (this.dead) return; }
     }
     for (const m of this.markers) if (m.obj && !m.obj.removed) { m.x = m.obj.x; m.z = m.obj.z; m.y = m.obj.y ?? M.groundHeight(m.x, m.z); }
   }
