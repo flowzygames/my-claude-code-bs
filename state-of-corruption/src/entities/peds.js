@@ -125,6 +125,55 @@ export const BARKS = {
   // ---- medic: arriving at a casualty
   medic: ['Give us room!', 'Coming through!', 'Step back, please.', 'We\'ve got a pulse.', 'Let\'s get him on the board.'],
 
+  // ---- mod shop (game/modshop.js): Sal, Narrows. Greeting as the car rolls onto the lift
+  modGreetSal: ['Pull it on the lift. Mind the oil, it\'s older than you.', 'Welcome to Sal\'s. We don\'t ask where it came from. We ask for cash.', 'Another one? Park it. Don\'t touch the calendar.', 'Whatever your cousin did to this, I can undo. For a price.', 'If it\'s stolen, it\'s pre-owned. If it\'s hot, it\'s warm. Come in.', 'Easy on the throttle. The floor\'s paid for. The car isn\'t.'],
+  // ---- mod shop: Dez, Torque & Temper, Ironside. Greeting
+  modGreetTorque: ['Faster, louder or bulletproof? Pick two. Kidding. Pick all three.', 'Torque and Temper. We bring the torque, you bring the temper.', 'Lift\'s free. Opinions cost extra.', 'That engine\'s begging for help. I can hear it from here.', 'Roll it in slow. Last guy drove into the tyre rack. Twice.', 'We build cars for people who get shot at. Don\'t tell me which kind you are.'],
+  // ---- mod shop: Marisol, Chrome Coast Customs, Azure Beach. Greeting
+  modGreetChrome: ['Oh, honey. We can work with this. Probably.', 'Welcome to Chrome Coast. Shoes off the paint, please.', 'You want it to look expensive without being expensive. Cute.', 'Bring it under the lights. Every flaw is a business opportunity.', 'If nobody turns around when you drive past, we\'ve failed you.', 'We don\'t do subtle. We do noticed.'],
+  // ---- mod shop: the car arrives badly damaged
+  modGreetWreck: ['What did you hit? Was it a building? It was a building.', 'I\'ve seen tidier car crushers.', 'Did you drive here, or did it fall here?', 'This isn\'t a car. It\'s a confession.', 'Repair first. Then pretty. Then we pray.'],
+  // ---- mod shop: any purchase
+  modBuy: ['Sold. It\'s already better than when you came in.', 'Done. Try not to scratch it on the way out.', 'Good choice. Your bank disagrees, but your bank doesn\'t drive.', 'Fitted, tightened and only slightly overpriced.', 'Receipt\'s in the glovebox. Don\'t let the cops read it.'],
+  // ---- mod shop: paint
+  modBuyPaint: ['Fresh coat. Smells like money and solvent.', 'New colour, new you. Same rap sheet.', 'Give it an hour before you drag anybody across the bonnet.', 'Nobody will recognise it. Nobody will forget it, either.'],
+  // ---- mod shop: engine, gearbox, brakes, suspension, turbo
+  modBuyPerf: ['Now it pulls like it owes somebody money.', 'More horsepower than sense. My favourite combination.', 'Feel that? That\'s the warranty leaving.', 'Don\'t redline it in here. My ears have feelings.', 'She\'ll do zero to arrested in under five.'],
+  // ---- mod shop: armour plating, bulletproof tyres
+  modBuyArmour: ['Plated. Bullets still hurt your feelings, just not your doors.', 'You\'re going to get shot at, aren\'t you. Don\'t answer that.', 'Heavier, tougher and twice as rude in a fender bender.', 'It\'s not paranoia if they\'re actually shooting.'],
+  // ---- mod shop: neon underglow
+  modBuyNeon: ['Neon. Because sneaking around was never your thing.', 'Lights up like a pinball machine. Cops love pinball.', 'Underglow. For when the whole block needs to know you\'re here.'],
+  // ---- mod shop: rims and tyres
+  modBuyWheels: ['New shoes. Try not to kerb them in the first five minutes.', 'Those rims cost more than my first apartment.', 'Balanced, torqued, gorgeous. The wheels, not me. Well.'],
+  // ---- mod shop: body kit, spoiler, bonnet, cage
+  modBuyBody: ['That wing isn\'t for downforce. It\'s for attitude.', 'Looks fast standing still. Which is where traffic will keep it.', 'Bolted on proper. It won\'t fly off unless you do.'],
+  // ---- mod shop: repair
+  modRepair: ['Good as new. Well. Good as previously owned.', 'Hammered out, filled, painted. Never happened.', 'Fixed. Please stop hitting things with it.'],
+  // ---- mod shop: wash
+  modWash: ['Washed. There was a whole ecosystem in those wheel arches.', 'Clean. I won\'t ask what was on the back seat.', 'Shines again. Fingerprints removed, free of charge.'],
+  // ---- mod shop: can't afford it
+  modBroke: ['That\'s more money than you\'ve got, friend.', 'Cash first, chrome second. That\'s the rule.', 'I love your ambition. I don\'t love your wallet.', 'Come back when you\'ve robbed something bigger.', 'We take cash, cash or cash. You have none of those.'],
+  // ---- mod shop: idle chat while you browse
+  modIdle: ['Take your time. I bill by the hour anyway.', 'Spin it around, look at it. It\'s not getting any cheaper.', 'Trust me on the tyres. Everybody skips the tyres.', 'Most people regret the paint. Nobody regrets the brakes.', 'Just looking? The coffee\'s two bucks.', 'Go on, get the turbo. Live a little.'],
+  // ---- mod shop: leaving without buying anything
+  modLeave: ['Window shopping. Classic. Mind the door.', 'Come back when you\'ve made up your mind. Or your money.', 'Nothing? Okay. The car will remember this.'],
+  // ---- mod shop: leaving after spending
+  modLeaveSpent: ['Pleasure doing business. Drive it like you paid for it.', 'Go show it off. Then bring it back when you wreck it.', 'Don\'t be a stranger. Be a repeat customer.', 'Out you go. Try not to make the news.'],
+  // ---- mod shop: a respray just shook off the police
+  modHot: ['New colour, new plates, nobody saw nothing.', 'Cops are looking for a different car now. This one\'s never been bad.', 'There. You\'re a stranger again.'],
+  // ---- mod shop: turning away a police car at the door
+  modNoCop: ['Not a cop car. Get that thing off my driveway.', 'We don\'t do fleet work. We especially don\'t do their fleet.', 'Bring me a cruiser again and I call your mother.'],
+  // ---- civ: remarks at a flashy modded car (neon, chrome, liveries, wings, rims)
+  carFlashy: ['Nice ride. Did you pay for it, or did it pay for you?', 'Somebody\'s compensating.', 'Okay, that\'s actually clean.', 'Look at this guy. Look at him.', 'Is that a car or a cry for help?', 'Who let the music video out?'],
+  // ---- civ: neon underglow at night
+  carNeon: ['Is that car... glowing?', 'Turn it down, it\'s a school night.', 'Underglow? In this economy?', 'My eyes. My actual eyes.', 'Great. A lava lamp with wheels.', 'That\'s not subtle. That\'s a lighthouse.'],
+  // ---- civ: chrome paint
+  carChrome: ['That thing is blinding me!', 'Somebody wrapped a car in a mirror.', 'I can see my whole face in that. I hate it.', 'You could signal ships with that paint.'],
+  // ---- civ: slammed suspension
+  carLow: ['How do you even get over a speed bump?', 'That\'s low. Like, ankle low.', 'Careful, you\'ll scrape the kerb off.', 'Lowered it so far it\'s practically walking.'],
+  // ---- civ: a cheap car wearing expensive mods
+  carRice: ['All that money on that car? Respect. Confusion, but respect.', 'Big wing, small engine. Classic.', 'That spoiler is doing a lot of work.', 'Is the wing load-bearing?'],
+
   // ---- clerk: a customer walks in
   clerkGreet: ['Hey. Let me know if you need anything.', 'Morning.', 'Welcome in.', 'How you doing today?', 'Find everything okay?', 'Be right with you.'],
   // ---- clerk: after a sale
@@ -175,6 +224,95 @@ export const BARKS = {
   copRecognise: ['Hey! That\'s the guy from the tape!', 'Suspect matches the description!', 'That\'s him! From the robbery!'],
   // ---- vincent: shouting during a hold-up
   robShout: ['Open the register! Now!', 'Hands where I can see them!', 'Nobody move!', 'Don\'t make me ask twice!', 'Everybody on the floor!', 'Move it! Now!'],
+
+  // ================================================================ venues (venues.js)
+  // ---- restaurant: the host at the door
+  restaurantHost: ['Table for one? We have a lovely one by the bathroom.', 'Right this way. Mind the busboy, he bites.', 'Reservation? No? Then it\'s your lucky night.', 'Sit anywhere the floor isn\'t sticky.'],
+  // ---- restaurant: the waiter at your table
+  restaurantWaiter: ['Kitchen says ten minutes. Kitchen lies.', 'Can I start you with something you can\'t pronounce?', 'Excellent choice. The other one would\'ve killed you.', 'Careful, the plate\'s hot. Everything here is hot.', 'Anything else, or are you just going to stare at me?', 'Chef says thank you. Chef has never said thank you.'],
+  // ---- restaurant: diners at their tables
+  restaurantDiner: ['They put cilantro in it. On purpose.', 'This is the third time this week. I have a problem.', 'Don\'t look now, that\'s the councilman. With his "niece".', 'If you finish your fries I\'m taking it personally.', 'The good booth was taken. My evening is ruined.', 'Split it? We\'re not splitting it.'],
+  // ---- restaurant: the cooks on the line
+  kitchenCook: ['Behind! Behind!', 'Two burgers, one pho, a miracle on table six!', 'Who touched my knife?', 'Hands! I need hands!', 'If that ticket\'s wrong, I quit. Again.', 'Corner! Hot pan coming through!'],
+
+  // ---- bookshop: the clerk
+  bookshopStaff: ['If you crease a spine, you buy the book.', 'True crime is in the back. Next to the exit, appropriately.', 'We don\'t have it, but we have something sadder.', 'The reading nook is for reading. Mostly.'],
+  // ---- bookshop: browsers and readers
+  bookshopPatron: ['Shh.', 'Spoiler: the butler was a cop.', 'I just come here for the chair.', 'This one\'s eight hundred pages about a boat. I\'m in.', 'Do they shelve these alphabetically or by vibes?'],
+
+  // ---- florist
+  floristStaff: ['Who are we apologising to today?', 'Roses say sorry. Lilies say sorry for your loss. Choose carefully.', 'Don\'t touch the orchids. They know.', 'Funeral or first date? The wrapping is different.'],
+
+  // ---- gym: the trainer at the desk
+  gymTrainer: ['First time? Don\'t drop anything on your face.', 'Wipe the bench when you\'re done. We have standards.', 'Day pass is fifteen. Regret is free.', 'Breathe out on the push. You\'re not a balloon.', 'Squat rack is for squats. Not for curls. Not for phone calls.'],
+  // ---- gym: people working out
+  gymGoer: ['One more. One more. Okay, three more.', 'Is anyone using this? I\'m using it.', 'Leg day. Pray for me.', 'You spotting me or just standing there?', 'My protein shake has a better personality than my ex.', 'Do you even— never mind.'],
+
+  // ---- arcade: the kid at the prize counter
+  arcadeStaff: ['Tokens are one for one. The claw machine is rigged. I didn\'t say that.', 'Six hundred tickets gets you the octopus. Nobody\'s ever got the octopus.', 'High score on Neon Run is some guy called "ASS". Every arcade has one.', 'No refunds on regret.'],
+  // ---- arcade: players at the cabinets
+  arcadePlayer: ['Lag! That was lag!', 'Watch this. Watch. Okay don\'t watch.', 'I\'ve put my rent in this machine.', 'Who taught you to play like that?', 'Player two has entered the game. Player two is going home crying.'],
+
+  // ---- nail salon
+  salonTech: ['Relax your hand. It\'s not a gun.', 'Who did your nails last time? I want a name.', 'Pick a colour. Not that one. Never that one.', 'You chew them. I can tell. We don\'t judge. We do judge.'],
+  salonClient: ['My sister-in-law is getting married again. Third time. Same dress.', 'I said almond shape. Does this look like an almond?', 'Don\'t tell my husband I come here.', 'Ten more minutes and I\'m a new woman.'],
+
+  // ---- offices: reception and the people at the desks
+  officeReception: ['Do you have an appointment? Nobody has an appointment.', 'Take a number. The machine is broken, so just remember one.', 'He\'s in a meeting. He\'s always in a meeting.', 'Sign in, please. Legibly. Lie if you have to.'],
+  officeWorker: ['Per my last email.', 'Who took my stapler? This is a crime scene.', 'Circle back? We\'ve circled so much I\'m dizzy.', 'Printer\'s jammed. Printer\'s always jammed.', 'Is it Friday yet? It feels like it should be Friday.'],
+
+  // ---- check cashing
+  cashingTeller: ['Next. Slide it under the glass.', 'ID first. Real ID.', 'We charge fourteen percent. You\'re welcome.', 'Don\'t lean on the glass. It\'s bulletproof, not you-proof.'],
+
+  // ---- bank: tellers, the banker, customers
+  bankTeller: ['Welcome to the Bank of Valencia. Our rates are criminal.', 'Next customer, please.', 'I\'ll need two forms of ID and your patience.', 'Would you like to hear about our savings account? Nobody ever does.'],
+  bankManager: ['Okay! Okay! The keycard, it\'s on my lanyard!', 'The code changes every day. Today it\'s on my desk. Don\'t tell head office.', 'Please. I have three weeks to my pension.', 'Take the card. Take the code. Leave me the dignity.'],
+  bankCustomer: ['This line hasn\'t moved since Tuesday.', 'Who still uses a bank? Me, apparently.', 'They charged me a fee for asking about fees.', 'I just want to deposit a cheque. Is that so much to ask?'],
+
+  // ---- hotel
+  hotelDesk: ['Welcome to the hotel. Check-in is at three. It\'s always three somewhere.', 'Elevators are for guests. Are you a guest? You could be a guest.', 'Your key card. Don\'t keep it next to your phone, it forgets who you are.', 'Room service until midnight. After midnight, it\'s me with a vending machine.'],
+  hotelGuest: ['The minibar wants eleven dollars for peanuts.', 'Our room has a view of another room.', 'Is that a bloodstain or the carpet pattern?', 'We\'re here for the conference. Which one? Doesn\'t matter.'],
+  hotelKnock: ['Do not disturb! It says it on the door!', 'If that\'s housekeeping, come back never.', 'Wrong room, buddy.', 'Is that the pizza? Tell me that\'s the pizza.', 'We\'re not here. Nobody is here.'],
+
+  // ---- office tower security
+  towerSecurity: ['Badge, please. No badge, no elevator.', 'Who are you here to see? First and last name.', 'The turnstiles are not decorative, sir.', 'Sign the book. Your real name. I said your real name.', 'Hey! Get back here! Over the barrier is still trespassing!'],
+
+  // ---- cinema
+  cinemaStaff: ['Large popcorn is a medium with confidence.', 'Screen one. Phones off, or I come in with a flashlight.', 'No outside food. Or inside food that came from outside.', 'Ticket? Ticket. Enjoy the film. I didn\'t.'],
+  cinemaPatron: ['Shh!', 'He\'s been in the rain for ninety minutes.', 'Can you move your head? Thanks.', 'I think she\'s the killer. I think everyone\'s the killer.'],
+
+  // ---- nightclubs: the bouncer at the door
+  bouncerCheck: ['Not dressed like that.', 'Name? You\'re not on the list. Nobody\'s on the list.', 'It\'s a cover tonight. Or a better jacket.', 'Shoes. Look at your shoes. Now look at me.'],
+  bouncerOk: ['Go on in.', 'Enjoy your night. Don\'t make me enjoy mine.', 'You\'re good. Keep it that way.', 'In you go. Bar\'s on the left, trouble\'s on the right.'],
+  bouncerRefuse: ['Not tonight.', 'Walk away, friend.', 'Line\'s closed. For you, it\'s always closed.', 'Back of the line. Back of the block, actually.'],
+  bouncerIdle: ['Keep the line straight.', 'Phones away when you get to the door.', 'Twenty minutes. Maybe forty. Maybe never.', 'No, I don\'t know who\'s playing. Loud people.'],
+  // ---- nightclubs: the queue outside
+  clubQueue: ['We\'ve been out here an hour.', 'I know the DJ. Like, I know OF him.', 'If we don\'t get in, we\'re going to Lotus.', 'My feet died twenty minutes ago.', 'Is that guy skipping the line? Who is he?'],
+  // ---- nightclubs: inside
+  clubBartender: ['What are we drinking?', 'Shout it. I can\'t hear a thing.', 'House cocktail glows in the dark. So will you.', 'Card or cash? Cash. Good answer.', 'Tip jar\'s hungry.'],
+  clubPatron: ['This track goes so hard.', 'Is that guy a cop? He\'s dancing like a cop.', 'I lost my friends. I lost my shoe.', 'One more drink and I\'m calling my ex.', 'VIP is where they keep the boring rich people.'],
+  clubDancer: ['Woo!', 'Don\'t stop!', 'Who is this DJ? I need to know.', 'Move with it! Move!', 'I\'m not drunk, I\'m interpreting.'],
+  clubDJ: ['Port Valencia, make some noise!', 'This one\'s for the night shift!', 'Hands up if you\'re still standing!', 'Last call is a lie, we play till four!'],
+  vipBouncer: ['VIP. You\'re not it.', 'Bottle service or bye.', 'Rope stays up unless I say so.', 'Enjoy the VIP, Mr. Big Shot.'],
+
+  // ================================================================ homes and other buildings (buildings.js)
+  // ---- through a door you knocked on
+  doorAnswer: ['We don\'t want any!', 'Who is it? ...Hello?', 'If you\'re selling something, I have a dog.', 'Not now, I\'m in the bath!', 'Go away, Kevin.', 'Is that the plumber? You\'re three days late.', 'Mom! Somebody\'s at the door! ...MOM!'],
+  // ---- residents: woken up, catching you in their home, and with a gun on them
+  residentWake: ['Hnnh? Who\'s there?', 'Honey, did you hear that?', 'Is somebody in the kitchen?', 'Whoever you are, I have a bat! I don\'t have a bat!'],
+  residentConfront: ['Who are you?! Get out of my house!', 'I\'m calling the police! I\'m calling them right now!', 'That\'s my TV! Put down my TV!', 'Get out! GET OUT!', 'Hello, 911? There\'s a man in my living room!'],
+  residentCower: ['Take it! Take whatever you want!', 'Please, my kids are asleep upstairs.', 'Okay, okay. I didn\'t see your face.', 'The good stuff is in the bedroom. Just go.'],
+  // ---- the warehouse night guard
+  warehouseGuard: ['Hey! Who\'s in here?', 'Base, I\'ve got an intruder in bay two!', 'Freeze! Private property!', 'Nobody gets paid enough for this.'],
+  // ---- the church: the priest, the confessional, the poor box
+  churchPriest: ['Welcome, my son. Mind the third pew, it wobbles.', 'Light a candle. It helps more than you\'d think.', 'The confessional is open. I have the whole afternoon.', 'We\'re fixing the roof. Donations are welcome. So is a ladder.'],
+  confessor: ['Three Hail Marys and stop parking in the hydrant zone.', 'Son, I have heard worse. Not much worse.', 'God forgives. The PVPD is still thinking about it.', 'Go in peace. And maybe go somewhere else for a while.'],
+  churchTheft: ['That is the poor box. You are robbing the poor box.', 'I will pray for you. Loudly.', 'Put it back and we\'ll say no more about it. ...No? Fine.'],
+  // ---- the fire station
+  firefighter: ['You lost? Station\'s not a museum, pal.', 'Coffee\'s fresh. Don\'t touch the chief\'s mug.', 'That axe is for doors. Mostly.', 'If the bell rings, get out of the way.'],
+
+  // ---- car dealer
+  dealerSales: ['She runs like a dream. A dream with a check-engine light.', 'Low mileage. The odometer swears.', 'I\'ll throw in the floor mats. Some of them.', 'Congratulations. You\'ve made a decision.'],
 };
 const KIND_BY_DISTRICT = { CROWN: ['suit', 'suit', 'civ', 'suit', 'civ'], MIDTOWN: ['civ', 'civ', 'suit', 'civ', 'poor'], AZURE: ['beach', 'club', 'civ', 'beach', 'club'], NARROWS: ['poor', 'poor', 'civ', 'poor', 'worker'], IRONSIDE: ['worker', 'worker', 'poor', 'civ'], DOCKS: ['worker', 'worker', 'worker'], VISTA: ['civ', 'suit', 'civ', 'beach'], EASTBROOK: ['civ', 'civ', 'poor', 'worker'], AIRPORT: ['civ', 'suit', 'civ'] };
 const HOLD = { pistol: 14, smg: 12, shotgun: 8, rifle: 22 }; // preferred fighting distance by weapon
@@ -366,7 +504,7 @@ export class Ped {
   goTo(x, z, run = true, cb = null, tol = 0.6) { this.tx = x; this.tz = z; this.goRun = run; this.goCb = cb; this.gotoTol = tol; this.setState('goto'); }
   follow(dist = 3) { this.followDist = dist; this.followPlayer = true; this.setState('follow'); }
   stand(anim = 'idle', yaw = null) { this.setState('stand'); this.idleAnim = anim; if (yaw !== null) this.yaw = yaw; this.vx = this.vz = 0; }
-  launch(vx, vy, vz) { if (this.vehicle) return; this._leaveAct(); this.air = true; this.vx = vx; this.vy = vy; this.vz = vz; this.ch.anim = 'ragdoll'; this.ch.actionT = 0; }
+  launch(vx, vy, vz, kind) { if (this.vehicle) return; this._leaveAct(); this.air = true; this.vx = vx; this.vy = vy; this.vz = vz; if (!this.dead) { this.ch.anim = 'ragdoll'; this.ch.actionT = 0; } if (this.ch.startRagdoll) this.ch.startRagdoll({ ix: vx, iy: vy, iz: vz, px: this.x, py: this.y + 0.9, pz: this.z, kind: kind || (vy > 5.5 ? 'explosion' : 'car') }); }
   // stand and look at something: rubbernecking, filming, helping
   gawk(x, z, time = 5, anim = 'idle', dist = 5) { if (this.dead || this.vehicle) return; this._leaveAct(); this.gx = x; this.gz = z; this.gawkT = time; this.gAnim = anim; this.gDist = dist; this.callT = 0; this.setState('gawk'); }
   _leaveAct() { if (this.sitProp) { if (this.sitProp.sitter === this) this.sitProp.sitter = null; this.sitProp = null; } this.crossing = false; if (this.ch.gest) this.ch.gest = ''; this.low = false; }
@@ -396,10 +534,10 @@ export class Ped {
     this.health -= amount; this.ch.hitT = 0.25;
     const byPlayer = from === G.player || from === 'player';
     if (this.health <= 0) { this.die(from, kind, dx, dz); return; }
-    if (kind === 'melee' || kind === 'car') { this.ch.anim = 'stagger'; this.ch.actionT = 0; this.stagT = 0.45; this.vx += dx * 3; this.vz += dz * 3; this.windT = 0; }
+    if (kind === 'melee' || kind === 'car') { if (!this.ch._rag) { this.ch.anim = 'stagger'; this.ch.actionT = 0; this.stagT = 0.45; this.vx += dx * 3; this.vz += dz * 3; } this.windT = 0; }
     else if (kind === 'bullet') { // a hit makes anyone flinch and duck
       this.suppT = Math.max(this.suppT, rand(1.2, 2.2)); this.fireT = Math.max(this.fireT, 0.45);
-      if (!this.vehicle && chance(0.55)) { this.ch.anim = 'stagger'; this.ch.actionT = 0; this.stagT = 0.22; }
+      if (!this.vehicle && !this.ch._rag && chance(0.55)) { this.ch.anim = 'stagger'; this.ch.actionT = 0; this.stagT = 0.22; }
     }
     if (byPlayer) {
       if (this.onAlert) { const f = this.onAlert; this.onAlert = null; f(this); }
@@ -416,7 +554,11 @@ export class Ped {
     this.dead = true; this.health = 0; this.deadT = 0; this.state = 'dead'; this.target = null;
     const byPlayer = from === G.player || from === 'player';
     if (this.vehicle) { const v = this.vehicle; if (v.driver === this) { v.throttle = 0; v.brakeIn = 0.6; v.steerIn = rand(-0.3, 0.3); if (v.ai) { if (v.ai.release) v.ai.release(); v.ai = null; } v.hornT = 0; } }
-    else { this.ch.anim = 'dead'; this.ch.deathDir = (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) > 0 ? -1 : 1; this.ch.weapon = 'none'; if (kind === 'explosion' || kind === 'car') { /* launched by caller */ } else { this.vx = dx * 2; this.vz = dz * 2; } }
+    else {
+      this.ch.anim = 'dead'; this.ch.deathDir = (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) > 0 ? -1 : 1; this.ch.weapon = 'none';
+      if (kind === 'explosion' || kind === 'car') { /* launched by caller (launch() feeds the ragdoll) */ if (this.ch.startRagdoll) this.ch.startRagdoll({ ix: dx, iy: 0.5, iz: dz, kind }); }
+      else { this.vx = dx * 2; this.vz = dz * 2; const h = this.lastHit && G.time - this.lastHit.t < 0.25 ? this.lastHit : null, k = kind === 'melee' ? 'melee' : kind === 'fall' ? 'fall' : 'bullet', sp = k === 'melee' ? 3.2 : k === 'fall' ? 0.5 : 4.2; if (this.ch.startRagdoll && this.ch.startRagdoll({ ix: dx * sp, iy: 0.3, iz: dz * sp, px: h ? h.x : this.x, py: h ? h.y : this.y + 1.3, pz: h ? h.z : this.z, kind: k })) { this.vx = this.vz = 0; } }
+    }
     if (G.audio && !this.vehicle) G.audio.playAt('grunt', this.x, this.y + 1.5, this.z, 0.7, this.ch.look.female ? 1.5 : 1);
     if (byPlayer) {
       G.combat.stats.kills++;
@@ -475,7 +617,8 @@ export class Ped {
     const byPlayer = v.isPlayer;
     const dmg = (s - 2) * 7 * clamp(v.mass, 0.6, 3);
     const nx = G.vehicles.hitNx, nz = G.vehicles.hitNz;
-    this.launch(v.vx * 0.75 + nx * 3, clamp(s * 0.28, 2, 7), v.vz * 0.75 + nz * 3);
+    const phys = this.ch.carHit ? this.ch.carHit(v, s, nx, nz) : false;
+    if (phys) this._leaveAct(); else this.launch(v.vx * 0.75 + nx * 3, clamp(s * 0.28, 2, 7), v.vz * 0.75 + nz * 3);
     if (G.audio) G.audio.playAt('bodyHit', this.x, this.y + 1, this.z, clamp(s / 14, 0.4, 1));
     if (G.particles) G.particles.burst('puff', this.x, this.y + 1, this.z, 4, 2);
     this.damage(dmg, byPlayer ? G.player : v.driver, 'car', nx, nz);
@@ -508,6 +651,17 @@ export class Ped {
     const ch = this.ch, P = G.player;
     this.stateT += dt; if (this.barkT > 0) this.barkT -= dt; if (this.diveCd > 0) this.diveCd -= dt; if (this.dodgeCd > 0) this.dodgeCd -= dt; if (this.scareT > 0) this.scareT -= dt; if (this.tackleCd > 0) this.tackleCd -= dt;
     if (this.vehicle) { const v = this.vehicle; this.x = v.x; this.y = v.y; this.z = v.z; this.yaw = v.yaw; if (!this.hidden) { ch.x = v.x - Math.sin(v.yaw) * 0.32; ch.z = v.z - Math.cos(v.yaw) * 0.32; ch.y = v.y + 0.28; ch.yaw = v.yaw; ch.anim = this.dead ? 'dead' : 'ride'; } else { ch.x = this.x; ch.z = this.z; ch.y = this.y; } if (this.dead) this.deadT += dt; return; }
+    if (ch.physBusy && !this.dead) { // charphys.js owns the body: follow it, and pick the AI up again once it is back on its feet
+      const r = ch.ragdollPos(); if (r) { this.x = r.x; this.z = r.z; this.y = r.y; if (r.yaw !== undefined) this.yaw = r.yaw; }
+      this.vx = this.vz = this.vy = 0; this.air = false; this.downT = 0; this.stagT = 0; this._phys = true; return;
+    }
+    if (this._phys) { this._phys = false; if (!this.dead && this.role === 'civ' && this.state !== 'attack') this.flee(P.x, P.z); }
+    if (this.ch.ragdoll && (this.air || this.dead || this.downT > 0)) { const r = this.ch.ragdollPos(); if (r) { this.x = r.x; this.z = r.z; } }
+    if (this.air && this.ch.ragdolling) { // the ragdoll carries the body; land when it does
+      this.x = this.ch._rag.x; this.z = this.ch._rag.z; this.y = Math.max(M.groundHeight(this.x, this.z), M.WATER_Y - 1.4);
+      if (this.ch._rag.t > 0.6 && (this.ch._rag.calm > 0.25 || this.ch._rag.t > 2.2)) { this.air = false; this.vx = this.vz = this.vy = 0; if (!this.dead) this.downT = 1.0; ch.anim = 'dead'; ch.deathDir = 1; }
+      return;
+    }
     if (this.air) {
       this.vy -= 19 * dt; this.x += this.vx * dt; this.z += this.vz * dt; this.y += this.vy * dt;
       _p.x = this.x; _p.z = this.z; if (G.col.resolveCircle(_p, this.radius, this.y + 0.3, this.y + 1.2)) { this.vx *= 0.3; this.vz *= 0.3; } this.x = _p.x; this.z = _p.z;
@@ -515,8 +669,9 @@ export class Ped {
       if (this.y <= gh) { this.y = gh; this.air = false; this.vy = 0; if (!this.dead) { this.downT = 1.2; ch.anim = 'dead'; ch.deathDir = 1; } else { ch.anim = 'dead'; } this.vx *= 0.3; this.vz *= 0.3; }
       this._syncCh(); return;
     }
+    if (this.dead && this.ch.ragdoll) { this.deadT += dt; this.vx = this.vz = 0; this.y = Math.max(M.groundHeight(this.x, this.z), M.WATER_Y - 1.2); return; }
     if (this.dead) { this.deadT += dt; this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this.x += this.vx * dt; this.z += this.vz * dt; this.y = Math.max(M.groundHeight(this.x, this.z), M.WATER_Y - 1.2); this._syncCh(); return; }
-    if (this.downT > 0) { this.downT -= dt; this.vx = this.vz = 0; if (this.downT <= 0) { ch.anim = 'stagger'; ch.actionT = 0; this.stagT = 0.4; if (this.role === 'civ' && this.state !== 'attack') this.flee(P.x, P.z); } this._syncCh(); return; }
+    if (this.downT > 0) { this.downT -= dt; this.vx = this.vz = 0; if (this.downT <= 0) { if (ch.ragdoll) { const r = ch.ragdollPos(); this.x = r.x; this.z = r.z; this.y = M.groundHeight(this.x, this.z); ch.x = this.x; ch.z = this.z; ch.y = this.y; ch.stopRagdoll(0.4); } ch.anim = 'stagger'; ch.actionT = 0; this.stagT = 0.4; if (this.role === 'civ' && this.state !== 'attack') this.flee(P.x, P.z); } this._syncCh(); return; }
     if (this.stagT > 0) { this.stagT -= dt; this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this._integrate(dt, near); this._syncCh(); return; }
     if (this.evadeT > 0) { // diving clear
       this.evadeT -= dt; this._moveTo(this.x + this.evx * 6, this.z + this.evz * 6, this.runSpeed * 1.3, dt); this._integrate(dt, near);

@@ -121,6 +121,7 @@ export class Combat {
       // combo: jab, cross, then a heavy finisher that puts people down. A running punch is heavy too.
       this.combo = G.time - this.lastMeleeT < 0.8 ? (this.combo + 1) % 3 : 0; this.lastMeleeT = G.time;
       const heavy = this.combo === 2 || P.gs > 5.6;
+      this.meleeKind = heavy ? (P.gs > 5.6 ? 'run' : 'heavy') : this.combo === 1 ? 'cross' : 'jab'; // how the hit lands on the body (charphys.js)
       this.meleeHeavy = heavy; this.meleeRate = w.rate * (heavy ? 1.3 : this.combo === 1 ? 0.85 : 1);
       this.meleeT = this.meleeRate; this.meleeHit = false; this.meleeW = w; this.cool = this.meleeRate * 0.92; P.ch.anim = 'punch'; P.ch.actionT = 0; P.ch.punchSide *= -1;
       // lunge toward the nearest person in front
@@ -154,8 +155,9 @@ export class Combat {
       const dx = t.x - att.x, dz = t.z - att.z, d = Math.hypot(dx, dz); if (d > w.range || Math.abs(t.y - att.y) > 1.5) return;
       if (d > 0.3 && (dx * fx + dz * fz) / d < 0.35) return;
       const heavy = isPlayer && this.meleeHeavy, was = t.dead;
+      if (t.ch && t.ch.physHit) { const strike = w.id === 'bat' ? 'bat' : w.id === 'knife' ? 'knife' : isPlayer ? (this.meleeKind || 'jab') : ['jab', 'cross', 'hook', 'body', 'jab'][Math.floor(Math.random() * 5)]; t.ch.physHit({ kind: 'melee', strike, w: w.id, from: att, dx: fx, dy: 0, dz: fz, dmg: w.dmg, flinch: !!t.isPlayer && (strike === 'jab' || strike === 'cross' || strike === 'knife') }); }
       t.damage(w.dmg * rand(0.85, 1.2) * (isPlayer ? (heavy ? 1.75 : 1) : 0.6), att, 'melee', fx, fz); hitAny = true; // brawlers hit the player a little softer, like their bullets
-      if (heavy && !t.dead && t.launch && !t.vehicle) t.launch(fx * 6.5, 3.4, fz * 6.5); // finisher: off their feet
+      if (heavy && !t.dead && t.launch && !t.vehicle && !(t.ch && t.ch._rag)) t.launch(fx * 6.5, 3.4, fz * 6.5); // finisher: off their feet (the character physics decides when it can)
       if (isPlayer) { if (G.hud) G.hud.hitMarker(t.dead && !was, false, true); this.hitStopT = heavy ? 0.1 : 0.05; if (G.cam) G.cam.punch(fx * (heavy ? 0.12 : 0.05), 0, fz * (heavy ? 0.12 : 0.05)); if (G.audio && heavy) G.audio.playAt('bodyHit', t.x, t.y + 1, t.z, 0.8); }
       if (G.particles) G.particles.burst(w.id === 'knife' ? 'blood' : 'puff', t.x, t.y + 1.3, t.z, heavy ? 8 : 4, 1.5);
     };
@@ -224,7 +226,7 @@ export class Combat {
       if (G.shops) G.shops.bullet(ox + dx / l * startT, oy + dy / l * startT, oz + dz / l * startT, dx / l, dy / l, dz / l, r); // shop cameras, recorders, alarm panels
       const ex = r.x, ey = r.y, ez = r.z;
       if (G.particles && (i % 2 === 0)) G.particles.tracer(mz.x, mz.y, mz.z, ex, ey, ez);
-      if (r.kind === 'char') { const head = ey > r.obj.headY() - 0.2 && !r.obj.vehicle, was = r.obj.dead; r.obj.damage(w.dmg * (head ? 2.6 : 1) * rand(0.9, 1.1), P, 'bullet', dx / l, dz / l); if (head) this.stats.headshots++; anyHit = true; if (G.particles) G.particles.burst('blood', ex, ey, ez, 5, 2); if (G.hud) G.hud.hitMarker(r.obj.dead && !was, head); }
+      if (r.kind === 'char') { const head = ey > r.obj.headY() - 0.2 && !r.obj.vehicle, was = r.obj.dead; r.obj.lastHit = { x: ex, y: ey, z: ez, t: G.time }; if (r.obj.ch && r.obj.ch.physHit) r.obj.ch.physHit({ kind: 'bullet', w: w.id, px: ex, py: ey, pz: ez, dx: dx / l, dy: dy / l, dz: dz / l, dmg: w.dmg, from: P }); r.obj.damage(w.dmg * (head ? 2.6 : 1) * rand(0.9, 1.1), P, 'bullet', dx / l, dz / l); if (head) this.stats.headshots++; anyHit = true; if (G.particles) G.particles.burst('blood', ex, ey, ez, 5, 2); if (G.hud) G.hud.hitMarker(r.obj.dead && !was, head); }
       else if (r.kind === 'veh') { this._hitVehicle(r.obj, w.dmg, ex, ey, ez, 'player'); anyHit = true; }
       else if (r.kind === 'world') { if (G.particles) { G.particles.burst('puff', ex, ey, ez, 3, 1.5); G.particles.burst('spark', ex, ey, ez, 2, 3); } if (i === 0 && G.audio && Math.random() < 0.4) G.audio.playAt('ricochet', ex, ey, ez, 0.35); }
       if (i < 2 && G.audio && G.audio.impact) G.audio.impact(r.kind === 'char' ? 'flesh' : r.kind === 'world' ? 'world' : null, ex, ey, ez);
@@ -265,7 +267,7 @@ export class Combat {
     const r = this.rayAll(ox + dx / l * startT, oy + dy / l * startT, oz + dz / l * startT, dx / l, dy / l, dz / l, w.range, P, v);
     const mx = v.x + (v.fz) * (v.hw + 0.2) * 0, my = v.y + 1.15, mzz = v.z;
     if (G.particles) { G.particles.tracer(mx, my, mzz, r.x, r.y, r.z); G.particles.flash(mx, my + 0.4, mzz, 30, 0.05); }
-    if (r.kind === 'char') { r.obj.damage(w.dmg, P, 'bullet', dx / l, dz / l); if (G.particles) G.particles.burst('blood', r.x, r.y, r.z, 4, 2); if (G.hud) G.hud.hitMarker(r.obj.dead); }
+    if (r.kind === 'char') { r.obj.lastHit = { x: r.x, y: r.y, z: r.z, t: G.time }; if (r.obj.ch && r.obj.ch.physHit) r.obj.ch.physHit({ kind: 'bullet', w: id, px: r.x, py: r.y, pz: r.z, dx: dx / l, dy: dy / l, dz: dz / l, dmg: w.dmg, from: P }); r.obj.damage(w.dmg, P, 'bullet', dx / l, dz / l); if (G.particles) G.particles.burst('blood', r.x, r.y, r.z, 4, 2); if (G.hud) G.hud.hitMarker(r.obj.dead); }
     else if (r.kind === 'veh') this._hitVehicle(r.obj, w.dmg, r.x, r.y, r.z, 'player');
     else if (r.kind === 'world' && G.particles) G.particles.burst('spark', r.x, r.y, r.z, 3, 3);
     if (G.audio) G.audio.gun(w.sound, v.x, v.y + 1.2, v.z, 1);
@@ -326,7 +328,7 @@ export class Combat {
       if (hit) {
         if (G.particles) G.particles.tracer(mz.x, mz.y, mz.z, tx, ty, tz, 1, 0.75, 0.4);
         if (inVeh) { inVeh.damage(w.dmg * 0.9, npc, true); if (G.particles) G.particles.burst('spark', inVeh.x + rand(-1, 1), inVeh.y + 1, inVeh.z + rand(-1, 1), 3, 3); if (G.audio) G.audio.playAt('metalHit', inVeh.x, inVeh.y + 1, inVeh.z, 0.35); if (Math.random() < 0.3) target.damage(w.dmg * 0.5, npc, 'bullet'); }
-        else { target.damage(w.dmg * rand(0.75, 1.05) * (target.isPlayer ? 0.5 : 1), npc, 'bullet', (tx - mz.x) / (d || 1), (tz - mz.z) / (d || 1)); if (G.particles && !target.isPlayer) G.particles.burst('blood', tx, ty, tz, 3, 2); }
+        else { if (target.ch && target.ch.physHit && !target.dead) target.ch.physHit({ kind: 'bullet', w: wid, px: tx + rand(-0.12, 0.12), py: target.y + rand(0.95, 1.55), pz: tz + rand(-0.12, 0.12), dx: (tx - mz.x) / (d || 1), dy: 0, dz: (tz - mz.z) / (d || 1), dmg: w.dmg, from: npc, flinch: !!target.isPlayer }); target.damage(w.dmg * rand(0.75, 1.05) * (target.isPlayer ? 0.5 : 1), npc, 'bullet', (tx - mz.x) / (d || 1), (tz - mz.z) / (d || 1)); if (G.particles && !target.isPlayer) G.particles.burst('blood', tx, ty, tz, 3, 2); }
       } else {
         const mx = tx + rand(-1.6, 1.6), my = ty + rand(-0.9, 1.1), mzz = tz + rand(-1.6, 1.6);
         if (G.particles) { G.particles.tracer(mz.x, mz.y, mz.z, mx + (mx - mz.x) * 0.25, my, mzz + (mzz - mz.z) * 0.25, 1, 0.75, 0.4); if (Math.random() < 0.5) G.particles.burst('puff', mx, Math.max(groundHeight(mx, mzz) + 0.05, my - 1.1), mzz, 2, 1); }
@@ -359,8 +361,8 @@ export class Combat {
     const P = G.player, dp = Math.hypot(P.x - x, P.z - z);
     if (G.cam) G.cam.shake(clamp(1.3 - dp / 45, 0, 1.2));
     const fall = (d) => clamp(1 - d / radius, 0, 1);
-    for (const p of G.peds.list.slice()) { const d = Math.hypot(p.x - x, p.z - z); if (d < radius && !p.dead) { const f = fall(d); p.damage(dmg * f, by === 'player' ? P : by, 'explosion', (p.x - x) / (d || 1), (p.z - z) / (d || 1)); if (p.launch) p.launch((p.x - x) / (d || 1) * 9 * f, 6 * f, (p.z - z) / (d || 1) * 9 * f); } }
-    if (dp < radius && !P.inVehicle) { const f = fall(dp); P.damage(dmg * f * 0.6, by, 'explosion'); if (f > 0.25 && !P.dead) P.knockDown((P.x - x) / (dp || 1) * 8 * f, (P.z - z) / (dp || 1) * 8 * f, 0, by); }
+    for (const p of G.peds.list.slice()) { const d = Math.hypot(p.x - x, p.z - z); if (d < radius && !p.dead) { const f = fall(d); p.damage(dmg * f, by === 'player' ? P : by, 'explosion', (p.x - x) / (d || 1), (p.z - z) / (d || 1)); if (p.launch) p.launch((p.x - x) / (d || 1) * 9 * f, 6 * f, (p.z - z) / (d || 1) * 9 * f, 'explosion'); } }
+    if (dp < radius && !P.inVehicle) { const f = fall(dp); P.damage(dmg * f * 0.6, by, 'explosion'); if (f > 0.25 && !P.dead) P.knockDown((P.x - x) / (dp || 1) * 8 * f, (P.z - z) / (dp || 1) * 8 * f, 0, by, 'explosion'); }
     for (const v of G.vehicles.list) {
       if (v === source) continue; const d = Math.hypot(v.x - x, v.z - z); if (d > radius + v.hl) continue;
       const f = fall(Math.max(0, d - v.hl * 0.5)); v.wake(); v.damage(dmg * 3.2 * f, by, false);

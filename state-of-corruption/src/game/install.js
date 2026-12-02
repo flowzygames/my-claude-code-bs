@@ -14,6 +14,10 @@ import { Economy } from './economy.js';
 import { Activities } from './activities.js';
 import { Save } from './save.js';
 import { Shops } from './shops.js';
+import { Venues } from './venues.js';
+import { Buildings } from './buildings.js';
+import { ModShops } from './modshop.js';
+import { Garages } from './garage.js';
 import { POI } from '../world/map.js';
 
 export function installGame() {
@@ -28,11 +32,15 @@ export function installGame() {
   G.missions = new Missions();
   G.economy = new Economy();
   G.interiors = new Interiors(G.scene);
+  G.venues = new Venues(); // what happens inside restaurants, gyms, banks, hotels, clubs... (venues.js)
   G.shops = new Shops(G.scene); // every shop: buying, hold-ups, burglary (shops.js)
+  G.buildings = new Buildings(); // every other street door: homes, warehouses, the church, the fire station, the garage (buildings.js)
+  G.modshops = new ModShops(G.scene); // car customisation (modshop.js)
+  G.garage = new Garages(); // personal vehicles and safehouse garages (garage.js)
   G.story = new Story();
   G.activities = new Activities();
   G.save = new Save();
-  G.uiUpdate = (dt) => { G.hud.update(dt); G.menus.update(dt); G.shops.ui.update(dt); };
+  G.uiUpdate = (dt) => { G.hud.update(dt); G.menus.update(dt); G.shops.ui.update(dt); G.modshops.ui.update(dt); };
   G.onRespawn = (kind) => { G.shops.onRespawn(kind); const ms = G.missions; if (ms.pendingRetry) { const def = ms.pendingRetry; ms.pendingRetry = null; setTimeout(() => G.menus.failed(def.title, ms.failReason || 'You went down.', () => ms._retry(def), () => { if (def.onFail) def.onFail(); }), 1200); } };
   G.onReady = () => {
     G.activities.placeLedgers();
@@ -51,5 +59,8 @@ export function installGame() {
     endShot() { G.cam.endCine(); },
     mission(id) { return G.missions.start(id); },
     shop(id, via = 'front') { const e = G.shops.byId.get(id) || G.shops.list.find((s) => s.kind === id); if (e) G.shops.enter(e, via); return e; },
+    // stand outside a shop of a kind (or id), facing its door; open = only one that is open now
+    bldg(kind, opts = {}) { const B = G.buildings, e = B.byId.get(kind) || B.list.find((b) => b.kind === kind && (opts.big === undefined || !!b.big === opts.big)); if (!e) return null; B.enter(e, opts); return e; },
+    door(id, open = true) { const S = G.shops, e = S.byId.get(id) || S.list.find((s) => s.kind === id && (!open || S.isOpen(s))); if (!e) return null; const f = S.front(e); G.player.teleport(f.x, f.z, e.yaw + Math.PI); return e; },
   };
 }

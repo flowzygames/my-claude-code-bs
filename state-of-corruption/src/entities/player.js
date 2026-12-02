@@ -11,18 +11,18 @@ const _cov = { box: {}, veh: {}, prop: {} };
 
 export const OUTFITS = {
   default: { name: 'Road-worn', shirt: 0x3a3f48, jacket: 0x2a2420, pants: 0x1c2230, shoes: 0x2a1c14, price: 0, style: { jacketStyle: 'jacket' } },
-  street: { name: 'Narrows Native', shirt: 0xb8b0a0, jacket: 0x283848, pants: 0x1c1c22, shoes: 0xe8e8e8, price: 180, hat: 0x1c1c22, style: { jacketStyle: 'hoodie', hatStyle: 'beanie' } },
-  leather: { name: 'Wheelman', shirt: 0x101014, jacket: 0x3a1c14, pants: 0x2a3a5a, shoes: 0x18181a, price: 450, style: { jacketStyle: 'bomber', gloves: 0x18120c, boots: true } },
-  denim: { name: 'Blue Collar', shirt: 0xd8d0c0, jacket: 0x2a4a7a, pants: 0x3a4a6a, shoes: 0x5a3a26, price: 320, style: { jacketStyle: 'jacket', top: 'shirt', boots: true } },
+  street: { name: 'Narrows Native', shirt: 0xb8b0a0, jacket: 0x283848, pants: 0x1c1c22, shoes: 0xe8e8e8, price: 180, hat: 0x1c1c22, style: { jacketStyle: 'hoodie', hatStyle: 'beanie', pattern: 0 } },
+  leather: { name: 'Wheelman', shirt: 0x101014, jacket: 0x3a1c14, pants: 0x2a3a5a, shoes: 0x18181a, price: 450, style: { jacketStyle: 'leather', gloves: 0x18120c, boots: true } },
+  denim: { name: 'Blue Collar', shirt: 0xd8d0c0, jacket: 0x2a4a7a, pants: 0x3a4a6a, shoes: 0x5a3a26, price: 320, style: { jacketStyle: 'jacket', top: 'shirt', boots: true, pattern: 2 } },
   suit: { name: 'Crown District', shirt: 0xe8e8ec, jacket: 0x1c2030, pants: 0x1c2030, shoes: 0x101010, price: 2400, tie: true, style: { jacketStyle: 'suit', top: 'shirt', watch: 0xc8ccd0, tieColor: 0x7a1c22 } },
   white: { name: 'Elysium VIP', shirt: 0x101014, jacket: 0xf0ece4, pants: 0xf0ece4, shoes: 0xe8e8e8, price: 3800, style: { jacketStyle: 'suit', top: 'shirt', tucked: true, chain: 0xd8b040, watch: 0xd8b040 } },
-  beach: { name: 'Azure Casual', shirt: 0x3df0d0, jacket: 0, pants: 0xd8c8a8, shoes: 0xe8e8e8, price: 260, sleeves: false, shorts: true, style: { glasses: 'shades', top: 'shirt' } },
-  track: { name: 'Midnight Runner', shirt: 0x101014, jacket: 0x8a1c1c, pants: 0x101014, shoes: 0xd82a2a, price: 600, style: { jacketStyle: 'bomber' } },
+  beach: { name: 'Azure Casual', shirt: 0x3df0d0, jacket: 0, pants: 0xd8c8a8, shoes: 0xe8e8e8, price: 260, sleeves: false, shorts: true, style: { glasses: 'shades', top: 'shirt', pattern: 1 } },
+  track: { name: 'Midnight Runner', shirt: 0x101014, jacket: 0x8a1c1c, pants: 0x101014, shoes: 0xd82a2a, price: 600, style: { jacketStyle: 'track', track: true } },
   kingpin: { name: 'Kingpin', shirt: 0x4a0a0a, jacket: 0x101014, pants: 0x101014, shoes: 0x101010, price: 9500, tie: true, style: { jacketStyle: 'coat', top: 'shirt', tieColor: 0x101014, chain: 0xd8b040, watch: 0xd8b040, glasses: 'shades', gloves: 0x101012 } },
-  tactical: { name: 'Night Work', shirt: 0x15181c, jacket: 0x15181c, pants: 0x1a1e24, shoes: 0x101010, price: 1800, hat: 0x101214, style: { jacketStyle: 'jacket', hatStyle: 'beanie', vest: 0x2a3038, gloves: 0x101214, boots: true, belt: 0x101012 } },
+  tactical: { name: 'Night Work', shirt: 0x15181c, jacket: 0x15181c, pants: 0x1a1e24, shoes: 0x101010, price: 1800, hat: 0x101214, style: { jacketStyle: 'jacket', hatStyle: 'beanie', vest: 0x2a3038, gloves: 0x101214, boots: true, belt: 0x101012, cargo: true, label: 0x8a8e92 } },
 };
 // optional look fields an outfit may set; cleared when changing clothes
-const OUTFIT_STYLE = { jacketStyle: undefined, hatStyle: undefined, top: undefined, tieColor: undefined, tucked: undefined, glasses: 0, vest: 0, gloves: 0, chain: 0, watch: 0, belt: 0, boots: false };
+const OUTFIT_STYLE = { jacketStyle: undefined, hatStyle: undefined, top: undefined, tieColor: undefined, tucked: undefined, glasses: 0, vest: 0, gloves: 0, chain: 0, watch: 0, belt: 0, boots: false, pattern: undefined, track: false, cargo: false, label: 0 };
 
 export class Player {
   constructor() {
@@ -51,7 +51,7 @@ export class Player {
     if (this.vehicle) this.leaveVehicle(true);
     this._clearMoves(); this.gs = 0; this.teleported = true;
     this.x = x; this.z = z; this.y = y ?? groundHeight(x, z); this.yaw = yaw; this.vx = this.vz = this.vy = 0; this.state = 'foot'; this.onGround = true;
-    this.ch.visible = true; this._sync(); if (G.cam) G.cam.snapBehind(yaw);
+    this.ch.visible = true; this.ch.stopRagdoll(0); this._sync(); if (G.cam) G.cam.snapBehind(yaw);
   }
   _sync() { const c = this.ch; c.x = this.x; c.y = this.y; c.z = this.z; c.yaw = this.yaw; }
 
@@ -72,6 +72,7 @@ export class Player {
     this.health = 0;
     if (this.vehicle) this.leaveVehicle(true);
     this.state = 'dead'; this.deadT = 0; this.ch.anim = 'dead'; this.ch.deathDir = Math.random() < 0.5 ? 1 : -1; this.ch.weapon = 'none'; this.aiming = false;
+    if (kind !== 'drown') this.ch.startRagdoll({ ix: rand(-1.5, 1.5), iy: 0.3, iz: rand(-1.5, 1.5), px: this.x, py: this.y + 1.3, pz: this.z, kind: kind === 'explosion' || kind === 'car' || kind === 'fall' ? kind : 'bullet' });
     if (G.missions) G.missions.onPlayerDown('dead');
     if (G.hud) G.hud.bigMessage('FLATLINED', kind === 'drown' ? 'The bay keeps what it takes.' : 'Port Valencia chews up another one.', '#c8322e', 4.2);
     if (G.audio) G.audio.play('death');
@@ -157,10 +158,11 @@ export class Player {
     if (G.missions) G.missions.emit('exitVehicle', v);
     this._sync();
   }
-  knockDown(vx, vz, dmg, from) {
+  knockDown(vx, vz, dmg, from, kind = 'car') {
     if (this.dead || this.inVehicle || this.invulnT > 0) return;
     this._clearMoves();
     this.state = 'ragdoll'; this.ragT = 1.0; this.ch.anim = 'ragdoll'; this.ch.actionT = 0; this.vx = vx; this.vz = vz; this.vy = 4; this.onGround = false; this.aiming = false;
+    if (this.ch.startRagdoll({ ix: vx, iy: kind === 'explosion' ? 5 : 4, iz: vz, px: this.x, py: this.y + 0.9, pz: this.z, kind, dead: false })) this.ragT = 0.4; // thrown; the physics gets back up
     this.damage(dmg, from, 'car');
   }
 
@@ -179,13 +181,23 @@ export class Player {
     if (this.health < 40 && G.time - this.lastDamageT > 7) this.health = Math.min(40, this.health + dt * 2.5);
 
     if (this.state === 'vehicle') { this._clearMoves(); this.stamina = Math.min(1, this.stamina + dt * 0.3); this._updateVehicle(dt); return; }
+    if (this.state === 'foot' && ch.physBusy) this.state = 'ragdoll'; // knocked off balance (charphys.js)
+    if (this.state === 'ragdoll' && ch._rag && (ch.physBusy || ch.ragdoll)) { // the character physics carries the body until it is back up
+      this._clearMoves(); this.ragT -= dt;
+      const r = ch.ragdollPos(); this.x = r.x; this.z = r.z; this.y = r.y; if (ch.gettingUp || r.mode === 'stagger') this.yaw = r.yaw;
+      if (r.landV > 6 && !this._fellHurt && this.fallStart - r.y > 3.5) { this._fellHurt = true; const v = Math.sqrt(2 * 17 * (this.fallStart - r.y)); if (v > 11) this.damage((v - 10) * 6, null, 'fall'); }
+      this.vx = this.vz = this.vy = 0; this.gs = 0; this.onGround = true; this.aiming = false;
+      return;
+    }
+    if (this.state === 'ragdoll' && ch._rag && ch._rag.mode === 'out') { this.state = 'foot'; this.invulnT = 0.5; this.gs = 0; this._fellHurt = false; this.fallStart = this.y; this.yaw = ch.yaw; }
     if (this.state === 'ragdoll') {
       this._clearMoves();
       this.ragT -= dt; this.vy -= 18 * dt; this.x += this.vx * dt; this.z += this.vz * dt; this.y += this.vy * dt;
       const gh = Math.max(groundHeight(this.x, this.z), WATER_Y - 1.3);
       if (this.y <= gh) { if (this.vy < -4 && G.cam) G.cam.punch(0, -0.12, 0); this.y = gh; this.vy = 0; this.vx *= Math.exp(-6 * dt); this.vz *= Math.exp(-6 * dt); if (ch.anim === 'ragdoll') { ch.anim = 'dead'; ch.deathDir = 1; } }
       _p.x = this.x; _p.z = this.z; G.col.resolveCircle(_p, this.radius, this.y + 0.3, this.y + 1.2); this.x = _p.x; this.z = _p.z;
-      if (this.ragT <= 0 && this.y <= gh + 0.01) { this.state = 'foot'; ch.anim = 'stagger'; ch.actionT = 0; this.invulnT = 0.6; this.gs = 0; }
+      if (ch.ragdoll) { const r = ch.ragdollPos(); this.x = r.x; this.z = r.z; this.y = gh; }
+      if (this.ragT <= 0 && this.y <= gh + 0.01) { this.state = 'foot'; ch.anim = 'stagger'; ch.actionT = 0; this.invulnT = 0.6; this.gs = 0; if (ch.ragdoll) ch.stopRagdoll(0.45); }
       this._sync(); return;
     }
     if (this.state === 'entering') {
@@ -295,6 +307,10 @@ export class Player {
     G.col.resolveCircle(_p, this.radius, this.y + 0.4, this.y + 1.7);
     G.props.resolveCircle(_p, this.radius * 0.8);
     const hv = G.vehicles.collideCircle(_p, this.radius, this.y);
+    if (hv && G.vehicles.hitSpeed > 3.2 && this.invulnT <= 0 && ch.carHit) { // charphys.js: a stumble at a bump, legs swept onto the bonnet above that
+      const s = G.vehicles.hitSpeed; this.x = _p.x; this.z = _p.z; const res = ch.carHit(hv, s, G.vehicles.hitNx, G.vehicles.hitNz);
+      if (res) { this._clearMoves(); this.state = 'ragdoll'; this.ragT = 0.4; this.aiming = false; this.invulnT = 0.3; if (s > 4.2) this.damage((s - 3) * 4.2, hv.driver, 'car'); this._sync(); return; }
+    }
     if (hv && G.vehicles.hitSpeed > 4.2 && this.invulnT <= 0) { const s = G.vehicles.hitSpeed; this.x = _p.x; this.z = _p.z; this.knockDown(hv.vx * 0.8 + G.vehicles.hitNx * 2, hv.vz * 0.8 + G.vehicles.hitNz * 2, (s - 3) * 4.2, hv.driver); return; }
     if (G.peds) G.peds.pushApart(_p, this.radius, this);
     if (this.interior || _p.x > 3000) { this.x = _p.x; this.z = _p.z; } else { this.x = clamp(_p.x, BOUNDS.x0 + 2, BOUNDS.x1 - 2); this.z = clamp(_p.z, -44, BOUNDS.z1 - 2); }
@@ -318,6 +334,7 @@ export class Player {
         if (Math.abs(this.y - gh) < 0.01) this.y = gh;
       } else {
         this.vy -= 17 * dt; this.y += this.vy * dt;
+        if (this.vy < -10 && this.fallStart - this.y > 3 && this.y - gh > 1.2 && !this.interior && !this.dead && ch.startRagdoll({ kind: 'fall', ix: this.vx, iy: this.vy * 0.8, iz: this.vz, dead: false })) { this._clearMoves(); this.state = 'ragdoll'; this.ragT = 0.4; ch.anim = 'ragdoll'; this._fellHurt = false; this._sync(); return; }
         if (this.y <= gh) { this._land(gh); }
       }
     }

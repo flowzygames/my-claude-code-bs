@@ -74,7 +74,8 @@ function frame(now) {
   } else if (G.sky) { /* frozen world: keep rendering */ }
   if (G.voice) G.voice.update(dt);
   try { if (G.uiUpdate) G.uiUpdate(dt); } catch (e) { if ((G.errCount = (G.errCount || 0) + 1) < 20) console.error(e); }
-  const t1 = performance.now(); if (!G.noRender) render(dt); G.perfDraw = (G.perfDraw || 0) * 0.95 + (performance.now() - t1) * 0.05; // G.noRender: headless behaviour tests skip drawing
+  // while the pause map is open it draws instead of the paused world (worldmap.js)
+  const t1 = performance.now(); if (!G.noRender) { if (G.worldmap && G.worldmap.active) G.worldmap.render(dt); else render(dt); } G.perfDraw = (G.perfDraw || 0) * 0.95 + (performance.now() - t1) * 0.05; // G.noRender: headless behaviour tests skip drawing
   inp.endFrame();
 }
 
@@ -92,6 +93,8 @@ function step(dt) {
   if (G.economy) G.economy.update(dt);
   if (G.interiors) G.interiors.update(dt);
   if (G.shops) G.shops.update(dt);
+  if (G.modshops) G.modshops.update(dt); // mod shops (game/modshop.js)
+  if (G.garage) G.garage.update(dt); // personal vehicles and safehouse garages (game/garage.js)
   if (G.pickups) G.pickups.update(dt);
   if (G.markers) G.markers.update(dt);
   G.cam.update(dt);

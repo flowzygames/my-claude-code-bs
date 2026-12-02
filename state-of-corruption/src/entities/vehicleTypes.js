@@ -696,7 +696,7 @@ function carGeo(s, lod) {
       body.box(0.07, 0.05, 0.14, W2 - 0.3, yb - 0.02, -hl + 0.02, STEEL); body.box(wR * 2 - 0.3, 0.1, 0.1, 0, ry0 + 0.02, -hl - 0.03, CHROME); body.decal([0, ry0 + 0.13, -hl - 0.012], [-1, 0, 0], [0, 1, 0], 0.36, 0.1, M(0xe8e8e2, 0.4), ATLAS.plate); }
   }
   const wheelW = clamp(wr * 0.72, 0.21, 0.31), wx = W2 - wheelW * 0.5 - 0.035 - Math.max(st.flareF, st.flareR) * 0.3;
-  return { body: body.build(), glass: glass && glass.n ? glass.build() : null, tris: body.tris + (glass ? glass.tris : 0), wheels: [[wx, xf, true], [-wx, xf, true], [wx, xr, false], [-wx, xr, false]], head: headPts, tail: tailPts, bar: barPts, wheelW, rim: st.rim, rimDark: !!st.rimDark, seats, kind: 'car', shadowL: s.L, shadowW: s.W,
+  return { body: body.build(), glass: glass && glass.n ? glass.build() : null, tris: body.tris + (glass ? glass.tris : 0), wheels: [[wx, xf, true], [-wx, xf, true], [wx, xr, false], [-wx, xr, false]], head: headPts, tail: tailPts, bar: barPts, wheelW, rim: st.rim, rimDark: !!st.rimDark, seats, steer: [seatX, belt - 0.06, cowl - 0.52], kind: 'car', shadowL: s.L, shadowW: s.W,
     hinge: [HAt(hoodZ0) - 0.01, hoodZ0, HAt(bootZ1) - 0.01, bootZ1], axles: [xf, xr], caliper: CALIPER[s.id] ?? 0x3a3c40, bumpY: [(bumpBot + bumpTop) / 2, ry0 + 0.1], doorZ: [zD0, zB, wAt(zD0) - 0.03], dims: [s.H, yb],
     frame: { s, st, hl, W2, yb, wr, ra, xf, xr, cowl, deck, zWT, zRT, roof, belt, beltAt, sec, gsec, gwAt, RAt, HAt, fy0, fy1, fh, ry0, ry1, rh, wF, wR, hy0, ty0, bumpTop, bumpBot, bumpTopR, hoodZ0, hoodZ1, bootZ0, bootZ1, hasBoot, zD0, zB, floorY, seatZ, hipY, roofIn } };
 }
@@ -868,7 +868,7 @@ function boxGeo(s, lod) {
     }
     wheels.push([wx - wheelW * 1.02, xr, false], [-(wx - wheelW * 1.02), xr, false]);
   }
-  return { body: body.build(), glass: glass && glass.n ? glass.build() : null, tris: body.tris + (glass ? glass.tris : 0), wheels, head: headPts, tail: tailPts, bar: barPts, wheelW, rim: st.rim, rimDark: !!st.rimDark, seats, kind: 'box', shadowL: s.L, shadowW: s.W,
+  return { body: body.build(), glass: glass && glass.n ? glass.build() : null, tris: body.tris + (glass ? glass.tris : 0), wheels, head: headPts, tail: tailPts, bar: barPts, wheelW, rim: st.rim, rimDark: !!st.rimDark, seats, steer: [seatX, belt + 0.02, zWB - 0.62], kind: 'box', shadowL: s.L, shadowW: s.W,
     hinge: [0, 0, 0, 0], axles: [xf, xr], caliper: s.armored ? 0x1a1b1e : 0x3a3c40, bumpY: [fy0 + 0.06, yb + 0.1], doorZ: [0, 0, 0], dims: [s.H, yb], frame: { s, kind: "box", hl, W2, yb, wr, ra, xf, xr, top, belt, sec, zWT, zWB, zEnd } };
 }
 

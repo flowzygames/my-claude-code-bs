@@ -14,6 +14,9 @@ const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matri
 let NEXT_ID = 1;
 // lateral tyre force: linear up to the peak slip angle, then a sliding plateau a little below it
 // (so a drift holds, and grip comes back as the car straightens)
+// TUNE: performance-upgrade multipliers from game/tuning.js (v.tune = { power, topSpeed, gearShift, brake, grip, susp, armour,
+// bulletproofTyres, ride }); a missing v.tune or field reads as 1 (ride as 0). Kept to a few marked reads so a new physics model can map them.
+const tn = (v, k) => { const t = v.tune; return t && t[k] != null ? t[k] : 1; };
 function tyre(al, m, pk) { const x = Math.abs(al) / pk; const f = x < 1 ? x : x < 1.6 ? 1 - (x - 1) * 0.18 : 0.89; return -Math.sign(al) * f * m; }
 
 export class Vehicle {
@@ -46,6 +49,7 @@ export class Vehicle {
   damage(amount, by = null, isBullet = false) {
     if (this.dead || this.exploded) return;
     if (this.s.armored) amount *= isBullet ? 0.25 : 0.5;
+    amount /= tn(this, 'armour'); // TUNE: armour plating
     if (this.invincible) return;
     this.health -= amount; this.lastHitT = G.time; if (by) this.lastHitBy = by;
     if (this.health <= 0) { this.health = 0; if (!this.burning) this.burning = 0.01; }
@@ -99,7 +103,7 @@ export class Vehicle {
       // ---- visual body: pitch (squat / dive) and roll on springs, so the car settles with a little overshoot
       const bike = s.kind === 'bike';
       const K = bike ? 90 : 120, C = bike ? 9 : 7.5;
-      const soft = clamp(0.75 + (s.H - 1.3) * 0.55 + (s.kind === 'box' ? 0.15 : 0), 0.6, 1.5); // tall vans and SUVs wallow, supercars sit flat
+      const soft = clamp(0.75 + (s.H - 1.3) * 0.55 + (s.kind === 'box' ? 0.15 : 0), 0.6, 1.5) / (tn(this, 'susp') ** 2); // tall vans and SUVs wallow, supercars sit flat; TUNE: stiffer suspension rolls less
       let pT = clamp(-this.ax * (bike ? 0.004 : 0.0045 * soft), -0.06, 0.06);
       // motorbike wheelie: full throttle off the line lifts the front wheel
       if (bike) { const wh = this.throttle > 0.85 && vf > 1.5 && vf < 17 && this.ax > 4 && !this.handbrake ? clamp((17 - vf) / 12, 0, 1) * (this.wheelieIn ? 0.46 : 0.07) : 0; this.wheelie = damp(this.wheelie || 0, wh, wh > (this.wheelie || 0) ? 2.2 : 4, dt); pT -= this.wheelie; }
@@ -170,7 +174,7 @@ export class Vehicle {
     // ---- static world collisions
     this._collideWorld();
     // ---- gears / rpm for audio
-    const av = Math.abs(this.vf), top = s.top;
+    const av = Math.abs(this.vf), top = s.top * tn(this, 'topSpeed'); // TUNE
     let g = 1; while (g < 5 && av > GEAR_F[g] * top * 0.96) g++;
     this.gear = g;
     const lo = GEAR_F[g - 1] * top * 0.8, hi = GEAR_F[g] * top;
@@ -197,27 +201,28 @@ export class Vehicle {
     this.steer = damp(this.steer, tgt, Math.abs(tgt) > Math.abs(this.steer) && Math.sign(tgt) === Math.sign(this.steer || tgt) ? (this.isPlayer ? 6.5 : 9) : 11, h);
     // ---- longitudinal: engine, brakes, drag (same curves the traffic AI was tuned on)
     let acc = 0;
-    const top = s.top * (surf === 2 ? 0.6 : surf === 3 ? 0.75 : 1);
+    const tPow = tn(this, 'power'), tGear = tn(this, 'gearShift'), tBrk = s.brake * tn(this, 'brake'); // TUNE: engine, transmission, brakes
+    const top = s.top * tn(this, 'topSpeed') * (surf === 2 ? 0.6 : surf === 3 ? 0.75 : 1);
     if (thr > 0) {
-      if (vf < -0.8) acc = s.brake * thr;
-      else { const r = clamp(vf / top, 0, 1.2); acc = s.accel * thr * Math.max(0, 1 - r * r * 0.92) * dmgK * (0.55 + 0.45 * mu); if (vf < 6) acc *= 0.82 + 0.18 * (vf / 6); }
+      if (vf < -0.8) acc = tBrk * thr;
+      else { const r = clamp(vf / top, 0, 1.2), rr = Math.min(1, r); acc = s.accel * tPow * (1 + (tGear - 1) * 4 * rr * (1 - rr)) * thr * Math.max(0, 1 - r * r * 0.92) * dmgK * (0.55 + 0.45 * mu); if (vf < 6) acc *= 0.82 + 0.18 * (vf / 6); }
     } else if (thr < 0) {
-      if (vf > 0.8) acc = s.brake * thr * mu;
+      if (vf > 0.8) acc = tBrk * thr * mu;
       else { const r = clamp(-vf / (s.top * 0.3), 0, 1); acc = s.accel * 0.75 * thr * (1 - r * r) * dmgK; }
     }
     const braking = (thr < 0 && vf > 0.8) || (thr > 0 && vf < -0.8);
-    if (this.brakeIn > 0 && avf > 0.05) acc -= Math.sign(vf) * s.brake * this.brakeIn * mu;
+    if (this.brakeIn > 0 && avf > 0.05) acc -= Math.sign(vf) * tBrk * this.brakeIn * mu;
     acc -= vf * Math.abs(vf) * s.drag;
     acc -= Math.sign(vf) * (thr === 0 ? 1.5 : 0.25) * Math.min(1, avf);
-    if (hb) acc -= Math.sign(vf) * s.brake * 0.42 * Math.min(1, avf * 0.5);
+    if (hb) acc -= Math.sign(vf) * tBrk * 0.42 * Math.min(1, avf * 0.5);
     if (this.parked) acc -= Math.sign(vf) * 8 * Math.min(1, avf);
     this.braking = braking || this.brakeIn > 0.1 || this.handbrake;
     // weight transfer: braking loads the nose, acceleration the tail (also drives the body pitch)
     this.ax = damp(this.ax || 0, acc, 10, h);
-    const wt = clamp(this.ax / 9.81 * 0.42, -0.32, 0.32); // + = rearward
+    const wt = clamp(this.ax / 9.81 * 0.42 / tn(this, 'susp'), -0.32, 0.32); // + = rearward; TUNE: lower, stiffer suspension shifts less weight
     // ---- tyres
     const a = s.wb * 0.5, b = s.wb * 0.5, kz2 = (s.L * s.L + s.W * s.W) / 12 * (bike ? 0.8 : 1.15);
-    const muTot = s.gripG * mu * (1 - stun * 0.45) * (this.tireBurst ? 0.7 : 1);
+    const muTot = s.gripG * tn(this, 'grip') * mu * (1 - stun * 0.45) * (this.tireBurst ? 0.7 : 1); // TUNE: grip
     let muF = muTot * 0.5 * (1 - wt), muR = muTot * 0.5 * (1 + wt);
     // friction circle: drive and brake forces use up grip the corner would want
     const driveF = s.rwd ? 0 : 0.6, axAbs = Math.abs(acc);
@@ -272,7 +277,7 @@ export class Vehicle {
     this.steer = damp(this.steer, tgt, Math.abs(tgt) > Math.abs(this.steer) ? 9 : 13, h);
     let yawRate = this.vf * Math.tan(this.steer) / s.wb;
     const hb = this.handbrake && spd > 2;
-    let maxYaw = s.gripG * mu / Math.max(Math.abs(this.vf), 5);
+    let maxYaw = s.gripG * tn(this, 'grip') * mu / Math.max(Math.abs(this.vf), 5); // TUNE
     if (hb) { yawRate *= 1.45; maxYaw *= 1.7; }
     yawRate = clamp(yawRate, -maxYaw, maxYaw);
     this.angVel = damp(this.angVel, yawRate, (hb ? 6 : 11) * (1 - stun * 0.8), h);
@@ -280,15 +285,16 @@ export class Vehicle {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), lx = fz, lz = -fx;
     let vf = this.vx * fx + this.vz * fz, vl = this.vx * lx + this.vz * lz;
     let acc = 0;
-    const top = s.top * (surf === 2 ? 0.6 : surf === 3 ? 0.75 : 1);
+    const tPow = tn(this, 'power'), tBrk = s.brake * tn(this, 'brake'); // TUNE (AI-driven cars keep their simple handling)
+    const top = s.top * tn(this, 'topSpeed') * (surf === 2 ? 0.6 : surf === 3 ? 0.75 : 1);
     if (thr > 0) {
-      if (vf < -0.8) acc = s.brake * thr;
-      else { const r = clamp(vf / top, 0, 1.2); acc = s.accel * thr * Math.max(0, 1 - r * r * 0.92) * dmgK * (0.55 + 0.45 * mu); if (vf < 6) acc *= 0.82 + 0.18 * (vf / 6); }
+      if (vf < -0.8) acc = tBrk * thr;
+      else { const r = clamp(vf / top, 0, 1.2); acc = s.accel * tPow * thr * Math.max(0, 1 - r * r * 0.92) * dmgK * (0.55 + 0.45 * mu); if (vf < 6) acc *= 0.82 + 0.18 * (vf / 6); }
     } else if (thr < 0) {
-      if (vf > 0.8) acc = s.brake * thr * mu;
+      if (vf > 0.8) acc = tBrk * thr * mu;
       else { const r = clamp(-vf / (s.top * 0.3), 0, 1); acc = s.accel * 0.75 * thr * (1 - r * r) * dmgK; }
     }
-    if (this.brakeIn > 0 && Math.abs(vf) > 0.05) acc -= Math.sign(vf) * s.brake * this.brakeIn * mu;
+    if (this.brakeIn > 0 && Math.abs(vf) > 0.05) acc -= Math.sign(vf) * tBrk * this.brakeIn * mu;
     acc -= vf * Math.abs(vf) * s.drag;
     acc -= Math.sign(vf) * (thr === 0 ? 1.5 : 0.25) * Math.min(1, Math.abs(vf));
     if (this.handbrake) acc -= Math.sign(vf) * s.brake * 0.5 * Math.min(1, Math.abs(vf) * 0.5);
@@ -296,7 +302,7 @@ export class Vehicle {
     this.braking = (thr < 0 && vf > 0.8) || (thr > 0 && vf < -0.8) || this.brakeIn > 0.1 || this.handbrake;
     const nvf = vf + acc * h;
     if ((thr === 0 || this.parked) && Math.abs(nvf) < 0.12) vf = 0; else vf = nvf;
-    let grip = s.grip * mu * (1 - stun * 0.6);
+    let grip = s.grip * tn(this, 'grip') * mu * (1 - stun * 0.6); // TUNE
     const aslip = Math.abs(vl);
     if (hb) grip *= 0.2; else if (aslip > s.slip) grip *= 0.42;
     if (s.rwd && thr > 0.7 && Math.abs(this.steer) > steerMax * 0.55 && spd > 4 && spd < 26) grip *= 0.6;
@@ -890,7 +896,7 @@ export class Vehicles {
       _p.set(v.x, v.y, v.z); _s.set(1, 1, 1); _m.compose(_p, _q, _s);
       const lt = v.landedT !== undefined ? T - v.landedT : 9, heave = (lt < 0.8 ? -0.07 * Math.exp(-6 * lt) * Math.cos(17 * lt) : 0) + (v.onGround ? 0 : 0.04);
       if (v.q) { _e.set(v.bodyPitch + tiltP, 0, v.bodyRoll + tiltR); _q2.setFromEuler(_e); _q.multiply(_q2); } else { _e.set(v.pitch + v.bodyPitch + tiltP, v.yaw, v.roll + v.bodyRoll + tiltR); _q.setFromEuler(_e); }
-      _s.set(1, v.exploded ? 0.86 : 1, 1); _p.set(0, v.exploded ? -0.06 : heave - sink, 0).applyQuaternion(_q).add(_v3.set(v.x, v.y, v.z)); _m2.compose(_p, _q, _s);
+      _s.set(1, v.exploded ? 0.86 : 1, 1); _p.set(0, v.exploded ? -0.06 : heave - sink - (v.tune && v.tune.ride || 0), 0) /* TUNE: lowered suspension */.applyQuaternion(_q).add(_v3.set(v.x, v.y, v.z)); _m2.compose(_p, _q, _s);
       if (bike) _m.copy(_m2);
       const upright = _m2.elements[5] > 0.6;
       // ---- lamp state: the shader works out each lamp from these bits (blink and siren phases match the glow sprites)
@@ -930,7 +936,7 @@ export class Vehicles {
       a = u.dm.array; a[o] = v.crushF; a[o + 1] = v.crushR; a[o + 2] = v.hl; a[o + 3] = v.char > 0 ? 1 : 0;
       if (hi && bt.glass && !v.exploded && bt.ng < CAP) { const k = bt.ng++, ga = bt.glass.userData.dm.array, go = k * 4; bt.glass.setMatrixAt(k, _m2); ga[go] = v.crushF; ga[go + 1] = v.crushR; ga[go + 2] = v.hl; ga[go + 3] = 0; }
       // ---- occupants
-      if (hi && !bike && (v.driver || v.passengers.length)) {
+      if (hi && !bike && (v.driver || v.passengers.length) && !(G.chars && G.chars._seatPass)) { // the character batch seats real bodies when it can
         if (v.driver) this._occupant(v.driver === 'player' ? G.player : v.driver, g.seats[0], _m2);
         for (let k = 0; k < v.passengers.length; k++) { const p = v.passengers[k]; this._occupant(p, g.seats[Math.min(g.seats.length - 1, p.seat || k + 1)], _m2); }
       }
@@ -1198,3 +1204,5 @@ Vehicle.prototype.detach = function (part, impulse) { return G.vehicles ? G.vehi
 Vehicle.prototype.loseWheel = function (i, impulse) { return G.vehicles ? G.vehicles.loseWheel(this, i, impulse) : false; };
 Vehicle.prototype.setTyre = function (i, state) { return G.vehicles ? G.vehicles.setTyre(this, i, state) : false; };
 Vehicle.prototype.setDoor = function (side, open) { return G.vehicles ? G.vehicles.setDoor(this, side, open) : false; };
+// TUNE: does a tyre shrug off this cause? ('bullet' | 'spike' | 'explosion'). Bulletproof tyres (v.tune.bulletproofTyres) stop all but explosions.
+Vehicle.prototype.tyreProof = function (cause = 'bullet') { return !!(this.tune && this.tune.bulletproofTyres) && cause !== 'explosion'; };
