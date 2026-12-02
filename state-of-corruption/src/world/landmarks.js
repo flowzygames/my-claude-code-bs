@@ -4,6 +4,7 @@ import { G } from '../g.js';
 import { RNG, TAU, clamp } from '../util.js';
 import { Builder, WHITE } from './geo.js';
 import * as M from './map.js';
+import { FX } from './facade.js';
 
 const { CURB, SIDEWALK, POI } = M;
 let C, B, lin, world;
@@ -120,16 +121,38 @@ function park() {
   for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; bd.beam('flat', gx + Math.cos(a) * 4.5, CURB + 0.5, cz + Math.sin(a) * 4.5, gx + Math.cos(a) * 4.5, CURB + 3.6, cz + Math.sin(a) * 4.5, 0.18, lin(0xf0f0e8)); }
   bd.cyl('roof', gx, cz, 5.6, 0.2, CURB + 3.6, CURB + 5.6, 10, lin(0x3a6a5a, 1.3), 6, 6, false);
   platforms.push({ x0: gx - 4.2, x1: gx + 4.2, z0: cz - 4.2, z1: cz + 4.2, h: CURB + 0.5 });
+  // a loop path inside the railings, a playground, picnic tables, flower beds round the fountain
+  const L0 = { x0: b.x0 + 12, z0: b.z0 + 12, x1: b.x1 - 12, z1: b.z1 - 12 }, lw = 1.4;
+  bd.flat('concreteOv', L0.x0, L0.z0 - lw, L0.x1, L0.z0 + lw, CURB + 0.032, 3, pc); bd.flat('concreteOv', L0.x0, L0.z1 - lw, L0.x1, L0.z1 + lw, CURB + 0.032, 3, pc);
+  bd.flat('concreteOv', L0.x0 - lw, L0.z0, L0.x0 + lw, L0.z1, CURB + 0.032, 3, pc); bd.flat('concreteOv', L0.x1 - lw, L0.z0, L0.x1 + lw, L0.z1, CURB + 0.032, 3, pc);
+  for (let x = L0.x0 + 14; x < L0.x1 - 6; x += 28) { if (Math.abs(x - cx) < 6) continue; G.props.add('lampDeco', x, L0.z0 + 2.2, 0); G.props.add('lampDeco', x + 14, L0.z1 - 2.2, 0); G.props.add('bench', x + 7, L0.z0 + 2.4, Math.PI); G.props.add('bench', x + 7, L0.z1 - 2.4, 0); G.props.add('trash', x + 9.5, L0.z1 - 2.2, 0); }
+  const play = { x: cx + 26, z: cz + 22 };
+  { const px = play.x, pz = play.z, sc = lin(0xd8c8a0, 1.2); bd.flat('sand', px - 9, pz - 6, px + 9, pz + 6, CURB + 0.03, 3, sc);
+    const red = lin(0xc83a32, 1.3), blu = lin(0x2a6ab8, 1.3), yel = lin(0xe8c028, 1.3);
+    for (const sx of [-1, 1]) { bd.beam('flat', px - 6 + sx * 1.6, CURB, pz - 3.5, px - 6, CURB + 2.6, pz - 3.5, 0.1, red); bd.beam('flat', px - 6 + sx * 1.6, CURB, pz + 3.5, px - 6, CURB + 2.6, pz + 3.5, 0.1, red); }
+    bd.beam('flat', px - 6, CURB + 2.6, pz - 3.5, px - 6, CURB + 2.6, pz + 3.5, 0.12, red);
+    for (const sz of [-1.6, 1.6]) { bd.ribbon('flat2', px - 6, CURB + 2.6, pz + sz - 0.25, px - 6, CURB + 0.6, pz + sz - 0.25, 0.02, lin(0x8a8e94)); bd.ribbon('flat2', px - 6, CURB + 2.6, pz + sz + 0.25, px - 6, CURB + 0.6, pz + sz + 0.25, 0.02, lin(0x8a8e94)); bd.box('flat', px - 6.2, CURB + 0.55, pz + sz - 0.3, px - 5.8, CURB + 0.6, pz + sz + 0.3, { col: lin(0x1c1c1e) }); }
+    bd.box('flat', px + 1, CURB, pz - 3, px + 3, CURB + 2.2, pz - 1, { col: blu, noTop: false }); bd.box('flat', px + 0.8, CURB + 2.2, pz - 3.2, px + 3.2, CURB + 2.35, pz - 0.8, { col: yel });
+    bd.slope('flat2', px + 3, CURB + 2.0, pz - 2.6, px + 3, CURB + 2.0, pz - 1.4, px + 7, CURB + 0.2, pz - 1.4, px + 7, CURB + 0.2, pz - 2.6, yel);
+    for (let k = 0; k < 4; k++) bd.beam('flat', px + 1 + (k % 2) * 2, CURB, pz - 3 + Math.floor(k / 2) * 2, px + 1 + (k % 2) * 2, CURB + 2.2, pz - 3 + Math.floor(k / 2) * 2, 0.12, red);
+    bd.cyl('flat', px + 2, pz + 3, 2.2, 2.2, CURB, CURB + 0.25, 12, blu); bd.cyl('flat', px + 2, pz + 3, 0.1, 0.1, CURB + 0.25, CURB + 1.0, 6, yel);
+    for (let k = 0; k < 4; k++) G.props.add('bench', px - 8.5 + k * 0.0, pz - 4.5 + k * 3, Math.PI / 2);
+    G.col.addBox(px + 1, pz - 3, px + 3, pz - 1, 0, CURB + 2.35); }
+  for (const [tx, tz] of [[cx - 30, cz - 24], [cx - 22, cz - 28], [cx - 36, cz - 30], [cx - 28, cz + 26]]) { const wc = lin(0x8a6a48, 1.2); bd.box('wood', tx - 1.0, CURB + 0.72, tz - 0.4, tx + 1.0, CURB + 0.78, tz + 0.4, { col: wc }); for (const s of [-1, 1]) bd.box('wood', tx - 1.0, CURB + 0.42, tz + s * 0.65 - 0.15, tx + 1.0, CURB + 0.47, tz + s * 0.65 + 0.15, { col: wc }); for (const s of [-1, 1]) bd.box('flat', tx + s * 0.8 - 0.05, CURB, tz - 0.8, tx + s * 0.8 + 0.05, CURB + 0.72, tz + 0.8, { col: lin(0x5a4a3a) }); G.col.addBox(tx - 1, tz - 0.8, tx + 1, tz + 0.8, 0, CURB + 0.8, { noCam: true }); }
+  for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; G.props.add('flowers', cx + Math.cos(a) * 7.2, cz + Math.sin(a) * 7.2, a, 1.3); }
   for (let k = 0; k < 70; k++) {
     const x = r.range(b.x0 + 6, b.x1 - 6), z = r.range(b.z0 + 6, b.z1 - 6);
     if (Math.abs(z - cz) < 3.5 || Math.abs(x - cx) < 3.5 || Math.hypot(x - cx, z - cz) < 12 || Math.hypot(x - gx, z - cz) < 8 || Math.hypot(x - sx, z - cz) < 4) continue;
-    G.props.add(r.pick(['tree', 'tree', 'tree2', 'pine', 'bush']), x, z, r.range(0, 6.28), r.range(0.85, 1.35));
+    if (Math.abs(x - play.x) < 11 && Math.abs(z - play.z) < 8) continue; if (Math.abs(x - (cx - 29)) < 10 && Math.abs(z - (cz - 27)) < 7) continue; if (Math.abs(x - (cx - 28)) < 3 && Math.abs(z - (cz + 26)) < 3) continue;
+    if (Math.abs(z - L0.z0) < 2.6 || Math.abs(z - L0.z1) < 2.6 || Math.abs(x - L0.x0) < 2.6 || Math.abs(x - L0.x1) < 2.6) continue;
+    G.props.add(r.pick(['tree', 'oak', 'tree2', 'pine', 'bush', 'oak', 'cypress']), x, z, r.range(0, 6.28), r.range(0.85, 1.35));
   }
   for (let k = -3; k <= 3; k++) { if (k === 0) continue; G.props.add('bench', cx + k * 20, cz - 2.6, 0); G.props.add('lampDeco', cx + k * 20 + 8, cz + 2.4, 0); }
   const r2 = new RNG(8901);
   for (let k = 0; k < 260; k++) {
     const x = r2.range(b.x0 + 5, b.x1 - 5), z = r2.range(b.z0 + 5, b.z1 - 5);
     if (Math.abs(z - cz) < 2.4 || Math.abs(x - cx) < 2.4 || Math.hypot(x - cx, z - cz) < 10.5 || Math.hypot(x - gx, z - cz) < 6.5 || Math.hypot(x - sx, z - cz) < 3) continue;
+    if ((Math.abs(x - play.x) < 10 && Math.abs(z - play.z) < 7) || Math.abs(z - L0.z0) < 1.6 || Math.abs(z - L0.z1) < 1.6 || Math.abs(x - L0.x0) < 1.6 || Math.abs(x - L0.x1) < 1.6) continue;
     G.props.add(r2.pick(['tuft', 'tuft', 'tuft', 'flowers', 'flowers', 'rock', 'bush']), x, z, r2.range(0, 6.28), r2.range(0.8, 1.4));
   }
   for (const sg of [-1, 1]) for (let x = b.x0 + 10; x < b.x1 - 10; x += 2.0) { if (Math.abs(x - cx) < 11 || Math.abs(x - gx) < 7 || Math.abs(x - sx) < 4) continue; if (((x * 7) | 0) % 9 < 6) G.props.add('hedge', x, cz + sg * 2.9, 0, 1.05); }
@@ -193,9 +216,16 @@ function estate() {
     if (x > cx - 34 && x < cx + 70 && z > b.z0 + 10 && z < hz + 60) continue;
     if (Math.abs(x - cx) < 7 && z > hz + 40) continue;
     if (x > tx0 - 2 && x < tx0 + 20 && z > tz0 - 2 && z < tz0 + 38) continue;
-    G.props.add(r.pick(['tree', 'palm', 'pine', 'tree2', 'bush', 'palm']), x, z, r.range(0, 6.28), r.range(0.9, 1.3));
+    G.props.add(r.pick(['tree', 'palm', 'cypress', 'oak', 'bush', 'palm', 'cypress']), x, z, r.range(0, 6.28), r.range(0.9, 1.3));
   }
   for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) G.props.add('lampDeco', cx + sx * 6.5, hz + 62 + k * 16, 0);
+  // the gates stand open against the wall; lights in the gardens and under the pool; loungers; two statues by the steps
+  for (const sx of [-1, 1]) { const gx = cx + sx * 5.4, ic = lin(0x1c1c1e); for (let k = 0; k <= 10; k++) bd0.beam('flat', gx, CURB, Z1 - 0.6 - k * 0.48, gx, CURB + 2.6 + Math.sin(k / 10 * Math.PI) * 0.5, Z1 - 0.6 - k * 0.48, 0.05, ic); bd0.beam('flat', gx, CURB + 0.3, Z1 - 0.6, gx, CURB + 0.3, Z1 - 5.4, 0.08, ic); bd0.beam('flat', gx, CURB + 2.3, Z1 - 0.6, gx, CURB + 2.3, Z1 - 5.4, 0.08, ic); }
+  for (let k = 0; k < 10; k++) { G.props.addGlow(cx - 14 + k * 3.1, CURB + 0.2, b.z0 + 20, 0x5ad8ff, 4); G.props.addGlow(cx - 14 + k * 3.1, CURB + 0.2, hz - 12, 0x5ad8ff, 4); }
+  for (let k = 0; k < 6; k++) { G.props.add('umbrella', cx - 18 + k * 7.2, b.z0 + 13.5, k * 1.3); }
+  for (const sx of [-1, 1]) { const px = cx + sx * 9, pz = hz + 37.5; bd0.box('concrete', px - 0.7, CURB, pz - 0.7, px + 0.7, CURB + 1.4, pz + 0.7, { col: lin(0xe8e2d4, 1.3), tileW: 2, tileH: 2 }); bd0.box('shiny', px - 0.25, CURB + 1.4, pz - 0.18, px + 0.25, CURB + 3.0, pz + 0.18, { col: [0.75, 0.72, 0.66] }); bd0.cyl('shiny', px, pz, 0.18, 0.16, CURB + 3.0, CURB + 3.4, 8, [0.75, 0.72, 0.66]); G.col.addBox(px - 0.7, pz - 0.7, px + 0.7, pz + 0.7, 0, CURB + 3); }
+  for (let z = hz + 62; z < Z1 - 4; z += 8) for (const sx of [-1, 1]) G.props.addGlow(cx + sx * 5.2, CURB + 0.3, z + 4, 0xffe2b0, 2.4);
+  for (let k = 0; k < 14; k++) G.props.add('hedge', cx - 24 + (k % 7) * 1.9 + (k > 6 ? 30.6 : 0), hz + 60, 0, 1.1);
   // guard booth
   wallBox(bd0, cx + 8, Z1 - 6, cx + 11, Z1 - 2.5, 2.6, wc);
   POI.estate.court = { x: cx, z: hz + 46 };
@@ -255,6 +285,10 @@ function port() {
   for (let k = 0; k < 10; k++) G.props.add(r.pick(['crate', 'crate', 'barrier', 'cone']), cl.x + r.range(-28, 28), cl.z + r.range(-22, 22), r.range(0, 6.28));
   for (let z = Z0 + 40; z < Z1; z += 110) { lightMast(X0 + 6, z, 28, 0xfff2d8); lightMast(X1 - 4, z + 50, 28, 0xfff2d8); }
   lightMast(cl.x - 30, cl.z, 28, 0xfff2d8); lightMast(cl.x + 32, cl.z + 6, 28, 0xfff2d8);
+  // working machinery: forklifts in the clearing, straddle carriers in the lanes
+  const fork = (fx, fz, yaw) => { const fb = new Builder(), yc = lin(0xe8b020, 1.3), dk = lin(0x2a2a2e); fb.box('flat', -0.6, 0.3, -1.1, 0.6, 1.3, 0.9, { col: yc }); fb.box('flat', -0.55, 1.3, -0.9, 0.55, 1.45, 0.2, { col: dk }); for (const sx of [-0.55, 0.55]) for (const sz of [-0.9, 0.2]) fb.beam('flat', sx, 1.3, sz, sx, 2.2, sz, 0.06, dk); fb.box('flat', -0.6, 2.15, -0.95, 0.6, 2.22, 0.25, { col: dk }); for (const sx of [-0.4, 0.4]) fb.beam('flat', sx, 0.1, 1.05, sx, 2.6, 1.05, 0.1, dk); for (const sx of [-0.3, 0.3]) fb.box('flat', sx - 0.06, 0.08, 1.05, sx + 0.06, 0.14, 2.1, { col: dk }); for (const sx of [-0.62, 0.62]) for (const sz of [-0.7, 0.55]) fb.cyl('flat', sx, sz, 0.32, 0.32, 0, 0.12, 8, dk); fb.box('flat', -0.5, 0.9, -1.35, 0.5, 1.4, -1.1, { col: dk }); const g = new THREE.Group(); fb.build(C.MATS, g); g.position.set(fx, CURB, fz); g.rotation.y = yaw; g.updateMatrixWorld(true); world.root.add(g); G.col.addBox(fx - 1.2, fz - 1.2, fx + 1.2, fz + 1.2, 0, 2.2); };
+  fork(cl.x - 10, cl.z + 8, 0.7); fork(cl.x + 6, cl.z - 10, 2.6); fork(cl.x + 26, cl.z + 4, -1.2); fork(X0 + 20, cz + 30, 1.6);
+  for (const [sxp, szp] of [[X0 + 37, Z0 + 60], [X0 + 58, Z1 - 70], [X0 + 100, Z0 + 140]]) { const bd = B(sxp, szp), sc = lin(0xd8d0c0, 1.3); for (const ox of [-2.6, 2.6]) for (const oz of [-4.5, 4.5]) { bd.box('flat', sxp + ox - 0.25, CURB, szp + oz - 0.25, sxp + ox + 0.25, CURB + 12, szp + oz + 0.25, { col: sc }); G.col.addBox(sxp + ox - 0.3, szp + oz - 0.3, sxp + ox + 0.3, szp + oz + 0.3, 0, CURB + 12); bd.cyl('flat', sxp + ox, szp + oz, 0.5, 0.5, CURB, CURB + 0.3, 8, lin(0x1c1c1e)); } for (const ox of [-2.6, 2.6]) bd.box('flat', sxp + ox - 0.3, CURB + 11, szp - 4.8, sxp + ox + 0.3, CURB + 12.4, szp + 4.8, { col: sc }); bd.box('flat', sxp - 2.9, CURB + 12, szp - 1.2, sxp + 2.9, CURB + 13.2, szp + 1.2, { col: lin(0x3a3e44) }); bd.box('flat', sxp + 1.6, CURB + 10.2, szp + 3.4, sxp + 2.9, CURB + 11.6, szp + 4.8, { col: lin(0x2a3a5a) }); world.beacons.push({ x: sxp, y: CURB + 13.6, z: szp }); }
   // office trailers by the gate
   wallBox(B(X0 + 8, cz - 16), X0 + 4, cz - 22, X0 + 13, cz - 12, 3, lin(0xd8d8d0, 1.3), 'metal');
   // ---- quay east of Harbor Rd
@@ -268,6 +302,9 @@ function port() {
     for (let k = 0; k < 4; k++) bd.cyl('flat', qx1 - 2.2, z + 12 + k * 25, 0.3, 0.4, CURB, CURB + 0.6, 6, lin(0x2a2a2e));
   }
   B(qx0 + 30, 500).quad('concrete', qx0, -4, 500, qx1, -4, 500, qx1, CURB, 500, qx0, CURB, 500, 0, 0, -1, 0, 0, 16, 1, 0.3, 0.3, 0.3);
+  // crane rails and hazard paint along the quay
+  for (const rx of [2031, 2053]) for (let z = 980; z < 1500; z += 100) { B(rx, z + 50).flat('paint', rx - 0.12, z, rx + 0.12, Math.min(1500, z + 100), CURB + 0.02, 1, lin(0x4a4c50)); }
+  for (let z = 520; z < 1910; z += 6) { const bdq = B(qx1 - 3, z); bdq.flat('paint', qx1 - 3.4, z, qx1 - 2.6, z + 3, CURB + 0.022, 1, lin(0xd8b028, 1.2)); }
   // gantry cranes
   for (const [z, hex] of [[1040, 0xd86a28], [1170, 0x2f6a9a], [1300, 0xd86a28], [1430, 0x2f6a9a]]) crane(2042, z, hex);
   ship(2098, 1060, 1320);
@@ -276,6 +313,7 @@ function port() {
     const bd = B(2040, z + 25);
     const h = 9 + r.int(0, 4);
     bd.box('industrial', 2018, CURB, z, 2060, CURB + h, z + 50, { col: lin(r.pick([0x7a8a98, 0x9a7a5a, 0x8a9488]), 1.7), tileW: 16, tileH: 16, top: { mat: 'roof', col: lin(0x7a7a78) } });
+    for (let sz = z + 4; sz < z + 47; sz += 7) { bd.box('shiny', 2022, CURB + h, sz, 2056, CURB + h + 0.4, sz + 1.4, { col: [0.14, 0.19, 0.26] }); bd.box('flat', 2021.8, CURB + h, sz - 0.08, 2056.2, CURB + h + 0.48, sz, { col: lin(0x8a8e94) }); }
     G.col.addBox(2018, z, 2060, z + 50, 0, h); world.buildingRects.push({ x0: 2018, z0: z, x1: 2060, z1: z + 50, h });
   }
 }
@@ -413,8 +451,14 @@ function bridge() {
       const za = z0 + 2 + (z1 - z0 - 4) * k / CN, zb = z0 + 2 + (z1 - z0 - 4) * (k + 1) / CN, bd = B(X, (za + zb) / 2);
       bd.beam('flat', x, cy(za), za, x, cy(zb), zb, 0.7, steel);
       if (k % 2 === 0 && cy(za) > H(za) + 3) bd.beam('flat', x, cy(za), za, x, H(za) + 1.1, za, 0.16, dark);
-      if (k % 4 === 0) G.props.addGlow(x, cy(za) + 0.5, za, 0xfff0d0, 5);
+      if (k % 2 === 0) G.props.addGlow(x, cy(za) + 0.5, za, 0xfff0d0, k % 4 === 0 ? 5 : 3.5);
     }
+  }
+  // floodlights washing up the towers, an overhead toll gantry where the deck meets the island
+  for (const z of tz) for (const s of [-1, 1]) for (const y of [8, 30, 50]) G.props.addGlow(X + s * (EW + 2.2), y, z + 2.6, 0xffd8a0, 9);
+  { const gz = 2182, gy = H(gz), bd = B(X, gz), pc = lin(0x5a5e64); for (const s of [-1, 1]) { bd.box('flat', X + s * (EW + 1.2) - 0.3, gy - 2, gz - 0.3, X + s * (EW + 1.2) + 0.3, gy + 7.2, gz + 0.3, { col: pc }); G.col.addBox(X + s * (EW + 1.2) - 0.3, gz - 0.3, X + s * (EW + 1.2) + 0.3, gz + 0.3, gy - 2, gy + 7.2); }
+    bd.box('flat', X - EW - 1.5, gy + 6.4, gz - 0.5, X + EW + 1.5, gy + 7.2, gz + 0.5, { col: pc });
+    for (let k = 0; k < 6; k++) { const lx = X - EW + 2.2 + k * 5.1; bd.box('flat', lx - 1.6, gy + 5.0, gz - 0.62, lx + 1.6, gy + 6.4, gz - 0.5, { col: lin(0x0c2a18) }); bd.quad('nightglow', lx + 1.4, gy + 5.15, gz - 0.63, lx - 1.4, gy + 5.15, gz - 0.63, lx - 1.4, gy + 6.25, gz - 0.63, lx + 1.4, gy + 6.25, gz - 0.63, 0, 0, -1, 0, 0, 1, 1, k % 3 === 2 ? 2.4 : 0.4, k % 3 === 2 ? 0.6 : 2.4, 0.5); G.props.addGlow(lx, gy + 4.6, gz - 1.2, 0xeaf4ff, 5); }
   }
   // abutments
   B(X, 1912).box('concrete', X - EW - 1, -4, 1909, X + EW + 1, -0.1, 1921, { col: conc, tileW: 4, tileH: 4, noTop: true });
@@ -498,6 +542,17 @@ function airport() {
       jet(x - 4, hz0 + 22, Math.PI * 0.5, 0.62, 0xf0f0f0, 0x1a1a1e);
       for (const [ox, oz] of [[-20, 8], [-22, 30], [16, 6], [20, 34], [8, 40], [-10, 42]]) G.props.add('crate', x + ox, hz0 + oz, r.range(0, 6));
       wallBox(b2, x + 14, hz0 + 14, x + 22, hz0 + 18, 2.4, lin(0x4a5a6a), 'metal');
+      // inside: painted guide lines, tool chests and benches along the walls, drums and tyres, a catwalk, lamps under the roof, boarding stairs
+      const yl = lin(0xd8b028, 1.2), rd = lin(0xb8261c, 1.3), dk = lin(0x2a2c30);
+      b2.flat('paint', x - 24, hz1 - 14.2, x + 24, hz1 - 13.9, 0.02, 1, yl); b2.flat('paint', x - 0.15, hz0 + 4, x + 0.15, hz1, 0.02, 1, yl);
+      for (let k = 0; k < 5; k++) b2.flat('paint', x - 26 + k * 0.9, hz1 - 2.2, x - 25.6 + k * 0.9, hz1 - 0.4, 0.021, 1, k % 2 ? dk : yl);
+      for (let k = 0; k < 6; k++) { const tz = hz0 + 4 + k * 6.5; if (k === 2) continue; b2.box('flat', x - w + 1.1, 0, tz, x - w + 1.8, 1.0, tz + 1.4, { col: rd }); for (let d = 0; d < 4; d++) b2.box('flat', x - w + 1.79, 0.15 + d * 0.22, tz + 0.1, x - w + 1.81, 0.3 + d * 0.22, tz + 1.3, { col: lin(0x7a1814) }); G.col.addBox(x - w + 1.1, tz, x - w + 1.8, tz + 1.4, 0, 1.0); }
+      for (const bz of [hz0 + 6, hz0 + 26]) { b2.box('wood', x + w - 2.2, 0.9, bz, x + w - 1.1, 0.98, bz + 3.2, { col: lin(0x8a6a48, 1.2) }); for (const zz of [bz + 0.1, bz + 3.0]) b2.box('flat', x + w - 2.1, 0, zz, x + w - 1.2, 0.9, zz + 0.1, { col: dk }); b2.box('flat', x + w - 1.15, 1.0, bz, x + w - 1.05, 2.2, bz + 3.2, { col: lin(0x6a6e74) }); G.col.addBox(x + w - 2.2, bz, x + w - 1.1, bz + 3.2, 0, 1.0); }
+      for (let k = 0; k < 6; k++) { const dx = x + w - 4.5 + (k % 3) * 0.7, dz = hz0 + 16 + Math.floor(k / 3) * 0.7; b2.cyl('flat', dx, dz, 0.3, 0.3, 0, 0.9, 8, lin(k % 2 ? 0x2a5a8a : 0xb8261c, 1.2)); }
+      for (let k = 0; k < 5; k++) b2.cyl('flat', x - w + 4, hz0 + 3, 0.45, 0.45, k * 0.28, k * 0.28 + 0.26, 10, lin(0x141416));
+      b2.box('flat', x - w + 1, 4.6, hz0 + 1, x + w - 1, 4.75, hz0 + 3, { col: lin(0x5a5e64) }); for (let xx = x - w + 1; xx <= x + w - 1; xx += 4) { b2.beam('flat', xx, 0, hz0 + 2.9, xx, 4.6, hz0 + 2.9, 0.12, dk); b2.beam('flat', xx, 5.7, hz0 + 3, xx + 4, 5.7, hz0 + 3, 0.05, yl); }
+      for (const ox of [-18, -6, 6, 18]) for (const oz of [10, 30]) { b2.beam('flat', x + ox, h - 0.2, hz0 + oz, x + ox, h - 2.4, hz0 + oz, 0.02, dk); b2.cyl('flat', x + ox, hz0 + oz, 0.5, 0.2, h - 2.7, h - 2.4, 10, lin(0x3a3e44)); b2.cyl('neon', x + ox, hz0 + oz, 0.3, 0.3, h - 2.72, h - 2.7, 8, [1.6, 1.7, 1.8]); }
+      { const sx = x - 12, sz = hz0 + 17; b2.box('flat', sx - 1.2, 0, sz - 3, sx + 1.2, 0.9, sz + 2, { col: lin(0xf0f0ec, 1.2) }); for (let k = 0; k < 8; k++) b2.box('flat', sx - 0.9, 0.9 + k * 0.28, sz - 2.6 + k * 0.5, sx + 0.9, 1.0 + k * 0.28, sz - 2.1 + k * 0.5, { col: lin(0x8a8e94) }); b2.beam('flat', sx - 0.9, 1.9, sz - 2.6, sx - 0.9, 3.4, sz + 1.4, 0.05, lin(0x8a8e94)); b2.beam('flat', sx + 0.9, 1.9, sz - 2.6, sx + 0.9, 3.4, sz + 1.4, 0.05, lin(0x8a8e94)); G.col.addBox(sx - 1.2, sz - 3, sx + 1.2, sz + 2, 0, 0.9); }
     } else {
       b2.box('industrial', x - w, 0, hz0, x + w, h, hz1, { col, tileW: 16, tileH: 16, top: { mat: 'roof', col: lin(0x7a7e84) } });
       const dc = lin(0x55595f);
@@ -522,6 +577,21 @@ function airport() {
   // parked airliners on the apron, facing the terminal
   jet(1130, 2356, Math.PI, 1.0, 0xf4f4f4, 0x1a4a9a); jet(1300, 2356, Math.PI, 1.0, 0xf4f4f4, 0xc83a32); jet(1470, 2356, Math.PI, 1.0, 0xf4f4f4, 0x2a8a6a);
   jet(820, 2372, Math.PI * 0.75, 0.62, 0xe8e8e8, 0x2a2a2e);
+  // jet bridges from the terminal to the three gates, and the vehicles that crowd round a turnaround
+  for (const jx of [1130, 1300, 1470]) {
+    const bx = jx - 3.4, z0 = T.z1 + 0.5, z1 = 2334, bd2 = B(bx, (z0 + z1) / 2), gc = lin(0xb8bcc2, 1.3), dk = lin(0x3a3e44);
+    bd2.box('metal', bx - 1.4, 4.2, z0, bx + 1.4, 7.0, z1 - 2, { col: gc, tileW: 3, tileH: 3, bottom: true }); bd2.box('metal', bx - 1.7, 4.0, z1 - 2, bx + 1.7, 7.3, z1, { col: lin(0x8a8e94, 1.2), bottom: true });
+    for (let z = z0 + 3; z < z1 - 3; z += 3) bd2.box('flat', bx - 1.42, 4.3, z, bx + 1.42, 6.9, z + 0.12, { col: lin(0x9a9ea4, 1.2), noTop: true });
+    for (const sx of [-1.2, 1.2]) { bd2.beam('flat', bx + sx, 0, z1 - 6, bx + sx, 4.2, z1 - 6, 0.3, dk); bd2.cyl('flat', bx + sx, z1 - 6, 0.45, 0.45, 0, 0.5, 8, lin(0x1c1c1e)); G.col.addBox(bx + sx - 0.3, z1 - 6.3, bx + sx + 0.3, z1 - 5.7, 0, 4.2); }
+    bd2.cyl('metal', bx, z0 + 1.6, 2.2, 2.2, 3.9, 7.3, 10, gc); bd2.beam('flat', bx, 0, z0 + 1.6, bx, 3.9, z0 + 1.6, 0.6, dk); G.col.addBox(bx - 0.4, z0 + 1.2, bx + 0.4, z0 + 2.0, 0, 3.9);
+    G.props.addGlow(bx, 7.6, z1 - 1, 0xfff0d0, 6, true);
+    const vx = jx + 7, gv = B(vx, 2350), w2 = lin(0xf0f0ec, 1.3), yv = lin(0xe8b020, 1.3);
+    gv.box('flat', vx - 0.8, 0.3, 2340, vx + 0.8, 1.5, 2342.4, { col: yv }); for (let k = 0; k < 3; k++) { const z = 2343.4 + k * 2.6; gv.box('flat', vx - 0.8, 0.4, z, vx + 0.8, 0.55, z + 2.2, { col: lin(0x5a5e64) }); if (k < 2) gv.box('flat', vx - 0.7, 0.55, z + 0.1, vx + 0.7, 1.3, z + 2.1, { col: lin(r.pick([0x2a4a8a, 0x8a2a22, 0x4a4a4a, 0x2a6a3a]), 1.2) }); }
+    G.col.addBox(vx - 0.9, 2340, vx + 0.9, 2351, 0, 1.5);
+    const fx = jx - 10; gv.box('flat', fx - 1.2, 0.4, 2352, fx + 1.2, 2.6, 2354.6, { col: w2 }); gv.box('metal', fx - 1.3, 0.6, 2354.8, fx + 1.3, 2.8, 2361, { col: lin(0xd8d8d4, 1.2) }); for (const sz of [2353, 2356, 2360]) for (const sx of [-1.2, 1.2]) gv.cyl('flat', fx + sx, sz, 0.5, 0.5, 0, 0.18, 8, lin(0x1c1c1e)); G.col.addBox(fx - 1.3, 2352, fx + 1.3, 2361, 0, 2.8);
+  }
+  { const wx = 1975, wz = 2440, bw = B(wx, wz); bw.beam('flat', wx, 0, wz, wx, 7, wz, 0.12, lin(0xd0d0d0)); for (let k = 0; k < 4; k++) { const r0 = 0.55 - k * 0.1; bw.box('flat', wx + 0.2 + k * 0.7, 6.6 - r0, wz - r0, wx + 0.9 + k * 0.7, 6.6 + r0, wz + r0, { col: lin(k % 2 ? 0xf0f0f0 : 0xe86a1a, 1.3) }); } G.props.addGlow(wx, 7.2, wz, 0xff3020, 3); }
+  for (let k = 1; k <= 8; k++) { G.props.addGlow(rx0 - k * 12, 0.6, rz, 0xffffff, 4); G.props.addGlow(rx1 + k * 12, 0.6, rz, 0xffffff, 4); for (const s of [-1, 1]) { G.props.addGlow(rx0 - k * 12, 0.6, rz + s * 4, 0xfff0c0, 2.5); G.props.addGlow(rx1 + k * 12, 0.6, rz + s * 4, 0xfff0c0, 2.5); } }
   // fuel farm (west)
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const x = 680 + i * 46, z = 2220 + j * 44, b2 = B(x, z); b2.cyl('metal', x, z, 15, 15, 0, 12, 18, lin(0xe8e8e4, 1.4), 6, 6); b2.cyl('metal', x, z, 15, 0.5, 12, 13.6, 18, lin(0xd0d0cc, 1.4), 6, 6, false); G.col.addBox(x - 12.5, z - 12.5, x + 12.5, z + 12.5, 0, 12); world.buildingRects.push({ x0: x - 12, z0: z - 12, x1: x + 12, z1: z + 12, h: 12 }); }
   for (const [mx, mz] of [[1000, 2340], [1220, 2320], [1420, 2320], [1600, 2350], [900, 2320], [1760, 2380], [1900, 2380]]) lightMast(mx, mz, 24, 0xeef4ff);
@@ -602,6 +672,18 @@ function coast() {
   { const r3 = new RNG(8951); for (let k = 0; k < 420; k++) { const z = r3.range(4, 1890); if (Math.abs(z - 950) < 16) continue; const roll = r3.next(); if (roll < 0.7) G.props.add('tuft', r3.range(-30.5, -26.5), z, r3.range(0, 6.28), r3.range(1.2, 2.0)); else if (roll < 0.9) G.props.add('rock', r3.range(-60, -28), z, r3.range(0, 6.28), r3.range(0.5, 1.3)); else G.props.add('bush', r3.range(-29.5, -27), z, r3.range(0, 6.28), r3.range(0.6, 0.9)); } }
   // beach life
   for (let k = 0; k < 150; k++) { const x = r.range(-58, -30), z = r.range(10, 1870); if (Math.abs(z - 950) < 16) continue; G.props.add('umbrella', x, z, r.range(0, 6.28), r.range(0.9, 1.15)); }
+  { const r4 = new RNG(8960), cols = [0xc83a32, 0x2a6ab8, 0xe8c028, 0x2f9a6a, 0xe86aa0, 0xf0f0e8, 0x7a3a9a, 0xe8802a];
+    const rq = (bd, x, z, hx, hz, yaw, y, col) => { const c = Math.cos(yaw), s2 = Math.sin(yaw), P = (lx, lz) => [x + lx * c + lz * s2, z - lx * s2 + lz * c]; const a = P(-hx, hz), b2 = P(hx, hz), cc = P(hx, -hz), d = P(-hx, -hz); bd.quad('paint', a[0], y, a[1], b2[0], y, b2[1], cc[0], y, cc[1], d[0], y, d[1], 0, 1, 0, 0, 0, 1, 1, col[0], col[1], col[2]); };
+    for (let k = 0; k < 240; k++) { const x = r4.range(-49, -29), z = r4.range(10, 1880); if (Math.abs(z - 950) < 18) continue; const bd = B(x, z), yaw = r4.range(-0.4, 0.4), c1 = lin(r4.pick(cols), 1.2), c2 = lin(r4.pick(cols), 1.2); rq(bd, x, z, 0.45, 0.9, yaw, 0.072, c1); rq(bd, x, z, 0.45, 0.18, yaw, 0.074, c2); }
+    for (let z = 120; z < 1880; z += 380) { if (Math.abs(z - 950) < 40) continue; const x = -39, bd = B(x, z), wc = lin(0xe8e8e0, 1.3); for (const s of [-1, 1]) { bd.beam('flat', x, 0, z + s * 4.6, x, 2.5, z + s * 4.6, 0.1, wc); } bd.ribbon('flat2', x, 2.45, z - 4.6, x, 2.45, z + 4.6, 0.9, lin(0x1c1c1e)); bd.ribbon('flat2', x, 2.47, z - 4.6, x, 2.47, z + 4.6, 0.06, wc); for (const [ax, az, bx2, bz2] of [[-4, -8, 4, -8], [-4, 8, 4, 8], [-4, -8, -4, 8], [4, -8, 4, 8]]) bd.flat('paint', x + Math.min(ax, bx2) - 0.05, z + Math.min(az, bz2) - 0.05, x + Math.max(ax, bx2) + 0.05, z + Math.max(az, bz2) + 0.05, 0.07, 1, lin(0x2a6ab8, 1.2)); G.col.addBox(x - 0.1, z - 4.7, x + 0.1, z - 4.5, 0, 2.5); G.col.addBox(x - 0.1, z + 4.5, x + 0.1, z + 4.7, 0, 2.5); }
+    for (let k = 0; k < 40; k++) { const x = r4.range(-50, -32), z = r4.range(20, 1870); if (Math.abs(z - 950) < 18) continue; B(x, z).rbox('flat', x, z, 0.27, 0.04, -0.2, 1.9, r4.range(0, 6.28), lin(r4.pick(cols), 1.2), 1); }
+    const kiosk = ['SURF SHACK', 'DONUTS', 'EL REY TACOS', 'SALT & LIME', 'GRIND HOUSE', 'BURGER BARN', 'DAILY CRUMB'];
+    for (let k = 0; k < 9; k++) { const z = 6 + 17 * (6 + k * 6) + 8.5; if (z > 1890 || Math.abs(z - 950) < 20) continue; const x0k = -21, bd = B(x0k, z), c = lin(r4.pick([0x2a8aa8, 0xe8c028, 0xc83a32, 0x3a9a6a]), 1.2);
+      bd.box('wood', x0k - 1.4, CURB, z - 1.25, x0k + 1.4, CURB + 2.5, z + 1.25, { col: lin(0xe8dcc8, 1.2), tileW: 2, tileH: 2 }); bd.hip('flat', x0k - 1.4, z - 1.25, x0k + 1.4, z + 1.25, CURB + 2.5, 0.7, c, 0.5);
+      bd.quad('flat', x0k + 1.42, CURB + 1.0, z + 1.0, x0k + 1.42, CURB + 1.0, z - 1.0, x0k + 1.42, CURB + 2.1, z - 1.0, x0k + 1.42, CURB + 2.1, z + 1.0, 1, 0, 0, 0, 0, 1, 1, 0.08, 0.07, 0.06);
+      bd.box('flat', x0k + 1.4, CURB + 0.95, z - 1.1, x0k + 1.8, CURB + 1.02, z + 1.1, { col: lin(0xd8c8a8) }); C.signQuad(bd, kiosk[k % kiosk.length], x0k + 1.43, z, CURB + 2.15, 1, 0, 2.2, 0.02);
+      G.props.addGlow(x0k + 2, CURB + 2.2, z, 0xffe2b0, 4); G.col.addBox(x0k - 1.4, z - 1.25, x0k + 1.4, z + 1.25, 0, CURB + 2.5); }
+  }
   for (let z = 180; z < 1900; z += 360) { // lifeguard towers
     const x = -46, bd = B(x, z), c = lin(0xf0e8d8, 1.3);
     for (const [ox, oz] of [[-1.2, -1.2], [1.2, -1.2], [1.2, 1.2], [-1.2, 1.2]]) bd.beam('wood', x + ox, 0, z + oz, x + ox, 2.4, z + oz, 0.2, wood);
@@ -633,6 +715,9 @@ function coast() {
   B(-30, 950).beam('flat', -30, py, pz0, -30, py + 8.4, pz0, 0.4, lin(0xe8e8e8)); B(-30, 950).beam('flat', -30, py, pz1, -30, py + 8.4, pz1, 0.4, lin(0xe8e8e8));
   B(-30, 950).box('nightglow', -30.2, py + 8.2, pz0, -29.8, py + 8.5, pz1, { col: [3, 0.6, 2.2] });
   ferris(-213, 950, py);
+  // a drop tower at the end of the pier
+  { const tx = -229, tzz = 970, bd = B(tx, tzz), tc = lin(0xd8d8d0, 1.3); for (const [ox, oz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bd.beam('flat', tx + ox * 0.9, py, tzz + oz * 0.9, tx + ox * 0.6, py + 38, tzz + oz * 0.6, 0.18, tc); for (let y = py + 3; y < py + 38; y += 3) bd.box('flat', tx - 0.95, y, tzz - 0.95, tx + 0.95, y + 0.12, tzz + 0.95, { col: tc, noTop: true });
+    bd.box('flat', tx - 2.2, py + 9, tzz - 2.2, tx + 2.2, py + 10.4, tzz + 2.2, { col: lin(0xc83a32, 1.3) }); for (let k = 0; k < 12; k++) G.props.addGlow(tx, py + 4 + k * 3, tzz + 1.0, k % 2 ? 0xff5ad0 : 0x5ad8ff, 3); world.beacons.push({ x: tx, y: py + 38.6, z: tzz }); G.col.addBox(tx - 1, tzz - 1, tx + 1, tzz + 1, 0, py + 38); }
   // ---- Cape Light (lighthouse) on a rock at the south-west corner
   const lx = -56, lz = 1893;
   platforms.push({ x0: lx - 12, x1: lx + 12, z0: lz - 12, z1: lz + 12, h: 0.8 });
@@ -719,7 +804,17 @@ function edges() {
   B(1000, -6).quad('concrete', -9, 0, -6, 2006, 0, -6, 2006, CURB, -6, -9, CURB, -6, 0, 0, 1, 0, 0, 400, 0.04, 0.6, 0.6, 0.6);
   for (let k = 0; k < 420; k++) {
     const x = r.range(-200, 2200), z = -r.range(12, 140);
-    G.props.add(r.pick(['pine', 'pine', 'tree', 'tree2', 'bush']), x, z, r.range(0, 6.28), r.range(0.9, 1.9), hy(x, z) - 0.2);
+    G.props.add(r.pick(['pine', 'pine', 'oak', 'tree2', 'bush', 'cypress']), x, z, r.range(0, 6.28), r.range(0.9, 1.9), hy(x, z) - 0.2);
+  }
+  // a lane winding along the hillside, houses with lit windows either side of it
+  // heights as the terrain quads above actually draw them (two triangles per cell), so nothing sinks into the hillside
+  const terrY = (x, z) => { const x0 = -300 + 65 * Math.floor((x + 300) / 65), x1 = x0 + 65; let k = 1; while (k < zs.length - 2 && z < zs[k + 1]) k++; const za = zs[k], zb = zs[k + 1], u = (x - x0) / 65, v = clamp((z - za) / (zb - za), 0, 1); const ya = hy(x0, za), yb = hy(x1, za), yc = hy(x1, zb), yd = hy(x0, zb); return u >= v ? ya + u * (yb - ya) + v * (yc - yb) : ya + v * (yd - ya) + u * (yc - yd); };
+  { const lane = (x) => -78 + 26 * Math.sin(x / 170) + 8 * Math.sin(x / 47), r5 = new RNG(8970), hy = terrY;
+    for (let x = -180; x < 2180; x += 6) { const z0 = lane(x), z1 = lane(x + 6), bd = B(clamp(x + 3, 0, 1999), 0), hw = 3.2, e = 0.22; bd.quad('asphaltOv', x, hy(x, z0 + hw) + e, z0 + hw, x + 6, hy(x + 6, z1 + hw) + e, z1 + hw, x + 6, hy(x + 6, z1 - hw) + e, z1 - hw, x, hy(x, z0 - hw) + e, z0 - hw, 0, 1, 0, x / 8, (z0 + hw) / 8, (x + 6) / 8, (z0 - hw) / 8, 0.8, 0.8, 0.8); if (Math.round(x / 6) % 10 === 0) G.props.addGlow(x, hy(x, z0) + 6, z0 + 3.6, 0xffc98a, 6); }
+    for (let k = 0; k < 34; k++) { const x = r5.range(-150, 2150), side = r5.sign(), zc = lane(x) + side * r5.range(14, 24), y = hy(x, zc), w = r5.range(9, 14), d = r5.range(8, 11);
+      const hh = r5.chance(0.5) ? 6.6 : 3.6, hb = B(clamp(x, 0, 1999), 0);
+      C.building({ x0: x - w / 2, z0: zc - d / 2, x1: x + w / 2, z1: zc + d / 2, y0: y - 0.6, h: hh, style: 'house', r: r5, roof: false, rect: false, collide: false, dress: false });
+      hb.hip('shingle', x - w / 2, zc - d / 2, x + w / 2, zc + d / 2, y - 0.6 + hh, 2.0, lin(r5.pick([0x5a3a30, 0x3a3a40, 0x6a4a3a, 0x7a3a2a]), 1.5)); G.props.addGlow(x, y + 2.2, zc + side * -(d / 2 + 0.8), 0xffdca0, 3); }
   }
   // radio mast on the ridge
   const tx = 1120, tz = -92, ty = hy(tx, tz), tb = B(tx, 0), rc = lin(0xd83a2a, 1.3), wcol = lin(0xf0f0f0, 1.3);
@@ -776,10 +871,85 @@ function addRamp(x, z, axis, dir, h = 2.2, len = 10, w = 5) {
   world.stuntRamps.push({ x, z, axis, dir, done: false, id: world.stuntRamps.length });
 }
 
+// ---------------------------------------------------------------- distant skyline
+// Cities, suburbs and mountains beyond the play area: one mesh of plain boxes and ridge curtains whose vertices are pulled in
+// along the view ray to just inside the far plane (so they draw on every quality preset without changing what is on screen).
+// The shader hazes them into the horizon by day and strings them with window lights and beacons at night.
+const SKY_VS = /* glsl */`
+uniform float uFar; attribute vec4 aB; varying vec4 vB; varying float vD; varying float vY;
+void main() {
+  vB = aB; vY = position.y;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  float d = length(mv.xyz); vD = d;
+  float tgt = aB.w > 0.5 ? uFar * min(0.993, 0.972 + 0.006 * aB.w) : uFar * (0.9 + 0.065 * clamp((d - 600.0) / 6000.0, 0.0, 1.0));
+  if (d > tgt) mv.xyz *= tgt / d;
+  gl_Position = projectionMatrix * mv;
+}`;
+const SKY_FS = /* glsl */`
+uniform vec3 uSkyH; uniform float uNight; uniform float uDayK;
+varying vec4 vB; varying float vD; varying float vY;
+float h2(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+void main() {
+  float seed = vB.x, kind = vB.w; vec2 uv = vB.yz;
+  float haze = clamp(0.42 + 0.4 * smoothstep(900.0, 7000.0, vD) + 0.25 * (1.0 - smoothstep(0.0, 60.0, vY)), 0.0, 0.93);
+  vec3 base = kind > 0.5 ? mix(vec3(0.20, 0.26, 0.24), vec3(0.42, 0.44, 0.48), smoothstep(80.0, 500.0, vY)) : mix(vec3(0.36, 0.40, 0.47), vec3(0.62, 0.62, 0.62), h2(vec2(seed, 1.0)));
+  base *= uDayK * 0.9 + 0.08;
+  vec3 col = mix(base, uSkyH, haze * (1.0 - 0.8 * uNight));
+  if (kind < 0.5 && uv.y >= 0.0) {
+    vec2 c = floor(uv / vec2(3.2, 3.6)); vec2 f = fract(uv / vec2(3.2, 3.6));
+    float win = step(0.25, f.x) * step(f.x, 0.8) * step(0.3, f.y) * step(f.y, 0.8);
+    float lit = step(h2(c + seed * 17.0), 0.06 + 0.3 * h2(vec2(c.y, seed))) * win;
+    vec3 wc = mix(vec3(1.0, 0.78, 0.48), vec3(0.75, 0.85, 1.0), step(0.75, h2(c + seed)));
+    col += wc * lit * smoothstep(0.15, 0.7, uNight) * (1.0 - haze * 0.55) * 0.9;
+    col += vec3(0.04, 0.05, 0.06) * win * uDayK * (1.0 - haze);
+  }
+  if (kind > 0.5 && uNight > 0.1) { vec2 c = floor(vec2(uv.x / 9.0, vY / 6.0)); float l = step(0.985, h2(c + 3.1)) * step(vY, 140.0); col += vec3(1.0, 0.8, 0.5) * l * uNight * 0.7; }
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(col, 1.0);
+}`;
+function skyline() {
+  const r = new RNG(4242), pos = [], aux = [], idx = [];
+  const quad = (a, b, c, d, A, Bq, Cq, Dq) => { const v = pos.length / 3; pos.push(...a, ...b, ...c, ...d); aux.push(...A, ...Bq, ...Cq, ...Dq); idx.push(v, v + 1, v + 2, v, v + 2, v + 3); };
+  const queue = [];
+  const bld = (cx, cz, hw, hd, h, seed) => queue.push([cx, cz, hw, hd, h, seed]);
+  const bldNow = (cx, cz, hw, hd, h, seed) => {
+    const x0 = cx - hw, x1 = cx + hw, z0 = cz - hd, z1 = cz + hd;
+    for (const [ax, az, bx, bz] of [[x0, z1, x1, z1], [x1, z1, x1, z0], [x1, z0, x0, z0], [x0, z0, x0, z1]]) { const L = Math.hypot(bx - ax, bz - az); quad([ax, 0, az], [bx, 0, bz], [bx, h, bz], [ax, h, az], [seed, 0, 0, 0], [seed, L, 0, 0], [seed, L, h, 0], [seed, 0, h, 0]); }
+    quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], [seed, 0, -1, 0], [seed, 0, -1, 0], [seed, 0, -1, 0], [seed, 0, -1, 0]);
+    if (h > 90 && r.chance(0.5)) beacons.push({ x: cx, y: h + 4, z: cz });
+  };
+  const beacons = [];
+  // a town around (cx, cz): low blocks out to radius R, a cluster of towers in the middle
+  const town = (cx, cz, R, n, tall, sx = 1, sz = 1) => { for (let i = 0; i < n; i++) { const a = r.next() * TAU, d = Math.sqrt(r.next()) * R, x = cx + Math.cos(a) * d * sx, z = cz + Math.sin(a) * d * sz, core = 1 - d / R, h = Math.max(6, (8 + r.next() * 22) * (1 + core * core * tall * r.next())); bld(x, z, r.range(6, 18) * (h > 60 ? 0.8 : 1), r.range(6, 18), h, r.next() * 200); } };
+  town(3300, 900, 700, 170, 9, 0.6, 1.4);   // East Bay, across the water
+  town(3100, -500, 500, 70, 3);
+  town(900, -1500, 1400, 160, 1.5, 1.3, 0.4); // the valley north of the ridge
+  town(1500, 3500, 900, 90, 2, 1.2, 0.5);   // the south shore beyond the airport
+  town(-200, 3300, 500, 40, 1);
+  // mountain ridges: curtains with jagged tops
+  const ridge = (ax, az, bx, bz, n, hmin, hmax, seed, layer) => { let prev = null; for (let k = 0; k <= n; k++) { const t = k / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, h = hmin + (hmax - hmin) * (0.5 + 0.5 * Math.sin(t * 9.0 + seed) * Math.sin(t * 3.7 + seed * 2.0)) * (0.7 + 0.3 * r.next()); if (prev) { const L = Math.hypot(x - prev.x, z - prev.z); quad([prev.x, 0, prev.z], [x, 0, z], [x, h, z], [prev.x, prev.h, prev.z], [seed, prev.u, 0, layer], [seed, prev.u + L, 0, layer], [seed, prev.u + L, h, layer], [seed, prev.u, prev.h, layer]); prev = { x, z, h, u: prev.u + L }; } else prev = { x, z, h, u: 0 }; } };
+  // far to near: ridges first, then the buildings by distance from the middle of the city
+  ridge(-3500, -3200, 4300, -3500, 60, 180, 620, 1.3, 3); ridge(4700, -2600, 4400, 4200, 50, 120, 420, 2.7, 2); ridge(-2600, 4800, 4200, 5200, 40, 80, 300, 4.1, 2);
+  ridge(-1800, -2200, 3600, -2400, 40, 60, 220, 3.3, 1);
+  queue.sort((a, b2) => Math.hypot(b2[0] - 1000, b2[1] - 950) - Math.hypot(a[0] - 1000, a[1] - 950));
+  for (const q of queue) bldNow(...q);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aB', new THREE.Float32BufferAttribute(aux, 4)); g.setIndex(idx);
+  const mat = new THREE.ShaderMaterial({ uniforms: { uFar: { value: G.camera ? G.camera.far : 2000 }, uSkyH: FX.uSkyH, uNight: FX.uNight, uDayK: FX.uDayK }, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.DoubleSide, fog: false, depthWrite: false });
+  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = -5; m.name = 'skyline'; m.matrixAutoUpdate = false;
+  world.root.add(m); world.skyline = m;
+  // beacons on the tall ones, pulled in the same way (as points)
+  const bp = new THREE.BufferGeometry(); bp.setAttribute('position', new THREE.Float32BufferAttribute(beacons.flatMap((b) => [b.x, b.y, b.z]), 3));
+  const bmat = new THREE.ShaderMaterial({ uniforms: { uFar: mat.uniforms.uFar, uNight: FX.uNight, uT: { value: 0 } }, vertexShader: 'uniform float uFar; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = length(mv.xyz); float tgt = uFar * 0.9; if (d > tgt) mv.xyz *= tgt / d; gl_Position = projectionMatrix * mv; gl_PointSize = 3.0; }', fragmentShader: 'uniform float uNight; uniform float uT; void main(){ float b = step(0.5, fract(uT * 0.6)); gl_FragColor = vec4(vec3(1.0, 0.12, 0.08) * (0.3 + 0.7 * b) * smoothstep(0.1, 0.6, uNight) * 2.0, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', depthWrite: false, transparent: true, blending: THREE.AdditiveBlending });
+  const pts = new THREE.Points(bp, bmat); pts.frustumCulled = false; pts.renderOrder = -4; world.root.add(pts);
+  world.updaters.push((dt, t) => { const vis = !(G.sky && G.sky.interior); m.visible = vis; pts.visible = vis; if (G.camera) mat.uniforms.uFar.value = G.camera.far; bmat.uniforms.uT.value = t; });
+}
+
 export function buildLandmarks(ctx) {
   C = ctx; B = ctx.B; lin = ctx.lin; world = ctx.world;
   world.updaters = []; world.stuntRamps = [];
-  meridian(); cityhall(); park(); estate(); arena(); port(); plant(); bridge(); airport(); coast(); edges();
+  meridian(); cityhall(); park(); estate(); arena(); port(); plant(); bridge(); airport(); coast(); edges(); skyline();
   // more stunt ramps around town
   addRamp(-44, 600, 'z', 1, 2.2); addRamp(-44, 1400, 'z', -1, 2.2);
   addRamp(2040, 1560, 'z', 1, 2.4); addRamp(1250, 1915, 'x', 1, 2.6, 10, 4.5);
