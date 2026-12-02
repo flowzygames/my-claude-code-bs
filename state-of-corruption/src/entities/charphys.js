@@ -919,7 +919,7 @@ export const GETUP_CLIPS = { back: GETUP_BACK, front: GETUP_FRONT, build: buildC
 // let go; kick: pose kick (rad) of the hit chain
 const WEAPON_HIT = {
   pistol: { J: 50, push: 0.85, tone: 0.25, kick: 0.32 }, smg: { J: 34, push: 0.7, tone: 0.3, kick: 0.24 }, rifle: { J: 72, push: 0.95, tone: 0.2, kick: 0.4 },
-  shotgun: { J: 30, push: 1.05, tone: 0.15, kick: 0.18 }, sniper: { J: 120, push: 1.2, tone: 0.1, kick: 0.6 }, default: { J: 50, push: 0.85, tone: 0.25, kick: 0.3 },
+  shotgun: { J: 22, push: 1.15, tone: 0.15, kick: 0.18, low: 0.45 }, sniper: { J: 120, push: 1.2, tone: 0.1, kick: 0.6 }, default: { J: 50, push: 0.85, tone: 0.25, kick: 0.3 },
 };
 const STRIKE = {
   jab: { zone: HED, J: 26, push: 0.35, tone: 0.2, kick: 0.45, up: 0.05 },
@@ -1237,6 +1237,7 @@ export class CharPhys {
       // the hit part jerks (a head snaps; it does not drag the body along)
       if (b === HED && !st) J *= 0.45;
       if (o.noimp) J = 0;
+      if (wh && wh.low && b !== PEL) { const jl = J * wh.low; J -= jl; this._impulse(r, PEL, S[PEL * ST], S[PEL * ST + 1], S[PEL * ST + 2], dx * jl, dy * jl * 0.2, dz * jl); } // a blast shoves the whole body, not just the chest
       if (b === HED && st) { const jc = J * 0.6; J *= 0.4; this._impulse(r, CHE, S[CHE * ST], S[CHE * ST + 1] + 0.1 * r.h, S[CHE * ST + 2], dx * jc, dy * jc * 0.3, dz * jc); }
       this._impulse(r, b, px, py, pz, dx * J, dy * J, dz * J);
       r.lastHitB = b; r.hitF = G.frame;
@@ -1746,7 +1747,7 @@ export class CharPhys {
     const v = E.v, key = (v.id ?? 0) * 8 + E.part, prev = r.vehHit.get(key) || 0;
     if (E.imp > 2.5 && E.imp > prev * 1.3) {
       r.vehHit.set(key, E.imp);
-      const s = E.imp, tot = r.vehDmg || 0, dmg = Math.min(Math.max(0, s - 2.5) * 3.2 * (prev ? 0.4 : 1), Math.max(0, 120 - tot)); r.vehDmg = tot + dmg;
+      const s = E.imp, tot = r.vehDmg || 0, dmg = Math.min(Math.max(0, s - 2.5) * 2.4 * (prev ? 0.4 : 1), Math.max(0, 70 - tot)); r.vehDmg = tot + dmg;
       try {
         if (v.damage && dmg > 0.5) v.damage(dmg, null, false);
         if (E.part === 2) { const k = Math.min(1, (v.glassCrack || 0) + s / 14); v.glassCrack = k; if (v.crackWindscreen) v.crackWindscreen(E.px, E.py, E.pz, s / 14); else if (v.vis && v.vis.glass) v.vis.glass[0] = Math.max(v.vis.glass[0], k); }
