@@ -17,6 +17,7 @@ import { Cam } from './entities/camera.js';
 import { Combat } from './entities/combat.js';
 import { Peds } from './entities/peds.js';
 import { Traffic } from './entities/traffic.js';
+import { Heroes } from './entities/hero.js';
 import { installGame } from './game/install.js';
 import { loadSettingsEarly } from './game/save.js';
 
@@ -35,6 +36,7 @@ function boot() {
   const t0 = performance.now();
   G.world = buildCity(G.scene);
   G.chars = new CharBatch(G.scene);
+  G.heroes = new Heroes(G.scene); // close-up heads for the named cast (hero.js)
   G.vehicles = new Vehicles(G.scene);
   G.particles = new Particles(G.scene, world);
   G.sky = new Sky(G.scene, G.renderer);
@@ -107,6 +109,7 @@ function step(dt) {
   G.particles.update(dt, cam);
   G.chars.update(dt, cam);
   G.combat.lateUpdate(dt); // guns into hands at the rig's sockets, decals, scope view
+  G.heroes.update(dt, cam); // after the characters have placed their heads
   G.vehicles.render(dt, cam);
   // player headlights
   const v = P.vehicle;
