@@ -236,8 +236,15 @@ function buildHats() {
   };
   mk('glasses_clear', (B) => glasses(B, false), false);
   mk('glasses_shades', (B) => glasses(B, true), false);
-  mk('glasses_goggles', (B) => {
-    B.grid(56, 2, true, (u, v) => { const th = -Math.PI + u * TAU, y = lerp(0.075, 0.1, v), front = Math.abs(th) < 1.1; const p = hp(th, phAtY(th, y), 0), n = hn(th, phAtY(th, y), 0); const t = front ? 0.03 - 0.012 * sm(0.6, 1.1, Math.abs(th)) : 0.006; const q = [p[0] + n[0] * t + HB[0], y + HB[1], p[2] + n[2] * t + HB[2]]; return [[q, q, q, q], [u, v], [0, 1, 0], [0, 0, front && v > 0.2 && v < 0.8 && Math.abs(th) < 0.85 ? 5 : 4, 1], W_HEAD]; }, [HB[0], HB[1] + 0.087, HB[2] - 0.01]);
+  mk('glasses_goggles', (B) => { // a frame with thickness around a wide lens, then a strap round the head
+    B.grid(64, 5, true, (u, v) => {
+      const th = -Math.PI + u * TAU, a = Math.abs(th), k = Math.round(v * 5), lens = sm(1.05, 0.7, a);
+      const yc = 0.088, hh = 0.006 + 0.012 * lens, ys = yc + [-1, -1, -0.62, 0.62, 1, 1][k] * hh;
+      const ph = phAtY(th, ys), p = hp(th, ph, 0), n = hn(th, ph, 0);
+      const t = 0.008 + 0.019 * lens + (k === 0 || k === 5 ? -0.005 : 0) + (k === 2 || k === 3 ? 0.002 * lens : 0);
+      const q = [p[0] + n[0] * t + HB[0], ys + HB[1], p[2] + n[2] * t + HB[2]];
+      return [[q, q, q, q], [u, v], [0, 1, 0], [0, 0, (k === 2 || k === 3) && a < 0.85 ? 5 : 4, 1], W_HEAD];
+    }, [HB[0], HB[1] + 0.087, HB[2] - 0.01]);
   }, false);
   return out;
 }
@@ -317,10 +324,10 @@ function buildGarments(probe) {
   mk('garm_collar', (B) => { // stand + fall built from the neck, so it never reaches for the shoulders
     B.grid(36, 3, false, (u, v) => {
       const ang = lerp(0.22, TAU - 0.22, u), a = Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang)));
-      const nb = 1.5 + 0.042 * sm(0, 2.4, a), tip = 0.032 * sm(0.85, 0.25, a), k = Math.round(v * 3);
-      const yS = nb + 0.005, yT = nb + 0.04;
+      const nb = 1.496 + 0.036 * sm(0, 2.4, a), tip = 0.03 * sm(0.85, 0.25, a), k = Math.round(v * 3);
+      const yS = nb + 0.004, yT = nb + 0.032;
       const pts = M4.map((m) => {
-        const r = probe(Math.min(k === 0 ? yS : yT, 1.552), ang, m), hx = Math.sin(ang), hz = Math.cos(ang);
+        const r = probe(Math.min(k === 0 ? yS : yT, 1.528), ang, m), hx = Math.sin(ang), hz = Math.cos(ang); // below the jaw, or it flares out to it
         const R = Math.hypot(r.p[0], r.p[2] + 0.005);
         if (k === 0) return [hx * (R + 0.003), yS, -0.005 + hz * (R + 0.003)];
         if (k === 1) return [hx * (R + 0.004), yT, -0.005 + hz * (R + 0.004)];
@@ -334,8 +341,8 @@ function buildGarments(probe) {
   mk('garm_jcollar', (B) => { // a stand collar
     B.grid(36, 2, false, (u, v) => {
       const ang = lerp(0.32, TAU - 0.32, u), a = Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang)));
-      const y = [1.5 + 0.035 * sm(0.3, 2.4, a), 1.538 + 0.016 * sm(0.3, 2.4, a), 1.541 + 0.016 * sm(0.3, 2.4, a)][Math.round(v * 2)], t = [0.012, 0.016, 0.012][Math.round(v * 2)];
-      const pts = surf(Math.min(y, 1.552), ang, t).map((p) => [p[0], y, p[2]]);
+      const y = [1.5 + 0.035 * sm(0.3, 2.4, a), 1.536 + 0.014 * sm(0.3, 2.4, a), 1.539 + 0.014 * sm(0.3, 2.4, a)][Math.round(v * 2)], t = [0.012, 0.016, 0.012][Math.round(v * 2)];
+      const pts = surf(Math.min(y, 1.53), ang, t).map((p) => [p[0], y, p[2]]);
       return [pts, [ang * 0.08, v * 0.05], [0, -1, 0], [0, 0, 7, 0], probe(1.5, ang, 0).w];
     }, axisOut);
   }, false);
@@ -353,7 +360,7 @@ function buildGarments(probe) {
       }, axisOut);
     }
     // the collar behind the neck, rolled over
-    B.grid(28, 3, false, (u, v) => { const ang = lerp(0.62, TAU - 0.62, u), a = Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))); const nb = 1.5 + 0.042 * sm(0, 2.4, a); const k = Math.round(v * 3), y = [nb - 0.006, nb + 0.03, nb + 0.033, nb + 0.004][k], t = [0.012, 0.014, 0.019, 0.023][k]; const pts = M4.map((m) => { const r = probe(Math.min(y, 1.55), ang, m); const R = Math.hypot(r.p[0], r.p[2] + 0.005) + t; return [Math.sin(ang) * R, y, -0.005 + Math.cos(ang) * R]; }); return [pts, [u, v], [0, -1, 0], [0, 0, 7, 2], probe(1.49, ang, 0).w]; }, axisOut);
+    B.grid(28, 3, false, (u, v) => { const ang = lerp(0.62, TAU - 0.62, u), a = Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))); const nb = 1.5 + 0.042 * sm(0, 2.4, a); const k = Math.round(v * 3), y = [nb - 0.006, nb + 0.03, nb + 0.033, nb + 0.004][k], t = [0.012, 0.014, 0.019, 0.023][k]; const pts = M4.map((m) => { const r = probe(Math.min(y, 1.528), ang, m); const R = Math.hypot(r.p[0], r.p[2] + 0.005) + t; return [Math.sin(ang) * R, y, -0.005 + Math.cos(ang) * R]; }); return [pts, [u, v], [0, -1, 0], [0, 0, 7, 2], probe(1.49, ang, 0).w]; }, axisOut);
   });
   // tie: knot under the collar and a blade down the shirt front
   mk('garm_tie', (B) => {
