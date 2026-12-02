@@ -140,7 +140,7 @@ export class Buildings {
     this._settle(I);
     for (const p of I.npcs) if (!p.removed) G.peds.remove(p); I.npcs.length = 0; for (const m of I.marks) G.markers.remove(m); I.marks.length = 0;
     for (const v of I.cars) if (!v.removed && v !== P.vehicle) G.vehicles.removeVehicle(v); I.cars.length = 0;
-    for (const p of G.peds.list.slice()) if (p.x > 15000 && !p.vehicle && !p.followPlayer) G.peds.remove(p);
+    for (const p of G.peds.list.slice()) if (p.x > 16300 && !p.vehicle && !p.followPlayer) G.peds.remove(p);
     this.int.clear(); this.cur = null; P.interior = null; G.sky.setInterior(false); for (const l of G.interiors.lights) l.intensity = 0;
     if (G.audio) G.audio.setMusic(P.inVehicle ? 'radio' : 'off');
     if (!keepPos) { const f = this.front(I.e); P.teleport(f.x, f.z, f.yaw); }
