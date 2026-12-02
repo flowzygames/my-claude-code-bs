@@ -374,7 +374,7 @@ export class Props {
     d.vx = vx * 0.55 * Math.min(1.4, light * 0.6) + rand(-1, 1); d.vz = vz * 0.55 * Math.min(1.4, light * 0.6) + rand(-1, 1);
     d.vy = Math.min(7, 1.5 + sp * 0.18 * Math.min(2, light)) * power;
     const tall = p.type.startsWith('lamp') || p.type.startsWith('tlight') || p.type === 'sign' || p.type === 'meter' || p.type === 'streetSign';
-    d.tall = tall; d.fall = 0;
+    d.tall = tall; d.fall = 0; d.maxFall = tall && sp < 12 && power <= 1 ? rand(0.3, 0.7) : Math.PI / 2 - 0.03; // a slow hit bends the pole, a fast one fells it
     d.fallAxisX = sp > 0.1 ? vz / sp : 1; d.fallAxisZ = sp > 0.1 ? -vx / sp : 0;
     d.rx = tall ? 0 : rand(-6, 6); d.rz = tall ? 0 : rand(-6, 6); d.ry = rand(-3, 3);
     if (tall) { d.vx *= 0.25; d.vz *= 0.25; d.vy = 0; }
@@ -396,7 +396,7 @@ export class Props {
       const m = d.mesh;
       if (d.tall) {
         // topple like a felled pole
-        if (d.fall < Math.PI / 2 - 0.04) { d.fallV = (d.fallV || 1.2) + dt * 5 * Math.sin(Math.max(0.15, d.fall)); d.fall = Math.min(Math.PI / 2 - 0.03, d.fall + d.fallV * dt); if (d.fall >= Math.PI / 2 - 0.04 && G.audio) G.audio.playAt('metalCrash', m.position.x, 1, m.position.z, 0.6); }
+        if (d.fall < (d.maxFall ?? Math.PI / 2 - 0.03) - 0.01) { d.fallV = (d.fallV || 1.2) + dt * 5 * Math.sin(Math.max(0.15, d.fall)); d.fall = Math.min(d.maxFall ?? Math.PI / 2 - 0.03, d.fall + d.fallV * dt); if (d.fall >= Math.PI / 2 - 0.04 && G.audio) G.audio.playAt('metalCrash', m.position.x, 1, m.position.z, 0.6); }
         _q.setFromAxisAngle(_p.set(d.fallAxisX, 0, d.fallAxisZ).normalize(), d.fall);
         m.quaternion.copy(_q);
         m.position.x += d.vx * dt; m.position.z += d.vz * dt; d.vx *= 0.96; d.vz *= 0.96;

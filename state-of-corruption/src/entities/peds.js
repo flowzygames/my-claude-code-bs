@@ -4,6 +4,7 @@ import { G } from '../g.js';
 import { clamp, damp, dampAngle, wrapAngle, rand, randInt, pick, chance, dist2, rayCylinder, TAU } from '../util.js';
 import { Character, randomLook } from './character.js';
 import { WEAPONS, PROP_COVER_H } from './combat.js';
+import { gangWeapon } from './weapons.js';
 import * as M from '../world/map.js';
 
 const _p = { x: 0, z: 0 }, _d = { x: 0, z: 0 }, _n = { x: 0, z: 0 };
@@ -343,6 +344,7 @@ function sightLine(ox, oy, oz, t, ty, tv) {
   return true;
 }
 function canSee(ox, oy, oz, t) {
+  if (G.combat && G.combat.smokeBlocks && G.combat.smokeBlocks(ox, oz, t.x, t.z)) return 0; // combat.js: smoke grenades
   const tv = t.inVehicle ? t.vehicle : (t.vehicle || null);
   if (tv) return sightLine(ox, oy, oz, t, t.y + 1.0, tv) ? 1 : 0;
   if (sightLine(ox, oy, oz, t, t.y + (t.low ? 0.8 : 1.25), null)) return 1;
@@ -825,7 +827,7 @@ export class Ped {
   _gunfight(dt, t, d, w, near) {
     const ch = this.ch, P = G.player, sq = this.squad, now = G.time, CR = crouch();
     const kdx = this.lkx - this.x, kdz = this.lkz - this.z, kd = Math.hypot(kdx, kdz) || 0.001;
-    const want = this.los ? Math.atan2(t.x - this.x, t.z - this.z) : Math.atan2(kdx, kdz), unseen = now - this.seenAt, prefD = HOLD[this.weapon] || 14;
+    const want = this.los ? Math.atan2(t.x - this.x, t.z - this.z) : Math.atan2(kdx, kdz), unseen = now - this.seenAt, prefD = HOLD[this.weapon] || (WEAPONS[this.weapon] && WEAPONS[this.weapon].hold) || 14;
     this.suppT -= dt; this.coverT -= dt; this.csT -= dt;
     this.low = false; this.hid = false; this.aimY = 0;
     // targets tearing past in a car, or fights too far away to matter: no cover play
@@ -1124,6 +1126,7 @@ export class Peds {
   // hostile / allied gunman helper
   spawnEnemy(x, z, faction = 'hale', weapon = 'pistol', opts = {}) {
     const tier = { fists: 0.3, bat: 0.3, knife: 0.3, pistol: 0.42, smg: 0.4, shotgun: 0.5, rifle: 0.55 }[weapon] ?? 0.4;
+    weapon = gangWeapon(faction, weapon); // weapons.js: each crew's taste in guns
     return this.spawn({ x, z, kind: faction === 'police' ? 'cop' : faction, role: 'gang', faction, weapon, hostile: true, guard: true, persist: true, state: 'stand', accuracy: tier, health: 100, aggression: 1, courage: 1, noFlee: true, showWeapon: true, ...opts });
   }
   remove(p) { const i = this.list.indexOf(p); if (i >= 0) this.list.splice(i, 1); G.chars.remove(p.ch); p.removed = true; p._leaveAct(); if (p.vehicle) { const v = p.vehicle; if (v.driver === p) v.driver = null; const k = v.passengers.indexOf(p); if (k >= 0) v.passengers.splice(k, 1); } }
@@ -1226,7 +1229,7 @@ export class Peds {
       if (dist === 'AZURE' && (hour > 20 || hour < 4)) kind = 'club';
       const o = { x, z, kind, role: 'civ', state: 'walk' };
       const r = Math.random();
-      if (dist === 'NARROWS' && r < 0.14) { o.kind = 'poor'; o.weapon = chance(0.45) ? 'pistol' : chance(0.5) ? 'knife' : 'bat'; o.aggression = rand(0.55, 1); o.courage = 1; o.cash = randInt(60, 220); }
+      if (dist === 'NARROWS' && r < 0.14) { o.kind = 'poor'; o.weapon = gangWeapon('street', chance(0.45) ? 'pistol' : chance(0.5) ? 'knife' : 'bat'); o.aggression = rand(0.55, 1); o.courage = 1; o.cash = randInt(60, 220); }
       else if ((dist === 'CROWN' || dist === 'MIDTOWN' || dist === 'AZURE') && r < 0.035) { o.kind = 'cop'; o.role = 'cop'; o.faction = 'police'; o.weapon = 'pistol'; o.health = 110; o.accuracy = 0.45; o.beat = true; }
       else if (r > 0.88) { o.state = 'idle'; o.anim = pick(['phone', 'smoke', 'lean', 'talk', 'idle']); }
       const p = this.spawn(o);

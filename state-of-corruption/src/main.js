@@ -89,6 +89,7 @@ function step(dt) {
   G.traffic.update(dt);
   if (G.police) G.police.update(dt);
   G.vehicles.update(dt);
+  if (G.destruction) G.destruction.update(dt); // tyres, fuel and fire, wreck state (destruction.js)
   if (G.activities) G.activities.update(dt);
   if (G.economy) G.economy.update(dt);
   if (G.interiors) G.interiors.update(dt);
@@ -105,6 +106,7 @@ function step(dt) {
   G.fx.update(dt, G.time, G.sky);
   G.particles.update(dt, cam);
   G.chars.update(dt, cam);
+  G.combat.lateUpdate(dt); // guns into hands at the rig's sockets, decals, scope view
   G.vehicles.render(dt, cam);
   // player headlights
   const v = P.vehicle;

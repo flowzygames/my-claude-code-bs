@@ -273,3 +273,10 @@ Object.assign(CATALOG, {
   gas: [...FOOD, MEDS[0], ...MISC, { id: 'gascan', name: 'Gas can', desc: 'Two gallons of unleaded and a bad idea.', price: 18, cat: 'Car', fx: 'none', stock: 6 }, { id: 'fresh', name: 'Pine tree air freshener', desc: 'Hides the smell. Not the stains.', price: 3, cat: 'Car', fx: 'none', stock: 20 }],
   dealer: [{ id: 'dl_cars', name: 'Talk to a salesman', desc: 'Walk the floor and look at the cars. Each one has a price on the windscreen.', price: 1, cat: 'Showroom', fx: 'none', stock: 99 }],
 });
+// ---- the gun store's stock, by counter tab (ids from entities/weapons.js). Ranks gate the heavier tiers.
+export const GUN_STOCK = {
+  side: ['knuckles', 'bat', 'golf', 'crowbar', 'knife', 'machete', 'stungun', 'pistol', 'pistol45', 'revolver', 'mpistol', 'sawnoff'],
+  long: ['smg', 'smg2', 'shotgun', 'autoshotgun', 'rifle', 'bullpup', 'battlerifle', 'marksman', 'sniper'],
+  heavy: ['lmg', 'gl', 'rpg', 'grenade', 'sticky', 'molotov', 'smoke', 'mine'],
+};
+export const GUN_ARMOR = { price: 450 };

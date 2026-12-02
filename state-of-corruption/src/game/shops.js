@@ -15,6 +15,7 @@ import { paintDyn, paintPanel, paintSafe, paintClosed } from '../world/shopatlas
 import { ShopUI } from '../ui/shopui.js';
 import { SFX, LOOPS, falloff } from './shopsfx.js';
 import { WEAPONS } from '../entities/combat.js';
+import { gunCounter } from '../ui/workshop.js';
 import { OUTFITS } from '../entities/player.js';
 import { randomLook } from '../entities/character.js';
 import { BARKS } from '../entities/peds.js';
@@ -458,10 +459,7 @@ export class Shops {
     const left = (it) => (stock[it.id] ?? (stock[it.id] = it.stock >= 99 ? 99 : Math.max(0, Math.round(it.stock * rand(0.5, 1)))));
     const price = (p) => Math.max(1, Math.round(p * pm));
     if (cat === 'guns') {
-      tabs.push({ id: 'w', label: 'Weapons' }, { id: 'a', label: 'Ammo & armor' });
-      const lvl = G.economy.level(), cb = G.combat;
-      byTab.w = () => ['bat', 'knife', 'pistol', 'smg', 'shotgun', 'rifle', 'grenade'].map((id) => { const w = WEAPONS[id], own = cb.has(id), lock = lvl < (w.tier - 1); return { name: w.name, desc: w.melee ? 'Close and personal.' : w.thrown ? 'Pull pin. Throw. Leave.' : `${w.clip}-round ${w.auto ? 'automatic' : w.pellets ? 'pump action' : 'semi-auto'}.`, price: own && !w.thrown ? 0 : w.price, label: own && !w.thrown ? 'OWNED' : lock ? 'MORE REP' : null, disabled: (own && !w.thrown) || lock, tag: lock ? 'Rank ' + w.tier : null, bars: w.ranged ? [['Damage', (w.dmg * (w.pellets || 1)) / 110], ['Rate', clamp(0.12 / w.rate, 0, 1)], ['Range', w.range / 150]] : null, onBuy: () => { cb.give(id, w.thrown ? 1 : w.ammoPack * 2); this._bought(I); } }; });
-      byTab.a = () => { const items = [{ name: 'Body armor', desc: 'Kevlar vest. Absorbs most of what hits you.', price: 450, disabled: P.armor >= 100, tag: P.armor >= 100 ? 'Full' : null, onBuy: () => { P.armor = 100; this._bought(I); } }]; for (const id of ['pistol', 'smg', 'shotgun', 'rifle']) { if (!cb.has(id)) continue; const w = WEAPONS[id]; items.push({ name: `${w.name} rounds ×${w.ammoPack}`, desc: `You have ${cb.inv[id].ammo + cb.inv[id].clip}.`, price: w.ammoPrice, onBuy: () => { cb.addAmmo(id, w.ammoPack); this._bought(I); } }); } return items; };
+      gunCounter(this, I, tabs, byTab, price); // ui/workshop.js: the arsenal, ammo, armour and the workshop
     } else if (cat === 'clothes') {
       tabs.push({ id: 'c', label: 'Outfits' });
       const tier = POI_CLOTHES[e.poi] || CLOTHES_TIER[e.district] || ['street', 'denim', 'leather'];
