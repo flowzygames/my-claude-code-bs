@@ -6,12 +6,12 @@
 //   G.settings.quality   'handheld' picks the preset explicitly; 'auto' picks it on a detected handheld
 import { G } from '../g.js';
 import { clamp } from '../util.js';
-import { QUALITY, resize } from './renderer.js';
+import { QUALITY, resize, presetPickers } from './renderer.js';
 
 // 60 fps on an integrated AMD APU (Z1 Extreme / 780M, Steam Deck's Van Gogh): the Medium look without ambient
-// occlusion, light shafts or MSAA (FXAA in the grade pass instead), a smaller shadow map over a shorter range,
-// lighter crowds and traffic, and a render resolution that follows the frame rate.
-QUALITY.handheld = { ...QUALITY.medium, id: 'handheld', level: 1, name: 'Handheld', pixelRatio: 1, aniso: 4, shadows: true, shadowMap: 1024, shadowRange: 55, post: true, bloom: true, ao: false, shafts: false, env: true, far: 1050, fog: 0.0017, rain: 700, traffic: 18, peds: 18, parked: 11, msaa: 0, handheld: true, dynRes: { budget: 1.15e6, min: 0.6, target: 58 } };
+// occlusion, screen-space reflections, light shafts, depth of field or motion blur, a smaller shadow map over a shorter
+// range, lighter crowds and traffic, TAA, and a render resolution that follows the frame rate (DynRes below).
+QUALITY.handheld = { ...QUALITY.medium, id: 'handheld', level: 1, name: 'Handheld', pixelRatio: 1, budget: 1.15e6, aniso: 4, shadows: true, shadowMap: 1024, shadowRange: 55, shadowSoft: 1.3, cascade: 0, post: true, bloom: true, ao: 0, ssr: 0, shafts: false, dof: false, mb: '', clouds: false, probe: 0, far: 1050, fog: 0.0017, rain: 700, traffic: 18, peds: 18, parked: 11, msaa: 0, handheld: true, dynRes: { budget: 1.15e6, min: 0.6, target: 58 } };
 
 // native panels of the common handhelds (physical pixels, either orientation)
 const PANELS = [[1280, 800], [2560, 1600], [1920, 1200], [1920, 1080]];
@@ -26,8 +26,8 @@ export function looksHandheld() {
   } catch (e) { return false; }
 }
 export function handheldOn() { const m = G.settings.handheld || 'auto'; return m === 'on' || (m === 'auto' && looksHandheld()); }
-// main.js: use the preset for this session when graphics are on Auto and this is a handheld
-export function bootQuality() { return G.settings.quality === 'auto' && handheldOn() ? 'handheld' : null; }
+// graphics on Auto: a handheld gets the Handheld preset (the renderer's platform-preset hook)
+presetPickers.unshift(() => (handheldOn() ? QUALITY.handheld : null));
 
 // ---------------------------------------------------------------- interface size
 let lastKey = '';

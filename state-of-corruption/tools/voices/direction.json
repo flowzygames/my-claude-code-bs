@@ -1,0 +1,594 @@
+{
+ "_doc": [
+  "How each voice clip is performed. Deliveries: neutral calm warm wry urgent angry shout whisper scared sad pained drunk sarcastic; intensity 0..1.",
+  "lines: per clip, keyed by clip key (vkey.js), by \"WHO|exact text\", or by \"bark|exact text\" for every voice of a bark. Optional: stress [words], note.",
+  "speakers: default delivery for a speaker when a line has no entry; excl is used for lines that are mostly exclamations; remap and max adjust what the heuristics choose.",
+  "categories: default delivery per bark category (src/entities/peds.js BARKS).",
+  "Edit by hand or with: python tools/voices/direction.py set \"WHO|text\" delivery intensity. See direction.py for the rules."
+ ],
+ "lines": {
+  "b73368d8": {
+   "delivery": "sad",
+   "intensity": 0.7,
+   "who": "DANNY",
+   "text": "Vin. If you are reading this, I was right, and I am sorry. About more than you know.",
+   "note": "Danny's letter, read after he is gone"
+  },
+  "42ac7636": {
+   "delivery": "sad",
+   "intensity": 0.6,
+   "who": "DANNY",
+   "text": "I am so sorry, Vin."
+  },
+  "0ff34640": {
+   "delivery": "calm",
+   "intensity": 0.8,
+   "who": "LANG",
+   "text": "Marcus is dead, then. He was becoming expensive."
+  },
+  "88543e1a": {
+   "delivery": "warm",
+   "intensity": 0.65,
+   "who": "ELENA",
+   "text": "We got it. Vincent, we got all of it. Izzy is crying. She says it's allergies."
+  },
+  "72c172dc": {
+   "delivery": "whisper",
+   "intensity": 0.45,
+   "who": "OKAFOR",
+   "text": "I want one honest photograph in a dishonest town. Stay back. Stay quiet. It is my own camera, so try not to get shot holding it.",
+   "note": "stage whisper on a stakeout"
+  },
+  "77a817a1": {
+   "delivery": "wry",
+   "intensity": 0.6,
+   "who": "SAINT",
+   "text": "Here is tonight. Two cars. One goes quiet. One goes loud, and drags every badge in this city behind it.",
+   "stress": [
+    "quiet",
+    "loud"
+   ]
+  },
+  "cc636f68": {
+   "delivery": "angry",
+   "intensity": 0.4,
+   "who": "VINCENT",
+   "text": "I'm not angry. I just want to see my father's car.",
+   "stress": [
+    "not"
+   ],
+   "note": "quiet anger"
+  },
+  "bark|He's gone quiet.": {
+   "delivery": "whisper",
+   "intensity": 0.6
+  }
+ },
+ "speakers": {
+  "VINCENT": {
+   "delivery": "wry",
+   "intensity": 0.35,
+   "remap": {
+    "shout": "angry"
+   },
+   "max": {
+    "angry": 0.55,
+    "urgent": 0.6
+   },
+   "note": "never raises his voice; anger makes him quieter, so shouts become low anger",
+   "excl": {
+    "delivery": "urgent",
+    "intensity": 0.45
+   }
+  },
+  "ROSA": {
+   "delivery": "warm",
+   "intensity": 0.5
+  },
+  "DANNY": {
+   "delivery": "scared",
+   "intensity": 0.2,
+   "note": "nervous energy",
+   "excl": {
+    "delivery": "scared",
+    "intensity": 0.5
+   }
+  },
+  "SAINT": {
+   "delivery": "warm",
+   "intensity": 0.5,
+   "note": "preacher cadence, big laugh"
+  },
+  "JAX": {
+   "delivery": "wry",
+   "intensity": 0.4,
+   "note": "motor-mouth, jokes when scared",
+   "excl": {
+    "delivery": "urgent",
+    "intensity": 0.5
+   }
+  },
+  "ELENA": {
+   "delivery": "wry",
+   "intensity": 0.45,
+   "note": "sharp, ironic",
+   "excl": {
+    "delivery": "urgent",
+    "intensity": 0.5
+   }
+  },
+  "OKAFOR": {
+   "delivery": "calm",
+   "intensity": 0.4,
+   "note": "measured, weary",
+   "excl": {
+    "delivery": "urgent",
+    "intensity": 0.5
+   }
+  },
+  "PETROV": {
+   "delivery": "warm",
+   "intensity": 0.4,
+   "note": "amused by everything"
+  },
+  "LANG": {
+   "delivery": "calm",
+   "intensity": 0.5,
+   "remap": {
+    "warm": "calm"
+   },
+   "note": "no warmth at all"
+  },
+  "DEKE": {
+   "delivery": "angry",
+   "intensity": 0.3,
+   "note": "resentful, quick to shout",
+   "excl": {
+    "delivery": "shout",
+    "intensity": 0.55
+   }
+  },
+  "IZZY": {
+   "delivery": "calm",
+   "intensity": 0.6,
+   "remap": {
+    "warm": "calm",
+    "urgent": "calm"
+   },
+   "note": "deadpan monotone"
+  },
+  "ALDANE": {
+   "delivery": "warm",
+   "intensity": 0.4,
+   "note": "booming; shrill with fear",
+   "excl": {
+    "delivery": "scared",
+    "intensity": 0.6
+   }
+  },
+  "BRANDT": {
+   "delivery": "angry",
+   "intensity": 0.2,
+   "note": "clipped contempt",
+   "excl": {
+    "delivery": "angry",
+    "intensity": 0.5
+   }
+  },
+  "PRUITT": {
+   "delivery": "calm",
+   "intensity": 0.6,
+   "note": "bored mutter"
+  },
+  "KESSLER": {
+   "delivery": "sarcastic",
+   "intensity": 0.4,
+   "note": "sneering"
+  },
+  "THUG": {
+   "delivery": "angry",
+   "intensity": 0.5,
+   "excl": {
+    "delivery": "shout",
+    "intensity": 0.6
+   }
+  },
+  "GUARD": {
+   "delivery": "urgent",
+   "intensity": 0.2,
+   "excl": {
+    "delivery": "shout",
+    "intensity": 0.6
+   }
+  },
+  "KOZAK": {
+   "delivery": "calm",
+   "intensity": 0.3,
+   "excl": {
+    "delivery": "shout",
+    "intensity": 0.5
+   }
+  },
+  "COP": {
+   "delivery": "shout",
+   "intensity": 0.5,
+   "note": "loudhailer"
+  },
+  "DISPATCH": {
+   "delivery": "calm",
+   "intensity": 0.3,
+   "remap": {
+    "warm": "calm"
+   },
+   "note": "flat, procedural"
+  },
+  "MEDIC": {
+   "delivery": "calm",
+   "intensity": 0.4,
+   "excl": {
+    "delivery": "urgent",
+    "intensity": 0.5
+   }
+  },
+  "NEWS": {
+   "delivery": "warm",
+   "intensity": 0.2,
+   "note": "polished anchor"
+  },
+  "AD_M": {
+   "delivery": "urgent",
+   "intensity": 0.4,
+   "note": "hype read"
+  },
+  "AD_F": {
+   "delivery": "warm",
+   "intensity": 0.5
+  },
+  "AD_DEEP": {
+   "delivery": "warm",
+   "intensity": 0.4
+  },
+  "AD_LAW": {
+   "delivery": "urgent",
+   "intensity": 0.4
+  },
+  "SKIP": {
+   "delivery": "warm",
+   "intensity": 0.35
+  },
+  "DEE": {
+   "delivery": "warm",
+   "intensity": 0.35
+  },
+  "CLOUD": {
+   "delivery": "calm",
+   "intensity": 0.35
+  },
+  "CRANE": {
+   "delivery": "warm",
+   "intensity": 0.3
+  }
+ },
+ "categories": {
+  "bump": {
+   "delivery": "angry",
+   "intensity": 0.35
+  },
+  "sorry": {
+   "delivery": "scared",
+   "intensity": 0.25
+  },
+  "shove": {
+   "delivery": "angry",
+   "intensity": 0.55
+  },
+  "stare": {
+   "delivery": "scared",
+   "intensity": 0.45
+  },
+  "record": {
+   "delivery": "wry",
+   "intensity": 0.5
+  },
+  "callCops": {
+   "delivery": "scared",
+   "intensity": 0.6
+  },
+  "flee": {
+   "delivery": "shout",
+   "intensity": 0.6
+  },
+  "cower": {
+   "delivery": "scared",
+   "intensity": 0.8
+  },
+  "dead": {
+   "delivery": "scared",
+   "intensity": 0.5
+  },
+  "gawk": {
+   "delivery": "wry",
+   "intensity": 0.3
+  },
+  "help": {
+   "delivery": "urgent",
+   "intensity": 0.5
+  },
+  "dodge": {
+   "delivery": "shout",
+   "intensity": 0.55
+  },
+  "chat": {
+   "delivery": "neutral",
+   "intensity": 0.3
+  },
+  "phone": {
+   "delivery": "wry",
+   "intensity": 0.25
+  },
+  "rain": {
+   "delivery": "sarcastic",
+   "intensity": 0.35
+  },
+  "hail": {
+   "delivery": "shout",
+   "intensity": 0.45
+  },
+  "flirt": {
+   "delivery": "warm",
+   "intensity": 0.6
+  },
+  "insult": {
+   "delivery": "sarcastic",
+   "intensity": 0.5
+  },
+  "thanks": {
+   "delivery": "warm",
+   "intensity": 0.6
+  },
+  "horn": {
+   "delivery": "angry",
+   "intensity": 0.4
+  },
+  "fight": {
+   "delivery": "angry",
+   "intensity": 0.7
+  },
+  "nearmiss": {
+   "delivery": "angry",
+   "intensity": 0.65
+  },
+  "jack": {
+   "delivery": "scared",
+   "intensity": 0.65
+  },
+  "rage": {
+   "delivery": "shout",
+   "intensity": 0.75
+  },
+  "crash": {
+   "delivery": "angry",
+   "intensity": 0.6
+  },
+  "honk": {
+   "delivery": "angry",
+   "intensity": 0.5
+  },
+  "medic": {
+   "delivery": "urgent",
+   "intensity": 0.5
+  },
+  "hale": {
+   "delivery": "shout",
+   "intensity": 0.65
+  },
+  "kozak": {
+   "delivery": "shout",
+   "intensity": 0.6
+  },
+  "thug": {
+   "delivery": "shout",
+   "intensity": 0.6
+  },
+  "gangCover": {
+   "delivery": "shout",
+   "intensity": 0.6
+  },
+  "gangFlank": {
+   "delivery": "shout",
+   "intensity": 0.5
+  },
+  "gangReload": {
+   "delivery": "urgent",
+   "intensity": 0.55
+  },
+  "gangHit": {
+   "delivery": "pained",
+   "intensity": 0.75
+  },
+  "gangLost": {
+   "delivery": "urgent",
+   "intensity": 0.35
+  },
+  "gangSearch": {
+   "delivery": "whisper",
+   "intensity": 0.55
+  },
+  "gangFound": {
+   "delivery": "shout",
+   "intensity": 0.6
+  },
+  "gangDown": {
+   "delivery": "scared",
+   "intensity": 0.5
+  },
+  "gangGrenade": {
+   "delivery": "shout",
+   "intensity": 0.8
+  },
+  "gangPanic": {
+   "delivery": "scared",
+   "intensity": 0.75
+  },
+  "gangTaunt": {
+   "delivery": "sarcastic",
+   "intensity": 0.6
+  },
+  "gangMelee": {
+   "delivery": "angry",
+   "intensity": 0.4
+  },
+  "cop": {
+   "delivery": "shout",
+   "intensity": 0.7
+  },
+  "copOrder": {
+   "delivery": "urgent",
+   "intensity": 0.5
+  },
+  "copWeapon": {
+   "delivery": "shout",
+   "intensity": 0.6
+  },
+  "copChase": {
+   "delivery": "urgent",
+   "intensity": 0.6
+  },
+  "copTackle": {
+   "delivery": "angry",
+   "intensity": 0.6
+  },
+  "copShoot": {
+   "delivery": "shout",
+   "intensity": 0.8
+  },
+  "copCover": {
+   "delivery": "urgent",
+   "intensity": 0.6
+  },
+  "copSearch": {
+   "delivery": "calm",
+   "intensity": 0.4
+  },
+  "copFound": {
+   "delivery": "urgent",
+   "intensity": 0.6
+  },
+  "copDown": {
+   "delivery": "shout",
+   "intensity": 0.8
+  },
+  "copGang": {
+   "delivery": "shout",
+   "intensity": 0.7
+  },
+  "megaphone": {
+   "delivery": "shout",
+   "intensity": 0.75
+  },
+  "heli": {
+   "delivery": "shout",
+   "intensity": 0.5
+  },
+  "clerkGreet": {
+   "delivery": "warm",
+   "intensity": 0.4
+  },
+  "clerkThanks": {
+   "delivery": "warm",
+   "intensity": 0.4
+  },
+  "clerkHoldup": {
+   "delivery": "scared",
+   "intensity": 0.85
+  },
+  "clerkStall": {
+   "delivery": "scared",
+   "intensity": 0.8
+  },
+  "clerkComply": {
+   "delivery": "scared",
+   "intensity": 0.7
+  },
+  "clerkCodeKnow": {
+   "delivery": "scared",
+   "intensity": 0.6
+  },
+  "clerkCodeManager": {
+   "delivery": "scared",
+   "intensity": 0.65
+  },
+  "clerkCodeNote": {
+   "delivery": "scared",
+   "intensity": 0.55
+  },
+  "clerkCodeNone": {
+   "delivery": "scared",
+   "intensity": 0.6
+  },
+  "clerkPanic": {
+   "delivery": "sarcastic",
+   "intensity": 0.55
+  },
+  "clerkHero": {
+   "delivery": "shout",
+   "intensity": 0.65
+  },
+  "clerkTrespass": {
+   "delivery": "urgent",
+   "intensity": 0.45
+  },
+  "clerkRecognise": {
+   "delivery": "scared",
+   "intensity": 0.6
+  },
+  "clerkMasked": {
+   "delivery": "scared",
+   "intensity": 0.3
+  },
+  "guardAlert": {
+   "delivery": "shout",
+   "intensity": 0.7
+  },
+  "guardGiveUp": {
+   "delivery": "scared",
+   "intensity": 0.65
+  },
+  "guardWatch": {
+   "delivery": "calm",
+   "intensity": 0.5
+  },
+  "custScream": {
+   "delivery": "scared",
+   "intensity": 0.9
+  },
+  "custFilm": {
+   "delivery": "wry",
+   "intensity": 0.4
+  },
+  "custBrowse": {
+   "delivery": "neutral",
+   "intensity": 0.25
+  },
+  "mgrCode": {
+   "delivery": "sad",
+   "intensity": 0.4
+  },
+  "mgrRefuse": {
+   "delivery": "angry",
+   "intensity": 0.4
+  },
+  "copShop": {
+   "delivery": "shout",
+   "intensity": 0.65
+  },
+  "copRecognise": {
+   "delivery": "urgent",
+   "intensity": 0.6
+  },
+  "robShout": {
+   "delivery": "shout",
+   "intensity": 0.85
+  }
+ }
+}
