@@ -97,7 +97,7 @@ class VPhys {
     this.gear = 1; this.shiftT = 0; this.lockT = 0; this.x = 0.2; this.rev = false; this.nGround = 0; this.airT = 0; this.wasAir = false; this.lean = 0; this.down = false; this.downT = 0;
     this.prevVy = 0; this.waterT = 0; this.landV = 0; this.contactT = -9; this.lastHit = 0; this.skidT = 0; this.spinVis = 0;
     // per-step scratch (declared here so the object keeps one shape)
-    this.on = false; this.sync = null; this.props = null; this.kerbJ = 0; this.vGear = 10; this.slip = 0; this.nearStep = false; this.maxX = 0; this.sumN = 0; this.tiltOk = true; this.stopK = 1; this.nd = 2;
+    this.on = false; this.sync = null; this.props = null; this.kerbJ = 0; this.vGear = 10; this.slip = 0; this.nearStep = false; this.maxX = 0; this.sumN = 0; this.tiltOk = true; this.stopK = 1; this.nd = 2; this.teleT = -9;
     this.fx = 0; this.fy = 0; this.fz = 1; this.ex = 1; this.ey = 0; this.ez = 0; this.ux = 0; this.uy = 1; this.uz = 0; this.ax = 1; this.ay = 0; this.az = 0; this.Ux = 0; this.Uy = 1; this.Uz = 0;
     this.vf = 0; this.vl = 0; this.spd = 0; this.accF = 0; this.vfp = 0; this.wetK = 1; this.stun = 0; this.alive = true; this.isP = false; this.ai = true; this.hasDriver = false; this.driverless = true;
     this.parked = false; this.handbrake = false; this.engineOn = true; this.inWater = false; this.dmgK = 1; this.assistK = 1; this.wheelieIn = false; this.wg = null; this.ts = null; this.burst = false;
@@ -610,7 +610,7 @@ export class VehiclePhysics {
       PE.splice(i, 1); e.pend = false;
       const dv = e.ev, ov = e.eOther && e.eOther.kind === 'veh' ? e.eOther.owner : null;
       e.ev = 0; e.evN = 0; e.eMax = 0; const other = e.eOther; e.eOther = null;
-      if (v.removed || dv <= 2.2) continue;
+      if (v.removed || dv <= 2.2 || G.time - v.ph.teleT < 0.4) continue;
       v.impact(dv, e.epx, e.epz, ov || (other && other.owner && other.owner.isPropBody ? { mass: other.m / 1000 } : null));
       if (ov) { if (!ov.awake) ov.wake(); v.awake = true; }
       if (G.police && ov && dv > 4 && v.isPlayer) { if (ov.owner === 'police') G.police.crime('hitCop', ov.x, ov.z); else if (ov.driver) G.police.crime('hitCar', e.epx, e.epz); }
@@ -626,8 +626,13 @@ export class VehiclePhysics {
     if (!Number.isFinite(v.y)) v.y = groundHeight(v.x, v.z);
     if (!Number.isFinite(v.vx) || !Number.isFinite(v.vz) || !Number.isFinite(v.vy)) { v.vx = s.vx; v.vy = s.vy; v.vz = s.vz; }
     if (v.x !== s.x || v.y !== s.y || v.z !== s.z) {
-      const dx = v.x - s.x, dy = v.y - s.y, dz = v.z - s.z; b.x += dx; b.y += dy; b.z += dz; b.px += dx; b.py += dy; b.pz += dz; moved = true;
-      if (dx * dx + dz * dz > 25) { b.px = b.x; b.py = b.y; b.pz = b.z; for (const W of ph.w) { W.x = W.xp = 0; } b.cacheX = 1e9; }
+      // a script moved the car. Unless it also set the height, the car keeps its height above the ground (so a move
+      // onto a slope or a kerb doesn't bury it); the push out of anything it was put into is not a crash
+      const dx = v.x - s.x, dz = v.z - s.z, d2 = dx * dx + dz * dz; let dy = v.y - s.y;
+      if (dy === 0 && d2 > 0.04) { const gy = groundHeight(v.x, v.z) - groundHeight(s.x, s.z); if (Number.isFinite(gy) && gy !== 0 && Math.abs(gy) < 40) { dy = gy; v.y += gy; } }
+      b.x += dx; b.y += dy; b.z += dz; b.px += dx; b.py += dy; b.pz += dz; moved = true;
+      if (d2 > 4) ph.teleT = G.time;
+      if (d2 > 25) { b.px = b.x; b.py = b.y; b.pz = b.z; for (const W of ph.w) { W.x = W.xp = 0; } b.cacheX = 1e9; }
     }
     if (v.pitch !== s.pitch || v.roll !== s.roll) { // a script posed the car: rebuild the orientation about its origin
       const ox = b.x - b.r1 * ph.S.cgH, oy = b.y - b.r4 * ph.S.cgH, oz = b.z - b.r7 * ph.S.cgH;
