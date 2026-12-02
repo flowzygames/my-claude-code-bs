@@ -21,7 +21,7 @@ import { skinMaterial, eyeMaterial, eyeGeometry, lashMaterial, mouthMaterial, te
 import { buildHair } from './herohair.js';
 
 const SI = Object.fromEntries(SHAPES.map((s, i) => [s, i]));
-const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sp = new THREE.Sphere();
+const _fwd = new THREE.Vector3(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sp = new THREE.Sphere();
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // contract: where the eye midpoint sits in the head frame
@@ -119,15 +119,20 @@ export class Heroes {
     }
     for (const [c, I] of this.inst) if (!keep.has(c)) this._release(c, I);
     // drive and place
-    let tris = 0, bytes = 0, calls = 0; let focus = null;
+    let tris = 0, bytes = 0, calls = 0; let focus = null; cam.getWorldDirection(_fwd);
     for (const [c, I] of this.inst) {
       this._animate(I, c, dt, cine);
       this._place(I);
       tris += I.asset.tris; bytes += I.asset.bytes; calls += I.calls;
-      if (!focus || I.d < focus.d) focus = I;
+      // the subject: the face nearest the lens axis (and the lens)
+      _v.set(EYE_IN_NODE[0], EYE_IN_NODE[1], EYE_IN_NODE[2]).applyMatrix4(I.root.matrix); I.eyeW = I.eyeW || new THREE.Vector3(); I.eyeW.copy(_v);
+      _v2.copy(_v).sub(cam.position); const dist = _v2.length(); I.off = _fwd.angleTo(_v2) + dist * 0.04;
+      if (!focus || I.off < focus.off) focus = I;
     }
     this.stats.active = this.inst.size; this.stats.tris = tris; this.stats.bytes = bytes; this.stats.drawCalls = calls;
     this.rig.update(dt, cam, cine ? focus : null, this.inst, Q);
+    // depth of field: in a close shot, pull focus onto the subject's eyes (G.cam.dofFocus is read by the renderer)
+    if (cine && focus && G.cam && G.mode === 'cutscene' && _fwd.angleTo(_v2.copy(focus.eyeW).sub(cam.position)) < 0.32) G.cam.dofFocus = cam.position.distanceTo(focus.eyeW);
   }
   _releaseAll() { for (const [c, I] of this.inst) this._release(c, I); }
   _release(c, I) { c.hideHead = false; this.scene.remove(I.root); for (const e of I.eyes) e.material.dispose(); this.inst.delete(c); }

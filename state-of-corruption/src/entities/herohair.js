@@ -121,17 +121,17 @@ function styleOf(P) {
   switch (s) {
     case 'slick': return { layers: [[0.0062, 0.0018, 1.0], [0.0085, 0.0042, 0.75], [0.012, 0.0068, 0.5]], len: (p) => 0.06 + 0.035 * smooth(0.06, 0.0, p[1]), w: [0.016, 0.006], segs: 8, steer: 0.35, grav: 0.4, tex: 'straight',
       flow: (p) => [p[0] * 0.6, -0.25 - 1.5 * Math.max(0, 0.05 - p[1]), -1] };
-    case 'buzz': return { layers: [[0.0042, 0.0011, 1.0], [0.0055, 0.0022, 0.7]], len: () => 0.0075, w: [0.009, 0.004], segs: 4, steer: 0.4, grav: 0, tex: 'coarse', flow: away };
+    case 'buzz': return { layers: [], crop: 0.0055, flow: away };
     case 'bun': { const B = [0, 0.078, -0.152]; return { layers: [[0.006, 0.0018, 1.0], [0.0085, 0.004, 0.7]], len: (p) => Math.min(0.13, v3.len(v3.sub(B, p)) * 1.05), w: [0.014, 0.007], segs: 9, steer: 0.45, grav: 0, tex: 'straight', flow: (p) => v3.sub(B, p), bun: B }; }
     case 'ponytail': { const T = [0, 0.05, -0.162]; return { layers: [[0.006, 0.0018, 1.0], [0.0085, 0.004, 0.7]], len: (p) => Math.min(0.13, v3.len(v3.sub(T, p)) * 1.04), w: [0.014, 0.007], segs: 9, steer: 0.45, grav: 0, tex: 'straight', flow: (p) => v3.sub(T, p), tail: T }; }
     case 'bob': return { layers: [[0.0058, 0.003, 1.0], [0.0075, 0.007, 0.75], [0.0105, 0.011, 0.5]], len: (p) => Math.max(0.03, p[1] - (-0.088)) * 1.25 + 0.02, w: [0.016, 0.008], segs: 12, steer: 0.32, grav: 1.6, tex: 'straight',
-      flow: (p) => { if (P.bangs && p[2] > -0.03 && Math.abs(p[0]) < 0.05) return [p[0] * 0.3, -1, 0.35]; const sx = p[0] - part >= 0 ? 1 : -1; return [sx * 0.55, -1, p[2] > -0.02 ? -0.15 : -0.4]; }, curlIn: true };
+      flow: (p) => { if (P.bangs && p[2] > -0.03 && Math.abs(p[0]) < 0.05) return [p[0] * 0.3, -1, 0.35]; const sx = p[0] - part >= 0 ? 1 : -1; return [sx * (p[2] > -0.03 ? 1.1 : 0.55), -1, p[2] > -0.03 ? -0.5 : -0.4]; }, curlIn: true, besideFace: true };
     case 'natural': return { layers: [[0.0048, 0.0022, 1.0], [0.0062, 0.0065, 0.75], [0.0085, 0.011, 0.55]], len: () => 0.022, w: [0.011, 0.007], segs: 6, steer: 0.5, grav: 0, tex: 'curly', lift: 0.6, curl: 1.4,
       flow: (p, n) => v3.add(v3.mul(n, 0.5), v3.norm(away(p))) };
     case 'curly': return { layers: [[0.0052, 0.003, 1.0], [0.0068, 0.0075, 0.75], [0.0095, 0.012, 0.55]], len: (p) => 0.03 + 0.012 * smooth(0.04, 0.09, p[1]), w: [0.013, 0.008], segs: 8, steer: 0.4, grav: 0.3, tex: 'curly', lift: 0.35, curl: 1.1,
       flow: (p) => { const a = away(p); return [a[0] + 0.02, a[1], a[2] + (p[2] > -0.04 ? 0.05 : 0)]; } };
     case 'balding': return { layers: [[0.005, 0.0018, 1.0], [0.007, 0.0038, 0.7]], len: () => 0.018, w: [0.011, 0.005], segs: 5, steer: 0.4, grav: 0.6, tex: 'straight', flow: (p) => [p[0] * 0.2, -0.6, -1] };
-    case 'spiky': return { layers: [[0.0055, 0.002, 1.0], [0.0075, 0.005, 0.7]], len: (p) => p[1] > 0.055 ? 0.05 : 0.012, w: [0.012, 0.004], segs: 7, steer: 0.4, grav: 0, tex: 'coarse',
+    case 'spiky': return { layers: [[0.0055, 0.002, 1.0], [0.0075, 0.005, 0.7]], crop: 0.0045, only: (p) => p[1] > 0.058, len: () => 0.048, w: [0.012, 0.004], segs: 7, steer: 0.4, grav: 0, tex: 'coarse',
       flow: (p) => (p[1] > 0.055 ? [p[0] * 0.5, 0.55, 0.7] : v3.norm(away(p))), lift: 0.45 };
     case 'bald': return null;
     default: return { layers: [[0.0042, 0.0016, 1.0], [0.0052, 0.0036, 0.8], [0.0068, 0.0058, 0.6]], len: (p) => 0.014 + 0.032 * smooth(0.03, 0.09, p[1]) * smooth(-0.15, -0.07, p[2]), w: [0.016, 0.006], segs: 6, steer: 0.4, grav: 0.3, tex: 'straight',
@@ -147,7 +147,7 @@ export function buildHair(H, P, o = {}) {
   // ---- scalp hair
   const S = styleOf(P);
   if (S) {
-    const C = new Cards(), hl = (p) => !P.hat || p[1] < hatLine(p, P) + 0.004;
+    const C = new Cards(), hl = (p) => (!P.hat || p[1] < hatLine(p, P) + 0.004) && (!S.only || S.only(p));
     for (let li = 0; li < S.layers.length; li++) {
       const [spacing, off, shade] = S.layers[li];
       const roots = scalpRoots(H, P, spacing, R, hl);
@@ -158,6 +158,7 @@ export function buildHair(H, P, o = {}) {
         const flow = (p, n) => { const f = v3.norm(S.flow(p, n)); return v3.norm([f[0] + (R() - 0.5) * jit * 0.3, f[1] + (R() - 0.5) * jit * 0.2, f[2] + (R() - 0.5) * jit * 0.3]); };
         const front = S.frontLift && r.p[2] > -0.02 && r.p[1] < P.hlFront + 0.016 ? S.frontLift : 0;
         const st = grow(r.p, r.n, flow, { off: off + li * 0.0008, len, segs: S.segs, steer: S.steer, grav: S.grav, lift: (S.lift || 0) + front, curl: S.curl || 0, ph, hug: front ? 0.15 : S.hug ?? 0.6 });
+        if (S.besideFace) for (let i = 1; i < st.pts.length; i++) { const q = st.pts[i]; if (P.bangs && r.p[2] > -0.03 && Math.abs(r.p[0]) < 0.05) { if (q[1] < 0.026) { st.pts.length = Math.max(2, i); st.nrm.length = st.pts.length; break; } continue; } if (q[1] < 0.035 && q[2] > -0.045) { const ax = Math.abs(q[0]), need = 0.07 + 0.006 * (1 - Math.max(0, q[2] + 0.045) / 0.09); if (ax < need) q[0] = Math.sign(q[0] || 1) * need; } }
         if (S.curlIn) { const M = st.pts.length; for (let i = Math.floor(M * 0.7); i < M; i++) { const k = (i - M * 0.7) / (M * 0.3); st.pts[i] = [st.pts[i][0] * (1 - 0.12 * k * k), st.pts[i][1] + 0.004 * k * k, st.pts[i][2] + 0.006 * k * k]; } }
         const w = S.w[0] * (1.15 - 0.2 * li) * (0.8 + R() * 0.4);
         C.add({ pts: st.pts, nrm: st.nrm, w0: w, w1: w * (S.w[1] / S.w[0]), layer: shade, twist: li > 0 ? (R() - 0.5) * 0.8 : 0 }, R);
@@ -166,7 +167,8 @@ export function buildHair(H, P, o = {}) {
     // gathered hair: a bun or a ponytail
     if (S.bun && !P.hat) { const B = S.bun; for (let k = 0; k < 46; k++) { const rr = 0.008 + R() * 0.02, a0 = R() * 6.28, tilt = (R() - 0.5) * 1.2, pts = [], nrm = []; for (let i = 0; i < 10; i++) { const a = a0 + i / 9 * 5.2; const c = Math.cos(a), s = Math.sin(a); const x = c * rr, y = s * rr * Math.cos(tilt), z = s * rr * Math.sin(tilt) * 0.7 - 0.004; pts.push([B[0] + x, B[1] + y, B[2] + z]); nrm.push(v3.norm([x, y, z - 0.01])); } C.add({ pts, nrm, w0: 0.012, w1: 0.008, layer: 0.6 + R() * 0.4 }, R); } }
     if (S.tail && !P.hat) { const T = S.tail; for (let k = 0; k < 44; k++) { const pts = [], nrm = []; let p = [T[0] + (R() - 0.5) * 0.012, T[1] + (R() - 0.5) * 0.01, T[2] - R() * 0.006], d = v3.norm([(R() - 0.5) * 0.3, -0.25, -1]); const L = 0.15 + R() * 0.06; for (let i = 0; i < 12; i++) { pts.push(p); nrm.push(v3.norm([p[0] * 3, 0.2, -1])); d = v3.norm(v3.add(d, [0, -0.35, -0.02])); p = v3.add(p, v3.mul(d, L / 11)); const dc = clay.d(p[0], p[1], p[2]); if (dc < 0.012) p = v3.add(p, [0, 0, -(0.012 - dc)]); } C.add({ pts, nrm, w0: 0.014 * (1 - k / 90), w1: 0.004, layer: 0.6 + R() * 0.4, twist: (R() - 0.5) * 1.4 }, R); } }
-    push('scalp', C.geometry(null), hairMaterial({ color: P.hair, kind: S.tex, a2c: o.a2c, specAmt: P.hairSpec ?? (S.tex === 'curly' ? 0.45 : 0.9) }), true, false);
+    if (S.crop) { const len = S.crop, g = shellGeometry(H, (p) => (hairCover(p, P) > 0.5 && (!P.hat || p[1] < hatLine(p, P) + 0.004) ? Math.min(1, hairCover(p, P)) * 0.97 : 0), (p) => v3.norm(S.flow(p)), { layers: 8, len }); if (g) push('crop', g, shellMaterial({ color: P.hair, a2c: o.a2c, cell: 0.4, rad: 0.45, slant: (0.55 * 2 * 0.45 * 0.4 * 8) / (len * 1000), len, specAmt: 0.5 }), false, true); }
+    if (C.n) push('scalp', C.geometry(null), hairMaterial({ color: P.hair, kind: S.tex || 'straight', a2c: o.a2c, specAmt: P.hairSpec ?? (S.tex === 'curly' ? 0.45 : 0.9) }), true, false);
   }
   // ---- brows: fur shells over the painted brow, hairs leaning along the brow
   {

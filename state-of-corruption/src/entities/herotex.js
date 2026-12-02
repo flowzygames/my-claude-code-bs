@@ -70,8 +70,8 @@ float hairCover(vec3 p){
   float c = smoothstep(hy - 0.002, hy + 0.0055, p.y + wav);
   // a balding top
   c *= 1.0 - uHL.w * smoothstep(0.052, 0.07, p.y + wav * 2.0) * smoothstep(2.2, 1.6, th);
-  // never on the ear
-  c *= 1.0 - vEar;
+  // never on the ear; a shaved head keeps only a shadow of it
+  c *= (1.0 - vEar) * (1.0 - uHL.z);
   return c;
 }
 float beardRegion(vec3 p){
@@ -300,7 +300,7 @@ export function bakeSkin(renderer, H, S, size = 1024) {
     uEye: { value: new THREE.Vector3(...L.eye) }, uNose: { value: new THREE.Vector3(...L.noseTip) }, uSeedV: { value: new THREE.Vector3(S.seed * 13.1, S.seed * 7.3, S.seed * 3.7) },
     uMouth: { value: new THREE.Vector4(L.mouthY, L.mouthZ, L.mouthW / 2, S.lipU ?? 1) },
     uP1: { value: new THREE.Vector4(S.age01, S.red, S.stubble, S.beard) }, uP2: { value: new THREE.Vector4(S.freckle, S.male, S.oily, S.melanin) },
-    uHL: { value: new THREE.Vector4(S.hlFront, S.hlTemple, 0, S.bald) }, uBrow: { value: new THREE.Vector4(S.browThick, S.browArch, S.browY, S.browLen) },
+    uHL: { value: new THREE.Vector4(S.hlFront, S.hlTemple, S.shaved || 0, S.bald) }, uBrow: { value: new THREE.Vector4(S.browThick, S.browArch, S.browY, S.browLen) },
     uP3: { value: new THREE.Vector4(S.moustache, S.goatee, 0, S.lipLines) },
     uScar: { value: [0, 1, 2].map((i) => { const s = (S.scars || [])[i]; return s ? new THREE.Vector4(s[0], s[1], s[2], s[3]) : new THREE.Vector4(); }) }, uScarN: { value: (S.scars || []).length },
   };
