@@ -570,7 +570,7 @@ export function defineAct2(S) {
   // ====================================================================== 10 · ASHES
   def({ id: 'ashes', title: 'Ashes', sub: 'The Narrows', act: 'Act Two', passNote: 'Everyone has gone to ground at the Rusty Anchor.',
     onPass: () => { ashesStage = 0; S.after('ashes'); },
-    onFail: () => { /* stays available from the marker by Rosa's */ },
+    onFail: () => { /* stays available: driving back up to Rosa's starts it again */ },
     restart() { const rp = POI.rosa, hp = POI.hospital; if (ashesStage >= 3) { const p = at(hp, 5); G.player.teleport(p.x, p.z, hp.faceYaw + Math.PI); } else if (ashesStage >= 2) { G.player.teleport(rp.park.x, rp.park.z + 3, rp.parkYaw); } else { const p = lane(POI.meridian, 0); G.player.teleport(p.x, p.z + 4, Math.PI / 2); } },
     async run(m, opts) {
       const P = m.P, rp = POI.rosa, hp = POI.hospital, jp = POI.jax;
