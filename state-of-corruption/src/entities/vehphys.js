@@ -555,6 +555,8 @@ export class VehiclePhysics {
     for (let i = 0; i < this.dyn.length; i++) {
       const v = this.dyn[i], ph = v.ph, b = ph.body;
       if (b.sleeping) continue;
+      // just put somewhere by a script: it settles out of whatever it was put into without being launched or rolled
+      if (G.time - ph.teleT < 0.4) { b.wx *= 0.6; b.wz *= 0.6; if (b.vy > 1.5) b.vy = 1.5; }
       if (b.groundT > 0) b.groundT -= h;
       if (ph.nGround === 0 && b.groundT <= 0) { ph.airT += h; } else { if (ph.airT > 0.25) this._landed(v, ph); ph.airT = 0; }
       if (ph.S.bike) bikePost(ph, h);
