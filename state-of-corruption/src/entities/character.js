@@ -279,6 +279,7 @@ export class Character {
   animate(dt) { animStep(this, dt); }
   // a directional hit: impulse direction (world x / z) and strength 0..1.5 (bullets ~0.6, melee ~1)
   hitReact(dx, dz, strength) { hitReact(this, dx, dz, strength); }
+  // world position of the weapon muzzle / right hand (approximate)
   muzzle(out) {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), h = this.look.height;
     out.x = this.x + fx * 0.7 - fz * 0.18; out.z = this.z + fz * 0.7 + fx * 0.18; out.y = this.y + 1.42 * h + Math.sin(this.aimPitch) * 0.5;

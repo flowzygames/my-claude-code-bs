@@ -28,20 +28,23 @@ npm run serve      # http://localhost:8080
 |---|---|---|
 | Move / steer | W A S D | Left stick |
 | Look / aim | Mouse (right button to aim) | Right stick / LT |
-| Sprint | Shift | LB |
-| Jump · Handbrake | Space | A |
+| Sprint (stamina) · Wheelie on a bike | Shift | L3 |
+| Jump · Vault · Handbrake | Space | A |
+| Dodge roll | Z, or Space while aiming | A while aiming |
+| Take / leave cover | Q | RB |
 | Enter, exit, interact | F or E | Y |
 | Fire · Punch | Left mouse | RT |
 | Reload | R | B |
-| Switch weapon | Q, mouse wheel, 1–8 | X |
+| Weapon wheel (slow motion) · Next weapon | Hold Tab · mouse wheel, 1–8 | Hold LB · X |
 | Horn / siren · Radio | H · T | |
-| Look behind · Camera distance | C · V | RB |
+| Look behind · Car camera / shoulder swap | C · V | RB · D-pad up |
+| Phone (messages, calls) | N | |
 | Start a taxi shift | G (in a Cabbie) | |
 | Map · Pause | M · Esc | Back · Start |
 
 Touch devices get an on-screen stick, a look area and context buttons, with aim assist. Landscape is recommended. In cutscenes the controls hide; tap to advance a line, or use SKIP.
 
-If the browser refuses mouse capture (some embedded frames do), the camera follows the car on its own and the arrow keys turn the view on foot.
+Click the game to capture the mouse. If the browser refuses (some embedded frames do), the camera follows the car on its own and the arrow keys turn and tilt the view on foot. On a laptop trackpad, set Aim button to Toggle and Aim assist to Light in Settings.
 
 ## What is in it
 
@@ -54,6 +57,10 @@ If the browser refuses mouse capture (some embedded frames do), the camera follo
 **Trouble.** A five-star wanted system with witnesses, pursuit cars that deploy officers, roadblocks, SWAT trucks, federal SUVs and a helicopter with a searchlight. Break line of sight to lose them, or pay Jax for a respray.
 
 **Story.** A playable prologue — the job that went wrong five years ago — then fourteen missions and three finales (Revenge, Power, Redemption), each with its own epilogue. Every mission opens and closes with a directed cutscene, there is banter in the car and phone calls between jobs, and the people around you remember what you did with a set of photographs, a stolen truck, a frightened mayor and a friend who sold you out.
+
+**Heists.** Three scores run through the story, one per act, each planned on a cork board in a shut bowling alley by Miriam Vale, the engineer who built two of the three doors: a cash depot in Ironside, a private bank's box room, and the Chief of Police's yacht. Each has two setup missions, a quiet or loud approach that changes the route, the enemies and the set pieces, and a crew picked on the board — a cheap driver, gunman or hacker costs less of the take and fails at a beat. The split is shown on screen.
+
+**Side stories.** *Sidewinder*: four missions with Dutch Rennick, a rally champion with cataracts, and the co-driver who sold him out in 1989. *Low Tide*: four with Dez Moreau, a former weatherman with a corruption podcast, ending live on air from a roof in the Narrows.
 
 **Voices.** Every line of dialogue is spoken — about 570 lines across 22 parts — along with pedestrian, gang and police shouts, and the four radio stations have hosts, commercials and news that follows the story. The voices are synthetic: they were generated offline with the open Kokoro speech model (Apache-2.0), not recorded by actors. Mouths move with the audio.
 
@@ -91,6 +98,14 @@ python tools/voices/synth.py --model MODEL_DIR     # records what is missing, re
 ```
 
 Each speaker is a blend of the model's stock voices, set in `tools/voices/cast.json`. A line with no recording still plays as a subtitle.
+
+Each clip is also performed, not just read. `tools/voices/direction.json` gives a line a delivery (neutral, calm, warm, wry, urgent, angry, shout, whisper, scared, sad, pained, drunk, sarcastic) and an intensity; lines without an entry are directed by rules (bark category, `!` and `?!`, ALL-CAPS words, imperatives under fire, a few word cues, the speaker's default). `tools/voices/perform.py` renders the delivery: per-sentence speed and pauses, stressed words, breaths, pitch and contour by PSOLA, whispering by LPC noise resynthesis, vocal effort, compression and drive. Only clips whose direction changed re-record.
+
+```
+python tools/voices/direction.py list --who VINCENT                 # what each line will get, and why
+python tools/voices/direction.py set "VINCENT|Get in the car." angry 0.6
+python tools/voices/measure.py clip.mp3                             # pitch, tone, loudness and artefact checks
+```
 
 `window.__G.test` exposes a few helpers for poking at the game from the console (`free()`, `car('vireo')`, `arm()`, `tp('elysium')`).
 
