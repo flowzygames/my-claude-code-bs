@@ -56,9 +56,8 @@ class Cards {
     g.setIndex(this.idx);
     // follow the face: copy each card vertex's anchor (a skin vertex) morph deltas
     if (H && this.anchor.some((a) => a >= 0)) {
-      const mp = H.geo.morphAttributes.position, mn = H.geo.morphAttributes.normal, n = this.n;
+      const mp = H.geo.morphAttributes.position, n = this.n;
       g.morphAttributes.position = mp.map((src) => { const d = new Float32Array(n * 3); for (let v = 0; v < n; v++) { const a = this.anchor[v]; if (a < 0) continue; d[v * 3] = src.array[a * 3]; d[v * 3 + 1] = src.array[a * 3 + 1]; d[v * 3 + 2] = src.array[a * 3 + 2]; } const b = new THREE.BufferAttribute(d, 3); b.name = src.name; return b; });
-      g.morphAttributes.normal = mn.map((src) => { const b = new THREE.BufferAttribute(new Float32Array(n * 3), 3); b.name = src.name; return b; });
       g.morphTargetsRelative = true;
     }
     g.computeBoundingSphere(); if (g.boundingSphere) g.boundingSphere.radius += 0.03;
@@ -239,7 +238,6 @@ function shellGeometry(H, dens, dirFn, o) {
   g.setIndex(ix);
   const mp = H.geo.morphAttributes.position, n = nv * NL;
   g.morphAttributes.position = mp.map((src) => { const d = new Float32Array(n * 3); for (let k = 0; k < n; k++) { const a = anchor[k]; d[k * 3] = src.array[a * 3]; d[k * 3 + 1] = src.array[a * 3 + 1]; d[k * 3 + 2] = src.array[a * 3 + 2]; } const b = new THREE.BufferAttribute(d, 3); b.name = src.name; return b; });
-  g.morphAttributes.normal = mp.map((src) => { const b = new THREE.BufferAttribute(new Float32Array(n * 3), 3); b.name = src.name; return b; });
   g.morphTargetsRelative = true;
   g.computeBoundingSphere(); g.boundingSphere.radius += 0.03;
   return g;
