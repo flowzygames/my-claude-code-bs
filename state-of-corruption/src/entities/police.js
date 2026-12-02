@@ -2,6 +2,7 @@
 // the air unit, patrols answering other people's crimes, and ambulances.
 import * as THREE from 'three';
 import { G } from '../g.js';
+import { copLoadout } from './weapons.js';
 import { clamp, rand, randInt, pick, chance, dist2, damp, dampAngle, TAU } from '../util.js';
 import * as M from '../world/map.js';
 import { Driver } from './traffic.js';
@@ -159,7 +160,7 @@ export class Police {
     const v = G.vehicles.spawn(type, n.x, n.z, yaw, { owner: 'police', persist: true, siren: true, lights: true });
     const heavy = type !== 'cruiser', pk = heavy ? 'swat' : 'cop', cops = [];
     for (let k = 0; k < crew; k++) {
-      const c = G.peds.spawn({ x: n.x, z: n.z, kind: pk, role: 'cop', faction: 'police', weapon: heavy ? pick(['smg', 'rifle', 'shotgun']) : (this.level >= 3 && chance(0.4) ? 'shotgun' : 'pistol'), health: heavy ? 170 : 110, armor: heavy ? 60 : 0, accuracy: heavy ? 0.55 : 0.42, persist: true, noFlee: true, state: 'stand', aggression: 1, courage: 1 });
+      const c = G.peds.spawn({ x: n.x, z: n.z, kind: pk, role: 'cop', faction: 'police', weapon: copLoadout(this.level, heavy ? (type === 'warden' ? 'fed' : 'swat') : 'patrol'), health: heavy ? 170 : 110, armor: heavy ? 60 : 0, accuracy: heavy ? 0.55 : 0.42, persist: true, noFlee: true, state: 'stand', aggression: 1, courage: 1 });
       c.enterVehicle(v, k); c.coverBias = v; cops.push(c);
     }
     const drv = new Driver(v, 'pursuit'); G.traffic.drivers.push(drv); drv.noRam = true;
@@ -224,7 +225,7 @@ export class Police {
       if (!G.vehicles.isClear(x, z, 4)) continue;
       const cv = G.vehicles.spawn('cruiser', x, z, (horiz ? 0 : Math.PI / 2) + rand(-0.25, 0.25), { owner: 'police', persist: true, siren: true, lights: true, parked: true });
       // the officer waits on the far side of the car, using it as cover
-      const c = G.peds.spawn({ x: x + (horiz ? Math.sign(fx) * 2.2 : rand(-1, 1)), z: z + (horiz ? rand(-1, 1) : Math.sign(fz) * 2.2), kind: 'cop', role: 'cop', faction: 'police', weapon: chance(0.5) ? 'shotgun' : 'pistol', health: 110, accuracy: 0.45, persist: true, noFlee: true, state: 'stand' });
+      const c = G.peds.spawn({ x: x + (horiz ? Math.sign(fx) * 2.2 : rand(-1, 1)), z: z + (horiz ? rand(-1, 1) : Math.sign(fz) * 2.2), kind: 'cop', role: 'cop', faction: 'police', weapon: copLoadout(this.level, 'block'), health: 110, accuracy: 0.45, persist: true, noFlee: true, state: 'stand' });
       c.holdPost = true; c.coverBias = cv; c.attack(P);
       this.units.push({ v: cv, drv: null, cops: [c], state: 'block', t: 0, type: 'cruiser', kind: null, idx: this.unitN++ });
     }
@@ -252,7 +253,9 @@ export class Police {
       const s = this.strips[i]; s.t -= dt;
       if (v && !v.tireBurst && v.onGround && v.s.kind !== 'bike') {
         const along = s.horiz ? v.x - s.x : v.z - s.z, across = s.horiz ? v.z - s.z : v.x - s.x;
-        if (Math.abs(along) < v.hl && Math.abs(across) < s.hw + v.hw) {
+        if (Math.abs(along) < v.hl && Math.abs(across) < s.hw + v.hw && v.tune && v.tune.bulletproofTyres) { // TUNE: bulletproof tyres roll over the spikes
+          if (!s.proofT) { s.proofT = 1; if (G.hud) G.hud.help('Spike strip! Your <b>bulletproof tyres</b> shrug it off.', 3); if (G.audio) G.audio.playAt('bump', v.x, v.y + 0.3, v.z, 0.5); }
+        } else if (Math.abs(along) < v.hl && Math.abs(across) < s.hw + v.hw) {
           v.tireBurst = 1; v.burstH = v.health; v.damage(40);
           if (G.audio) G.audio.playAt('crash', v.x, v.y + 0.3, v.z, 0.6); if (G.particles) G.particles.burst('spark', v.x, v.y + 0.2, v.z, 14, 5);
           if (G.hud) G.hud.help('Spike strip! Your tyres are gone.', 4); if (G.cam) G.cam.shake(0.4);
@@ -393,7 +396,7 @@ export class Police {
       if (away && dist2(H.x, H.z, P.x, P.z) > 330) { H.active = false; H.g.visible = false; }
       H.barkT -= dt; if (H.barkT <= 0 && H.sees && dh < 60) { H.barkT = rand(9, 16); const tx2 = pick(BARKS.heli); if (G.hud) G.hud.bark(H, tx2); G.voice?.bark(H, tx2); }
       // gunner
-      if (this.level >= 4 && H.sees && !P.dead) { H.fireT -= dt; if (H.fireT <= 0) { H.fireT = H.burst > 0 ? 0.11 : rand(1.8, 3.2); H.burst = H.burst > 0 ? H.burst - 1 : 5; const d = Math.hypot(P.x - H.x, P.z - H.z); if (d < 90) { const fake = { x: H.x, y: H.y - 1.5, z: H.z, faction: 'police', ch: { muzzle: (o) => { o.x = H.x; o.y = H.y - 1.4; o.z = H.z; return o; }, recoil: 0 } }; G.combat.npcShoot(fake, P, 'rifle', 0.2); } } }
+      if (this.level >= 4 && H.sees && !P.dead) { H.fireT -= dt; if (H.fireT <= 0) { H.fireT = H.burst > 0 ? 0.11 : rand(1.8, 3.2); H.burst = H.burst > 0 ? H.burst - 1 : 5; const d = Math.hypot(P.x - H.x, P.z - H.z); if (d < 90) { const fake = { x: H.x, y: H.y - 1.5, z: H.z, faction: 'police', ch: { muzzle: (o) => { o.x = H.x; o.y = H.y - 1.4; o.z = H.z; return o; }, recoil: 0 } }; G.combat.npcShoot(fake, P, copLoadout(this.level, 'heli'), 0.2); } } }
     }
     H.g.position.set(H.x, H.y, H.z); H.g.rotation.set(H.down ? 0.5 : 0.12, H.yaw, H.down ? 0.4 : 0); H.rotor.rotation.y += dt * 38;
     const night = G.sky ? G.sky.lampsOn : 0;

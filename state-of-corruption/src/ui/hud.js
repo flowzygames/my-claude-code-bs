@@ -5,13 +5,16 @@ import * as THREE from 'three';
 import { G } from '../g.js';
 import { clamp, el, fmtMoney, fmtTime, dist2, damp } from '../util.js';
 import * as M from '../world/map.js';
-import { WEAPONS, WEAPON_ORDER } from '../entities/combat.js';
+import { WEAPONS } from '../entities/combat.js';
+import { Radar } from './radar.js';
+import { paintMap } from './mapmodel.js';
+import { WHEEL } from '../entities/weapons.js';
+import { weaponIconHTML } from '../entities/weaponmodels.js';
 
-const DCOL = { CROWN: '#4a5262', MIDTOWN: '#4b4d52', AZURE: '#5a5648', NARROWS: '#4a4038', IRONSIDE: '#3e434a', DOCKS: '#3a4048', VISTA: '#3d5238', EASTBROOK: '#3f5040', AIRPORT: '#454a52' };
 export const BLIP = {
   safe: { g: '⌂', c: '#6fd08c', n: 'Safehouse' }, gun: { g: '✦', c: '#ffb03d', n: 'Iron Sights Armory' }, clothes: { g: '☗', c: '#ff7ab8', n: 'Clothing' }, store: { g: '$', c: '#8fd0ff', n: '24/7 Store' },
   hospital: { g: '+', c: '#ff5a5a', n: 'Hospital' }, police: { g: '★', c: '#5a9bff', n: 'Police' }, food: { g: '♨', c: '#ffd9a0', n: 'Diner' }, club: { g: '♫', c: '#ff5af0', n: 'Nightclub' },
-  car: { g: '◈', c: '#ff5a4a', n: 'Apex Motors' }, spray: { g: '✚', c: '#ff8a3d', n: 'Wrench Works' }, biz: { g: '▣', c: '#b8e06a', n: 'Business' }, garage: { g: '⚙', c: '#9ab0c8', n: 'Garage' }, air: { g: '✈', c: '#cfe6ff', n: 'Airport' },
+  car: { g: '◈', c: '#ff5a4a', n: 'Apex Motors' }, spray: { g: '✚', c: '#ff8a3d', n: 'Wrench Works' }, biz: { g: '▣', c: '#b8e06a', n: 'Business' }, garage: { g: '⚙', c: '#9ab0c8', n: 'Garage' }, mod: { g: '⚒', c: '#ff5ad0', n: 'Mod shop' }, pv: { g: '❖', c: '#5ad0ff', n: 'Your car' }, air: { g: '✈', c: '#cfe6ff', n: 'Airport' },
   mission: { g: '!', c: '#ffd23d', n: 'Mission' }, side: { g: '◆', c: '#7ad0ff', n: 'Side job' }, race: { g: '⚑', c: '#ff9a3d', n: 'Street race' }, target: { g: '✖', c: '#ff4a4a', n: 'Target' }, dest: { g: '●', c: '#ffd23d', n: 'Destination' }, way: { g: '◎', c: '#c98bff', n: 'Waypoint' }, enemy: { g: '', c: '#ff3b3b', n: 'Hostile' }, ally: { g: '', c: '#5ac8ff', n: 'Ally' }, cop: { g: '', c: '#5a9bff', n: 'Police' }, pickup: { g: '', c: '#6fd08c', n: 'Pickup' }, phone: { g: '☎', c: '#d0d0d0', n: 'Payphone' },
 };
 // weapon silhouettes (original, drawn as single paths in a 64x24 box)
@@ -25,6 +28,7 @@ export const WICON = {
   rifle: 'M2 9h8l2-2h30v6H32v4l-3 5h-6l2-5v-4h-5l-6 3-4 4H4l2-5H2zM42 9h18v2H42zM28 7v-3h5v3',
   grenade: 'M26 6h10v3H26zM31 2h6v3h-6zM31 9c7 0 11 4 11 8 0 4-5 6-11 6s-11-2-11-6c0-4 4-8 11-8z',
 };
+WICON.melee = WICON.bat; WICON.thrown = WICON.grenade; WICON.precision = WICON.rifle; WICON.heavy = WICON.rifle;
 export const wsvg = (id, cls = '') => `<svg class="wsvg ${cls}" viewBox="0 0 64 24"><path d="${WICON[id] || WICON.fists}"/></svg>`;
 const _v = new THREE.Vector3();
 const ICONS = { msg: '✉', police: '★', hospital: '+', money: '$', biz: '▣', rep: '▲', phone: '☎', save: '⬇', info: 'i', warn: '!' };
@@ -61,7 +65,7 @@ export class Hud {
       <div class="radio"></div>
       <div class="barks"></div>
       <div class="wheel"><div class="wh-ring"></div><div class="wh-c"><div class="wh-n"></div><div class="wh-a"></div></div></div>
-      <div class="phone"><div class="ph-top"><b>9:41</b><span>PV-NET</span></div><div class="ph-tabs"><button data-t="msg">Messages</button><button data-t="calls">Calls</button></div><div class="ph-list"></div><div class="ph-foot">Close · N</div></div>
+      <div class="phone"><div class="ph-top"><b>9:41</b><span>PV-NET</span></div><div class="ph-tabs"><button data-t="msg">Messages</button><button data-t="calls">Calls</button><button data-t="car">Car</button></div><div class="ph-list"></div><div class="ph-foot">Close · N</div></div>
       <div class="lb lbt"></div><div class="lb lbb"></div>
       <div class="choice"></div>
       <div class="fade"></div>`, ui);
@@ -77,7 +81,8 @@ export class Hud {
     // damage direction indicators (pooled)
     this.ddEls = []; for (let i = 0; i < 4; i++) { const d = el('div', 'dd', '<i></i>', this.e.ddir); this.ddEls.push({ el: d, t: 0, x: 0, z: 0 }); }
     // weapon wheel sectors
-    this.whSlots = WEAPON_ORDER.map((id, i) => { const a = i * Math.PI / 4, s = el('div', 'wh-s', `${wsvg(id)}<span></span>`, this.e.whRing); s.style.left = (50 + Math.sin(a) * 37) + '%'; s.style.top = (50 - Math.cos(a) * 37) + '%'; s.dataset.i = i; return s; });
+    // eight classes (weapons.js WHEEL); each sector shows the weapon picked in it, rendered from its model (combat.js)
+    this.whSlots = WHEEL.map((c, i) => { const a = i * Math.PI / 4, s = el('div', 'wh-s', `<div class="wh-i">${wsvg('fists')}</div><em></em><span></span>`, this.e.whRing); s.style.left = (50 + Math.sin(a) * 37) + '%'; s.style.top = (50 - Math.cos(a) * 37) + '%'; s.dataset.i = i; return s; });
     this.e.whRing.addEventListener('pointerdown', (ev) => { const s = ev.target.closest && ev.target.closest('.wh-s'); if (s && G.combat) { G.combat.wheelPoint(+s.dataset.i); if (ev.pointerType !== 'touch') { G.combat.closeWheel(true); } } });
     // phone
     for (const b of r.querySelectorAll('.ph-tabs button')) b.onclick = () => { this.phoneTab = b.dataset.t; this._renderPhone(); };
@@ -86,6 +91,7 @@ export class Hud {
     r.querySelector('.ph-foot').onclick = () => this.togglePhone(false);
     this.setVisible(false);
     this._scale(); window.addEventListener('resize', () => this._scale());
+    this.radar = new Radar(this); // minimap (radar.js)
   }
   // scale the corner clusters with the window (1366x768 laptops up to 2560x1600 panels)
   _scale() { const W = window.innerWidth, H = window.innerHeight, s = G.isTouch ? 1 : clamp(Math.min(W / 1600, H / 900), 0.55, 1.55); document.documentElement.style.setProperty('--hs', s.toFixed(3)); }
@@ -170,13 +176,15 @@ export class Hud {
     if (!open) return;
     const cb = G.combat;
     this.whSlots.forEach((s, i) => {
-      const id = WEAPON_ORDER[i], has = cb.has(id), it = cb.inv[id], W = WEAPONS[id];
-      s.classList.toggle('own', has); s.classList.toggle('sel', i === sel); s.classList.toggle('cur', id === cb.cur);
-      s.lastChild.textContent = !has ? '' : W.ranged ? (it.clip + it.ammo) : W.thrown ? 'x' + it.ammo : '';
+      const f = cb.wheelInfo(i), id = f.id, has = !!id && cb.has(id), it = has ? cb.inv[id] : null, W = id ? WEAPONS[id] : null;
+      s.classList.toggle('own', has); s.classList.toggle('sel', i === sel); s.classList.toggle('cur', !!id && WEAPONS[cb.cur].slot === i);
+      if (s._id !== id) { s._id = id; s.firstChild.innerHTML = (id && weaponIconHTML(id)) || wsvg(id || WHEEL[i].id); }
+      s.children[1].textContent = f.n > 1 ? (f.k + 1) + '/' + f.n : '';
+      s.lastChild.textContent = !has ? WHEEL[i].name : W.ranged ? (it.clip + it.ammo) : W.thrown ? 'x' + it.ammo : '';
     });
-    const id = WEAPON_ORDER[sel], W = WEAPONS[id];
-    this.e.whN.textContent = W && cb.has(id) ? W.name : '—';
-    this.e.whA.textContent = W && cb.has(id) ? (W.ranged ? cb.inv[id].clip + ' / ' + cb.inv[id].ammo : W.thrown ? cb.inv[id].ammo + ' carried' : 'Melee') : 'Not owned';
+    const f = cb.wheelInfo(sel), id = f.id, W = id ? WEAPONS[id] : null;
+    this.e.whN.textContent = W && cb.has(id) ? W.name : WHEEL[sel] ? WHEEL[sel].name : '—';
+    this.e.whA.innerHTML = W && cb.has(id) ? (W.ranged ? cb.inv[id].clip + ' / ' + cb.inv[id].ammo : W.thrown ? cb.inv[id].ammo + ' carried' : 'Melee') + (f.n > 1 ? `<div class="wh-sub">${G.input.lastDevice === 'pad' ? 'Ⓧ' : 'scroll'} · ${f.k + 1} of ${f.n}</div>` : '') : 'Nothing here yet';
   }
   // ---- phone: messages and calls you have had, newest first
   togglePhone(on = !this.phoneOpen) {
@@ -191,6 +199,7 @@ export class Hud {
     if (this.phoneTab === 'msg') {
       if (!this.msgLog.length) el('div', 'ph-empty', 'No messages yet.', L);
       for (let i = this.msgLog.length - 1; i >= 0; i--) { const m = this.msgLog[i]; el('div', 'ph-row', `<i class="n-${m.icon}">${ICONS[m.icon] || '✉'}</i><div><b>${m.title}</b><small>${m.clock}</small><p>${m.text}</p></div>`, L); }
+    } else if (this.phoneTab === 'car') { if (G.garage) G.garage.renderPhone(L); // personal vehicles: deliver, locate, insurance (game/garage.js)
     } else {
       if (!this.callLog.length) el('div', 'ph-empty', 'No calls yet.', L);
       for (let i = this.callLog.length - 1; i >= 0; i--) { const c = this.callLog[i]; el('div', 'ph-row call', `<i>☎</i><div><b>${c.name}</b><small>${c.clock}</small>${c.lines.slice(0, 6).map((l) => `<p><em>${l[0]}</em> ${l[1]}</p>`).join('')}</div>`, L); }
@@ -239,7 +248,7 @@ export class Hud {
     // weapon
     const cb = G.combat, w = cb.current();
     const wkey = cb.cur + cb.ammoText() + (cb.reloadT > 0 ? 'r' : '');
-    if (wkey !== this._wkey) { this._wkey = wkey; e.wname.textContent = w.name; e.wammo.textContent = cb.reloadT > 0 ? 'RELOADING' : cb.ammoText(); e.wicon.innerHTML = wsvg(w.id); e.weapon.classList.toggle('reload', cb.reloadT > 0); }
+    if (wkey !== this._wkey) { this._wkey = wkey; e.wname.textContent = w.name; e.wammo.textContent = cb.reloadT > 0 ? 'RELOADING' : cb.ammoText(); e.wicon.innerHTML = weaponIconHTML(w.id) || wsvg(w.id); e.weapon.classList.toggle('reload', cb.reloadT > 0); }
     // clock
     const ck = G.sky.clock; if (ck !== this._ck) { this._ck = ck; e.clock.innerHTML = `<b>${ck}</b> ${['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][G.sky.dayCount % 7]} · ${G.sky.weatherName}`; }
     // mission timer
@@ -287,7 +296,7 @@ export class Hud {
     }
     // radar
     this.radarT -= dt; this.dash += dt;
-    if (this.radarT <= 0) { this.radarT = G.quality.level === 0 ? 0.066 : 0.033; this.drawRadar(dt); }
+    if (this.radarT <= 0) { this.radarT = G.quality.level === 0 ? 0.066 : 0.033; this.drawRadar(this._radarDt + dt); this._radarDt = 0; } else this._radarDt = (this._radarDt || 0) + dt;
     // GPS route upkeep
     this.routeT -= dt;
     if (this.routeT <= 0) {
@@ -305,59 +314,8 @@ export class Hud {
     { const t = this.routeTgt; let txt = ''; if (t && !P.interior && this.objText) { const tx = t.obj ? t.obj.x : t.x, tz = t.obj ? t.obj.z : t.z, dd = Math.max(dist2(tx, tz, P.x, P.z), this.route ? this.routeLen : 0); txt = dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd / 5) * 5 + ' m'; const a = Math.atan2(tx - P.x, tz - P.z) - (G.cam ? G.cam.yaw : 0); e.odA.style.transform = `rotate(${(-a * 57.2958).toFixed(0)}deg)`; } if (txt !== this._odt) { this._odt = txt; e.odT.textContent = txt; e.odist.classList.toggle('on', !!txt); } }
   }
 
-  drawRadar() {
-    const ctx = this.ctx, S = 240, P = G.player, c = S / 2;
-    const yaw = G.cam ? G.cam.yaw : 0;
-    const sp = P.inVehicle ? P.vehicle.speed : 0;
-    this.zoom = damp(this.zoom, P.interior ? 2.2 : P.inVehicle ? clamp(0.8 - sp * 0.007, 0.42, 0.8) : 1.05, 4, 0.05);
-    const z = this.zoom, R = S * 0.75 / z, oy = 30;
-    ctx.save();
-    ctx.clearRect(0, 0, S, S);
-    ctx.beginPath(); roundRect(ctx, 3, 3, S - 6, S - 6, 24); ctx.clip();
-    ctx.fillStyle = P.interior ? '#14161a' : '#1b3246'; ctx.fillRect(0, 0, S, S);
-    ctx.translate(c, c + oy); ctx.rotate(yaw - Math.PI); ctx.scale(z, z); ctx.translate(-P.x, -P.z);
-    if (!P.interior) drawMap(ctx, P.x, P.z, R, z, false);
-    else { const I = P.interior; ctx.fillStyle = '#2a2e36'; ctx.fillRect(I.x0, I.z0, I.w, I.d); ctx.strokeStyle = '#5a6272'; ctx.lineWidth = 0.4; ctx.strokeRect(I.x0, I.z0, I.w, I.d); }
-    // GPS route: dark casing, bright line, flowing chevron dashes toward the target
-    if (this.route && !P.interior) drawRoute(ctx, this.route, this.routeCol || '#ffd23d', 1 / z, this.dash);
-    // search radius when hiding
-    const pol = G.police;
-    if (pol && pol.level > 0 && !pol.seen && !P.interior) { ctx.strokeStyle = 'rgba(90,155,255,0.55)'; ctx.fillStyle = 'rgba(90,155,255,0.10)'; ctx.lineWidth = 2 / z; ctx.beginPath(); ctx.arc(pol.lastSeen.x, pol.lastSeen.z, Math.max(20, pol.searchR), 0, 7); ctx.fill(); ctx.stroke(); }
-    ctx.restore();
-    // blips in screen space
-    const ang = yaw - Math.PI, ca = Math.cos(ang), sa = Math.sin(ang);
-    const toScreen = (x, zz) => { const dx = (x - P.x) * z, dz = (zz - P.z) * z; return [c + dx * ca - dz * sa, c + oy + dx * sa + dz * ca]; };
-    const edge = (p) => { let [x, y] = p; const m = 15; let out = false; const cx = c, cy = c; const dx = x - cx, dy = y - cy; const kx = dx !== 0 ? (S / 2 - m) / Math.abs(dx) : 99, ky = dy !== 0 ? (S / 2 - m) / Math.abs(dy) : 99, k = Math.min(kx, ky); if (k < 1) { x = cx + dx * k; y = cy + dy * k; out = true; } return [x, y, out]; };
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const draw = (x, zz, type, glyph, size = 8, always = true, col = null, yy = null) => {
-      const B = BLIP[type] || BLIP.dest; const [sx, sy, out] = edge(toScreen(x, zz)); if (out && !always) return;
-      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.beginPath(); ctx.arc(sx, sy, size + 1.5, 0, 7); ctx.fill();
-      ctx.fillStyle = col || B.c; ctx.beginPath(); ctx.arc(sx, sy, out ? size * 0.75 : size, 0, 7); ctx.fill();
-      const g = glyph ?? B.g; if (g && !out) { ctx.fillStyle = '#0c0e12'; ctx.font = `bold ${size * 1.45}px "Rajdhani",system-ui,sans-serif`; ctx.fillText(g, sx, sy + 0.5); }
-      // above / below you (multi-storey targets, the bridge)
-      if (yy != null && !out && Math.abs(yy - P.y) > 4) { ctx.fillStyle = '#fff'; ctx.beginPath(); const up = yy > P.y ? -1 : 1; ctx.moveTo(sx + size + 3, sy + up * 3); ctx.lineTo(sx + size + 7, sy + up * 3); ctx.lineTo(sx + size + 5, sy - up * 2); ctx.fill(); }
-    };
-    if (!P.interior) {
-      // services
-      for (const m of G.markers.list) { if (!m.blip || (m.when && !m.when())) continue; const d = dist2(m.x, m.z, P.x, P.z); if (d > R * 1.6 && !m.blip.far) continue; draw(m.x, m.z, m.blip.type, m.blip.glyph, m.blip.far ? 8.5 : 7, !!m.blip.far, m.blip.color); }
-      // entities
-      for (const p of G.peds.list) { if (p.dead || p.hidden && !p.vehicle) continue; if (p.role === 'cop' && (pol.level > 0 || (P.items && P.items.has('scanner')))) { const [sx, sy, out] = edge(toScreen(p.x, p.z)); if (!out) { ctx.fillStyle = Math.sin(G.time * 10) > 0 ? '#5a9bff' : '#ff4a4a'; ctx.beginPath(); ctx.arc(sx, sy, 3.4, 0, 7); ctx.fill(); } } else if (p.hostile && p.blip !== false) { const [sx, sy, out] = edge(toScreen(p.x, p.z)); if (!out) { ctx.fillStyle = '#ff3b3b'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(sx, sy, 3.6, 0, 7); ctx.fill(); ctx.stroke(); } } }
-      if (pol.heli && pol.heli.active) draw(pol.heli.x, pol.heli.z, 'cop', '✈', 7, false);
-    }
-    for (const b of G.markers.blips) { const x = b.obj ? b.obj.x : b.x, zz = b.obj ? b.obj.z : b.z; if (b.obj && (b.obj.removed)) continue; if (P.interior && !b.interior) continue; draw(x, zz, b.type || 'dest', b.glyph, b.size || 8.5, true, b.color, b.obj ? b.obj.y : b.y); }
-    // player arrow
-    const pa = wrap(P.yaw - yaw);
-    ctx.save(); ctx.translate(c, c + oy); ctx.rotate(-pa);
-    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(7, 8); ctx.lineTo(0, 4); ctx.lineTo(-7, 8); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-    // view cone
-    ctx.save(); ctx.translate(c, c + oy); const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 46); g.addColorStop(0, 'rgba(255,255,255,0.16)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 46, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); ctx.closePath(); ctx.fill(); ctx.restore();
-    // north marker rides the rim
-    const nr = S / 2 - 14, rn = this._rn || (this._rn = this.e.radar.querySelector('.radar-n'));
-    rn.style.left = ((c + sa * nr) / S * 100) + '%'; rn.style.top = ((c - ca * nr) / S * 100) + '%';
-  }
+  drawRadar(dt = 0.033) { this.radar.draw(dt); }
 }
-function wrap(a) { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; }
-function roundRect(ctx, x, y, w, h, r) { ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function polyLen(p) { let l = 0; for (let i = 1; i < p.length; i++) l += Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z); return l; }
 // nearest point on the road grid (only on segments that exist)
 function snapRoad(x, z) {
@@ -389,44 +347,11 @@ function routePath(ctx, pts, rad) {
 export function drawRoute(ctx, pts, col, px, t) {
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   routePath(ctx, pts, 14);
-  ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 8 * px; ctx.stroke();
-  ctx.strokeStyle = col; ctx.lineWidth = 5 * px; ctx.stroke();
+  ctx.strokeStyle = 'rgba(8,10,14,0.88)'; ctx.lineWidth = 9 * px; ctx.stroke();
+  ctx.strokeStyle = col; ctx.lineWidth = 5.6 * px; ctx.stroke();
   ctx.setLineDash([3 * px, 11 * px]); ctx.lineDashOffset = -t * 26 * px; ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2.2 * px; ctx.stroke();
   ctx.restore();
 }
 
-// Shared map painter (radar + pause map). Draws in world units.
-export function drawMap(ctx, px, pz, R, z, full) {
-  const inView = (x0, z0, x1, z1) => full || !(x1 < px - R || x0 > px + R || z1 < pz - R || z0 > pz + R);
-  // land masses
-  ctx.fillStyle = '#23262b';
-  if (inView(-9, -6, 2006, 1921)) ctx.fillRect(-9, -6, 2015, 1927);
-  ctx.fillStyle = '#c9b98a'; if (inView(-90, -6, -24, 1921)) ctx.fillRect(-88, -6, 64, 1927);
-  ctx.fillStyle = '#7a6a52'; if (inView(-24, -6, -9, 1921)) ctx.fillRect(-24, -6, 15, 1927);
-  ctx.fillStyle = '#2f3d2c'; if (inView(-300, -300, 2300, -6)) ctx.fillRect(-300, -300, 2600, 294);
-  ctx.fillStyle = '#4a4d52'; if (inView(2006, 500, 2070, 1921)) ctx.fillRect(2006, 500, 64, 1421);
-  ctx.fillStyle = '#2f3d2c'; if (inView(2006, -6, 2060, 500)) ctx.fillRect(2006, -6, 40, 506);
-  const I = M.ISLAND;
-  if (inView(I.x0, I.z0, I.x1, I.z1)) {
-    ctx.fillStyle = '#c9b98a'; ctx.fillRect(I.x0, I.z0, I.x1 - I.x0, I.z1 - I.z0);
-    ctx.fillStyle = '#3a4a34'; ctx.fillRect(I.x0 + 14, I.z0 + 14, I.x1 - I.x0 - 28, I.z1 - I.z0 - 28);
-    ctx.fillStyle = '#33363c'; ctx.fillRect(I.x0 + 20, 2306, I.x1 - I.x0 - 40, I.z1 - 2306 - 20); ctx.fillRect(1606, 2200, I.x1 - 1606 - 20, 110);
-    ctx.fillStyle = '#1c1e22'; ctx.fillRect(640, 2447.5, 1320, 45); ctx.fillStyle = '#c8c8c0'; for (let x = 700; x < 1900; x += 50) ctx.fillRect(x, 2469.2, 30, 1.6);
-    ctx.fillStyle = '#23262b'; ctx.fillRect(1000 - 6, 2191, 612, 18); ctx.fillRect(1000 - 6, 2294, 612, 12); ctx.fillRect(994, 2200, 12, 100); ctx.fillRect(1594, 2200, 12, 100);
-  }
-  // bridge + pier
-  ctx.fillStyle = '#23262b'; if (inView(1285, 1900, 1315, 2200)) { ctx.fillRect(1285, 1905, 30, 290); ctx.fillStyle = '#b8452c'; ctx.fillRect(1282, 1905, 3, 290); ctx.fillRect(1315, 1905, 3, 290); }
-  ctx.fillStyle = '#7a6a52'; if (inView(-236, 922, -24, 978)) { ctx.fillRect(-196, 941, 172, 18); ctx.fillRect(-236, 922, 46, 56); }
-  // blocks
-  const bl = M.blocks;
-  for (let i = 0; i < bl.length; i++) {
-    const b = bl[i]; if (!inView(b.x0, b.z0, b.x1, b.z1)) continue;
-    ctx.fillStyle = b.special === 'park' ? '#3f6a3a' : b.special === 'estate' ? '#3d5a38' : DCOL[b.district.id] || '#444';
-    ctx.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0);
-    if (z > 0.3 && b.rects) { ctx.fillStyle = b.district.id === 'CROWN' ? '#7c8698' : '#6e737c'; const rs = b.rects; for (let k = 0; k < rs.length; k++) { const r = rs[k]; ctx.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); } }
-  }
-  if (z > 0.3) { ctx.fillStyle = '#6e737c'; const rs = G.world.buildingRects; for (let k = 0; k < rs.length; k++) { const r = rs[k]; if (r.block) continue; if (inView(r.x0, r.z0, r.x1, r.z1)) ctx.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); } }
-  // highways tint
-  ctx.fillStyle = 'rgba(255,200,90,0.16)';
-  if (inView(1287, -6, 1313, 1909)) ctx.fillRect(1291, -6, 18, 1915); if (inView(-9, 1187, 2006, 1213)) ctx.fillRect(-9, 1191, 2015, 18);
-}
+// Shared map painter, kept for callers of the old API: draws the map model in world units around (px, pz).
+export function drawMap(ctx, px, pz, R, z, full) { if (full) paintMap(ctx, -400, -400, 2500, 2700, z); else paintMap(ctx, px - R, pz - R, px + R, pz + R, z); }
