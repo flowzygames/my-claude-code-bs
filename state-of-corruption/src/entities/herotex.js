@@ -211,7 +211,7 @@ void main(){
   vec2 sc1 = cell(vec3(bp.x * 3.2, bp.y * 0.42, 1.0)), sc2 = cell(vec3(bp.x * 3.2 + 1.7, bp.y * 0.42 + 0.5, 4.0));
   float strand = max(1.0 - smoothstep(0.08, 0.3, sc1.x), (1.0 - smoothstep(0.08, 0.3, sc2.x)) * 0.8);
   base = mix(base, base * 0.9, bm * 0.5);                      // the skin under the brow is a touch darker
-  base = mix(base, uBrowC, clamp(bm * (0.42 + 0.58 * strand), 0.0, 1.0));
+  base = mix(base, uBrowC, clamp(bm * (0.6 + 0.4 * strand), 0.0, 1.0));
   // scars are paler and pinker
   float sd = scarD(p);
   base = mix(base, base * vec3(1.12, 0.98, 0.96) + 0.02, exp(-sd * sd / 0.0000025) * 0.7);

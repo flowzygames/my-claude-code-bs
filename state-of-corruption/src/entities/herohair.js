@@ -178,7 +178,7 @@ export function buildHair(H, P, o = {}) {
       return smooth(th * 0.62, th * 0.25, Math.abs(y - cy)) * smooth(-0.05, 0.06, t) * smooth(1.05, 0.85, t) * 0.95;
     };
     const dir = (p) => { const ax = Math.abs(p[0]) - E[0], t = (ax + 0.019) / P.browLen, d2 = smooth(0.08, 0.45, t), sg = Math.sign(p[0]) || 1; return [(0.3 + 0.7 * d2) * sg, (1 - d2) + d2 * (-0.18 - 0.2 * t), 0]; };
-    const g = shellGeometry(H, dens, dir, { layers: 7, len: 0.0022 });
+    const g = shellGeometry(H, dens, dir, { layers: 6, len: 0.0022 });
     if (g) push('brows', g, shellMaterial({ color: P.browC ?? hexDarken(P.hair), a2c: o.a2c, cell: 0.38, rad: 0.42, slant: 1.1, len: 0.0022, specAmt: 0.25 }), false, true);
   }
   // ---- beard / goatee / moustache: fur shells, hairs growing down
@@ -197,7 +197,7 @@ export function buildHair(H, P, o = {}) {
     };
     const dir = (p) => { const must = p[1] > L.mouthY + 0.004; return must ? [Math.sign(p[0]) * 0.55, -1, 0.1] : [p[0] * 2.2, -1, 0.12]; };
     const len = shortB ? 0.0045 : style === 'full' ? 0.011 : style === 'moustache' ? 0.0075 : 0.0068;
-    const NL = shortB ? 9 : style === 'full' ? 16 : 12, g = shellGeometry(H, dens, dir, { layers: NL, len });
+    const NL = shortB ? 7 : style === "full" ? 10 : 8, g = shellGeometry(H, dens, dir, { layers: NL, len });
     if (g) push('beard', g, shellMaterial({ color: P.beardC ?? P.hair, a2c: o.a2c, cell: shortB ? 0.46 : 0.52, rad: 0.44, slant: (0.55 * 2 * 0.44 * 0.5 * NL) / (len * 1000), len, specAmt: 0.35 }), false, true);
   }
   // ---- hats
