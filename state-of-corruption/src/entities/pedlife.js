@@ -634,6 +634,12 @@ export class PedLife {
     const P = G.player, did = d.id, night = hour > 20.5 || hour < 5.5, late = hour > 0.5 && hour < 5.5;
     // the beach and the pier
     if (P.x < 60 && P.z > 0 && P.z < 1910) this.beach(hour, rain, fill);
+    // landmark doors first: club lines at night, the hospital, offices, bars
+    for (const id in M.POI) {
+      const p = M.POI[id]; if (!p.door || p._act || (p._lt || 0) > G.time) continue; const dd = Math.hypot(p.door.x - P.x, p.door.z - P.z); if (dd > 100 || !this._hidden(p.door.x, p.door.z, fill)) continue; p._lt = G.time + rand(60, 140);
+      if (p.kind === 'club') { if ((hour > 20 || hour < 4) && rain < 0.6) { this.club(p, d, hour); if (!p._act) p._lt = G.time + 4; } continue; } // the clubs come first at night
+      if (p.kind === 'hospital' || p.kind === 'office' || p.kind === 'meridian' || id === 'cityhall' || p.kind === 'bar' || p.kind === 'diner' || p.kind === 'police') { if (!late && chance(0.6)) this.door({ x: p.door.x, z: p.door.z, dirX: p.dir.x, dirZ: p.dir.z, poi: p }, id === 'cityhall' ? 'cityhall' : p.kind, M.districtAt(p.door.x, p.door.z) || d, hour, rain); }
+    }
     // props: benches, bus stops, carts, café tables, scaffolds
     const PL = G.props.near(P.x, P.z, 100, _near);
     for (let i = 0; i < PL.length; i++) {
@@ -660,11 +666,6 @@ export class PedLife {
     if (G.shops && G.shops.nearby) {
       const L = G.shops.nearby(P.x, P.z, 95, _shops);
       for (const e of L) { if (e._act || (e._lt || 0) > G.time || !this._hidden(e.x, e.z, fill)) continue; e._lt = G.time + rand(60, 150); if (late && e.kind !== 'bar' && e.kind !== 'store' && e.kind !== 'liquor') continue; if (!this.wantDoor(e, hour)) continue; this.door(e, e.kind, M.districtAt(e.x, e.z) || d, hour, rain); if (!this._budget(1)) return; }
-    }
-    for (const id in M.POI) {
-      const p = M.POI[id]; if (!p.door || p._act || (p._lt || 0) > G.time) continue; const dd = Math.hypot(p.door.x - P.x, p.door.z - P.z); if (dd > 100 || !this._hidden(p.door.x, p.door.z, fill)) continue; p._lt = G.time + rand(60, 140);
-      if (p.kind === 'club') { if ((hour > 20 || hour < 4) && rain < 0.6) this.club(p, d, hour); continue; }
-      if (p.kind === 'hospital' || p.kind === 'office' || p.kind === 'meridian' || id === 'cityhall' || p.kind === 'bar' || p.kind === 'diner' || p.kind === 'police') { if (!late && chance(0.6)) this.door({ x: p.door.x, z: p.door.z, dirX: p.dir.x, dirZ: p.dir.z, poi: p }, id === 'cityhall' ? 'cityhall' : p.kind, M.districtAt(p.door.x, p.door.z) || d, hour, rain); }
     }
     // block sidewalks: buskers, preachers, talkers, corner crews
     const bi0 = Math.floor(P.x / M.PITCH), bj0 = Math.floor(P.z / M.PITCH);
