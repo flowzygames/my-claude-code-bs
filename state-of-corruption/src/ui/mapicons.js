@@ -23,8 +23,8 @@ export const CATS = [
 ];
 const CAT_OF = {
   mission: 'missions', dest: 'missions', target: 'missions', way: 'missions', enemy: 'missions', ally: 'missions',
-  gun: 'shops', clothes: 'shops', store: 'shops', food: 'shops', car: 'shops', spray: 'shops', club: 'shops',
-  safe: 'services', hospital: 'services', police: 'services', garage: 'services', air: 'services', biz: 'services',
+  gun: 'shops', clothes: 'shops', store: 'shops', food: 'shops', car: 'shops', spray: 'shops', club: 'shops', mod: 'shops',
+  safe: 'services', hospital: 'services', police: 'services', garage: 'services', air: 'services', biz: 'services', pv: 'services',
   side: 'activities', race: 'activities', phone: 'activities', pickup: 'activities',
   cop: 'events', event: 'events', heist: 'events',
 };

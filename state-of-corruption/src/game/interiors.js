@@ -975,7 +975,7 @@ export class Interiors {
   }
   leaveFade() { const P = G.player; if (P.controlLocked) return; P.controlLocked = true; G.hud.fade(1, 0.3, () => { this.leave(); P.controlLocked = false; G.hud.fade(0, 0.45); }); if (G.audio) G.audio.play('door', 0.6); }
   leave(force = false, keepPos = false) {
-    const I = this.cur, P = G.player; if (!I) { if (G.shops && G.shops.cur) G.shops.leave(force, keepPos); else if (G.buildings && G.buildings.cur) G.buildings.leave(force, keepPos); return; }
+    const I = this.cur, P = G.player; if (!I) { if (G.shops && G.shops.cur) G.shops.leave(force, keepPos); else if (G.buildings && G.buildings.cur) G.buildings.leave(force, keepPos); else if (G.garage && G.garage.cur) G.garage.forceLeave(keepPos); else if (G.modshops && G.modshops.S) G.modshops.forceLeave(keepPos); return; }
     for (const p of this.npcs) if (!p.removed) G.peds.remove(p); this.npcs.length = 0;
     for (const v of this.vehicles) if (!v.removed) G.vehicles.removeVehicle(v); this.vehicles.length = 0;
     G.markers.remove(I.exitM); for (const m of I.markers) G.markers.remove(m);

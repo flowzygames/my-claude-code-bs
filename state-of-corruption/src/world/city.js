@@ -1228,7 +1228,7 @@ function poiBuilding(p, r) {
   if (p.civic || p.shopKind) return buildCivic(ctx, p, r); // church, fire station, car park, gas stations, car lot (civic.js)
   const R = p.rect, b = B((R.x0 + R.x1) / 2, (R.z0 + R.z1) / 2);
   const side = p.side.toLowerCase();
-  const styleMap = { diner: 'pastel', brick: 'brick', store: 'pastel', clinic: 'office', police: 'stone', office: 'office', boutique: 'glass', showroom: 'glass', apartment: 'apartment', garage: 'industrial', industrial: 'industrial', club: 'concrete', bar: 'oldbrick', villa: 'house' };
+  const styleMap = { diner: 'pastel', brick: 'brick', store: 'pastel', clinic: 'office', police: 'stone', office: 'office', boutique: 'glass', showroom: 'glass', apartment: 'apartment', garage: 'industrial', industrial: 'industrial', club: 'concrete', bar: 'oldbrick', villa: 'house', modshop: 'industrial' };
   const st = styleMap[p.style] || 'brick';
   const shop = ['diner', 'store', 'boutique', 'showroom', 'brick', 'bar'].includes(p.style) ? side : '';
   const shopKind = POI_SHOP[p.id] || { diner: 'diner', store: 'store', boutique: 'clothes', showroom: 'lobby', bar: 'bar' }[p.style] || (p.kind === 'safehouse' ? 'laundromat' : 'store');
@@ -1239,9 +1239,11 @@ function poiBuilding(p, r) {
   const sw = Math.min(p.w - 2, p.style === 'club' ? 16 : 10);
   const sy = shop ? CURB + 4.6 : CURB + Math.min(p.h - sw / 4 - 0.3, 3.4);
   const gs = { ax: p.door.x, az: p.door.z, tx: dz, tz: -dx, dx, dz, len: 0 };
-  obox(b, 'flat', gs, -sw / 2 - 0.12, sw / 2 + 0.12, 0, 0.46, sy - 0.1, sy + sw / 4 + 0.1, DARK);
-  signQuad(b, p.name, p.door.x, p.door.z, sy, dx, dz, sw, 0.48);
-  G.props.addGlow(p.door.x + dx * 1.2, sy + sw / 8, p.door.z + dz * 1.2, 0xffe8c8, 6);
+  if (p.style !== 'modshop') { // mod shops hang their own branded signs (game/modshop.js)
+    obox(b, 'flat', gs, -sw / 2 - 0.12, sw / 2 + 0.12, 0, 0.46, sy - 0.1, sy + sw / 4 + 0.1, DARK);
+    signQuad(b, p.name, p.door.x, p.door.z, sy, dx, dz, sw, 0.48);
+    G.props.addGlow(p.door.x + dx * 1.2, sy + sw / 8, p.door.z + dz * 1.2, 0xffe8c8, 6);
+  }
   if (p.kind || POI_SHOP[p.id]) doorway(p);
   if (p.style === 'garage') {
     // roll-up bays either side of the door
@@ -1354,7 +1356,7 @@ function groundAO(b) {
 }
 
 export function buildCity(scene) {
-  const names = [...new Set(Object.values(M.POI).map((p) => p.name))];
+  const names = [...new Set(Object.values(M.POI).filter((p) => p.style !== 'modshop').map((p) => p.name))]; // mod shops paint their own signs
   names.push('MERIDIAN', 'PVX', 'ARRIVALS', 'DEPARTURES', 'HANGAR 7', 'AZURE PIER', 'VALENCIA ARENA', 'HALE', 'TICKETS');
   const dbg = typeof window !== 'undefined' && window.__TEST, t0 = performance.now(), lap = [];
   buildSignAtlas(names);

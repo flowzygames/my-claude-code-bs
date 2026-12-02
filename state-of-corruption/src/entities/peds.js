@@ -125,6 +125,55 @@ export const BARKS = {
   // ---- medic: arriving at a casualty
   medic: ['Give us room!', 'Coming through!', 'Step back, please.', 'We\'ve got a pulse.', 'Let\'s get him on the board.'],
 
+  // ---- mod shop (game/modshop.js): Sal, Narrows. Greeting as the car rolls onto the lift
+  modGreetSal: ['Pull it on the lift. Mind the oil, it\'s older than you.', 'Welcome to Sal\'s. We don\'t ask where it came from. We ask for cash.', 'Another one? Park it. Don\'t touch the calendar.', 'Whatever your cousin did to this, I can undo. For a price.', 'If it\'s stolen, it\'s pre-owned. If it\'s hot, it\'s warm. Come in.', 'Easy on the throttle. The floor\'s paid for. The car isn\'t.'],
+  // ---- mod shop: Dez, Torque & Temper, Ironside. Greeting
+  modGreetTorque: ['Faster, louder or bulletproof? Pick two. Kidding. Pick all three.', 'Torque and Temper. We bring the torque, you bring the temper.', 'Lift\'s free. Opinions cost extra.', 'That engine\'s begging for help. I can hear it from here.', 'Roll it in slow. Last guy drove into the tyre rack. Twice.', 'We build cars for people who get shot at. Don\'t tell me which kind you are.'],
+  // ---- mod shop: Marisol, Chrome Coast Customs, Azure Beach. Greeting
+  modGreetChrome: ['Oh, honey. We can work with this. Probably.', 'Welcome to Chrome Coast. Shoes off the paint, please.', 'You want it to look expensive without being expensive. Cute.', 'Bring it under the lights. Every flaw is a business opportunity.', 'If nobody turns around when you drive past, we\'ve failed you.', 'We don\'t do subtle. We do noticed.'],
+  // ---- mod shop: the car arrives badly damaged
+  modGreetWreck: ['What did you hit? Was it a building? It was a building.', 'I\'ve seen tidier car crushers.', 'Did you drive here, or did it fall here?', 'This isn\'t a car. It\'s a confession.', 'Repair first. Then pretty. Then we pray.'],
+  // ---- mod shop: any purchase
+  modBuy: ['Sold. It\'s already better than when you came in.', 'Done. Try not to scratch it on the way out.', 'Good choice. Your bank disagrees, but your bank doesn\'t drive.', 'Fitted, tightened and only slightly overpriced.', 'Receipt\'s in the glovebox. Don\'t let the cops read it.'],
+  // ---- mod shop: paint
+  modBuyPaint: ['Fresh coat. Smells like money and solvent.', 'New colour, new you. Same rap sheet.', 'Give it an hour before you drag anybody across the bonnet.', 'Nobody will recognise it. Nobody will forget it, either.'],
+  // ---- mod shop: engine, gearbox, brakes, suspension, turbo
+  modBuyPerf: ['Now it pulls like it owes somebody money.', 'More horsepower than sense. My favourite combination.', 'Feel that? That\'s the warranty leaving.', 'Don\'t redline it in here. My ears have feelings.', 'She\'ll do zero to arrested in under five.'],
+  // ---- mod shop: armour plating, bulletproof tyres
+  modBuyArmour: ['Plated. Bullets still hurt your feelings, just not your doors.', 'You\'re going to get shot at, aren\'t you. Don\'t answer that.', 'Heavier, tougher and twice as rude in a fender bender.', 'It\'s not paranoia if they\'re actually shooting.'],
+  // ---- mod shop: neon underglow
+  modBuyNeon: ['Neon. Because sneaking around was never your thing.', 'Lights up like a pinball machine. Cops love pinball.', 'Underglow. For when the whole block needs to know you\'re here.'],
+  // ---- mod shop: rims and tyres
+  modBuyWheels: ['New shoes. Try not to kerb them in the first five minutes.', 'Those rims cost more than my first apartment.', 'Balanced, torqued, gorgeous. The wheels, not me. Well.'],
+  // ---- mod shop: body kit, spoiler, bonnet, cage
+  modBuyBody: ['That wing isn\'t for downforce. It\'s for attitude.', 'Looks fast standing still. Which is where traffic will keep it.', 'Bolted on proper. It won\'t fly off unless you do.'],
+  // ---- mod shop: repair
+  modRepair: ['Good as new. Well. Good as previously owned.', 'Hammered out, filled, painted. Never happened.', 'Fixed. Please stop hitting things with it.'],
+  // ---- mod shop: wash
+  modWash: ['Washed. There was a whole ecosystem in those wheel arches.', 'Clean. I won\'t ask what was on the back seat.', 'Shines again. Fingerprints removed, free of charge.'],
+  // ---- mod shop: can't afford it
+  modBroke: ['That\'s more money than you\'ve got, friend.', 'Cash first, chrome second. That\'s the rule.', 'I love your ambition. I don\'t love your wallet.', 'Come back when you\'ve robbed something bigger.', 'We take cash, cash or cash. You have none of those.'],
+  // ---- mod shop: idle chat while you browse
+  modIdle: ['Take your time. I bill by the hour anyway.', 'Spin it around, look at it. It\'s not getting any cheaper.', 'Trust me on the tyres. Everybody skips the tyres.', 'Most people regret the paint. Nobody regrets the brakes.', 'Just looking? The coffee\'s two bucks.', 'Go on, get the turbo. Live a little.'],
+  // ---- mod shop: leaving without buying anything
+  modLeave: ['Window shopping. Classic. Mind the door.', 'Come back when you\'ve made up your mind. Or your money.', 'Nothing? Okay. The car will remember this.'],
+  // ---- mod shop: leaving after spending
+  modLeaveSpent: ['Pleasure doing business. Drive it like you paid for it.', 'Go show it off. Then bring it back when you wreck it.', 'Don\'t be a stranger. Be a repeat customer.', 'Out you go. Try not to make the news.'],
+  // ---- mod shop: a respray just shook off the police
+  modHot: ['New colour, new plates, nobody saw nothing.', 'Cops are looking for a different car now. This one\'s never been bad.', 'There. You\'re a stranger again.'],
+  // ---- mod shop: turning away a police car at the door
+  modNoCop: ['Not a cop car. Get that thing off my driveway.', 'We don\'t do fleet work. We especially don\'t do their fleet.', 'Bring me a cruiser again and I call your mother.'],
+  // ---- civ: remarks at a flashy modded car (neon, chrome, liveries, wings, rims)
+  carFlashy: ['Nice ride. Did you pay for it, or did it pay for you?', 'Somebody\'s compensating.', 'Okay, that\'s actually clean.', 'Look at this guy. Look at him.', 'Is that a car or a cry for help?', 'Who let the music video out?'],
+  // ---- civ: neon underglow at night
+  carNeon: ['Is that car... glowing?', 'Turn it down, it\'s a school night.', 'Underglow? In this economy?', 'My eyes. My actual eyes.', 'Great. A lava lamp with wheels.', 'That\'s not subtle. That\'s a lighthouse.'],
+  // ---- civ: chrome paint
+  carChrome: ['That thing is blinding me!', 'Somebody wrapped a car in a mirror.', 'I can see my whole face in that. I hate it.', 'You could signal ships with that paint.'],
+  // ---- civ: slammed suspension
+  carLow: ['How do you even get over a speed bump?', 'That\'s low. Like, ankle low.', 'Careful, you\'ll scrape the kerb off.', 'Lowered it so far it\'s practically walking.'],
+  // ---- civ: a cheap car wearing expensive mods
+  carRice: ['All that money on that car? Respect. Confusion, but respect.', 'Big wing, small engine. Classic.', 'That spoiler is doing a lot of work.', 'Is the wing load-bearing?'],
+
   // ---- clerk: a customer walks in
   clerkGreet: ['Hey. Let me know if you need anything.', 'Morning.', 'Welcome in.', 'How you doing today?', 'Find everything okay?', 'Be right with you.'],
   // ---- clerk: after a sale

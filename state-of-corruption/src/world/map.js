@@ -359,6 +359,10 @@ const POI_DEFS = [
   { id: 'gas1', name: 'BAYSIDE FUEL', bi: 15, bj: 13, side: 'W', w: 34, d: 28, h: 5, kind: null, shopKind: 'gas', style: 'gas', color: 0x2a6ab8, blip: null },
   { id: 'gas2', name: 'VOLTA GAS & GO', bi: 14, bj: 4, side: 'S', w: 34, d: 28, h: 5, kind: null, shopKind: 'gas', style: 'gas', color: 0xd83a2a, blip: null },
   { id: 'usedcars', name: 'BARGAIN MOTORS', bi: 11, bj: 14, side: 'N', w: 38, d: 30, h: 7, kind: null, shopKind: 'dealer', style: 'carlot', color: 0xe8e8ec, blip: null },
+  // --- mod shops (game/modshop.js dresses the frontage: bay door, signs, lights; the building is plain industrial)
+  { id: 'mod1', name: "SPARKPLUG SAL'S", bi: 8, bj: 15, side: 'S', w: 26, d: 22, h: 8, kind: null, style: 'modshop', color: 0x6a5642, blip: null },
+  { id: 'mod2', name: 'TORQUE & TEMPER', bi: 15, bj: 10, side: 'N', w: 28, d: 24, h: 9, kind: null, style: 'modshop', color: 0x4a4e56, blip: null },
+  { id: 'mod3', name: 'CHROME COAST CUSTOMS', bi: 2, bj: 8, side: 'E', w: 28, d: 22, h: 8, kind: null, style: 'modshop', color: 0xe4e0d6, blip: null },
 ];
 
 export const POI = {};

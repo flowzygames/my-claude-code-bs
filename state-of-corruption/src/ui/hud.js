@@ -12,7 +12,7 @@ import { paintMap } from './mapmodel.js';
 export const BLIP = {
   safe: { g: '⌂', c: '#6fd08c', n: 'Safehouse' }, gun: { g: '✦', c: '#ffb03d', n: 'Iron Sights Armory' }, clothes: { g: '☗', c: '#ff7ab8', n: 'Clothing' }, store: { g: '$', c: '#8fd0ff', n: '24/7 Store' },
   hospital: { g: '+', c: '#ff5a5a', n: 'Hospital' }, police: { g: '★', c: '#5a9bff', n: 'Police' }, food: { g: '♨', c: '#ffd9a0', n: 'Diner' }, club: { g: '♫', c: '#ff5af0', n: 'Nightclub' },
-  car: { g: '◈', c: '#ff5a4a', n: 'Apex Motors' }, spray: { g: '✚', c: '#ff8a3d', n: 'Wrench Works' }, biz: { g: '▣', c: '#b8e06a', n: 'Business' }, garage: { g: '⚙', c: '#9ab0c8', n: 'Garage' }, air: { g: '✈', c: '#cfe6ff', n: 'Airport' },
+  car: { g: '◈', c: '#ff5a4a', n: 'Apex Motors' }, spray: { g: '✚', c: '#ff8a3d', n: 'Wrench Works' }, biz: { g: '▣', c: '#b8e06a', n: 'Business' }, garage: { g: '⚙', c: '#9ab0c8', n: 'Garage' }, mod: { g: '⚒', c: '#ff5ad0', n: 'Mod shop' }, pv: { g: '❖', c: '#5ad0ff', n: 'Your car' }, air: { g: '✈', c: '#cfe6ff', n: 'Airport' },
   mission: { g: '!', c: '#ffd23d', n: 'Mission' }, side: { g: '◆', c: '#7ad0ff', n: 'Side job' }, race: { g: '⚑', c: '#ff9a3d', n: 'Street race' }, target: { g: '✖', c: '#ff4a4a', n: 'Target' }, dest: { g: '●', c: '#ffd23d', n: 'Destination' }, way: { g: '◎', c: '#c98bff', n: 'Waypoint' }, enemy: { g: '', c: '#ff3b3b', n: 'Hostile' }, ally: { g: '', c: '#5ac8ff', n: 'Ally' }, cop: { g: '', c: '#5a9bff', n: 'Police' }, pickup: { g: '', c: '#6fd08c', n: 'Pickup' }, phone: { g: '☎', c: '#d0d0d0', n: 'Payphone' },
 };
 // weapon silhouettes (original, drawn as single paths in a 64x24 box)
@@ -62,7 +62,7 @@ export class Hud {
       <div class="radio"></div>
       <div class="barks"></div>
       <div class="wheel"><div class="wh-ring"></div><div class="wh-c"><div class="wh-n"></div><div class="wh-a"></div></div></div>
-      <div class="phone"><div class="ph-top"><b>9:41</b><span>PV-NET</span></div><div class="ph-tabs"><button data-t="msg">Messages</button><button data-t="calls">Calls</button></div><div class="ph-list"></div><div class="ph-foot">Close · N</div></div>
+      <div class="phone"><div class="ph-top"><b>9:41</b><span>PV-NET</span></div><div class="ph-tabs"><button data-t="msg">Messages</button><button data-t="calls">Calls</button><button data-t="car">Car</button></div><div class="ph-list"></div><div class="ph-foot">Close · N</div></div>
       <div class="lb lbt"></div><div class="lb lbb"></div>
       <div class="choice"></div>
       <div class="fade"></div>`, ui);
@@ -193,6 +193,7 @@ export class Hud {
     if (this.phoneTab === 'msg') {
       if (!this.msgLog.length) el('div', 'ph-empty', 'No messages yet.', L);
       for (let i = this.msgLog.length - 1; i >= 0; i--) { const m = this.msgLog[i]; el('div', 'ph-row', `<i class="n-${m.icon}">${ICONS[m.icon] || '✉'}</i><div><b>${m.title}</b><small>${m.clock}</small><p>${m.text}</p></div>`, L); }
+    } else if (this.phoneTab === 'car') { if (G.garage) G.garage.renderPhone(L); // personal vehicles: deliver, locate, insurance (game/garage.js)
     } else {
       if (!this.callLog.length) el('div', 'ph-empty', 'No calls yet.', L);
       for (let i = this.callLog.length - 1; i >= 0; i--) { const c = this.callLog[i]; el('div', 'ph-row call', `<i>☎</i><div><b>${c.name}</b><small>${c.clock}</small>${c.lines.slice(0, 6).map((l) => `<p><em>${l[0]}</em> ${l[1]}</p>`).join('')}</div>`, L); }
