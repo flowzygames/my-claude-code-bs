@@ -94,11 +94,11 @@ export const CITY = [
       chatter(e, [owner], 'carFireOwner', 6, 30); chatter(e, crowd, 'carFireCrowd', 6, 30);
       if (!(await e.arrive(80))) return e.end('missed');
       e.started = true; await e.wait(rand(4, 7));
-      const f = e.fire(car.x, car.y + 0.9, car.z, 1.0, { follow: car, oy: 0.9, heat: 0.3, grow: 0.05, life: 160 }); f.keep = true; const t0 = e.t;
+      const f = e.fire(car.x, car.y + 0.9, car.z, 1.0, { follow: car, oy: 0.9, heat: 0.3, grow: 0.03, life: 160 }); f.keep = true; const t0 = e.t;
       owner.goTo(owner.x + sp.n.x * 3, owner.z + sp.n.z * 3, true, (p) => p.stand('phone', yawTo(p, car)), 1); e.say(owner, 'carFirePanic', true);
       e.svc.fire(f, rand(5, 9));
       e.prompt({ x: car.x + sp.n.x * 5, z: car.z + sp.n.z * 5, r: 5, text: 'Get everyone back!', when: () => !e.data.cleared && !f.out, use: () => { e.data.cleared = true; for (const p of [owner, ...crowd]) if (!p.dead) p.flee(car.x, car.z, 6); e.say(owner, 'carFireClear', true); e.reward(0, 10); } });
-      await e.until(() => f.out || car.dead || (f.heat >= 0.98 && e.t - t0 > 24 && f.hosed <= 0), 90);
+      await e.until(() => f.out || car.dead || (f.heat >= 0.98 && e.t - t0 > 36 && f.hosed <= 0), 90);
       if (!f.out && !car.exploded) { f.out = true; f.steam = 0.5; car.explode(); e.say(owner, 'carFireBoom', true); e.news('carfire_boom'); e.end('exploded'); for (const p of [owner, ...crowd]) if (!p.dead && dist2(p.x, p.z, car.x, car.z) > 9) p.stand('phone', yawTo(p, car)); }
       else { e.say(owner, 'carFireSaved', true); e.end('saved'); }
       await e.wait(12);
@@ -263,7 +263,7 @@ export const CITY = [
       e.string(sp.at(sp.hw + 2.2, -8), sp.at(sp.hw + 2.2, 8)) ; e.string(sp.at(sp.hw + 3.8, -8), sp.at(sp.hw + 3.8, 8));
       const shop = []; for (let k = 0; k < e.n(9, 4); k++) { const b = rand(-7, 7), p = sp.at(rand(sp.hw + 0.4, sp.hw + 1.6), b), c = e.civ(p.x, p.z, { kind: pick(['civ', 'club', 'poor', 'civ']), anim: pick(['idle', 'talk', 'phone', 'idle']) }); c.yaw = chance(0.6) ? sp.faceYaw + Math.PI : rand(0, 6.28); shop.push(c); }
       const gp = sp.at(sp.hw + 3.2, 4.2); e.every(0.3, () => { if (G.particles && e.near < 80) G.particles.spawn('smoke', gp.x + rand(-0.4, 0.4), M.groundHeight(gp.x, gp.z) + 2.4, gp.z + rand(-0.4, 0.4), rand(-0.2, 0.2), rand(0.8, 1.4), rand(-0.2, 0.2), 0.8); });
-      chatter(e, stalls.map((s) => s.v), 'vendor', 4.5, 30); chatter(e, shop, 'marketChat', 6, 25);
+      chatter(e, stalls.map((s) => s.v), 'vendor', 4.5, 42); chatter(e, shop, 'marketChat', 6, 36);
       if (!(await e.arrive(90))) return e.end('missed');
       e.started = true;
       for (const s of stalls) e.prompt({ x: s.at.x, z: s.at.z, r: 1.7, text: `Buy ${s.f[0]} — $${s.f[1]}`, when: () => P.money >= s.f[1], use: () => { if (P.health >= P.maxHealth) { G.hud.help('You\'re not hungry. Your eyes are, but you\'re not.', 3); return; } G.economy.spend(s.f[1]); P.heal(30); e.say(s.v, 'vendorThanks', true); if (G.audio) G.audio.play('drink', 0.5); e.data.ate = (e.data.ate || 0) + 1; } });
