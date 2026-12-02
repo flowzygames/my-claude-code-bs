@@ -75,9 +75,10 @@ function wallRim(x, y, z, r, face, hex, spokes = 5) {
   bx('shiny', x + Math.min(0, face) * 0.09 + Math.max(0, face) * 0.03, y - r * 0.16, z - r * 0.16, x + Math.min(0, face) * 0.03 + Math.max(0, face) * 0.09, y + r * 0.16, z + r * 0.16, hex);
 }
 // four-post lift: posts, crossbeams and (optionally baked) runways at height h
-function liftPosts(cx, cz, halfW, halfL, h = 2.3, hex = 0x2a5aa8) {
+function liftPosts(cx, cz, halfW, halfL, h = 2.3, hex = 0x2a5aa8, top = true) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const x = cx + sx * halfW, z = cz + sz * halfL; bx('metal', x - 0.14, 0, z - 0.14, x + 0.14, h, z + 0.14, hex, { col: true }); bx('flat', x - 0.24, 0, z - 0.24, x + 0.24, 0.03, z + 0.24, 0x2a2c30); bx('flat', x - 0.15, 1.2, z - 0.15, x + 0.15, 1.24, z + 0.15, 0xe8c020); }
-  for (const sz of [-1, 1]) bx('metal', cx - halfW - 0.14, h - 0.24, cz + sz * halfL - 0.12, cx + halfW + 0.14, h, cz + sz * halfL + 0.12, hex);
+  if (top) for (const sz of [-1, 1]) bx('metal', cx - halfW - 0.14, h - 0.24, cz + sz * halfL - 0.12, cx + halfW + 0.14, h, cz + sz * halfL + 0.12, hex);
+  else for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx('flat', cx + sx * halfW - 0.17, h, cz + sz * halfL - 0.17, cx + sx * halfW + 0.17, h + 0.06, cz + sz * halfL + 0.17, 0xe8c020);
   // control box with a red mushroom button
   bx('flat', cx + halfW + 0.15, 1.0, cz + halfL - 0.4, cx + halfW + 0.33, 1.45, cz + halfL - 0.1, 0x2a2c30); cy('flat', cx + halfW + 0.36, cz + halfL - 0.25, 0.04, 0.04, 1.3, 1.34, 8, 0xd82020);
 }
@@ -223,7 +224,7 @@ export function buildWorkshop() {
   for (const tz of [7.5, 10.5, 13.5]) tube(cx, tz, h - 0.55, 2.6, true, 0xffffff, 0.55); // over the lift
   light(cx, 4.5, cz, 0xffffff, 0.9, 9);
   // ---- the main lift (runways are separate meshes, see Workshop.lift)
-  liftPosts(cx, cz, 1.75, 2.95);
+  liftPosts(cx, cz, 1.75, 2.95, 2.6, 0x2a5aa8, false); // no top crossbeams: they would cut across the orbit camera
   floorPaint(cx - 2.3, cz - 3.6, cx + 2.3, cz - 3.5, 0xe8c020); floorPaint(cx - 2.3, cz + 3.5, cx + 2.3, cz + 3.6, 0xe8c020); floorPaint(cx - 2.3, cz - 3.6, cx - 2.2, cz + 3.6, 0xe8c020); floorPaint(cx + 2.2, cz - 3.6, cx + 2.3, cz + 3.6, 0xe8c020);
   for (let z2 = cz - 3.4; z2 < cz + 3.4; z2 += 0.9) floorPaint(cx - 2.25, z2, cx - 2.0, z2 + 0.45, 0xe8c020, 0.013);
   // drain grille and the guide line in from the door
