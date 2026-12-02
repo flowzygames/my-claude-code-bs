@@ -318,7 +318,8 @@ export class Props {
     this.glowMat = new THREE.ShaderMaterial({
       uniforms: { map: { value: TEX.glow }, uNight: { value: 0 }, uScale: { value: 600 }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0.001 } },
       vertexShader: `attribute float size; varying vec3 vC; varying float vFog; uniform float uScale; uniform float fogDensity;
-        void main(){ vC=color; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_Position=projectionMatrix*mv; float d=-mv.z; gl_PointSize=clamp(size*uScale/d, 1.5, 90.0); vFog=exp(-fogDensity*fogDensity*d*d*0.35); }`,
+        // halos are a distance cue: smaller than before (bloom now does the near glow) and fading out as you walk up to the lamp
+        void main(){ vC=color; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_Position=projectionMatrix*mv; float d=-mv.z; gl_PointSize=clamp(size*uScale/d*0.6, 1.5, 48.0); vFog=exp(-fogDensity*fogDensity*d*d*0.35)*smoothstep(8.0, 26.0, d); }`,
       fragmentShader: `uniform sampler2D map; uniform float uNight; varying vec3 vC; varying float vFog;
         void main(){ vec4 t=texture2D(map,gl_PointCoord); gl_FragColor=vec4(vC*t.a*uNight*1.6*vFog, 1.0);
   #include <tonemapping_fragment>
