@@ -158,11 +158,11 @@ export class Player {
     if (G.missions) G.missions.emit('exitVehicle', v);
     this._sync();
   }
-  knockDown(vx, vz, dmg, from) {
+  knockDown(vx, vz, dmg, from, kind = 'car') {
     if (this.dead || this.inVehicle || this.invulnT > 0) return;
     this._clearMoves();
     this.state = 'ragdoll'; this.ragT = 1.0; this.ch.anim = 'ragdoll'; this.ch.actionT = 0; this.vx = vx; this.vz = vz; this.vy = 4; this.onGround = false; this.aiming = false;
-    if (this.ch.startRagdoll({ ix: vx, iy: 4, iz: vz, px: this.x, py: this.y + 0.9, pz: this.z, kind: 'car' })) this.ragT = 2.2; // thrown, then back up
+    if (this.ch.startRagdoll({ ix: vx, iy: kind === 'explosion' ? 5 : 4, iz: vz, px: this.x, py: this.y + 0.9, pz: this.z, kind, dead: false })) this.ragT = 0.4; // thrown; the physics gets back up
     this.damage(dmg, from, 'car');
   }
 
@@ -181,6 +181,15 @@ export class Player {
     if (this.health < 40 && G.time - this.lastDamageT > 7) this.health = Math.min(40, this.health + dt * 2.5);
 
     if (this.state === 'vehicle') { this._clearMoves(); this.stamina = Math.min(1, this.stamina + dt * 0.3); this._updateVehicle(dt); return; }
+    if (this.state === 'foot' && ch.physBusy) this.state = 'ragdoll'; // knocked off balance (charphys.js)
+    if (this.state === 'ragdoll' && ch._rag && (ch.physBusy || ch.ragdoll)) { // the character physics carries the body until it is back up
+      this._clearMoves(); this.ragT -= dt;
+      const r = ch.ragdollPos(); this.x = r.x; this.z = r.z; this.y = r.y; if (ch.gettingUp || r.mode === 'stagger') this.yaw = r.yaw;
+      if (r.landV > 6 && !this._fellHurt && this.fallStart - r.y > 3.5) { this._fellHurt = true; const v = Math.sqrt(2 * 17 * (this.fallStart - r.y)); if (v > 11) this.damage((v - 10) * 6, null, 'fall'); }
+      this.vx = this.vz = this.vy = 0; this.gs = 0; this.onGround = true; this.aiming = false;
+      return;
+    }
+    if (this.state === 'ragdoll' && ch._rag && ch._rag.mode === 'out') { this.state = 'foot'; this.invulnT = 0.5; this.gs = 0; this._fellHurt = false; this.fallStart = this.y; this.yaw = ch.yaw; }
     if (this.state === 'ragdoll') {
       this._clearMoves();
       this.ragT -= dt; this.vy -= 18 * dt; this.x += this.vx * dt; this.z += this.vz * dt; this.y += this.vy * dt;
@@ -298,6 +307,10 @@ export class Player {
     G.col.resolveCircle(_p, this.radius, this.y + 0.4, this.y + 1.7);
     G.props.resolveCircle(_p, this.radius * 0.8);
     const hv = G.vehicles.collideCircle(_p, this.radius, this.y);
+    if (hv && G.vehicles.hitSpeed > 3.2 && this.invulnT <= 0 && ch.carHit) { // charphys.js: a stumble at a bump, legs swept onto the bonnet above that
+      const s = G.vehicles.hitSpeed; this.x = _p.x; this.z = _p.z; const res = ch.carHit(hv, s, G.vehicles.hitNx, G.vehicles.hitNz);
+      if (res) { this._clearMoves(); this.state = 'ragdoll'; this.ragT = 0.4; this.aiming = false; this.invulnT = 0.3; if (s > 4.2) this.damage((s - 3) * 4.2, hv.driver, 'car'); this._sync(); return; }
+    }
     if (hv && G.vehicles.hitSpeed > 4.2 && this.invulnT <= 0) { const s = G.vehicles.hitSpeed; this.x = _p.x; this.z = _p.z; this.knockDown(hv.vx * 0.8 + G.vehicles.hitNx * 2, hv.vz * 0.8 + G.vehicles.hitNz * 2, (s - 3) * 4.2, hv.driver); return; }
     if (G.peds) G.peds.pushApart(_p, this.radius, this);
     if (this.interior || _p.x > 3000) { this.x = _p.x; this.z = _p.z; } else { this.x = clamp(_p.x, BOUNDS.x0 + 2, BOUNDS.x1 - 2); this.z = clamp(_p.z, -44, BOUNDS.z1 - 2); }
@@ -321,6 +334,7 @@ export class Player {
         if (Math.abs(this.y - gh) < 0.01) this.y = gh;
       } else {
         this.vy -= 17 * dt; this.y += this.vy * dt;
+        if (this.vy < -10 && this.fallStart - this.y > 3 && this.y - gh > 1.2 && !this.interior && !this.dead && ch.startRagdoll({ kind: 'fall', ix: this.vx, iy: this.vy * 0.8, iz: this.vz, dead: false })) { this._clearMoves(); this.state = 'ragdoll'; this.ragT = 0.4; ch.anim = 'ragdoll'; this._fellHurt = false; this._sync(); return; }
         if (this.y <= gh) { this._land(gh); }
       }
     }

@@ -295,7 +295,7 @@ export function animate(ch, dt) {
   if (ch.recoil > 0 && ch.recoil <= a.lastRec + 1e-6) ch.recoil = Math.max(0, ch.recoil - dt * 9);
   if (ch.hitT > 0 && ch.hitT <= a.lastHitT + 1e-6) ch.hitT -= dt;
   // a physics ragdoll owns the body: nothing to pose until it hands back (stopRagdoll blends from its pose)
-  if (ch._rag && !(ch._rag.out > 0)) { a.att = 0; a.lastRec = ch.recoil; a.lastHitT = ch.hitT; if (ch.talk > 0) ch.talk = Math.max(0, ch.talk - dt * 5); ch._footLock = 0; return; }
+  if (ch.ragdoll) { /* the physics owns the whole body (falling, down, dead); during a stagger it still tracks this animation */ a.att = 0; a.lastRec = ch.recoil; a.lastHitT = ch.hitT; if (ch.talk > 0) ch.talk = Math.max(0, ch.talk - dt * 5); ch._footLock = 0; return; }
   // far away: animate at a lower rate
   const d2 = ch._d2 ?? 0, lod = ch.isPlayer || d2 < 17 * 17 ? 0 : d2 < 42 * 42 ? 1 : 2;
   if (lod > 0 && dt > 0 && !a.fresh) { a.skip += dt; const still = a.spd < 0.15 && !a.moving; if ((G.frame + a.id) % (lod === 1 ? (still ? 3 : 2) : still ? 8 : 5)) { a.lastRec = ch.recoil; a.lastHitT = ch.hitT; if (ch.talk > 0) ch.talk = Math.max(0, ch.talk - dt * 5); return; } dt = Math.min(0.1, a.skip); } else a.skip = 0;
