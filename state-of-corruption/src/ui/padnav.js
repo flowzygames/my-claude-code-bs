@@ -41,6 +41,10 @@ html.dev-pad .touch,html.dev-kbm .touch{display:none!important}
 .keys.padkeys b{display:flex;align-items:center;gap:2px}.keys.padkeys .gl{height:1.6em}
 .pn-bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);padding:6px 10px;border-radius:999px;background:rgba(6,8,12,.82);border:1px solid rgba(255,255,255,.14);font:700 15px var(--body);letter-spacing:.8px;text-transform:uppercase;color:#e8ecf1;pointer-events:none;z-index:60;opacity:0;transition:opacity .2s;white-space:nowrap}
 .pn-bar.on{opacity:1}
+/* while the hint bar shows, a pause / settings / shop panel leaves room for it at the bottom */
+html.pn-bar-on .modal{padding-bottom:calc(58px * var(--uik,1));box-sizing:border-box}
+html.pn-bar-on .modal>.panel:not(.wide){max-height:calc(100vh - 116px)}
+html.pn-bar-on.uiz .modal>.panel:not(.wide){max-height:calc((100vh - 116px * var(--uik)) / var(--uik))}
 .pn-dpad{position:absolute;left:24px;bottom:calc(22px + 282px * var(--hs));display:grid;grid-template-columns:auto auto auto;grid-template-rows:auto auto auto;align-items:center;justify-items:center;gap:1px 4px;font:700 12px var(--body);letter-spacing:.8px;text-transform:uppercase;color:#eef1f5;text-shadow:0 1px 3px #000;pointer-events:none;opacity:0;transition:opacity .35s;transform:scale(var(--hs));transform-origin:left bottom}
 .pn-dpad.on{opacity:.92}.pn-dpad .c{grid-area:2/2}.pn-dpad .c .gl{height:30px}.pn-dpad .u{grid-area:1/2}.pn-dpad .d{grid-area:3/2}.pn-dpad .l{grid-area:2/1;justify-self:end}.pn-dpad .r{grid-area:2/3;justify-self:start}
 .pn-dpad span{padding:1px 6px;border-radius:4px;background:rgba(6,8,12,.62)}.pn-dpad span:empty{display:none}
@@ -92,6 +96,12 @@ const gap = (a0, a1, b0, b1) => Math.max(0, Math.max(a0, b0) - Math.min(a1, b1))
 function spatial(list, cur, dir, wrap) {
   const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2, vert = dir === 'up' || dir === 'down';
   let best = null, bs = Infinity;
+  // up / down: the nearest line first (so a short control on the next row is never skipped), then the closest across
+  if (vert) {
+    const C = [];
+    for (const e of list) { if (e === cur) continue; const b = e.getBoundingClientRect(), by = b.top + b.height / 2; if (dir === 'down' ? by <= ay + 2 : by >= ay - 2) continue; C.push([e, b, Math.max(0, dir === 'down' ? b.top - a.bottom : a.top - b.bottom)]); }
+    if (C.length) { const dMin = Math.min(...C.map((c) => c[2])); for (const [e, b, d] of C) { if (d > dMin + 10) continue; const s = gap(a.left, a.right, b.left, b.right) * 3 + Math.abs(b.left + b.width / 2 - ax) * 0.12; if (s < bs) { bs = s; best = e; } } return best; }
+  }
   for (const e of list) {
     if (e === cur) continue; const b = e.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;
     let d, o;
@@ -251,7 +261,7 @@ export class PadNav {
       const f = this.fEl, extra = f && f.matches && f.matches('input[type=range]') ? [['[[LEFT]][[RIGHT]]', 'Adjust']] : [];
       try { h = GL.hintRow([...extra, ...s.hints(f)]); } catch (e) { h = ''; }
     }
-    if (h !== this._barH) { this._barH = h; this.bar.innerHTML = h; this.bar.classList.toggle('on', !!h); }
+    if (h !== this._barH) { this._barH = h; this.bar.innerHTML = h; this.bar.classList.toggle('on', !!h); document.documentElement.classList.toggle('pn-bar-on', !!h); }
   }
   // HUD legend: what the d-pad does right now (inside a shop: the shop's tools)
   _legend(dt) {
