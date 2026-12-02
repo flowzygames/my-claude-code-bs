@@ -1,13 +1,17 @@
 // Mission framework: async scripts with objectives, fail conditions, directed cinematics, voiced dialogue and automatic cleanup.
 import * as THREE from 'three';
 import { G } from '../g.js';
-import { clamp, dist2, lerp, smoothstep, rand, TAU } from '../util.js';
+import { clamp, dist2, lerp, smoothstep, rand, TAU, damp, dampAngle } from '../util.js';
 import { groundHeight } from '../world/map.js';
 
 // speaker id -> subtitle colour. Every spoken line in the game names one of these ids.
 export const SPEAKERS = {
   VINCENT: '#e8e8e8', ROSA: '#ffd9a0', DANNY: '#9fe38a', SAINT: '#ff5a8a', JAX: '#ff9a3d', ELENA: '#7ad0ff', OKAFOR: '#5a9bff', PETROV: '#b8e06a', LANG: '#d8b46a', DEKE: '#ff6a5a', IZZY: '#c98bff', ALDANE: '#cfd6e0', BRANDT: '#8a9ab8', PRUITT: '#8a9ab8', KESSLER: '#ffb03d',
-  THUG: '#ff6a5a', GUARD: '#ff6a5a', KOZAK: '#b8e06a', COP: '#5a9bff', DISPATCH: '#5a9bff', MEDIC: '#d0d0d0', NEWS: '#d0d0d0',
+  THUG: '#ff6a5a', GUARD: '#ff6a5a', KOZAK: '#b8e06a', COP: '#5a9bff', DISPATCH: '#5a9bff', MEDIC: '#d0d0d0', NEWS: '#d0d0d0', VALET: '#d0d0d0',
+  // ---- heist & side-story cast (story_heists.js, story_side.js)
+  VALE: '#e8c070', LUCIA: '#8ab8e8', WES: '#f0d860', HOLLIS: '#a8c890', RUDY: '#ff8a7a', NEIL: '#c8c098', FISK: '#b0b8c8', PIP: '#f0a8b8',
+  DUTCH: '#ffb870', WHITCOMBE: '#c8a8e8', DEZ: '#78e0c8', BERNIE: '#e0c0a0', DEE: '#ffa0d0',
+  // ---- end heist & side-story cast
 };
 // casting notes for the voice recording
 export const VOICE_NOTES = {
@@ -33,16 +37,32 @@ export const VOICE_NOTES = {
   DISPATCH: 'female, 40s, police radio dispatcher; flat, procedural, fast',
   MEDIC: 'female, 30s, emergency room nurse; brisk, calm',
   NEWS: 'male, 40s, television news anchor; polished, neutral',
+  VALET: 'male, early 20s, hotel valet in a waistcoat; outraged, voice cracking into a squeak',
+  // ---- heist & side-story cast (story_heists.js, story_side.js)
+  VALE: 'female, 63, retired vault engineer turned heist planner; precise, clipped, schoolmistress diction with a dry Mid-Atlantic finish; never hurries, never raises her voice, every joke delivered as a fact',
+  LUCIA: 'female, mid-40s, ex-paramedic getaway driver; low, even, unshakeable dispatch-radio calm; Italian-American, Port Valencia born; warmth she only shows in the last word of a sentence',
+  WES: 'male, 19, rideshare driver out of his depth; quick, breathy, upspeak, apologises mid-sentence; sweet, eager, panics in a whisper; Californian suburban',
+  HOLLIS: 'male, late 50s, ex-army armourer; huge deep bass, slow and gentle, soft Southern Black American cadence; wry, sad-eyed, never excited, sounds like he is reading to a child',
+  RUDY: 'male, early 30s, cheap hired gun; loud, fast, Puerto Rican New York-style street patter; braggart with a big heart, cracks into a squeal when hurt or thrilled',
+  NEIL: 'male, late 40s, fired City Hall IT contractor; nasal, sweaty, overconfident then instantly defensive; Midwestern, jargon used slightly wrong',
+  FISK: 'male, 30s, Victoria Lang\'s executive assistant; clipped private-school English accent, brittle, superior, frightened the moment he is off script',
+  PIP: 'female, early 20s, catering server; Irish, chatty, terrified and then indignant; fast',
+  DUTCH: 'male, mid-60s, washed-up three-time rally champion who sells tyres; big gravelly showman voice, Dutch accent worn smooth by forty years in America; tells every story too loud and with the wrong numbers; calls Vincent Hotshoe',
+  WHITCOMBE: 'male, mid-60s, Dutch\'s old co-driver, now a Meridian vice-president; plummy, soft, country-club American, smiling contempt; never says anything he could be quoted on',
+  DEZ: 'male, mid-30s, ex-TV weatherman turned muckraking podcaster; quick, nasal, neurotic, earnest; narrates his own life into a microphone; brave by accident',
+  BERNIE: 'female, 50s, Port Authority permit clerk turned source; Nigerian-British accent, tired, precise, darkly funny; a woman who has filled in every form in the building',
+  DEE: 'female, 60s, Auntie Dee of Narrows 88.3, the same voice as her radio links; warm, smoky, unhurried Caribbean-American lilt; nobody\'s fool',
+  // ---- end heist & side-story cast
 };
 class Abort extends Error { constructor(reason, fail) { super(reason); this.abort = true; this.fail = fail; this.reason = reason; } }
-const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _ce = {}, _cl = {}, _ct = {};
 const LOW_ANIMS = new Set(['sit', 'sitTalk', 'drive', 'kneel', 'tied', 'crouch']);
 const baseY = (e) => e.y ?? groundHeight(e.x, e.z);
 const readTime = (text) => clamp(1.1 + text.length * 0.06, 1.7, 9);
 // where an actor's eyes are (for framing and eye-lines)
 export function eyeOf(e, out = {}) {
   const ch = e.ch, h = ch ? ch.look.height : 1, a = ch ? ch.anim : 'idle';
-  const k = a === 'dead' || a === 'ragdoll' ? 0.28 : a === 'cower' ? 0.95 : LOW_ANIMS.has(a) ? 1.14 : 1.6;
+  const k = a === 'dead' || a === 'ragdoll' ? 0.28 : a === 'cower' ? 1.0 : LOW_ANIMS.has(a) ? 1.24 : 1.7; // measured on the rig: eyes sit at 1.70 x height standing
   out.x = e.x; out.y = baseY(e) + k * h; out.z = e.z; return out;
 }
 // Does the character rig know this animation? (some arrive with the character upgrade; fall back when they have not)
@@ -74,39 +94,172 @@ export function sting(kind = 'low') {
 }
 
 // ------------------------------------------------------------------ camera placement
+// Shots are composed, not aimed: a camera position (and an optional move) plus where the subject's eyes should sit in the
+// frame (sx, sy as fractions of the picture between the letterbox bars). The look point is re-solved every frame from the
+// actor's live eye position, so the framing survives gestures, sitting down and small steps.
+const LB = 0.76; // share of the screen height left between the letterbox bars
+const aspect = () => (G.camera && G.camera.aspect) || 16 / 9;
+const rad = (deg) => deg * Math.PI / 180;
+// where the camera must look so that point E lands at (sx, sy) on screen (sx > 0 right of centre, sy > 0 above)
+export function compose(C, E, fov, sx, sy, out = {}) {
+  const dx = E.x - C.x, dy = E.y - C.y, dz = E.z - C.z, D = Math.hypot(dx, dy, dz) || 1, fh = Math.hypot(dx, dz) || 1;
+  const h = 2 * D * Math.tan(rad(fov) / 2), w = h * Math.min(aspect(), 2.1), rx = -dz / fh, rz = dx / fh;
+  out.x = E.x - rx * sx * w; out.y = E.y - sy * h * LB; out.z = E.z - rz * sx * w; return out;
+}
+// which side of the screen (+1 right, -1 left) a world direction (ux, uz) points to, seen from C looking at E
+function screenSide(C, E, ux, uz) { const fx = E.x - C.x, fz = E.z - C.z; return (-fz * ux + fx * uz) >= 0 ? 1 : -1; }
+// lens and placement per shot type: fov (vertical, degrees), distance (m), angle off the eye-line (deg), eye height (sy), thirds (sx)
+const LENS = {
+  cu: { fov: 25, D: 2.55, ang: 32, sy: 0.15, sx: 0.17, push: 0.07 },
+  ecu: { fov: 19, D: 1.55, ang: 26, sy: 0.1, sx: 0.09, push: 0.05 },
+  ots: { fov: 29, sy: 0.15, sx: 0.19 },
+  two: { fov: 31, sy: 0.14 },
+  wide: { fov: 42, sy: 0.08 },
+  low: { fov: 30, D: 2.3, ang: 38, sy: 0.05, sx: 0.12 },
+  high: { fov: 33, D: 2.5, ang: 30, sy: 0.18, sx: 0.12 },
+  profile: { fov: 26, D: 2.25, ang: 88, sy: 0.14, sx: 0.2 },
+  back: { fov: 34, sy: 0.12, sx: 0.15 },
+};
+const v3 = (x, y, z) => ({ x, y, z });
 // A candidate shot of subject S (optionally against O). N is the side of the conversation axis the camera lives on.
-function buildShot(type, S, O, N, flip, k) {
+// alt picks a variation (angle and distance) when the first choice is blocked. Returns { pos, to, fov, fov1, comp, focus, look }.
+function buildShot(type, S, O, N, flip, k, alt = 0) {
   const e = eyeOf(S), o = O && O !== S ? eyeOf(O) : null;
   let ux, uz, d;
   if (o) { ux = o.x - e.x; uz = o.z - e.z; d = Math.hypot(ux, uz) || 1; ux /= d; uz /= d; }
-  else { const y = S.ch ? S.ch.yaw : (S.yaw || 0); ux = Math.sin(y); uz = Math.cos(y); d = 2.6; }
+  else { const y = S.ch ? S.ch.yaw : (S.yaw || 0); ux = Math.sin(y); uz = Math.cos(y); d = 2.2; }
   let nx = -uz, nz = ux;
   if (N && nx * N.x + nz * N.z < 0) { nx = -nx; nz = -nz; }
   nx *= flip; nz *= flip;
-  const mid = o ? { x: (e.x + o.x) / 2, y: (e.y + o.y) / 2, z: (e.z + o.z) / 2 } : { x: e.x + ux * 1.2, y: e.y, z: e.z + uz * 1.2 };
-  let pos, look, fov = 38, to = null, toLook = null;
-  switch (o ? type : (type === 'ots' ? 'cu' : type === 'two' ? 'cu' : type)) {
-    case 'ecu': { const r = 1.05 * k; pos = { x: e.x + ux * r * 0.86 + nx * r * 0.5, y: e.y - 0.02, z: e.z + uz * r * 0.86 + nz * r * 0.5 }; look = { x: e.x + nx * 0.05, y: e.y - 0.02, z: e.z + nz * 0.05 }; fov = 28; to = { x: pos.x - ux * 0.08, y: pos.y, z: pos.z - uz * 0.08 }; break; }
-    case 'ots': { pos = { x: o.x + ux * 1.18 * k + nx * 0.66, y: o.y + 0.2, z: o.z + uz * 1.18 * k + nz * 0.66 }; look = { x: e.x - nx * 0.3, y: e.y - 0.1, z: e.z - nz * 0.3 }; fov = 34; to = { x: pos.x + nx * 0.14, y: pos.y, z: pos.z + nz * 0.14 }; break; }
-    case 'two': { const D = Math.max(2.5, d * 1.15 + 1.3) * k; pos = { x: mid.x + nx * D - ux * 0.35, y: mid.y - 0.14, z: mid.z + nz * D - uz * 0.35 }; look = { x: mid.x, y: mid.y - 0.14, z: mid.z }; fov = 40; to = { x: pos.x + ux * 0.4, y: pos.y, z: pos.z + uz * 0.4 }; break; }
-    case 'wide': { const D = (d * 1.2 + 4.6) * k; pos = { x: mid.x + nx * D * 0.85 - ux * D * 0.42, y: mid.y + 0.75 * k, z: mid.z + nz * D * 0.85 - uz * D * 0.42 }; look = { x: mid.x, y: mid.y - 0.35, z: mid.z }; fov = 46; to = { x: lerp(pos.x, mid.x, 0.07), y: pos.y - 0.1, z: lerp(pos.z, mid.z, 0.07) }; break; }
-    case 'low': { pos = { x: e.x + ux * 1.75 * k + nx * 0.75, y: baseY(S) + 0.6, z: e.z + uz * 1.75 * k + nz * 0.75 }; look = { x: e.x, y: e.y + 0.04, z: e.z }; fov = 36; to = { x: pos.x - nx * 0.2, y: pos.y, z: pos.z - nz * 0.2 }; break; }
-    case 'high': { pos = { x: e.x + ux * 2.3 * k + nx * 1.3, y: e.y + 1.7, z: e.z + uz * 2.3 * k + nz * 1.3 }; look = { x: e.x, y: e.y - 0.35, z: e.z }; fov = 40; to = { x: pos.x, y: pos.y + 0.25, z: pos.z }; break; }
-    case 'profile': { pos = { x: e.x + nx * 1.75 * k + ux * 0.15, y: e.y - 0.02, z: e.z + nz * 1.75 * k + uz * 0.15 }; look = { x: e.x + ux * 0.2, y: e.y - 0.02, z: e.z + uz * 0.2 }; fov = 34; to = { x: pos.x + ux * 0.2, y: pos.y, z: pos.z + uz * 0.2 }; break; }
-    case 'back': { pos = { x: e.x - ux * 1.7 * k + nx * 0.5, y: e.y + 0.28, z: e.z - uz * 1.7 * k + nz * 0.5 }; look = o ? { x: o.x, y: o.y - 0.1, z: o.z } : { x: e.x + ux * 8, y: e.y - 0.2, z: e.z + uz * 8 }; fov = 42; to = { x: pos.x - ux * 0.25, y: pos.y + 0.05, z: pos.z - uz * 0.25 }; break; }
-    default: { /* 'cu': three-quarter close-up */ const r = 1.62 * k; pos = { x: e.x + ux * r * 0.86 + nx * r * 0.5, y: e.y - 0.05, z: e.z + uz * r * 0.86 + nz * r * 0.5 }; look = { x: e.x + nx * 0.1, y: e.y - 0.04, z: e.z + nz * 0.1 }; fov = 32; to = { x: pos.x - ux * 0.14, y: pos.y, z: pos.z - uz * 0.14 }; }
+  const L = LENS[type] || LENS.cu, dAng = [0, -11, 13, -20, 22][alt % 5];
+  // camera direction from the subject: the eye-line u turned towards the camera side n by ang degrees
+  const around = (ang, D, y) => { const a = rad(ang), cx = ux * Math.cos(a) + nx * Math.sin(a), cz = uz * Math.cos(a) + nz * Math.sin(a); return v3(e.x + cx * D, y, e.z + cz * D); };
+  let pos, to = null, fov = L.fov, fov1 = L.fov, comp = { a: S, b: null, sx: 0, sy: L.sy }, sideOf = null;
+  const t = o ? type : (type === 'ots' || type === 'two' || type === 'back' || type === 'wide' ? (type === 'wide' ? 'high' : 'cu') : type);
+  switch (t) {
+    case 'ecu': case 'cu': case 'low': case 'high': case 'profile': {
+      const LL = LENS[t], D = LL.D * k, y = t === 'low' ? baseY(S) + 0.72 : t === 'high' ? e.y + 1.25 : e.y + (t === 'ecu' ? 0.0 : 0.03);
+      pos = around(LL.ang + dAng, D, y); fov = fov1 = LL.fov; comp.sx = LL.sx; comp.sy = LL.sy; sideOf = [ux, uz];
+      if (LL.push) { to = v3(lerp(pos.x, e.x, LL.push), lerp(pos.y, e.y, LL.push * 0.5), lerp(pos.z, e.z, LL.push)); fov1 = fov * 0.97; }
+      if (t === 'low') to = v3(pos.x, pos.y + 0.12, pos.z); else if (t === 'high') to = v3(pos.x, pos.y - 0.15, pos.z);
+      break;
+    }
+    case 'ots': { // over the listener's shoulder: their head and shoulder soft in the near third, the speaker sharp in the far one
+      const b = (1.08 + 0.14 * (alt % 2)) * k, sd = 0.5 + 0.08 * ((alt >> 1) % 2);
+      pos = v3(o.x + ux * b + nx * sd, o.y + 0.04, o.z + uz * b + nz * sd);
+      to = v3(pos.x + nx * 0.1 - ux * 0.06, pos.y, pos.z + nz * 0.1 - uz * 0.06); comp.sx = L.sx; sideOf = [ux, uz];
+      break;
+    }
+    case 'two': { // a three-quarter two-shot favouring the speaker
+      const mid = v3((e.x + o.x) / 2, (e.y + o.y) / 2, (e.z + o.z) / 2), D = Math.max(2.6, d * 1.05 + 1.35) * k, a = rad(22 + dAng * 0.6);
+      const cx = nx * Math.cos(a) + ux * Math.sin(a), cz = nz * Math.cos(a) + uz * Math.sin(a);
+      pos = v3(mid.x + cx * D, mid.y - 0.05, mid.z + cz * D); comp = { a: S, b: O, sx: 0, sy: L.sy };
+      const r = rad(4), c = Math.cos(r), sn = Math.sin(r) * flip, px = pos.x - mid.x, pz = pos.z - mid.z;
+      to = v3(mid.x + px * c - pz * sn, pos.y, mid.z + px * sn + pz * c); // a slow arc
+      break;
+    }
+    case 'wide': {
+      const mid = v3((e.x + o.x) / 2, (e.y + o.y) / 2, (e.z + o.z) / 2), D = (d * 1.2 + 5.2) * k, a = rad(30 + dAng);
+      const cx = nx * Math.cos(a) + ux * Math.sin(a), cz = nz * Math.cos(a) + uz * Math.sin(a);
+      pos = v3(mid.x + cx * D, mid.y + 0.9 * k, mid.z + cz * D); comp = { a: S, b: O, sx: 0, sy: L.sy };
+      to = v3(lerp(pos.x, mid.x, 0.08), pos.y - 0.25, lerp(pos.z, mid.z, 0.08));
+      break;
+    }
+    case 'back': default: { // behind the speaker, looking past them at the listener
+      pos = v3(e.x - ux * 1.05 * k + nx * 0.42, e.y + 0.08, e.z - uz * 1.05 * k + nz * 0.42);
+      to = v3(pos.x - ux * 0.12, pos.y, pos.z - uz * 0.12);
+      comp = { a: O, b: null, sx: 0.15, sy: L.sy }; sideOf = [-ux, -uz];
+    }
   }
-  return { pos, look, fov, to, toLook };
+  // rule of thirds: the subject goes on the side away from where they are looking
+  const tgt = comp.b ? v3((e.x + o.x) / 2, (e.y + o.y) / 2, (e.z + o.z) / 2) : comp.a === S ? e : eyeOf(comp.a);
+  if (sideOf && comp.sx) comp.sx = -screenSide(pos, tgt, sideOf[0], sideOf[1]) * Math.abs(comp.sx);
+  return { pos, to, fov, fov1, comp, focus: Math.hypot(tgt.x - pos.x, tgt.y - pos.y, tgt.z - pos.z), look: compose(pos, tgt, fov, comp.sx, comp.sy), subj: comp.a };
 }
-// is this camera position usable: not in a wall, a body or a car, with a clear view of what it is looking at
-function clearCam(pos, look, actors, fg) {
+// is this camera position usable: not in a wall, a body or a car, with a clear view of the subject and nobody standing in the way
+function clearCam(pos, look, actors, fg, subj, carOk) {
   const c = G.col; if (!c) return true;
   if (pos.y < groundHeight(pos.x, pos.z) + 0.22) return false;
-  if (c.pointBlocked(pos.x, pos.z, 0.24, pos.y - 0.2, pos.y + 0.2)) return false;
+  if (c.pointBlocked(pos.x, pos.z, 0.26, pos.y - 0.25, pos.y + 0.25)) return false;
+  const tg = subj ? eyeOf(subj) : look;
+  if (!c.lineOfSight(pos.x, pos.y, pos.z, tg.x, tg.y, tg.z)) return false;
   if (!c.lineOfSight(pos.x, pos.y, pos.z, look.x, look.y, look.z)) return false;
-  for (const a of actors) { if (!a) continue; const dx = a.x - pos.x, dz = a.z - pos.z, m = a === fg ? 0.2 : 0.42; if (dx * dx + dz * dz < m && pos.y < baseY(a) + 2.1) return false; }
-  if (G.vehicles) for (const v of G.vehicles.list) { const dx = pos.x - v.x, dz = pos.z - v.z; if (dx * dx + dz * dz > 64) continue; const s = Math.sin(v.yaw), co = Math.cos(v.yaw), lz = dx * s + dz * co, lx = dx * co - dz * s; if (Math.abs(lz) < v.s.L / 2 + 0.35 && Math.abs(lx) < v.s.W / 2 + 0.35 && pos.y < v.y + v.s.H + 0.3) return false; }
+  const sx = tg.x - pos.x, sz = tg.z - pos.z, sl = sx * sx + sz * sz || 1;
+  for (const a of actors) {
+    if (!a || a.removed) continue; const dx = a.x - pos.x, dz = a.z - pos.z, m = a === fg ? 0.2 : 0.42;
+    if (dx * dx + dz * dz < m && pos.y < baseY(a) + 2.1 && !a.hidden) return false;
+    if (a === subj || a === fg || a.hidden || a.vehicle) continue;
+    // a third person between the lens and the face
+    const tt = (dx * sx + dz * sz) / sl; if (tt <= 0.05 || tt >= 0.97) continue;
+    const qx = pos.x + sx * tt - a.x, qz = pos.z + sz * tt - a.z, yy = pos.y + (tg.y - pos.y) * tt, by = baseY(a);
+    if (qx * qx + qz * qz < 0.3 * 0.3 && yy > by + 0.3 && yy < by + 1.95) return false;
+  }
+  if (G.vehicles) for (const v of G.vehicles.list) { if (v === carOk) continue; const dx = pos.x - v.x, dz = pos.z - v.z; if (dx * dx + dz * dz > 64) continue; const s = Math.sin(v.yaw), co = Math.cos(v.yaw), lz = dx * s + dz * co, lx = dx * co - dz * s; if (Math.abs(lz) < v.s.L / 2 + 0.35 && Math.abs(lx) < v.s.W / 2 + 0.35 && pos.y < v.y + v.s.H + 0.3) return false; }
   return true;
+}
+
+// ------------------------------------------------------------------ the cutscene light rig
+// A soft key light beside the lens and a rim light behind the subject, both riding on whoever the shot is about.
+// Warm or cool per scene (the mood); strong at night and in dim rooms, a gentle fill by day. Uses the camera's key light plus one rim light.
+export const MOODS = {
+  night: { key: 0xffd9b4, rim: 0x86b2ff, k: 1, r: 1 },
+  day: { key: 0xfff0de, rim: 0xfff6e8, k: 0.7, r: 0.6 },
+  warm: { key: 0xffd6a4, rim: 0xffa860, k: 1, r: 0.9 },
+  neon: { key: 0xffe2ee, rim: 0xff48d0, k: 0.95, r: 1.25 },
+  cool: { key: 0xeef2ff, rim: 0x9cc0ff, k: 0.9, r: 0.9 },
+  dawn: { key: 0xffc9a0, rim: 0xff9a5a, k: 1, r: 1.1 },
+  storm: { key: 0xd6defa, rim: 0x6e9cff, k: 1.05, r: 1.2 },
+  fire: { key: 0xffc890, rim: 0xff6a2a, k: 1.1, r: 1.3 },
+};
+const KIND_MOOD = { diner: 'warm', bar: 'warm', club: 'neon', office: 'cool', police: 'cool', hospital: 'cool', meridian: 'warm', safehouse: 'warm', dealer: 'day' };
+const _r = {};
+export class CineRig {
+  constructor() { this.rim = new THREE.PointLight(0x86b2ff, 0, 7, 2); this.rim.name = 'cineRim'; if (G.scene) G.scene.add(this.rim); this.e = new THREE.Vector3(); this.have = false; this.amt = 0; this.mood = null; }
+  auto() { const sky = G.sky; if (!sky) return 'night'; if (sky.interior && G.player.interior) return KIND_MOOD[G.player.interior.id] || 'warm'; const h = sky.hour ?? 12, rain = sky.w ? sky.w.rain || 0 : 0; if (rain > 0.5) return 'storm'; if (h > 4.8 && h < 7.4) return 'dawn'; return (sky.lampsOn || 0) > 0.35 ? 'night' : 'day'; }
+  snap() { this.have = false; }
+  // subj: an entity, a {x,y,z} point or a function returning one. Wide shots get only a breath of light.
+  update(dt, cam, subj, on, wide, tight = false) {
+    const key = G.cam && G.cam.key; if (!key) return;
+    this.amt = damp(this.amt, on && subj ? (wide ? 0.3 : 1) : 0, on ? 4 : 6, dt);
+    if (this.amt < 0.01) { if (this.amt > 0 || this.rim.intensity > 0) { key.distance = 11; key.decay = 1.6; } this.amt = 0; this.rim.intensity = 0; if (G.cam.cine && G.cam.cine.key < 0) key.intensity = 0; this.have = false; return; } // hand the key back as the camera made it
+    if (subj) {
+      const p = typeof subj === 'function' ? subj() : subj.ch || subj.s ? eyeOf(subj, _r) : subj;
+      if (!this.have) { this.e.set(p.x, p.y, p.z); this.have = true; } else { const kk = 1 - Math.exp(-dt * 9); this.e.x += (p.x - this.e.x) * kk; this.e.y += (p.y - this.e.y) * kk; this.e.z += (p.z - this.e.z) * kk; }
+    } else if (!this.have) { this.rim.intensity = 0; key.intensity = 0; return; }
+    const e = this.e, M = MOODS[this.mood || this.auto()] || MOODS.night, sky = G.sky;
+    const dark = clamp(Math.max(sky ? sky.lampsOn || 0 : 1, sky && sky.interior ? 0.62 : 0, sky ? 1 - (sky.daylight ?? 1) : 0), 0, 1);
+    let dx = cam.x - e.x, dz = cam.z - e.z; const dd = Math.hypot(dx, dz) || 1; dx /= dd; dz /= dd;
+    // key: 40 degrees round from the lens, a little above the eyes
+    const ka = 0.7, kx = dx * Math.cos(ka) - dz * Math.sin(ka), kz = dx * Math.sin(ka) + dz * Math.cos(ka);
+    // in a car the lights sit inside the cabin, close and short-ranged, so they light faces and not the bonnet
+    const kr = tight ? 0.5 : 1.35, rr = tight ? 0.55 : 1.15;
+    key.position.set(e.x + kx * kr, e.y + (tight ? 0.22 : 0.42), e.z + kz * kr);
+    key.color.setHex(M.key); key.distance = tight ? 1.8 : 7; key.decay = tight ? 2 : 1.7;
+    key.intensity = this.amt * M.k * (0.55 + 3.6 * dark) * (tight ? 0.32 : 1);
+    // rim: behind the subject on the other side, higher
+    const ra = -0.55, rx = -dx * Math.cos(ra) + dz * Math.sin(ra), rz = -dx * Math.sin(ra) - dz * Math.cos(ra);
+    this.rim.position.set(e.x + rx * rr, e.y + (tight ? 0.3 : 0.85), e.z + rz * rr);
+    this.rim.distance = tight ? 1.6 : 7;
+    this.rim.color.setHex(M.rim); this.rim.intensity = this.amt * M.r * (0.35 + 5.4 * dark) * (tight ? 0.35 : 1);
+  }
+}
+
+// the mission meter: a labelled bar under the objective (detection, fear, upload). Built on first use.
+let _meterEl = null;
+function meterUI(label, v = 0, color = '#ffd23d', warn = false) {
+  if (typeof document === 'undefined') return;
+  if (!label) { if (_meterEl) _meterEl.style.display = 'none'; return; }
+  if (!_meterEl) {
+    const host = (G.hud && G.hud.e && G.hud.e.timer && G.hud.e.timer.parentNode) || document.body;
+    _meterEl = document.createElement('div'); _meterEl.className = 'msn-meter';
+    _meterEl.style.cssText = 'margin-top:8px;width:min(250px,38vw);font:700 11px/1.2 var(--body,sans-serif);letter-spacing:2px;text-transform:uppercase;color:#e8e8e8;text-shadow:0 1px 3px #000;pointer-events:none';
+    _meterEl.innerHTML = '<div class="ml"></div><div style="height:7px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.28);margin-top:3px;border-radius:2px;overflow:hidden"><i style="display:block;height:100%;width:0;transition:width .12s linear,background .3s"></i></div>';
+    host.appendChild(_meterEl);
+  }
+  _meterEl.style.display = 'block';
+  const l = _meterEl.querySelector('.ml'); if (l.textContent !== label) l.textContent = label;
+  const bar = _meterEl.querySelector('i'); bar.style.width = (clamp(v, 0, 1) * 100).toFixed(1) + '%'; bar.style.background = color; bar.style.boxShadow = warn ? '0 0 10px ' + color : 'none';
+  l.style.color = warn ? color : '#e8e8e8';
 }
 
 export class MissionCtx {
@@ -114,6 +267,7 @@ export class MissionCtx {
     this.sys = sys; this.def = def; this.dead = false; this.watch = []; this.fails = []; this.cleanup = []; this.peds = []; this.vehicles = []; this.blips = []; this.markers = []; this.cineOn = false; this.skipTalk = false; this.data = {};
     this.shotAnim = null; this.skipLine = false; this.started = G.time;
     this.st = null; this.pins = new Map(); this.walks = []; this.voiceCh = null; this.noPolice = false; this.god = false;
+    this.cp = 0; this.lates = []; this.perches = new Map(); this.timers = [];
   }
   get P() { return G.player; }
   _check() { if (this.abortErr) throw this.abortErr; if (this.dead) throw new Abort('aborted', false); }
@@ -173,52 +327,172 @@ export class MissionCtx {
   async fade(to, dur = 0.5) { this._check(); if (G.hud.fadeV === to && G.hud.fadeTarget === to) return; await new Promise((res) => G.hud.fade(to, dur, res)); this._check(); }
   // enter / leave cutscene mode: letterbox, HUD away, controls locked, player safe
   cine(on) {
-    const P = this.P; if (this.cineOn === on) return; this.cineOn = on;
+    const P = this.P; if (this.cineOn === on) return; this.cineOn = on; this._cutT = 0;
     G.hud.setCinema(on); P.controlLocked = on; G.police.disabled = on || this.noPolice; P.godMode = on || this.god; G.mode = on ? 'cutscene' : 'play';
     if (on) {
-      P.vx = P.vz = 0; if (P.vehicle) { P.vehicle.throttle = 0; P.vehicle.brakeIn = 1; }
+      P.vx = P.vz = 0; if (P.vehicle && !this._auto) { P.vehicle.throttle = 0; P.vehicle.brakeIn = 1; }
       this.skipTalk = false; this._chat = null; this.sys.flushChat();
       G.menus.showSkip(true, () => { this.skipTalk = true; this.skipLine = true; hush(); });
     } else {
-      this.unstage(); this._clearActing();
+      this.unstage(); this._clearActing(); this.mood(null);
       G.cam.endCine(); if (G.cam.snapBehind) G.cam.snapBehind(P.vehicle ? P.vehicle.yaw : P.yaw);
       G.hud.clearSubtitle(); this.shotAnim = null; G.menus.showSkip(false); if (P.vehicle) P.vehicle.brakeIn = 0; hush();
     }
   }
+  // the colour of the cutscene light: night | day | warm | neon | cool | dawn | storm | fire (null = pick from the place and the hour)
+  mood(name) { this.sys.rig.mood = name || null; }
   // Camera shot. Static, or moving to `to` / `toLook` over `dur`. `ent` makes pos/look offsets in that entity's frame
   // (x = its left, y = up, z = its forward) so the shot rides along with it. `sway` is handheld drift.
+  // o.comp = { a, b, sx, sy } composes on an actor's eyes instead of a fixed look point; o.focus = metres for depth of field;
+  // o.light = who the key and rim lights ride on (an entity, a point or a function); o.wide dims the rig for wide shots.
   shot(pos, look, o = {}) {
     const fov = o.fov || 42;
-    this.shotAnim = { p0: new THREE.Vector3(pos.x, pos.y, pos.z), l0: new THREE.Vector3(look.x, look.y, look.z), p1: o.to ? new THREE.Vector3(o.to.x, o.to.y, o.to.z) : null, l1: o.toLook ? new THREE.Vector3(o.toLook.x, o.toLook.y, o.toLook.z) : null, t: 0, dur: o.dur || 4, fov, fov1: o.fov1 || fov, ease: o.ease !== false, sway: o.sway ?? 0.35, roll: o.roll || 0, ent: o.ent || null, lookEnt: o.lookEnt || null, lookH: o.lookH ?? 1.0, key: o.key || 0 };
+    // a hand-placed camera that lands inside a wall, a car or behind cover is lifted and pulled in until it can see
+    if (!o.ent && !o.follow && !o.comp && G.col && !clearCam(pos, look, [], null, null, null)) {
+      for (const [up, k] of [[1.5, 0], [0, 0.3], [3, 0.2], [5, 0.35], [8, 0.5]]) { const q = { x: lerp(pos.x, look.x, k), y: pos.y + up, z: lerp(pos.z, look.z, k) }; if (clearCam(q, look, [], null, null, null)) { if (o.to) o.to = { x: o.to.x + q.x - pos.x, y: o.to.y + q.y - pos.y, z: o.to.z + q.z - pos.z }; pos = q; break; } }
+    }
+    const prev = this.shotAnim;
+    this.shotAnim = { p0: new THREE.Vector3(pos.x, pos.y, pos.z), l0: new THREE.Vector3(look.x, look.y, look.z), p1: o.to ? new THREE.Vector3(o.to.x, o.to.y, o.to.z) : null, l1: o.toLook ? new THREE.Vector3(o.toLook.x, o.toLook.y, o.toLook.z) : null, t: 0, dur: o.dur || 4, fov, fov1: o.fov1 || fov, ease: o.ease !== false, sway: o.sway ?? 0.35, roll: o.roll || 0, ent: o.ent || null, lookEnt: o.lookEnt || null, lookH: o.lookH ?? 1.0,
+      comp: o.comp || null, ce: null, focus: o.focus || 0, tight: !!o.tight, light: o.light !== undefined ? o.light : (o.comp ? o.comp.a : o.lookEnt || null), wide: o.wide ?? (!o.comp && !o.lookEnt && !o.light), follow: o.follow || null, n: (prev ? prev.n : 0) + 1 };
+    if (!prev || (prev.light !== this.shotAnim.light)) this.sys.rig.snap();
     this._applyShot(0);
+    return this.shotAnim;
+  }
+  // the point a composed shot frames: one actor's eyes, the middle of two, or a function
+  _compTarget(c, out) {
+    const pt = (a, o2) => (typeof a === 'function' ? Object.assign(o2, a()) : a.ch || a.s ? eyeOf(a, o2) : Object.assign(o2, a));
+    pt(c.a, out); if (c.b) { const q = pt(c.b, _ct); out.x = (out.x + q.x) / 2; out.y = (out.y + q.y) / 2; out.z = (out.z + q.z) / 2; }
+    return out;
   }
   _applyShot(dt) {
-    const s = this.shotAnim; if (!s) return;
+    const s = this.shotAnim;
+    if (!s) { if (this.sys.rig) this.sys.rig.update(dt, G.camera.position, null, false, false); return; }
     s.t = Math.min(1, s.t + dt / s.dur); const k = s.ease ? smoothstep(0, 1, s.t) : s.t;
     _a.copy(s.p0); if (s.p1) _a.lerp(s.p1, k); _b.copy(s.l0); if (s.l1) _b.lerp(s.l1, k);
     if (s.ent) { const e = s.ent, sn = Math.sin(e.yaw), cs = Math.cos(e.yaw), ey = baseY(e); const px = e.x + sn * _a.z + cs * _a.x, pz = e.z + cs * _a.z - sn * _a.x; _a.set(px, ey + _a.y, pz); const lx = e.x + sn * _b.z + cs * _b.x, lz = e.z + cs * _b.z - sn * _b.x; _b.set(lx, ey + _b.y, lz); }
+    if (s.follow) this._follow(s, dt);
     if (s.lookEnt) { const e = s.lookEnt; _b.set(e.x, baseY(e) + s.lookH, e.z); }
-    const gh = groundHeight(_a.x, _a.z) + 0.2; if (_a.y < gh) _a.y = gh;
-    G.cam.setCine(_a, _b, lerp(s.fov, s.fov1, k), s.roll, s.sway, s.key);
+    const gh = groundHeight(_a.x, _a.z) + 0.2; if (_a.y < gh && !s.ent) _a.y = gh;
+    // a scripted move that drifts into a wall slides forward along the lens axis until it is clear
+    if (!s.ent && G.col) { for (let i = 0; i < 6 && G.col.pointBlocked(_a.x, _a.z, 0.18, _a.y - 0.15, _a.y + 0.15); i++) { const dx = _b.x - _a.x, dy = _b.y - _a.y, dz = _b.z - _a.z, l = Math.hypot(dx, dy, dz) || 1; _a.x += dx / l * 0.3; _a.y += dy / l * 0.3; _a.z += dz / l * 0.3; } }
+    const fov = lerp(s.fov, s.fov1, k);
+    let focus = s.focus;
+    if (s.comp) {
+      const live = this._compTarget(s.comp, _ce);
+      if (!s.ce) s.ce = { x: live.x, y: live.y, z: live.z }; else { const kk = 1 - Math.exp(-dt * 5); s.ce.x += (live.x - s.ce.x) * kk; s.ce.y += (live.y - s.ce.y) * kk; s.ce.z += (live.z - s.ce.z) * kk; }
+      const L = compose(_a, s.ce, fov, s.comp.sx || 0, s.comp.sy ?? 0.14, _cl); _b.set(L.x, L.y, L.z);
+      if (!focus) focus = Math.hypot(s.ce.x - _a.x, s.ce.y - _a.y, s.ce.z - _a.z);
+    }
+    G.cam.setCine(_a, _b, fov, s.roll, s.sway, -1, focus || _a.distanceTo(_b));
+    this.sys.rig.update(dt, _a, s.light, this.cineOn, s.wide, s.tight);
   }
-  // framed shot of an actor: type = cu | ecu | ots | two | wide | low | high | profile | back
+  // a camera that travels with an actor (walk-and-talk dolly) or a vehicle (tracking car)
+  _follow(s, dt) {
+    const f = s.follow, e = f.ent;
+    if (f.yaw == null) f.yaw = e.yaw; else f.yaw = dampAngle(f.yaw, e.yaw, f.yawK || 1.6, dt);
+    const fx = Math.sin(f.yaw), fz = Math.cos(f.yaw), lx = fz, lz = -fx; // forward, and left
+    const ey = baseY(e);
+    let d = f.side * f.dist;
+    const tx = e.x + fx * f.ahead + lx * d, tz = e.z + fz * f.ahead + lz * d, ty = ey + f.h;
+    // keep the line from the actor to the lens clear of walls: slide in closer when something is in the way
+    if (G.col && !G.col.lineOfSight(e.x, ey + 1.4, e.z, tx, ty, tz)) { f.pull = Math.min(0.75, (f.pull || 0) + dt * 2.5); } else f.pull = Math.max(0, (f.pull || 0) - dt * 0.8);
+    d *= 1 - (f.pull || 0);
+    const wx = e.x + fx * f.ahead + lx * d, wz = e.z + fz * f.ahead + lz * d;
+    if (!f.p) f.p = new THREE.Vector3(wx, ty, wz); else { const kk = 1 - Math.exp(-dt * (f.k || 3.5)); f.p.x += (wx - f.p.x) * kk; f.p.y += (ty - f.p.y) * kk; f.p.z += (wz - f.p.z) * kk; }
+    _a.copy(f.p);
+  }
+  // framed shot of an actor: type = cu | ecu | ots | two | wide | low | high | profile | back.
+  // o: { dur, push (0-0.4 extra dolly in), still, hand (handheld), fov, dist, side, sway, light }
   frame(type, S, O = null, o = {}) {
-    const st = this.st, list = st ? st.list : [S, O];
+    const st = this.st, list = st ? st.list : [S, O].filter(Boolean);
+    const N = st ? st.N : null, fg = type === 'ots' ? O : type === 'back' ? S : null;
     let best = null, ok = false;
-    for (const k of [1, 0.8, 1.3, 0.62]) { for (const flip of [1, -1]) { const sh = buildShot(type, S, O, st ? st.N : null, flip * (o.side || 1), k * (o.dist || 1)); if (clearCam(sh.pos, sh.look, list, type === 'ots' ? O : null)) { best = sh; ok = true; break; } best = best || sh; } if (ok) break; }
-    if (!ok && type !== 'high') { const sh = buildShot('high', S, O, st ? st.N : null, 1, 0.8); if (clearCam(sh.pos, sh.look, list, null)) best = sh; }
-    const e = eyeOf(S);
-    this.shot(best.pos, best.look, { fov: o.fov || best.fov, fov1: o.fov1, to: o.still || o.track ? null : best.to, dur: o.dur || 8, sway: o.sway ?? 0.5, lookEnt: o.track ? S : null, lookH: e.y - baseY(S) - 0.05, key: o.key ?? this._keyLight(type) });
+    const tries = [];
+    for (const flip of [1, -1]) for (const k of [1, 0.84, 1.18, 0.7]) for (let alt = 0; alt < 5; alt++) tries.push([flip, k, alt]);
+    for (const [flip, k, alt] of tries) {
+      const sh = buildShot(type, S, O, N, flip * (o.side || 1), k * (o.dist || 1), alt);
+      if (clearCam(sh.pos, sh.look, list, fg, sh.subj, o.car)) { if (sh.to && !clearCam(sh.to, sh.look, list, fg, sh.subj, o.car)) sh.to = null; best = sh; ok = true; break; }
+      best = best || sh;
+    }
+    if (!ok && type !== 'high') { for (const alt of [0, 1, 2]) { const sh = buildShot('high', S, O, N, 1, 0.8, alt); if (clearCam(sh.pos, sh.look, list, null, sh.subj, o.car)) { best = sh; break; } } }
+    let to = o.still ? null : best.to, fov1 = o.fov1 || (o.fov ? o.fov : best.fov1);
+    if (o.push) { const e = this._compTarget(best.comp, {}); to = { x: lerp(best.pos.x, e.x, o.push), y: lerp(best.pos.y, e.y, o.push * 0.6), z: lerp(best.pos.z, e.z, o.push) }; fov1 = (o.fov || best.fov) * (1 - o.push * 0.35); if (!clearCam(to, best.look, list, fg, best.subj, o.car)) to = best.to; }
+    this.shot(best.pos, best.look, { fov: o.fov || best.fov, fov1, to, dur: o.dur || 8, sway: o.hand ? 1.15 : o.sway ?? 0.45, comp: best.comp, light: o.light !== undefined ? o.light : best.comp.b ? best.comp.a : best.comp.a, wide: type === 'wide' });
     return best;
   }
-  // how much key light a framed shot wants: more at night and in dim rooms, a touch by day to lift faces
-  _keyLight(type) { if (type === 'wide' || type === 'high') return 0; const sky = G.sky, dark = sky ? Math.max(sky.lampsOn || 0, sky.interior ? 0.55 : 0) : 0; return (type === 'two' ? 5 : 3.2) * (0.18 + 0.82 * dark); }
   // circle a point: crane / orbit / establishing moves
   orbit(c, o = {}) {
     const r = o.r || 8, a0 = o.a0 ?? 0, a1 = o.a1 ?? a0 + 0.5, h0 = o.h ?? 2.5, h1 = o.h1 ?? h0, ly = o.lookY ?? 1.4, r1 = o.r1 ?? r, cy = c.y ?? groundHeight(c.x, c.z);
     const p = (a, rr, h) => ({ x: c.x + Math.sin(a) * rr, y: cy + h, z: c.z + Math.cos(a) * rr });
-    this.shot(p(a0, r, h0), { x: c.x, y: cy + ly, z: c.z }, { to: p(a1, r1, h1), toLook: o.lookY1 != null ? { x: c.x, y: cy + o.lookY1, z: c.z } : null, dur: o.dur || 6, fov: o.fov || 40, fov1: o.fov1, ease: o.ease ?? false, sway: o.sway ?? 0.25 });
+    this.shot(p(a0, r, h0), { x: c.x, y: cy + ly, z: c.z }, { to: p(a1, r1, h1), toLook: o.lookY1 != null ? { x: c.x, y: cy + o.lookY1, z: c.z } : null, dur: o.dur || 6, fov: o.fov || 40, fov1: o.fov1, ease: o.ease ?? false, sway: o.sway ?? 0.25, light: o.light || null });
   }
+  // An establishing crane on a place: starts high and wide, booms down towards `c` (a point or a POI). Searches the compass
+  // for a line of sight that clears the buildings. o: { r, h, r1, h1, a (preferred bearing), dur, fov, lookY, credit: [title, sub] }
+  establish(c, o = {}) {
+    const pt = c.front ? { x: c.front.x + c.dir.x * 2, z: c.front.z + c.dir.z * 2 } : c, cy = c.y ?? groundHeight(pt.x, pt.z);
+    const r = o.r || 34, h = o.h || 16, r1 = o.r1 || 13, h1 = o.h1 ?? 3.2, ly = o.lookY ?? 2.2;
+    const base = o.a ?? (c.dir ? Math.atan2(c.dir.x, c.dir.z) : 0);
+    let best = null;
+    for (let i = 0; i < 12 && !best; i++) {
+      const a = base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.42, b = a + (o.sweep ?? 0.32);
+      const p0 = { x: pt.x + Math.sin(a) * r, y: cy + h, z: pt.z + Math.cos(a) * r }, p1 = { x: pt.x + Math.sin(b) * r1, y: cy + h1, z: pt.z + Math.cos(b) * r1 };
+      const okp = (p) => G.col.lineOfSight(p.x, p.y, p.z, pt.x, cy + ly, pt.z) && !G.col.pointBlocked(p.x, p.z, 0.4, p.y - 0.4, p.y + 0.4) && p.y > groundHeight(p.x, p.z) + 0.5;
+      if (okp(p0) && okp(p1)) best = [p0, p1];
+    }
+    if (!best) best = [{ x: pt.x + Math.sin(base) * r, y: cy + h + 12, z: pt.z + Math.cos(base) * r }, { x: pt.x + Math.sin(base) * r1, y: cy + h1 + 6, z: pt.z + Math.cos(base) * r1 }];
+    const look = { x: pt.x, y: cy + ly + (o.lookUp || 0), z: pt.z };
+    this.shot(best[0], { x: pt.x, y: cy + (o.lookY0 ?? ly + 3), z: pt.z }, { to: best[1], toLook: look, dur: o.dur || 7, fov: o.fov || 44, fov1: o.fov1 || (o.fov || 44) * 0.9, sway: 0.18, light: null, wide: true });
+    if (o.credit) G.menus.credit(o.credit[0], o.credit[1] || '');
+  }
+  // a dolly that travels beside an actor: the walk-and-talk. o: { side (1 left of them, -1 right), dist, ahead, h, fov, with (a second actor), dur, sx, sy }
+  track(ent, o = {}) {
+    // o.at: frame someone else (a following shot over the walker's shoulder, towards where they are going)
+    const e = eyeOf(ent), side = o.side || 1, comp = { a: o.at || ent, b: o.with || null, sx: o.sx ?? -0.12 * side, sy: o.sy ?? 0.14 };
+    return this.shot(e, e, { follow: { ent, side, dist: o.dist ?? 2.7, ahead: o.ahead ?? 1.7, h: o.h ?? (e.y - baseY(ent) - 0.12), k: o.k }, comp, fov: o.fov || 34, dur: o.dur || 12, sway: o.sway ?? 0.55, light: o.at || ent });
+  }
+  // Shots in and around a vehicle, framed on the people in its seats (the shot rides with the car).
+  // kind: windscreen (both front seats through the glass) | driver (from the passenger seat) | passenger (from the driver's seat)
+  //       dash (dashboard level, both front seats) | side (outside the driver's window) | sidep (passenger window) | rear (from the back seat)
+  //       chase (rear three-quarter outside) | front (front three-quarter outside) | wheel (low by the front wheel)
+  carShot(v, kind = 'windscreen', o = {}) {
+    const g = G.vehicles.geo && G.vehicles.geo[v.type], sts = g && g.seats && g.seats.length ? g.seats : [[0.4, 0.45, 0.2, 1]], s = v.s;
+    const s0 = sts[0], s1 = sts[1] || [-s0[0], s0[1], s0[2], s0[3]];
+    const hd = (q) => ({ x: q[0], y: q[1] + 0.64 * (q[3] || 1), z: q[2] + 0.02 }), h0 = hd(s0), h1 = hd(s1), mid = { x: (h0.x + h1.x) / 2, y: (h0.y + h1.y) / 2, z: (h0.z + h1.z) / 2 };
+    const back = sts[2] ? hd(sts[2]) : { x: h0.x, y: h0.y, z: h0.z - 0.9 };
+    const W = s.W / 2, Lf = s.L / 2;
+    let pos, look, fov = 34, to = null, light = null, subj = mid;
+    switch (kind) {
+      case 'driver': pos = { x: h1.x * 0.8, y: h0.y + 0.03, z: h0.z + 0.62 }; look = { x: h0.x, y: h0.y - 0.02, z: h0.z - 0.05 }; fov = 50; subj = h0; to = { x: pos.x + 0.04, y: pos.y, z: pos.z - 0.06 }; break;
+      case 'passenger': pos = { x: h0.x * 0.8, y: h1.y + 0.03, z: h1.z + 0.62 }; look = { x: h1.x, y: h1.y - 0.02, z: h1.z - 0.05 }; fov = 50; subj = h1; to = { x: pos.x - 0.04, y: pos.y, z: pos.z - 0.06 }; break;
+      case 'dash': pos = { x: 0, y: mid.y - 0.1, z: mid.z + 0.92 }; look = { x: 0, y: mid.y - 0.04, z: mid.z - 0.5 }; fov = 54; to = { x: 0, y: pos.y, z: pos.z - 0.05 }; break;
+      case 'side': pos = { x: W + 1.2, y: h0.y + 0.2, z: h0.z + 0.6 }; look = { x: h0.x, y: h0.y - 0.1, z: h0.z }; fov = 30; subj = h0; to = { x: pos.x - 0.1, y: pos.y, z: pos.z }; break;
+      case 'sidep': pos = { x: -W - 1.2, y: h1.y + 0.2, z: h1.z + 0.6 }; look = { x: h1.x, y: h1.y - 0.1, z: h1.z }; fov = 30; subj = h1; to = { x: pos.x + 0.1, y: pos.y, z: pos.z }; break;
+      case 'rear': pos = { x: back.x * 0.25, y: back.y + 0.12, z: back.z - 0.2 }; look = { x: 0, y: mid.y - 0.1, z: mid.z + 3 }; fov = 52; break;
+      case 'chase': pos = { x: 2.3, y: 1.15, z: -Lf - 4.2 }; look = { x: 0, y: 0.9, z: 1.5 }; fov = 40; subj = null; break;
+      case 'front': pos = { x: 3.4, y: 1.25, z: Lf + 3.8 }; look = { x: 0, y: 0.95, z: 0 }; fov = 38; subj = null; break;
+      case 'wheel': pos = { x: W + 0.7, y: 0.45, z: Lf + 0.9 }; look = { x: 0, y: 0.6, z: -Lf }; fov = 50; subj = null; break;
+      case 'windscreen': default: pos = { x: mid.x + 0.2, y: mid.y + 0.28, z: Lf + 0.85 }; look = { x: mid.x, y: mid.y - 0.04, z: mid.z }; fov = 26; to = { x: pos.x, y: pos.y - 0.04, z: pos.z - 0.25 };
+    }
+    if (o.flip) { pos.x = -pos.x; look.x = -look.x; if (to) to.x = -to.x; }
+    if (subj) { const sj = subj; light = () => { const sn = Math.sin(v.yaw), cs = Math.cos(v.yaw); return { x: v.x + sn * sj.z + cs * sj.x, y: v.y + sj.y, z: v.z + cs * sj.z - sn * sj.x }; }; }
+    const focus = subj ? Math.hypot(pos.x - subj.x, pos.y - subj.y, pos.z - subj.z) : Math.hypot(pos.x, pos.z);
+    const inside = kind === 'driver' || kind === 'passenger' || kind === 'dash' || kind === 'rear' || kind === 'windscreen';
+    return this.shot(pos, look, { ent: v, to: o.still ? null : (o.to || to), fov: o.fov || fov, fov1: o.fov1, dur: o.dur || 8, sway: o.sway ?? (v.speed > 2 ? 0.9 : 0.35), light, focus, wide: !subj, tight: inside || kind === 'side' || kind === 'sidep' });
+  }
+  // ---- checkpoints: on a retry the mission resumes from the last one it passed
+  // m.before(n) is true while checkpoint n has not been reached (wrap the section that leads up to it).
+  before(n) { return this.cp < n; }
+  // record checkpoint n. Saves where the player stands (and in what), plus anything the script needs back in m.data.
+  checkpoint(n, label = '') {
+    const P = this.P; this.cp = Math.max(this.cp, n);
+    const v = P.vehicle && !P.vehicle.dead ? P.vehicle : null;
+    this.sys.cps[this.def.id] = { n, label, x: P.x, z: P.z, yaw: P.yaw, veh: v ? { type: v.type, color: v.color } : null, data: { ...this.data }, hour: G.sky ? G.sky.hour : null };
+    if (n > 0 && !this.quietCp) { G.hud.toast('CHECKPOINT', label, '#9fe38a', 2.2); if (G.audio) G.audio.play('checkpoint', 0.35); }
+  }
+  // a progress bar under the objective: detection, fear, signal, upload. m.meter(null) hides it.
+  meter(label, v = 0, color = '#ffd23d', warn = false) { meterUI(label, v, color, warn); if (!this._meterOn) { this._meterOn = true; this.onCleanup(() => meterUI(null)); } }
+  // code that must run after everyone has moved this frame (perches, scripted aircraft, held props)
+  onLate(fn) { this.lates.push(fn); return fn; }
 
   // ---- staging
   // register the actors of a scene: fixes the camera side (180-degree rule) and their eye-lines
@@ -293,8 +567,8 @@ export class MissionCtx {
     G.hud.subtitle(who, text, SPEAKERS[who] || '#ffd23d', dur + 0.4);
     if (!(d > 0) && G.audio) G.audio.play('tick', 0.07);
     this.voiceCh = o.ch || null;
-    let t = dur, armed = 0; this.skipLine = false; this.tap = false;
-    await this.until(() => { t -= G.dt; armed += G.dt; if (armed > 0.3 && (advancePressed() || this.tap)) this.skipLine = true; this.tap = false; return t <= 0 || this.skipLine || this.skipTalk; });
+    let t = dur, armed = 0, cut = o.cut || null; this.skipLine = false; this.tap = false;
+    await this.until(() => { t -= G.dt; armed += G.dt; if (cut && armed > dur * cut.at) { const f = cut.fn; cut = null; try { f(); } catch (e) { console.error(e); } } if (armed > 0.3 && (advancePressed() || this.tap)) this.skipLine = true; this.tap = false; return t <= 0 || this.skipLine || this.skipTalk; });
     if (this.skipLine || this.skipTalk) hush();
     if (this.voiceCh && !G.voice) this.voiceCh.talk = 0;
     this.voiceCh = null;
@@ -315,20 +589,32 @@ export class MissionCtx {
       else if (S !== this.P && !this.pins.has(S) && (!S.idleAnim || S.idleAnim === 'idle')) { S._talkBase = true; S.idleAnim = 'talk'; }
     }
     if (st) for (const a of st.list) { if (!a.ch) continue; if (a !== S) { if (a.ch.gest === 'talk') a.ch.gest = ''; if (a._talkBase) { a._talkBase = false; a.idleAnim = 'idle'; } if (S) { a.lookTo = S; if (a !== this.P && !this.pins.has(a) && st.o.face !== false && !dir.noTurn) a.faceTarget = S; } } else if (O) { a.lookTo = O; if (a !== this.P && !this.pins.has(a) && st.o.face !== false && !dir.noTurn) a.faceTarget = O; } }
-    const type = dir.shot || this._autoShot(S);
+    const type = dir.shot || this._autoShot(S, text, dir);
+    const tense = dir.push ?? ((dir.expr === 'angry' || dir.expr === 'fear') && (type === 'cu' || type === 'ecu' || type === 'low') ? 0.12 : 0);
     if (typeof type === 'function') type();
-    else if (type !== 'hold' && S) { if (type === 'react' && O) this.frame('cu', O, S, dir); else this.frame(type === 'react' ? 'cu' : type, S, O, dir); }
+    else if (type !== 'hold' && S) { if (type === 'react' && O) this.frame('cu', O, S, dir); else this.frame(type === 'react' ? 'cu' : type, S, O, { ...dir, push: tense || dir.push }); }
+    else if (type === 'hold' && S && this.shotAnim && this.shotAnim.comp && this.shotAnim.comp.b) this.shotAnim.light = S; // a held two-shot: the light finds whoever is talking
+    // long lines on automatic coverage cut away to the listener for the second half
+    let cut = null;
+    if ((!dir.shot || dir.react) && !dir.noCut && S && O && st && text.length > 92 && O.ch && !O.hidden) cut = { at: 0.56, fn: () => { if (!this.skipTalk && this.cineOn) this.frame('cu', O, S, { dur: 7, still: true }); } };
     if (dir.pause) await this.wait(dir.pause);
-    await this.say(who, text, { ch: S && S.ch, fx: dir.fx, dur: dir.dur });
+    await this.say(who, text, { ch: S && S.ch, fx: dir.fx, dur: dir.dur, cut });
     if (S && S.ch) S.ch.gest = '';
     if (st && S) { if (st.last !== S) st.prev = st.last; st.last = S; } if (st) st.n++;
     if (dir.after) dir.after();
   }
-  _autoShot(S) {
+  // automatic coverage: a master to open, singles over the shoulder, then closer as the scene goes on; a two-shot now and then
+  _autoShot(S, text = '', dir = {}) {
     const st = this.st; if (!st || !S) return 'hold';
     if (st.n === 0 && !st.o.noMaster) return st.list.length > 2 ? 'wide' : 'two';
-    if (st.last === S) { st.same++; return st.same % 2 ? 'cu' : 'hold'; }
-    st.same = 0; return ['ots', 'cu', 'ots', 'cu', 'two', 'cu', 'ots', 'profile'][st.shotI++ % 8];
+    if (st.last === S) { st.same++; return st.same % 2 ? (text.length < 46 ? 'ecu' : 'cu') : 'hold'; }
+    st.same = 0;
+    const seen = st.seen || (st.seen = new Map()), k = seen.get(S) || 0; seen.set(S, k + 1);
+    if (st.shotI++ % 7 === 6) return st.list.length > 2 && st.shotI % 2 ? 'wide' : 'two';
+    if (k === 0) return 'ots';
+    const emo = dir.expr === 'angry' || dir.expr === 'fear' || dir.expr === 'sad';
+    if (emo && text.length < 64) return 'ecu';
+    return k % 3 === 2 ? 'ots' : 'cu';
   }
   // A whole conversation. actors: {NAME: entity}; lines: [[NAME, 'text', dir?], ...]
   async talk(actors, lines, o = {}) {
@@ -354,7 +640,26 @@ export class MissionCtx {
   place(x, z, yaw) { this.P.teleport(x, z, yaw); }
   reward(cash, rep) { this.rewardCash = (this.rewardCash || 0) + cash; this.rewardRep = (this.rewardRep || 0) + rep; }
 
+  // A gameplay cutaway: the camera shows something for a moment (an SUV arriving, a car going over) while the player keeps
+  // control; no letterbox. Then the follow camera takes over again. show: an entity, a point, or a function that frames a shot.
+  cutaway(show, o = {}) {
+    if (this.cineOn) return;
+    if (typeof show === 'function') show();
+    else {
+      const P = this.P, t = show, ty = (t.y ?? groundHeight(t.x, t.z)) + (o.lookH ?? 1.1), dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz) || 1;
+      // from just behind and above the player, looking past them at the subject (keeps the player oriented)
+      const back = P.inVehicle ? 7 : 3.2, up = P.inVehicle ? 3.2 : 2.0;
+      const pos = { x: P.x - dx / d * back - dz / d * 1.6, y: P.y + up, z: P.z - dz / d * back + dx / d * 1.6 };
+      this.shot(pos, { x: t.x, y: ty, z: t.z }, { lookEnt: t.s || t.ch ? t : null, lookH: o.lookH ?? 1.1, fov: o.fov || Math.max(24, Math.min(50, 1800 / Math.max(20, d))), dur: o.dur || 2.6, sway: 0.6, light: null, focus: d, ent: null });
+      if (o.follow !== false) this.shotAnim.follow = { ent: P, side: 1, dist: 1.6, ahead: -back, h: up, yaw: Math.atan2(dx, dz), yawK: 0.01 };
+    }
+    this._cutT = o.dur || 2.6;
+  }
+  // run fn after sec seconds of mission time (dropped if the mission ends first)
+  later(sec, fn) { this.timers.push({ t: sec, fn }); }
   _update(dt) {
+    for (let i = this.timers.length - 1; i >= 0; i--) { const k = this.timers[i]; k.t -= dt; if (k.t <= 0) { this.timers.splice(i, 1); try { k.fn(); } catch (e) { console.error(e); } } }
+    if (this._cutT > 0 && !this.cineOn) { this._cutT -= dt; if (this._cutT <= 0) { this._cutT = 0; this.shotAnim = null; G.cam.endCine(); } }
     this._applyShot(dt);
     // scripted player movement
     if (this.walks.length) { const P = this.P; let mv = null; for (const w of this.walks) if (w.ent === P) { const dx = w.x - P.x, dz = w.z - P.z, d = Math.hypot(dx, dz) || 1; mv = { x: dx / d * w.mag, z: dz / d * w.mag }; } P.autoMove = mv; }
@@ -368,11 +673,13 @@ export class MissionCtx {
     if (st) for (const a of st.list) { const c = a && a.ch; if (!c) continue; const t = a.lookTo; c.lookAt = t ? eyeOf(t, c._lk || (c._lk = {})) : null; }
     if (this.voiceCh && !G.voice) this.voiceCh.talk = 0.4 + 0.4 * Math.sin(G.time * 19) * Math.sin(G.time * 5.3);
     if (this.cineOn && !this.armed && this.P.ch && !this.P.inVehicle) this.P.ch.weapon = 'none'; // hands empty in scenes unless the script says otherwise
+    for (const [e, p] of this.perches) { if (e.removed || e.dead) { this.perches.delete(e); continue; } e.x = p.x; e.z = p.z; e.y = p.y; e.vx = e.vz = 0; const c = e.ch; if (c) { c.x = p.x; c.y = p.y; c.z = p.z; } }
+    for (const f of this.lates) { try { f(G.dt); } catch (e) { console.error(e); } }
   }
   _dispose(keepVehicles = false) {
     this.dead = true;
     for (const w of this.watch) w.rej(new Abort('aborted', false)); this.watch.length = 0; this.fails.length = 0;
-    if (this.cineOn) this.cine(false); else { this.unstage(); this._clearActing(); }
+    if (this.cineOn) this.cine(false); else { this.unstage(); this._clearActing(); if (this._cutT > 0 || (G.cam && G.cam.mode === 'cine')) { this._cutT = 0; this.shotAnim = null; G.cam.endCine(); } }
     this.sys.flushChat();
     for (const b of this.blips) G.markers.removeBlip(b); for (const m of this.markers) G.markers.remove(m);
     for (const p of this.peds) { if (p.removed) continue; p.persist = false; p.hostile = false; p.followPlayer = false; if (p.dead) continue; if (p.vehicle) { if (p.vehicle === G.player.vehicle) p.leaveVehicle(); else continue; } if (p.state === 'follow' || p.state === 'stand' || p.state === 'scripted' || p.state === 'attack' || p.state === 'goto') { if (dist2(p.x, p.z, G.player.x, G.player.z) > 60 || p.role === 'story' || p.keep === false) G.peds.remove(p); else { p.target = null; p.block = null; p.role = p.role === 'story' ? 'civ' : p.role; p.setState('walk'); p.showWeapon(false); } } }
@@ -385,7 +692,7 @@ export class MissionCtx {
 }
 
 export class Missions {
-  constructor() { this.defs = new Map(); this.active = null; this.ctx = null; this.listeners = []; this.queue = null; this.side = null; this.chatQ = []; this.chatCur = null; this.chatGap = 0; this.ambient = null; }
+  constructor() { this.defs = new Map(); this.active = null; this.ctx = null; this.listeners = []; this.queue = null; this.side = null; this.chatQ = []; this.chatCur = null; this.chatGap = 0; this.ambient = null; this.cps = {}; this.rig = new CineRig(); }
   define(def) { this.defs.set(def.id, def); return def; }
   on(ev, fn) { const l = { ev, fn }; this.listeners.push(l); return l; }
   off(l) { const i = this.listeners.indexOf(l); if (i >= 0) this.listeners.splice(i, 1); }
@@ -394,6 +701,7 @@ export class Missions {
   async start(id, opts = {}) {
     const def = typeof id === 'string' ? this.defs.get(id) : id; if (!def || this.active) return false;
     this.active = def; const m = this.ctx = new MissionCtx(this, def);
+    const cp = this.cps[def.id]; if (opts.retry && cp) { m.cp = cp.n; Object.assign(m.data, cp.data || {}); } else delete this.cps[def.id];
     this.flushChat();
     try { if (G.voice && G.voice.preload) G.voice.preload(def.id); } catch (e) { /* optional */ }
     G.hud.missionTitle(def.kind === 'side' ? def.title : 'MISSION · ' + def.title.toUpperCase());
@@ -406,6 +714,7 @@ export class Missions {
     const cash = m.rewardCash || 0, rep = m.rewardRep || 0;
     m._dispose(result === 'pass');
     this.active = null; this.ctx = null;
+    if (result === 'pass' || result === 'abort') delete this.cps[def.id];
     if (result === 'pass') {
       if (cash) G.economy.earn(cash, null, true); if (rep) G.economy.addRep(rep);
       G.hud.helpT = 0.01; G.hud.toastT = 0.01;
@@ -424,7 +733,15 @@ export class Missions {
   }
   _retry(def) {
     const P = G.player; G.police.clear(); P.health = P.maxHealth;
-    G.hud.fade(1, 0.4, () => { if (def.restart) def.restart(); G.hud.fade(0, 0.6); this.start(def.id, { retry: true }); });
+    const cp = this.cps[def.id];
+    G.hud.fade(1, 0.4, () => { if (cp && cp.n > 0) this._restoreCp(cp); else if (def.restart) def.restart(); G.hud.fade(0, 0.6); this.start(def.id, { retry: true }); });
+  }
+  // put the player back where the last checkpoint was taken, in the same kind of car
+  _restoreCp(cp) {
+    const P = G.player; if (P.interior) G.interiors.leave(true, true); if (P.inVehicle) P.leaveVehicle(true);
+    P.teleport(cp.x, cp.z, cp.yaw);
+    if (cp.veh) { const v = G.vehicles.spawn(cp.veh.type, cp.x, cp.z, cp.yaw, { owner: 'player', persist: true, color: cp.veh.color }); P.enterVehicle(v, true); }
+    if (cp.hour != null && G.sky) G.sky.setTime(cp.hour);
   }
   _abort(err) { const m = this.ctx; if (!m || m.dead || m.abortErr) return; m.abortErr = err; const ws = m.watch.slice(); m.watch.length = 0; for (const w of ws) w.rej(err); }
   abort() { if (this.ctx) this._abort(new Abort('abandoned', false)); }

@@ -13,6 +13,7 @@ import { Story } from './story.js';
 import { Economy } from './economy.js';
 import { Activities } from './activities.js';
 import { Save } from './save.js';
+import { Shops } from './shops.js';
 import { POI } from '../world/map.js';
 
 export function installGame() {
@@ -27,11 +28,12 @@ export function installGame() {
   G.missions = new Missions();
   G.economy = new Economy();
   G.interiors = new Interiors(G.scene);
+  G.shops = new Shops(G.scene); // every shop: buying, hold-ups, burglary (shops.js)
   G.story = new Story();
   G.activities = new Activities();
   G.save = new Save();
-  G.uiUpdate = (dt) => { G.hud.update(dt); G.menus.update(dt); };
-  G.onRespawn = () => { const ms = G.missions; if (ms.pendingRetry) { const def = ms.pendingRetry; ms.pendingRetry = null; setTimeout(() => G.menus.failed(def.title, ms.failReason || 'You went down.', () => ms._retry(def), () => { if (def.onFail) def.onFail(); }), 1200); } };
+  G.uiUpdate = (dt) => { G.hud.update(dt); G.menus.update(dt); G.shops.ui.update(dt); };
+  G.onRespawn = (kind) => { G.shops.onRespawn(kind); const ms = G.missions; if (ms.pendingRetry) { const def = ms.pendingRetry; ms.pendingRetry = null; setTimeout(() => G.menus.failed(def.title, ms.failReason || 'You went down.', () => ms._retry(def), () => { if (def.onFail) def.onFail(); }), 1200); } };
   G.onReady = () => {
     G.activities.placeLedgers();
     G.menus.hideLoading();
@@ -48,5 +50,6 @@ export function installGame() {
     shot(x, y, z, tx, ty, tz, hour, weather) { G.cam.setCine({ x, y, z }, { x: tx, y: ty, z: tz }, 55); if (hour != null) G.sky.setTime(hour); if (weather) G.sky.setWeather(weather, true, true); },
     endShot() { G.cam.endCine(); },
     mission(id) { return G.missions.start(id); },
+    shop(id, via = 'front') { const e = G.shops.byId.get(id) || G.shops.list.find((s) => s.kind === id); if (e) G.shops.enter(e, via); return e; },
   };
 }
