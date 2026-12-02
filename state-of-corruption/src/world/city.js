@@ -5,6 +5,7 @@ import { RNG, hash2, clamp } from '../util.js';
 import { Builder, lin, WHITE } from './geo.js';
 import { TEX, SIGN_UV, GENERIC_SIGNS, buildSignAtlas, BILLBOARD_COUNT, DECAL, SHOP_NAMES, SIGN_KIND, TOWER_LOGOS } from './textures.js';
 import { FX, facadeMaterial, patchGround, SHOP_KIND } from './facade.js';
+import { buildCivic } from './civic.js';
 import * as M from './map.js';
 import { buildLandmarks } from './landmarks.js';
 
@@ -219,6 +220,11 @@ const SHOP_MIX = {
   OTHER: ['cafe', 'pharmacy', 'bodega', 'restaurant', 'florist', 'salon', 'hardware', 'books', 'office', 'barber'],
 };
 world.shopDoors = [];
+// every other street door that leads somewhere (buildings.js decides what is behind it): apartment and office-block
+// doors, glazed tower lobbies, house front doors, warehouse roll-up doors
+world.entrances = [];
+function registerEntrance(e) { e.id = e.id || 'door_' + e.kind[0] + '_' + Math.round(e.x * 4) + '_' + Math.round(e.z * 4); world.entrances.push(e); return e; }
+ctx.registerEntrance = registerEntrance; ctx.registerShop = registerShop; ctx.DECAL = DECAL;
 const AFRAME = { cafe: 0.75, diner: 0.6, restaurant: 0.65, bar: 0.5, florist: 0.5, books: 0.35, barber: 0.4, salon: 0.4, bodega: 0.3, liquor: 0.25, laundromat: 0.3, tattoo: 0.35, clothes: 0.3, pharmacy: 0.2, electronics: 0.3, pawn: 0.2, arcade: 0.3 };
 function shopDistrict(o) { const blk = o.block || M.blockAtPos((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2); return { blk, id: blk ? blk.district.id : 'OTHER' }; }
 function registerShop(e, blk) { world.shopDoors.push(e); if (blk) (blk.shopDoors || (blk.shopDoors = [])).push(e); return e; }
@@ -265,7 +271,7 @@ function shopfront(b, o, st, s, y0, r, dr, tint) {
   for (let k = 0; k <= bays; k++) obox(b, 'concrete', g, k * bw - 0.24, k * bw + 0.24, 0, 0.36, y0, y0 + sh + 0.02, pc, false, 3, f3);
   obox(b, 'concrete', g, -0.12, len + 0.12, 0, 0.44, y0 + sh, y0 + sh + 0.24, mulc(pc, 1.15), false, 3, { sides: FRONT3(g).sides, bottom: true });
   if (sign && !lobby) signBoard(b, g, sign.name, sign.t, y0 + sh + 0.36, sign.sw, dr);
-  if (lobby) { const mid = Math.floor(bays / 2); entrance(b, g, (mid + 0.5) * bw, bw - 0.5, sh, y0, tint, dr, true, 0.2); return; }
+  if (lobby) { const mid = Math.floor(bays / 2); entrance(b, g, (mid + 0.5) * bw, bw - 0.5, sh, y0, tint, dr, true, 0.2); registerEntrance({ kind: 'lobby', grand: true, style: o.style, x: +PX(g, (mid + 0.5) * bw, 0.4).toFixed(2), z: +PZ(g, (mid + 0.5) * bw, 0.4).toFixed(2), dirX: g.dx, dirZ: g.dz, w: 2.8, district: did, buildingRect: { x0: o.x0, z0: o.z0, x1: o.x1, z1: o.z1 }, h: o.h, y: y0 }); return; }
   const fc = lin(dr.pick([0x1c1d20, 0x2a2622, 0x3a3e44, 0x14161a]), 1.1), sc = lin(0xb8b6b0, 1.2);
   for (let k = 0; k < bays; k++) {
     const t0 = k * bw, tc = t0 + bw / 2, pk = plan[k];
@@ -426,7 +432,7 @@ function building(o) {
       const shop = !!(o.shop && o.shop.includes(s));
       if (st.escape && !esc && F.floors >= 3 && F.floors <= 8 && dr.chance(st.escape)) { const bay = dr.int(0, fs.bays - 1); fireEscape(b, g, clamp((bay + 0.5) * fs.cellW, 2, g.len - 2), y0, F.floors, F.cellH); esc = true; }
       else if (st.balcony && o.balcony !== false && balc < 2 && F.floors >= 3 && F.floors <= 16 && dr.chance(st.balcony)) { balconies(b, g, y0 + (shop ? F.cellH : 0), F.floors - (shop ? 1 : 0), F.cellH, tint, st.mat === 'deco' && dr.chance(0.6)); balc++; }
-      if (!shop && !door && dr.chance(0.8)) { const bay = Math.floor(fs.bays / 2); entrance(b, g, (bay + 0.5) * fs.cellW, fs.cellW, F.cellH, y0, tint, dr, false); door = true; }
+      if (!shop && !door && dr.chance(0.8)) { const bay = Math.floor(fs.bays / 2); entrance(b, g, (bay + 0.5) * fs.cellW, fs.cellW, F.cellH, y0, tint, dr, false); door = true; registerEntrance({ kind: 'street', style: o.style, x: +PX(g, (bay + 0.5) * fs.cellW, 0.2).toFixed(2), z: +PZ(g, (bay + 0.5) * fs.cellW, 0.2).toFixed(2), dirX: g.dx, dirZ: g.dz, w: 1.9, district: shopDistrict(o).id, buildingRect: { x0: o.x0, z0: o.z0, x1: o.x1, z1: o.z1 }, h: o.h, floors: F.floors, y: y0 }); }
     }
   }
   return { y1, tint, F, dr, seed, variant };
@@ -1077,6 +1083,7 @@ function genIronside(b, r) {
       bd.box('concrete', x - 2.5, CURB, z, x + 2.5, CURB + 4.7, z + 0.12, { col: lin(0x8a8c8e), tileW: 3, tileH: 3 });
       bd.quad('metal', x - 2.2, CURB, z + 0.13, x + 2.2, CURB, z + 0.13, x + 2.2, CURB + 4.4, z + 0.13, x - 2.2, CURB + 4.4, z + 0.13, 0, 0, 1, 0, 0, 1.5, 3, dc[0], dc[1], dc[2]);
       for (const sx of [-2.6, 2.6]) bd.cyl('flat', x + sx, z + 0.6, 0.09, 0.09, CURB, CURB + 1.0, 6, fc, 2, 2);
+      registerEntrance({ kind: 'warehouse', roll: true, x: x, z: z + 0.15, dirX: 0, dirZ: 1, w: 4.4, district: b.district.id, buildingRect: { ...W }, h, y: CURB, group: 'wh_' + Math.round(W.x0) + '_' + Math.round(W.z0) });
     }
     // flat roofs get rows of skylights and ventilators
     if (flatRoof && W.x1 - W.x0 > 12 && W.z1 - W.z0 > 10) { for (let z = W.z0 + 3; z < W.z1 - 3; z += 6) { bd.box('shiny', W.x0 + 2.5, o.y1, z, W.x1 - 2.5, o.y1 + 0.35, z + 1.3, { col: [0.14, 0.19, 0.26] }); bd.box('flat', W.x0 + 2.4, o.y1, z - 0.06, W.x1 - 2.4, o.y1 + 0.42, z, { col: lin(0x8a8e94), noTop: false }); } for (let k = 0; k < 3; k++) { const vx = dr.range(W.x0 + 2, W.x1 - 2), vz = dr.range(W.z0 + 2, W.z1 - 2); bd.cyl('metal', vx, vz, 0.45, 0.45, o.y1, o.y1 + 0.9, 8, lin(0xb0b4b8, 1.2), 2, 2); bd.cyl('metal', vx, vz, 0.6, 0.15, o.y1 + 0.9, o.y1 + 1.2, 8, lin(0x8a8e94, 1.2), 2, 2); } }
@@ -1157,6 +1164,7 @@ function house(b, l, r, faceDir, big) {
   b_slopePorch(bd, g, pw + 0.2, pd + 0.25, CURB + 2.86, rc);
   for (const t of [-pw + 0.12, pw - 0.12]) obox(bd, 'flat', g, t - 0.07, t + 0.07, pd - 0.14, pd, CURB + 0.22, CURB + 2.7, trim);
   G.props.addGlow(dxm, CURB + 2.5, zf + fs * 0.8, 0xffdca0, 3);
+  registerEntrance({ kind: 'house', big, x: +dxm.toFixed(2), z: +(zf + fs * 0.12).toFixed(2), dirX: 0, dirZ: fs, w: 1.2, district: b.district.id, buildingRect: { x0: hx0, z0: hz0, x1: hx1, z1: hz1 }, floors, h, y: CURB });
   void dz;
   // driveway + garage door
   const gx0 = hx1 + 0.6, gx1 = Math.min(l.x1 - 0.5, gx0 + (big ? 6.5 : 3.6));
@@ -1217,6 +1225,7 @@ function genSuburb(b, r, big) {
 // POI shops and the business their windows show (they are also listed in world.shopDoors with poi: id)
 const POI_SHOP = { rosa: 'diner', cafe: 'cafe', jewel: 'jeweller', store1: 'store', store2: 'store', store3: 'store', store4: 'store', store5: 'store', gun1: 'gunshop', gun2: 'gunshop', gun3: 'gunshop', cloth1: 'clothes', cloth2: 'clothes', cloth3: 'clothes' };
 function poiBuilding(p, r) {
+  if (p.civic || p.shopKind) return buildCivic(ctx, p, r); // church, fire station, car park, gas stations, car lot (civic.js)
   const R = p.rect, b = B((R.x0 + R.x1) / 2, (R.z0 + R.z1) / 2);
   const side = p.side.toLowerCase();
   const styleMap = { diner: 'pastel', brick: 'brick', store: 'pastel', clinic: 'office', police: 'stone', office: 'office', boutique: 'glass', showroom: 'glass', apartment: 'apartment', garage: 'industrial', industrial: 'industrial', club: 'concrete', bar: 'oldbrick', villa: 'house' };

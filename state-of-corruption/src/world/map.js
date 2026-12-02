@@ -352,6 +352,13 @@ const POI_DEFS = [
   { id: 'storage', name: 'U-LOCK STORAGE', bi: 16, bj: 16, side: 'N', w: 50, d: 30, h: 6, kind: null, style: 'industrial', color: 0xc87a28, blip: null },
   { id: 'freight', name: 'DOCKSIDE FREIGHT', bi: 17, bj: 8, side: 'E', w: 44, d: 34, h: 11, kind: null, style: 'industrial', color: 0x4a6a8a, blip: 'biz' },
   { id: 'halcyon', name: 'HALCYON IMPORTS', bi: 16, bj: 17, side: 'S', w: 54, d: 36, h: 12, kind: null, style: 'industrial', color: 0x6a6f78, blip: null },
+  // --- civic buildings and roadside businesses (exteriors in civic.js, interiors in buildings.js / shops.js)
+  { id: 'church', name: 'OUR LADY OF THE HARBOR', bi: 7, bj: 15, side: 'S', w: 18, d: 32, h: 10, kind: null, civic: 'church', style: 'church', color: 0xd8ccb4, blip: null },
+  { id: 'firehouse', name: 'PVFD ENGINE 12', bi: 12, bj: 11, side: 'N', w: 24, d: 24, h: 9, kind: null, civic: 'firestation', style: 'firehouse', color: 0x9a4a3a, blip: null },
+  { id: 'parking', name: 'CENTRAL PARKING', bi: 4, bj: 5, side: 'E', w: 34, d: 42, h: 13, kind: null, civic: 'garage', style: 'parking', color: 0xb8b8b0, blip: null },
+  { id: 'gas1', name: 'BAYSIDE FUEL', bi: 15, bj: 13, side: 'W', w: 34, d: 28, h: 5, kind: null, shopKind: 'gas', style: 'gas', color: 0x2a6ab8, blip: null },
+  { id: 'gas2', name: 'VOLTA GAS & GO', bi: 14, bj: 4, side: 'S', w: 34, d: 28, h: 5, kind: null, shopKind: 'gas', style: 'gas', color: 0xd83a2a, blip: null },
+  { id: 'usedcars', name: 'BARGAIN MOTORS', bi: 11, bj: 14, side: 'N', w: 38, d: 30, h: 7, kind: null, shopKind: 'dealer', style: 'carlot', color: 0xe8e8ec, blip: null },
 ];
 
 export const POI = {};
