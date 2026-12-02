@@ -146,7 +146,7 @@ export class Menus {
     const d = M.districtAt(px, pz);
     side.innerHTML = `<h3 class="sec">${d ? d.name : 'Port Valencia'}</h3><div style="color:var(--dim)">${M.streetAt(px, pz) || (d && d.tag) || ''}</div><div class="mapinfo"></div><div class="maphelp">${G.isTouch ? 'Drag to move · pinch to zoom · tap to set a waypoint' : 'Drag to move · wheel to zoom · click to set a waypoint · right-click to clear'}</div><h3 class="sec">Legend</h3><div class="legend"></div>`;
     const lg = side.querySelector('.legend');
-    for (const k of ['mission', 'dest', 'way', 'target', 'safe', 'gun', 'clothes', 'store', 'food', 'hospital', 'police', 'car', 'spray', 'club', 'biz', 'garage', 'side', 'race', 'phone', 'air']) { const B = BLIP[k]; el('div', '', `<i style="background:${B.c}">${B.g}</i>${B.n}`, lg); }
+    for (const k of ['mission', 'dest', 'way', 'target', 'safe', 'gun', 'clothes', 'store', 'food', 'hospital', 'police', 'car', 'spray', 'mod', 'pv', 'club', 'biz', 'garage', 'side', 'race', 'phone', 'air']) { const B = BLIP[k]; el('div', '', `<i style="background:${B.c}">${B.g}</i>${B.n}`, lg); }
     this._mapInfo();
   }
   _mapInfo() {

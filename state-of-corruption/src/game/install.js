@@ -14,6 +14,8 @@ import { Economy } from './economy.js';
 import { Activities } from './activities.js';
 import { Save } from './save.js';
 import { Shops } from './shops.js';
+import { ModShops } from './modshop.js';
+import { Garages } from './garage.js';
 import { POI } from '../world/map.js';
 
 export function installGame() {
@@ -29,10 +31,12 @@ export function installGame() {
   G.economy = new Economy();
   G.interiors = new Interiors(G.scene);
   G.shops = new Shops(G.scene); // every shop: buying, hold-ups, burglary (shops.js)
+  G.modshops = new ModShops(G.scene); // car customisation (modshop.js)
+  G.garage = new Garages(); // personal vehicles and safehouse garages (garage.js)
   G.story = new Story();
   G.activities = new Activities();
   G.save = new Save();
-  G.uiUpdate = (dt) => { G.hud.update(dt); G.menus.update(dt); G.shops.ui.update(dt); };
+  G.uiUpdate = (dt) => { G.hud.update(dt); G.menus.update(dt); G.shops.ui.update(dt); G.modshops.ui.update(dt); };
   G.onRespawn = (kind) => { G.shops.onRespawn(kind); const ms = G.missions; if (ms.pendingRetry) { const def = ms.pendingRetry; ms.pendingRetry = null; setTimeout(() => G.menus.failed(def.title, ms.failReason || 'You went down.', () => ms._retry(def), () => { if (def.onFail) def.onFail(); }), 1200); } };
   G.onReady = () => {
     G.activities.placeLedgers();

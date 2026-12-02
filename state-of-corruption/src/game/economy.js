@@ -57,8 +57,8 @@ export class Economy {
     const j = POI.jax, jp = { x: j.park.x - j.dir.z * 9, z: j.park.z + j.dir.x * 9 };
     G.markers.add({ x: jp.x, z: jp.z, r: 3.4, color: 0xff8a3d, style: 'ring', inVehicle: 'only', when: () => G.mode === 'play' && !G.missions.active, prompt: 'Wrench Works — repair, respray, sell', onUse: () => this.openGarageShop(), blip: { type: 'spray' } });
     // safehouse garages
-    for (const id of ['safe1', 'safe2', 'safe3', 'safe4']) { const s = POI[id], gp = { x: s.park.x + s.dir.z * 8, z: s.park.z - s.dir.x * 8 }; s.garagePos = gp;
-      G.markers.add({ x: gp.x, z: gp.z, r: 3, color: 0x6fd08c, style: 'ring', inVehicle: true, when: () => this.owns(id) && G.mode === 'play', prompt: () => G.player.inVehicle ? 'Store this vehicle' : 'Garage', onUse: () => this.openGarage(id) }); }
+    // (the garages themselves, drive-in and walk-in, are game/garage.js; it moves garagePos to the kerb outside its door)
+    for (const id of ['safe1', 'safe2', 'safe3', 'safe4']) { const s = POI[id]; s.garagePos = { x: s.park.x + s.dir.z * 8, z: s.park.z - s.dir.x * 8 }; }
   }
   // ---- counters inside interiors
   interiorMarkers(kind, I, t) {
@@ -138,7 +138,7 @@ export class Economy {
   stockShowroom(spots, list) { const types = ['tempest', 'vesta', 'vireo']; spots.forEach((s, i) => { const v = G.vehicles.spawn(types[i], s.x, s.z, s.yaw, { parked: true, owner: 'parked', locked: true, color: pick(VT[types[i]].colors) }); v.y = 0.06; list.push(v); }); }
   openDealer() {
     const lvl = this.level(), d = POI.dealer;
-    G.menus.openShop({ title: 'APEX MOTORS', sub: 'Zero to legend', items: () => DEALER.map((id) => { const s = VT[id], own = this.garage.some((g) => g.type === id && g.bought), lock = lvl < s.tier - 1; return { name: s.name, desc: s.cls, price: s.price, owned: own, tag: own ? 'Owned' : null, locked: lock ? `Rank: ${RANKS[s.tier - 1][1]}` : null, stats: [['Speed', s.top / 85], ['Accel', s.accel / 15], ['Grip', s.gripG / 22], ['Armor', s.health / 1900]], close: true, onBuy: () => { if (this.garage.length >= 8) { G.hud.help('Your garage is full. Sell something at Wrench Works.', 4); return false; } const col = pick(s.colors); const v = G.vehicles.spawn(id, d.park.x - d.dir.z * 4, d.park.z + d.dir.x * 4, d.parkYaw, { color: col, owner: 'player', persist: true, parked: true, garage: true, stolenOk: true }); this.garage.push({ type: id, color: col, name: s.name, cls: s.cls, ref: v, bought: true }); G.hud.notify('APEX MOTORS', `Your ${s.name} is parked out front. It will also be delivered to any safehouse garage.`, 'biz', 8); this.addRep(15); } }; }) });
+    G.menus.openShop({ title: 'APEX MOTORS', sub: 'Zero to legend', items: () => DEALER.map((id) => { const s = VT[id], own = this.garage.some((g) => g.type === id && g.bought), lock = lvl < s.tier - 1; return { name: s.name, desc: s.cls, price: s.price, owned: own, tag: own ? 'Owned' : null, locked: lock ? `Rank: ${RANKS[s.tier - 1][1]}` : null, stats: [['Speed', s.top / 85], ['Accel', s.accel / 15], ['Grip', s.gripG / 22], ['Armor', s.health / 1900]], close: true, onBuy: () => { if (G.garage ? G.garage.full() : this.garage.length >= 8) { G.hud.help('Your garages are full. Sell something at Wrench Works, or buy another safehouse.', 4); return false; } const col = pick(s.colors); const v = G.vehicles.spawn(id, d.park.x - d.dir.z * 4, d.park.z + d.dir.x * 4, d.parkYaw, { color: col, owner: 'player', persist: true, parked: true, garage: true, stolenOk: true }); this.garage.push({ type: id, color: col, name: s.name, cls: s.cls, ref: v, bought: true }); G.hud.notify('APEX MOTORS', `Your ${s.name} is parked out front. It will also be delivered to any safehouse garage.`, 'biz', 8); this.addRep(15); } }; }) });
   }
 }
 void hex6; void dist2;

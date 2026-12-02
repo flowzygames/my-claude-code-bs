@@ -352,6 +352,10 @@ const POI_DEFS = [
   { id: 'storage', name: 'U-LOCK STORAGE', bi: 16, bj: 16, side: 'N', w: 50, d: 30, h: 6, kind: null, style: 'industrial', color: 0xc87a28, blip: null },
   { id: 'freight', name: 'DOCKSIDE FREIGHT', bi: 17, bj: 8, side: 'E', w: 44, d: 34, h: 11, kind: null, style: 'industrial', color: 0x4a6a8a, blip: 'biz' },
   { id: 'halcyon', name: 'HALCYON IMPORTS', bi: 16, bj: 17, side: 'S', w: 54, d: 36, h: 12, kind: null, style: 'industrial', color: 0x6a6f78, blip: null },
+  // --- mod shops (game/modshop.js dresses the frontage: bay door, signs, lights; the building is plain industrial)
+  { id: 'mod1', name: "SPARKPLUG SAL'S", bi: 8, bj: 15, side: 'S', w: 26, d: 22, h: 8, kind: null, style: 'modshop', color: 0x6a5642, blip: null },
+  { id: 'mod2', name: 'TORQUE & TEMPER', bi: 15, bj: 10, side: 'N', w: 28, d: 24, h: 9, kind: null, style: 'modshop', color: 0x4a4e56, blip: null },
+  { id: 'mod3', name: 'CHROME COAST CUSTOMS', bi: 2, bj: 8, side: 'E', w: 28, d: 22, h: 8, kind: null, style: 'modshop', color: 0xe4e0d6, blip: null },
 ];
 
 export const POI = {};

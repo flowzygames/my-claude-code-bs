@@ -252,7 +252,9 @@ export class Police {
       const s = this.strips[i]; s.t -= dt;
       if (v && !v.tireBurst && v.onGround && v.s.kind !== 'bike') {
         const along = s.horiz ? v.x - s.x : v.z - s.z, across = s.horiz ? v.z - s.z : v.x - s.x;
-        if (Math.abs(along) < v.hl && Math.abs(across) < s.hw + v.hw) {
+        if (Math.abs(along) < v.hl && Math.abs(across) < s.hw + v.hw && v.tune && v.tune.bulletproofTyres) { // TUNE: bulletproof tyres roll over the spikes
+          if (!s.proofT) { s.proofT = 1; if (G.hud) G.hud.help('Spike strip! Your <b>bulletproof tyres</b> shrug it off.', 3); if (G.audio) G.audio.playAt('bump', v.x, v.y + 0.3, v.z, 0.5); }
+        } else if (Math.abs(along) < v.hl && Math.abs(across) < s.hw + v.hw) {
           v.tireBurst = 1; v.burstH = v.health; v.damage(40);
           if (G.audio) G.audio.playAt('crash', v.x, v.y + 0.3, v.z, 0.6); if (G.particles) G.particles.burst('spark', v.x, v.y + 0.2, v.z, 14, 5);
           if (G.hud) G.hud.help('Spike strip! Your tyres are gone.', 4); if (G.cam) G.cam.shake(0.4);
