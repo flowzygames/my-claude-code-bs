@@ -112,6 +112,8 @@ function spatial(list, cur, dir, wrap) {
   return best;
 }
 function scrollParent(e) { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const st = getComputedStyle(p); if (/(auto|scroll)/.test(st.overflowY + st.overflowX) && (p.scrollHeight > p.clientHeight + 2 || p.scrollWidth > p.clientWidth + 2)) return p; } return null; }
+// the nearest ancestor that scrolls (or would, given more content)
+function scrollBox(e) { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p; } return null; }
 function bringIntoView(e) {
   const p = scrollParent(e); if (!p) return;
   const r = e.getBoundingClientRect(), q = p.getBoundingClientRect(), m = 14;
@@ -217,7 +219,10 @@ export class PadNav {
       if (f && f.matches && f.matches('input[type=range]') && (d === 'left' || d === 'right')) { this._adjust(f, d === 'right' ? 1 : -1); continue; }
       const L = this._list(s); if (!L.length) break;
       const cur = this.fEl && L.includes(this.fEl) ? this.fEl : null;
-      const n = cur ? spatial(L, cur, d, s.wrap) : L[0]; if (n) this._focus(n);
+      // inside a scrolling list, stay in it first (rows scrolled out of view sit below the footer on screen)
+      let n = null;
+      if (cur) { const box = scrollBox(cur); if (box) n = spatial(L.filter((e) => box.contains(e)), cur, d, false); if (!n) n = spatial(L, cur, d, s.wrap); } else n = L[0];
+      if (n) this._focus(n);
     }
     // right stick scrolls long text (the brief, the controls, the phone)
     if (Math.abs(R.axes[3]) > 0.25) { const p = (this.fEl && scrollParent(this.fEl)) || (s.root && s.root() && s.root().querySelector('.pb,.ph-list,.pn-rmcols')); if (p) p.scrollTop += R.axes[3] * 900 * dt; }
@@ -297,10 +302,10 @@ export class PadNav {
     // mission failed: retry or walk away
     this.register({ id: 'failed', priority: 40, active: () => M() && M().result.classList.contains('on') && M().result.classList.contains('fail'), root: () => M().result, items: '.rbtns button', back: () => { const b = M().result.querySelector('[data-a=q]'); if (b) b.click(); }, hints: () => [['A', 'Select'], ['B', 'Walk away']] });
     // mission passed: A clears the banner early (it never takes the pad away from the game)
-    this.register({ id: 'passed', priority: 39, capture: false, passive: true, active: () => M() && M().result.classList.contains('on') && M().result.classList.contains('pass'), root: () => M().result,
+    this.register({ id: 'passed', priority: 15, capture: false, passive: true, active: () => M() && M().result.classList.contains('on') && M().result.classList.contains('pass'), root: () => M().result,
       tick: () => { const r = M().result; if (!r.querySelector('.pn-cont')) el('div', 'pn-cont', GL.live('[[A]] Continue'), r); if (G.input.rawHit(0) && G.frame - this._openF > 20) M().resultT = 0.01; } });
     // story choices
-    this.register({ id: 'choice', priority: 35, active: () => H() && H().e.choice.classList.contains('on'), root: () => H().e.choice, items: '.co', hints: () => [['[[UP]][[DOWN]]', 'Choose'], ['A', 'Confirm']] });
+    this.register({ id: 'choice', priority: 18, active: () => H() && H().e.choice.classList.contains('on'), root: () => H().e.choice, items: '.co', hints: () => [['[[UP]][[DOWN]]', 'Choose'], ['A', 'Confirm']] });
     // the phone: messages and calls
     this.register({ id: 'phone', priority: 30, active: () => H() && H().phoneOpen, root: () => H().e.phone, items: (r) => r.querySelectorAll('.ph-tabs button, .ph-row, .ph-empty'),
       back: () => H().togglePhone(false), start: () => H().togglePhone(false),

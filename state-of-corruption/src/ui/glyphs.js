@@ -166,5 +166,5 @@ export function controlsHTML() {
   const dp = [['Phone', padGlyph('UP')], ['Radio station (in a vehicle)', padGlyph('LEFT') + padGlyph('RIGHT')], ['Side job · or camera view (in a vehicle)', padGlyph('DOWN')], ['Shoulder swap (on foot)', padGlyph('LEFT')], ['Ski mask (once you own one)', padGlyph('RIGHT')], ['In a shop: scout · mask · jam', padGlyph('LEFT') + padGlyph('RIGHT') + padGlyph('DOWN')], ['Shout (in a shop)', padGlyph('R3')], ['Map', padGlyph('BACK')], ['Pause', padGlyph('START')]];
   const ui = [['Move the highlight', padGlyph('DPAD') + padGlyph('LS')], ['Select', padGlyph('A')], ['Back', padGlyph('B')], ['Tabs', padGlyph('LB') + padGlyph('RB')], ['Adjust a slider', padGlyph('LEFT') + padGlyph('RIGHT')], ['Scroll', padGlyph('RS')], ['Next line in a cutscene', padGlyph('A')], ['Skip a cutscene (hold)', padGlyph('B')]];
   const sec = (h, rows) => `<h3 class="sec">${h}</h3><div class="keys padkeys">${rows.map((r) => row(r[1], r[0])).join('')}</div>`;
-  return sec(`Controller · ${padTypeName()}`, foot) + sec('Driving', car) + sec('D-pad and menus buttons', dp) + sec('Menus and cutscenes', ui);
+  return sec(`Controller · ${padTypeName()}`, foot) + sec('Driving', car) + sec('D-pad, View and Menu', dp) + sec('Menus and cutscenes', ui);
 }
