@@ -504,7 +504,7 @@ export class WorldMap {
     for (const d of D.districts) {
       const s = d.small ? sz * 0.62 : sz, font = `400 ${(s * 1.12).toFixed(0)}px "Bebas Neue", ${FONT}`;
       this._P(d.x, 0, d.z, p); if (!p.ok) continue;
-      const w = this._measure(d.name, font) + d.name.length * s * 0.16, b = { x: p.x, y: p.y, w: w + 8, h: s + 4, a: 0 };
+      const w = this._measure(d.name, font) + d.name.length * s * 0.16, b = { x: p.x, y: p.y, w: w + 36, h: s + 10, a: 0 };
       if (!this._fits(placed, b)) continue; placed.push(b);
       out.push({ t: d.name, x: p.x, y: p.y, a: 0, font, sp: s * 0.16, fill: night > 0.5 ? `rgba(255,226,170,${a * 0.92})` : `rgba(255,255,255,${a * 0.94})`, stroke: `rgba(8,10,16,${a * 0.75})`, lw: Math.max(3, s * 0.2) });
     }
