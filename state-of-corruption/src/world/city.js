@@ -3,11 +3,10 @@ import * as THREE from 'three';
 import { G } from '../g.js';
 import { RNG, hash2, clamp } from '../util.js';
 import { Builder, lin, WHITE } from './geo.js';
-import { TEX, SIGN_UV, GENERIC_SIGNS, buildSignAtlas, BILLBOARD_COUNT, DECAL } from './textures.js';
-import { FX, facadeMaterial, patchGround } from './facade.js';
+import { TEX, SIGN_UV, GENERIC_SIGNS, buildSignAtlas, BILLBOARD_COUNT, DECAL, SHOP_NAMES, SIGN_KIND, TOWER_LOGOS } from './textures.js';
+import { FX, facadeMaterial, patchGround, SHOP_KIND } from './facade.js';
 import * as M from './map.js';
 import { buildLandmarks } from './landmarks.js';
-import { SIGN_KIND, DISTRICT_KINDS, NAMES as SHOP_NAMES } from '../game/shopdata.js'; // TEMP(shops): replaced by world worker's registry on merge
 
 const { PITCH, NX, NZ, CURB, SIDEWALK, ROAD_W } = M;
 const CHUNK = 500;
@@ -90,7 +89,7 @@ function B(x, z) {
 
 // Facade families. tw/th are kept for older callers (a tile is 8 window cells; 4 for industrial and house).
 const STYLE = {
-  glass: { mat: 'glass', gx: 8, gy: 8, cw: 3, ch: 3.75, tints: [0x6f97c0, 0x49525e, 0x5f9f9a, 0xaa8a5e, 0x8fb2d4, 0x3f5a76, 0x7e8f9f, 0x55707e], mul: 1.5, variants: [0, 0, 1, 2, 3], crown: 'screen' },
+  glass: { mat: 'glass', gx: 8, gy: 8, cw: 3, ch: 3.75, tints: [0x6f97c0, 0x49525e, 0x5f9f9a, 0xaa8a5e, 0x8fb2d4, 0x3f5a76, 0x7e8f9f, 0x55707e, 0x8a6a48, 0x2a3038, 0x4a7a6a, 0xa8b4bc, 0x6a7a9a], mul: 1.5, variants: [0, 0, 1, 2, 3, 4, 4, 5, 6, 7, 8], crown: 'screen' },
   office: { mat: 'office', gx: 8, gy: 8, cw: 3, ch: 3.5, tints: [0xd8d2c4, 0xbfc4c8, 0xc9b79a, 0xa9a9a4, 0xe2ddd0, 0xb8a890], mul: 1.6, variants: [0, 0, 1, 2], crown: 'slab' },
   apartment: { mat: 'apartment', gx: 8, gy: 8, cw: 3, ch: 3, tints: [0xe6ddc8, 0xd9c6a8, 0xcfd6da, 0xe8cdb8, 0xc8b8a0, 0xf0e8dc], mul: 1.6, variants: [0, 0, 1, 2], crown: 'slab', balcony: 0.45 },
   pastel: { mat: 'deco', gx: 8, gy: 8, cw: 3, ch: 3, tints: [0xf4e4d0, 0xf8d0c0, 0xc8e8e4, 0xfff0d8, 0xe8f0f8, 0xf6c8d4, 0xd0e8c8], mul: 1.7, variants: [0, 1, 1, 2], crown: 'deco', balcony: 0.5 },
@@ -103,6 +102,7 @@ const STYLE = {
   concrete: { mat: 'brutal', gx: 8, gy: 8, cw: 3, ch: 3.2, tints: [0xb8b4ac, 0xa8a8a4, 0xc4bcb0, 0x9a9c9e], mul: 1.5, variants: [0, 2, 1], crown: 'slab' },
 };
 for (const k in STYLE) { STYLE[k].tw = STYLE[k].cw * STYLE[k].gx; STYLE[k].th = STYLE[k].ch * STYLE[k].gy; }
+const ROOF_COLS = [0x8a8a88, 0x4a4a4e, 0xd8d8d2, 0x9a8a76, 0x6a7468, 0x5a5048, 0xb8b4ac];
 const ROOF_TINTS = [0x5a3a30, 0x3a3a40, 0x6a4a3a, 0x4a5a5a, 0x7a3a2a, 0x2e3438];
 const AWNING = [0xc83a32, 0x2a6a8a, 0x2f8a52, 0xd8a028, 0x7a3a8a, 0x1c1c22, 0xd86a28];
 const IRON = lin(0x24262a), STONE = lin(0xd8d2c4, 1.25), DARK = lin(0x16181c);
@@ -206,60 +206,106 @@ function entrance(b, g, tc, cellW, cellH, y0, tint, dr, grand, u0 = 0) {
   G.props.addGlow(PX(g, tc, u0 + out * 0.6), cy - 0.2, PZ(g, tc, u0 + out * 0.6), 0xffe2b0, grand ? 7 : 3.5);
 }
 
-// Ground-floor shop fronts: one shader-drawn bay per shop, separated by piers, with a fascia ledge, awnings and signs.
-// o.lobby === s swaps the shops on that side for a glazed lobby with a canopy; o.single keeps one business across all bays.
+// Ground-floor shop fronts: one shader-drawn bay per business, separated by piers, with a fascia ledge, awnings, a sign
+// over every open shop and a real door frame. Each open bay is recorded in world.shopDoors (see registerShop()).
+// o.lobby === s swaps the shops on that side for a glazed lobby with a canopy; o.single keeps one business across all bays
+// (POI shops: o.shopKind says what the windows show).
+const SHOP_MIX = {
+  NARROWS: ['liquor', 'liquor', 'pawn', 'pawn', 'tattoo', 'laundromat', 'laundromat', 'bodega', 'bodega', 'bodega', 'restaurant', 'restaurant', 'barber', 'barber', 'pharmacy', 'office', 'office', 'salon', 'electronics', 'hardware', 'diner', 'bar', 'books'],
+  MIDTOWN: ['cafe', 'cafe', 'cafe', 'restaurant', 'restaurant', 'restaurant', 'clothes', 'clothes', 'books', 'electronics', 'electronics', 'pharmacy', 'barber', 'bar', 'office', 'office', 'florist', 'gym', 'arcade', 'lobby', 'jeweller', 'bodega', 'salon', 'diner', 'tattoo', 'pawn', 'laundromat', 'liquor'],
+  CROWN: ['cafe', 'cafe', 'jeweller', 'jeweller', 'clothes', 'clothes', 'clothes', 'office', 'office', 'restaurant', 'restaurant', 'lobby', 'florist', 'books', 'electronics', 'bar', 'pharmacy', 'gym'],
+  AZURE: ['cafe', 'cafe', 'bar', 'bar', 'restaurant', 'restaurant', 'clothes', 'clothes', 'lobby', 'salon', 'arcade', 'florist', 'tattoo', 'liquor', 'bodega', 'gym'],
+  IRONSIDE: ['bodega', 'liquor', 'hardware', 'hardware', 'diner', 'restaurant', 'bar', 'pawn', 'laundromat'],
+  OTHER: ['cafe', 'pharmacy', 'bodega', 'restaurant', 'florist', 'salon', 'hardware', 'books', 'office', 'barber'],
+};
+world.shopDoors = [];
+const AFRAME = { cafe: 0.75, diner: 0.6, restaurant: 0.65, bar: 0.5, florist: 0.5, books: 0.35, barber: 0.4, salon: 0.4, bodega: 0.3, liquor: 0.25, laundromat: 0.3, tattoo: 0.35, clothes: 0.3, pharmacy: 0.2, electronics: 0.3, pawn: 0.2, arcade: 0.3 };
+function shopDistrict(o) { const blk = o.block || M.blockAtPos((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2); return { blk, id: blk ? blk.district.id : 'OTHER' }; }
+function registerShop(e, blk) { world.shopDoors.push(e); if (blk) (blk.shopDoors || (blk.shopDoors = [])).push(e); return e; }
 function shopfront(b, o, st, s, y0, r, dr, tint) {
   const g = sideGeom(o, s), len = g.len;
   if (len < 6) return;
   const sh = 4.2, e = 0.14, lobby = o.lobby === s;
   const bays = Math.max(1, Math.round(len / dr.range(5.2, 7.4))), bw = len / bays, uo = dr.int(0, 60);
   const pc = mulc(tint, 0.62, 0.05);
+  const seed = (1 + dr.int(0, 250)) / 255;
+  const { blk, id: did } = shopDistrict(o);
+  const mix = SHOP_MIX[did === 'DOCKS' ? 'IRONSIDE' : did] || SHOP_MIX.OTHER;
+  // (these r draws mirror the old generator so the rest of each block keeps its layout)
+  let sign = null, aw = null;
+  if (o.sign !== false && r.chance(0.75)) { const sw = Math.min(len - 2, r.range(5, 8.5)), name = o.signName || r.pick(GENERIC_SIGNS), off = r.range(-(len - sw) / 2, (len - sw) / 2) * 0.6; sign = { sw, t: len / 2 + off, name }; }
+  if (o.awning !== false && r.chance(0.5)) aw = lin(r.pick(AWNING), 1.2);
   if (lobby) {
     const lst = STYLE.glass, lb = Math.max(2, Math.round(len / 1.6));
-    b.setAux((1 + dr.int(0, 250)) / 255, len / lb, sh, 1);
+    b.setAux(seed, len / lb, sh, 1);
     oquad(b, 'glass', g, 0, len, e, y0, y0 + sh, lin(0x6f8ea8, lst.mul), [0, 0, lb / 8, 1 / 8]);
-  } else {
-    b.setAux((1 + dr.int(0, 250)) / 255, bw, sh, o.single ? 1 : 0);
-    oquad(b, 'storefront', g, 0, len, e, y0, y0 + sh, tint, [uo, 0, uo + bays, 1]);
+    b.clearAux();
   }
-  b.clearAux();
+  // which business is behind each bay: the big sign names one of them, the rest come from the district's mix
+  const plan = [];
+  const signBay = sign ? clamp(Math.floor(sign.t / bw), 0, bays - 1) : -1;
+  const closedP = did === 'NARROWS' ? 0.16 : did === 'IRONSIDE' || did === 'DOCKS' ? 0.2 : 0.07;
+  for (let k = 0; k < bays; k++) {
+    if (o.single) { plan.push({ kind: o.shopKind || 'store', name: o.shopName || '', door: 0, closed: false }); continue; }
+    let kind, name;
+    if (k === signBay && SIGN_KIND[sign.name]) { kind = SIGN_KIND[sign.name]; name = sign.name; }
+    else { kind = dr.pick(mix); name = dr.pick(SHOP_NAMES[kind]); }
+    const closed = k !== signBay && dr.chance(closedP);
+    plan.push({ kind, name, door: closed ? 3 : (dr.chance(0.5) ? 1 : 2), closed });
+  }
+  if (!lobby) {
+    for (let k = 0; k < bays; k++) {
+      const pk = plan[k], code = (o.single ? 1 : 0) + pk.door * 2 + (SHOP_KIND[pk.kind] ?? 0) * 8;
+      b.setAux(seed, bw, sh, code);
+      oquad(b, 'storefront', g, k * bw, (k + 1) * bw, e, y0, y0 + sh, tint, [uo + k, 0, uo + k + 1, 1]);
+    }
+    b.clearAux();
+  }
   const f3 = FRONT3(g);
   for (let k = 0; k <= bays; k++) obox(b, 'concrete', g, k * bw - 0.24, k * bw + 0.24, 0, 0.36, y0, y0 + sh + 0.02, pc, false, 3, f3);
   obox(b, 'concrete', g, -0.12, len + 0.12, 0, 0.44, y0 + sh, y0 + sh + 0.24, mulc(pc, 1.15), false, 3, { sides: FRONT3(g).sides, bottom: true });
-  // (these draws mirror the old generator so the rest of each block keeps its layout)
-  let sign = null, aw = null;
-  if (o.sign !== false && r.chance(0.75)) { const sw = Math.min(len - 2, r.range(5, 8.5)), name = o.signName || r.pick(GENERIC_SIGNS), off = r.range(-(len - sw) / 2, (len - sw) / 2) * 0.6; sign = { sw, t: len / 2 + off, name }; if (!lobby) signBoard(b, g, name, sign.t, y0 + sh + 0.36, sw, dr); }
-  if (o.awning !== false && r.chance(0.5)) aw = lin(r.pick(AWNING), 1.2);
+  if (sign && !lobby) signBoard(b, g, sign.name, sign.t, y0 + sh + 0.36, sign.sw, dr);
   if (lobby) { const mid = Math.floor(bays / 2); entrance(b, g, (mid + 0.5) * bw, bw - 0.5, sh, y0, tint, dr, true, 0.2); return; }
-  const bayNames = []; // TEMP(shops)
+  const fc = lin(dr.pick([0x1c1d20, 0x2a2622, 0x3a3e44, 0x14161a]), 1.1), sc = lin(0xb8b6b0, 1.2);
   for (let k = 0; k < bays; k++) {
-    const t0 = k * bw, tc = t0 + bw / 2;
+    const t0 = k * bw, tc = t0 + bw / 2, pk = plan[k];
     if (aw ? dr.chance(0.75) : (o.awning !== false && dr.chance(0.22))) awning(b, g, t0 + 0.3, t0 + bw - 0.3, y0, aw || lin(dr.pick(AWNING), 1.2), dr);
-    if (o.sign !== false && dr.chance(0.42)) { const sw = Math.min(bw - 1.2, dr.range(2.8, 4.2)); if (sw > 2 && (!sign || Math.abs(tc - sign.t) > (sw + sign.sw) / 2 + 0.4)) { const nm = dr.pick(GENERIC_SIGNS); bayNames[k] = nm; signBoard(b, g, nm, tc, y0 + sh + 0.36, sw, dr); } }
+    // a sign over every open shop the big sign doesn't already name (a blade sign where there is no room)
+    if (o.sign !== false && !pk.closed && k !== signBay) {
+      const sw = Math.min(bw - 1.2, dr.range(2.8, 4.2));
+      if (sw > 2 && (!sign || Math.abs(tc - sign.t) > (sw + sign.sw) / 2 + 0.4)) signBoard(b, g, pk.name, tc, y0 + sh + 0.36, sw, dr);
+      else if (sign && dr.chance(0.6)) { const nc = dr.pick(NEON), t = t0 + 0.5; obox(b, 'flat', g, t - 0.06, t + 0.06, 0.36, 1.3, y0 + 2.95, y0 + 3.75, DARK, true); obox(b, 'neon', g, t - 0.08, t + 0.08, 0.5, 1.2, y0 + 3.08, y0 + 3.62, mulc(nc, 0.45), false, 4, { noTop: true }); }
+    }
     if (o.sign !== false && dr.chance(0.1)) { const nc = dr.pick(NEON), t = t0 + 0.02; obox(b, 'flat', g, t - 0.06, t + 0.06, 0.36, 1.3, y0 + 2.95, y0 + 3.75, DARK, true); obox(b, 'neon', g, t - 0.08, t + 0.08, 0.5, 1.2, y0 + 3.08, y0 + 3.62, mulc(nc, 0.45), false, 4, { noTop: true }); }
     if (dr.chance(0.3)) G.props.addGlow(PX(g, tc, 0.7), y0 + 3.2, PZ(g, tc, 0.7), dr.chance(0.7) ? 0xffe2b8 : 0xdcecff, 4.5);
+    if (o.single || pk.closed) continue;
+    // the door: a metal frame standing proud of the glass, a header and a worn concrete threshold
+    const d0 = pk.door === 1 ? t0 + 0.3 : t0 + bw - 0.3 - 1.1, d1 = d0 + 1.1, dt = (d0 + d1) / 2;
+    if (G.quality.level >= 2) {
+      obox(b, 'flat', g, d0 - 0.07, d0 + 0.02, e, e + 0.1, y0, y0 + 2.46, fc, false, 4, FRONT3(g));
+      obox(b, 'flat', g, d1 - 0.02, d1 + 0.07, e, e + 0.1, y0, y0 + 2.46, fc, false, 4, FRONT3(g));
+      obox(b, 'flat', g, d0 - 0.07, d1 + 0.07, e, e + 0.12, y0 + 2.4, y0 + 2.52, fc, false, 4, { sides: FRONT3(g).sides, bottom: true });
+      obox(b, 'concrete', g, d0 - 0.12, d1 + 0.12, 0, 0.42, y0 - 0.04, y0 + 0.045, sc, false, 2, { sides: FRONT3(g).sides });
+    } else {
+      oquad(b, 'flat', g, d0 - 0.07, d0 + 0.02, e + 0.1, y0, y0 + 2.46, fc); oquad(b, 'flat', g, d1 - 0.02, d1 + 0.07, e + 0.1, y0, y0 + 2.46, fc);
+      oquad(b, 'flat', g, d0 - 0.07, d1 + 0.07, e + 0.12, y0 + 2.4, y0 + 2.52, fc);
+      obox(b, 'concrete', g, d0 - 0.12, d1 + 0.12, 0, 0.42, y0 - 0.04, y0 + 0.045, sc, false, 2, { sides: FRONT3(g).sides[0] });
+    }
+    const ex = PX(g, dt, e), ez = PZ(g, dt, e);
+    // a chalkboard on the pavement beside the door, tables outside the cafés and bars, blade neon in the Narrows and on the beach
+    const side = pk.door === 1 ? d1 + 0.9 : d0 - 0.9, yawOut = Math.atan2(g.dx, g.dz);
+    if (dr.chance(AFRAME[pk.kind] ?? 0.15)) G.props.add('aframe', PX(g, side, 1.35), PZ(g, side, 1.35), yawOut + dr.range(-0.25, 0.25));
+    if ((pk.kind === 'cafe' || pk.kind === 'restaurant' || pk.kind === 'bar') && dr.chance(0.55)) { const tt = pk.door === 1 ? t0 + bw * 0.72 : t0 + bw * 0.28; G.props.add('cafeTable', PX(g, tt, 2.0), PZ(g, tt, 2.0), yawOut + Math.PI / 2 + dr.range(-0.3, 0.3)); }
+    if ((did === 'NARROWS' || did === 'AZURE') && dr.chance(0.3)) { const nc = dr.pick(NEON), t = pk.door === 1 ? t0 + bw - 0.35 : t0 + 0.35; obox(b, 'flat', g, t - 0.06, t + 0.06, 0.36, 1.25, y0 + 3.0, y0 + 3.9, DARK, true); obox(b, 'neon', g, t - 0.08, t + 0.08, 0.48, 1.15, y0 + 3.1, y0 + 3.8, mulc(nc, 0.5), false, 4, { noTop: true }); G.props.addGlow(PX(g, t, 0.9), y0 + 3.45, PZ(g, t, 0.9), 0xffffff, 2.5); }
+    registerShop({
+      id: 'shop_' + (blk ? blk.bi + '_' + blk.bj : 'x') + '_' + Math.round(o.x0) + '_' + Math.round(o.z0) + '_' + s + k,
+      x: +ex.toFixed(2), z: +ez.toFixed(2), dirX: g.dx, dirZ: g.dz, w: +bw.toFixed(2), kind: pk.kind, name: pk.name, district: did,
+      buildingRect: { x0: o.x0, z0: o.z0, x1: o.x1, z1: o.z1 }, alley: null, y: y0,
+      bay: { x0: +PX(g, t0, e).toFixed(2), z0: +PZ(g, t0, e).toFixed(2), x1: +PX(g, t0 + bw, e).toFixed(2), z1: +PZ(g, t0 + bw, e).toFixed(2) },
+    }, blk);
   }
-  tempShopDoors(b, o, s, g, bays, bw, bayNames, sign, y0); // TEMP(shops)
 }
-// TEMP(shops): replaced by world worker's registry on merge. Enterable shops in the generic bays: the sign over a bay
-// decides what it is (a bank or a motel stays shut), unsigned bays get a district-flavoured kind from their own seed.
-function tempShopDoors(b, o, s, g, bays, bw, bayNames, sign, y0) {
-  if (o.single || y0 > 1 || !o.block) return;
-  const dr = new RNG(hash2((g.ax * 13 + g.az * 3) | 0, (s.charCodeAt(0) * 977 + bays) | 0)), district = o.block.district ? o.block.district.id : 'MIDTOWN', picked = [];
-  const tcase = (n) => n.toLowerCase().replace(/(^|[\s'&-])([a-z])/g, (m, a, c) => a + c.toUpperCase()).replace(/'S\b/g, "'s");
-  for (let k = 0; k < bays && picked.length < 3; k++) {
-    const tc = k * bw + bw / 2, sn = bayNames[k] || (sign && Math.abs(sign.t - tc) < bw / 2 ? sign.name : null), kind = sn ? SIGN_KIND[sn] : null;
-    if (sn && !kind) continue; if (!sn && !dr.chance(0.3)) continue; if (picked.some((t) => Math.abs(t - tc) < 5)) continue;
-    const kd = kind || dr.pick(DISTRICT_KINDS[district] || DISTRICT_KINDS.MIDTOWN); picked.push(tc);
-    const x = PX(g, tc, 0), z = PZ(g, tc, 0);
-    (world.shopDoors || (world.shopDoors = [])).push({ id: 's' + Math.round(x * 10) + '_' + Math.round(z * 10), x, z, dirX: g.dx, dirZ: g.dz, w: 1.8, kind: kd, name: sn ? tcase(sn) : dr.pick(SHOP_NAMES[kd]), district, buildingRect: { x0: o.x0, z0: o.z0, x1: o.x1, z1: o.z1 }, alley: null });
-    obox(b, 'flat', g, tc - 0.98, tc + 0.98, 0.15, 0.2, y0, y0 + 2.48, DARK);
-    for (const [a0, a1] of [[tc - 0.88, tc - 0.03], [tc + 0.03, tc + 0.88]]) oquad(b, 'shiny', g, a0, a1, 0.205, y0 + 0.08, y0 + 2.32, [0.07, 0.09, 0.11]);
-    obox(b, 'shiny', g, tc - 0.55, tc + 0.55, 0.21, 0.25, y0 + 1.0, y0 + 1.06, [1.1, 1.0, 0.8]);
-    oquad(b, 'nightglow', g, tc - 0.88, tc + 0.88, 0.206, y0 + 2.34, y0 + 2.44, [2.0, 1.8, 1.3]);
-    (o.block.shopDoorPts || (o.block.shopDoorPts = [])).push(x, z);
-  }
-}
+ctx.shopfront = shopfront;
 
 // Iron fire escape hung on face g, centred at t.
 function fireEscape(b, g, t, y0, floors, cellH) {
@@ -359,7 +405,7 @@ function building(o) {
   const dr = new RNG(hash2((o.x0 * 7 + y0 * 3) | 0, (o.z0 * 5 + o.h) | 0) + u1 * 8 + u2);
   const seed = (1 + ((u1 * 8 + u2 + dr.int(0, 180)) % 250)) / 255;
   const variant = o.variant ?? dr.pick(st.variants);
-  const roofCol = lin(o.roofTint ?? 0x8a8a88, 1.3);
+  const roofCol = lin(o.roofTint ?? ROOF_COLS[hash2((o.x0 * 3) | 0, (o.z1 * 7) | 0) % ROOF_COLS.length], 1.3);
   const w = o.x1 - o.x0, d = o.z1 - o.z0;
   const F = facadeWalls(b, st, o.x0, o.z0, o.x1, o.z1, y0, y1, tint, seed, variant);
   if (o.collide !== false) G.col.addBox(o.x0, o.z0, o.x1, o.z1, 0, y1);
@@ -502,24 +548,29 @@ function blockStreetFurniture(b, r) {
       else if (roll < 0.6) { G.props.add('hydrant', cx, cz, s.yaw); const hx = cx + s.nx * 0.8, hz = cz + s.nz * 0.8, al = s.nx ? 0 : 1.6, ac = s.nx ? 1.6 : 0; bd.flat('paint', hx - Math.max(al, 0.1), hz - Math.max(ac, 0.1), hx + Math.max(al, 0.1), hz + Math.max(ac, 0.1), CURB + 0.008, 1, lin(0xb8261c)); }
       else if (roll < 0.66 && d !== 'VISTA') G.props.add('newsbox', cx, cz, s.yaw);
       else if (roll < 0.72) G.props.add('mailbox', cx, cz, s.yaw);
-      else if (roll < 0.78 && (d === 'MIDTOWN' || d === 'CROWN' || d === 'AZURE')) G.props.add('bench', cx - s.nx * 1.6, cz - s.nz * 1.6, s.yaw);
+      else if (roll < 0.78 && (d === 'MIDTOWN' || d === 'CROWN' || d === 'AZURE')) { if (!nearShop(b, cx - s.nx * 1.6, cz - s.nz * 1.6, 1.4)) G.props.add('bench', cx - s.nx * 1.6, cz - s.nz * 1.6, s.yaw); }
       else if (roll < 0.83 && d !== 'VISTA' && d !== 'EASTBROOK') G.props.add('meter', cx, cz, s.yaw);
-      else if (roll < 0.86 && d !== 'VISTA') G.props.add('phone', cx - s.nx * 1.4, cz - s.nz * 1.4, s.yaw);
-      else if (roll < 0.9 && (d === 'MIDTOWN' || d === 'NARROWS' || d === 'CROWN')) { G.props.add('busstop', cx - s.nx * 1.7, cz - s.nz * 1.7, s.yaw); decal(cx + s.nx * 3.0, cz + s.nz * 3.0, 2.2, 2.2, s.nx ? Math.PI / 2 : 0, DECAL.bus); }
+      else if (roll < 0.86 && d !== 'VISTA') { if (!nearShop(b, cx - s.nx * 1.4, cz - s.nz * 1.4, 1.2)) G.props.add('phone', cx - s.nx * 1.4, cz - s.nz * 1.4, s.yaw); }
+      else if (roll < 0.9 && (d === 'MIDTOWN' || d === 'NARROWS' || d === 'CROWN') && !nearShop(b, cx - s.nx * 1.7, cz - s.nz * 1.7, 2.2)) { G.props.add('busstop', cx - s.nx * 1.7, cz - s.nz * 1.7, s.yaw); decal(cx + s.nx * 3.0, cz + s.nz * 3.0, 2.2, 2.2, s.nx ? Math.PI / 2 : 0, DECAL.bus); }
     }
   }
   streetExtras(b, sides, used, bd);
 }
+// is (x,z) in the way of a shop door? (within rad of the 2.6 m path straight out of it)
+function nearShop(b, x, z, rad = 1.1) {
+  if (!b.shopDoors) return false;
+  for (const d of b.shopDoors) { const dx = x - d.x, dz = z - d.z, t = clamp(dx * d.dirX + dz * d.dirZ, 0, 2.6), px = dx - d.dirX * t, pz = dz - d.dirZ * t; if (px * px + pz * pz < rad * rad) return true; }
+  return false;
+}
 function nearDoor(b, x, z, rad) {
   for (const p of b.lots) if (Math.abs(p.door.x - x) < rad + 1 && Math.abs(p.door.z - z) < rad + 1) return true;
-  const sd = b.shopDoorPts; if (sd) for (let i = 0; i < sd.length; i += 2) if (Math.abs(sd[i] - x) < rad + 0.5 && Math.abs(sd[i + 1] - z) < rad + 0.5) return true; // TEMP(shops): keep shop doors clear
   return false;
 }
 // Second pass of street furniture with its own random stream: curb stones, bollards, racks, planters, café tables, carts,
 // scaffolding, street signs, utility poles and their wires.
 function streetExtras(b, sides, used, bd) {
   const d = b.district.id, dr = new RNG(hash2(b.bi * 13 + 5, b.bj * 29 + 11));
-  const free = (x, z, rad = 1.7) => { for (let i = 0; i < used.length; i += 2) if (Math.abs(used[i] - x) < rad && Math.abs(used[i + 1] - z) < rad) return false; return !nearDoor(b, x, z, rad + 1.2); };
+  const free = (x, z, rad = 1.7) => { for (let i = 0; i < used.length; i += 2) if (Math.abs(used[i] - x) < rad && Math.abs(used[i + 1] - z) < rad) return false; return !nearDoor(b, x, z, rad + 1.2) && !nearShop(b, x, z, 1.3); };
   const put = (type, x, z, yaw, sc = 1) => { if (!free(x, z)) return null; used.push(x, z); return G.props.add(type, x, z, yaw, sc); };
   // curb stones: a lighter strip along the outer edge of the sidewalk
   const cs = lin(0xc4c2bc, 1.15), cw = 0.32;
@@ -662,7 +713,7 @@ function tower(b, l, r, f) {
   const glowCol = r.pick([[2.2, 2.0, 1.5], [1.2, 1.9, 2.4], [2.4, 1.3, 0.6], [1.4, 2.4, 1.8], [2.4, 2.4, 2.4]]);
   const variant = dr.pick(STYLE[st].variants);
   let top = y0, flatTop = null;
-  if (arche < 0.35) { // simple shaft
+  if (arche < 0.2) { // simple shaft
     const o = building({ ...T, y0, h: H - ph, style: st, tint, r, rect: false, roof: true, variant }); top = o.y1; flatTop = T;
   } else if (arche < 0.62) { // tiered
     let hLeft = H - ph, yy = y0; const tiers = r.int(2, 3);
@@ -722,6 +773,7 @@ function tower(b, l, r, f) {
     const e = 0.2, q = flatTop || T;
     bd.box('nightglow', q.x0 - e, top - 1.6, q.z0 - e, q.x1 + e, top - 0.9, q.z1 + e, { noTop: true, col: glowCol });
   }
+  towerCrown(bd, T, flatTop, top, mh, arche, dr);
   if (top > 110) {
     const cx = (T.x0 + T.x1) / 2, cz = (T.z0 + T.z1) / 2, sp = r.range(10, 28), yb = top + mh;
     bd.beam('flat', cx, yb, cz, cx, yb + sp, cz, 0.5, lin(0x6a6e74));
@@ -730,15 +782,52 @@ function tower(b, l, r, f) {
   } else if (top > 70 && r.chance(0.5)) world.beacons.push({ x: T.x0 + 1, y: top + 1.2 + (flatTop ? 1.8 : 0), z: T.z0 + 1 });
 }
 ctx.tower = tower;
+// The top of a tower: a helipad, an open lit frame or a cluster of masts, and often the name of the company that owns it.
+function towerCrown(bd, T, flatTop, top, mh, arche, dr) {
+  const q = flatTop || T, qw = q.x1 - q.x0, qd = q.z1 - q.z0, cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2, roll = dr.next(), yt = top + mh;
+  const steel = lin(0x3a3e44), flat = arche < 0.62 || arche >= 0.92;
+  if (flat && roll < 0.3 && qw > 16 && qd > 16 && top > 55) {
+    const hs = Math.min(qw, qd) * 0.24, y = yt + 0.4;
+    for (const [ox, oz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bd.beam('flat', cx + ox * hs * 0.7, yt, cz + oz * hs * 0.7, cx + ox * hs * 0.7, y, cz + oz * hs * 0.7, 0.3, steel);
+    bd.slab('concrete', cx - hs, y, cz - hs, cx + hs, y + 0.25, cz + hs, lin(0x4a4c50), 3);
+    const yc = lin(0xd8b028, 1.3), wc = lin(0xf0f0ec, 1.3), yy = y + 0.255, k = hs / 8;
+    for (let i = 0; i < 20; i++) { const a = i / 20 * TAU2; const px = cx + Math.cos(a) * hs * 0.78, pz = cz + Math.sin(a) * hs * 0.78; bd.flat('paint', px - k * 0.5, pz - k * 0.5, px + k * 0.5, pz + k * 0.5, yy, 1, yc); }
+    bd.flat('paint', cx - 2.2 * k, cz - 3 * k, cx - 1.2 * k, cz + 3 * k, yy + 0.002, 1, wc); bd.flat('paint', cx + 1.2 * k, cz - 3 * k, cx + 2.2 * k, cz + 3 * k, yy + 0.002, 1, wc); bd.flat('paint', cx - 1.2 * k, cz - 0.5 * k, cx + 1.2 * k, cz + 0.5 * k, yy + 0.002, 1, wc);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU2; G.props.addGlow(cx + Math.cos(a) * hs * 0.95, yy + 0.2, cz + Math.sin(a) * hs * 0.95, i % 2 ? 0x40ff70 : 0xffffff, 2.2); }
+    for (const s of [-1, 1]) { bd.ribbon('flat2', cx - hs - 0.6, yy + 0.4, cz + s * (hs + 0.6), cx + hs + 0.6, yy + 0.4, cz + s * (hs + 0.6), 0.4, steel); bd.ribbon('flat2', cx + s * (hs + 0.6), yy + 0.4, cz - hs - 0.6, cx + s * (hs + 0.6), yy + 0.4, cz + hs + 0.6, 0.4, steel); }
+    G.col.addBox(cx - hs, cz - hs, cx + hs, cz + hs, yt, y + 0.25);
+  } else if (flat && roll < 0.58 && top > 45) {
+    // an open steel lantern standing on the roof, lit along its top ring
+    const m = Math.min(qw, qd) * 0.12, x0 = q.x0 + m, x1 = q.x1 - m, z0 = q.z0 + m, z1 = q.z1 - m, H = dr.range(6, 12), gc = dr.pick([[2.2, 2.0, 1.5], [1.2, 1.9, 2.4], [2.4, 1.3, 0.6], [2.4, 2.4, 2.4]]);
+    for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) bd.beam('flat', x, top, z, x, top + H, z, 0.45, steel);
+    for (const yy of [top + H * 0.5, top + H]) { bd.beam('flat', x0, yy, z0, x1, yy, z0, 0.35, steel); bd.beam('flat', x1, yy, z0, x1, yy, z1, 0.35, steel); bd.beam('flat', x1, yy, z1, x0, yy, z1, 0.35, steel); bd.beam('flat', x0, yy, z1, x0, yy, z0, 0.35, steel); }
+    for (let x = x0 + 3; x < x1 - 1; x += 3) { bd.beam('flat', x, top, z0, x, top + H, z0, 0.12, steel); bd.beam('flat', x, top, z1, x, top + H, z1, 0.12, steel); }
+    bd.box('nightglow', x0 - 0.25, top + H - 0.1, z0 - 0.25, x1 + 0.25, top + H + 0.35, z1 + 0.25, { noTop: true, col: gc });
+    world.beacons.push({ x: x0, y: top + H + 0.6, z: z0 }, { x: x1, y: top + H + 0.6, z: z1 });
+  } else if (roll < 0.85) {
+    const n = dr.int(2, 4);
+    for (let i = 0; i < n; i++) { const x = dr.range(q.x0 + 2, q.x1 - 2), z = dr.range(q.z0 + 2, q.z1 - 2), H = dr.range(7, 22); bd.beam('flat', x, yt, z, x, yt + H, z, 0.18 + H * 0.008, lin(0x8a8e94)); bd.beam('flat', x - 0.9, yt + H * 0.6, z, x + 0.9, yt + H * 0.6, z, 0.08, lin(0x8a8e94)); if (dr.chance(0.5)) bd.cyl('flat', x, z, 0.7, 0.7, yt + H * 0.35, yt + H * 0.35 + 0.3, 8, lin(0xd8d8d4)); world.beacons.push({ x, y: yt + H + 0.3, z }); }
+  }
+  // the owner's name near the top, on the faces that look over the streets
+  if (top > 70 && arche < 0.62 && dr.chance(0.6)) {
+    const name = dr.pick(TOWER_LOGOS), yl = (arche < 0.35 ? top : top) - 7.5;
+    const faces = [[cx, q.z1, 0, 1, qw], [cx, q.z0, 0, -1, qw], [q.x1, cz, 1, 0, qd], [q.x0, cz, -1, 0, qd]];
+    const pickF = dr.int(0, 3);
+    for (const k of [pickF, (pickF + 2) % 4]) { const [x, z, dx, dz, L] = faces[k], w = Math.min(L * 0.62, 24); if (w < 8) continue; signQuad(bd, name, x, z, yl - w / 4, dx, dz, w, 0.35); }
+  }
+}
+const TAU2 = Math.PI * 2;
 
 function genMidtown(b, r) {
   blockSlab(b, 'asphalt', lin(0xffffff, 1.0), 8);
   const S = SIDEWALK, x0 = b.x0 + S, z0 = b.z0 + S, x1 = b.x1 - S, z1 = b.z1 - S;
   const nx = r.int(2, 3), nz = r.int(2, 3);
   const lots = splitLots(x0, z0, x1, z1, nx, nz, r.chance(0.5) ? 4.5 : 1.2);
+  const cr = new RNG(hash2(b.bi * 7 + 3, b.bj * 11 + 5)); let site = cr.chance(0.3) ? cr.int(0, lots.length - 1) : -1;
   for (const l of lots) {
     if (M.lotOverlaps(b, l.x0, l.z0, l.x1, l.z1)) continue;
     if (!l.edge) { if (r.chance(0.5)) parkingLot(b, l, r); continue; }
+    if (lots.indexOf(l) === site && l.x1 - l.x0 > 18 && l.z1 - l.z0 > 18) { constructionSite(b, l, cr); site = -1; continue; }
     const st = r.pick(b.district.id === 'MIDTOWN' ? ['brick', 'apartment', 'office', 'stone', 'loft', 'glass', 'apartment', 'brick', 'concrete'] : ['brick', 'apartment', 'office', 'brick', 'apartment', 'glass']);
     const tall = b.district.id === 'MIDTOWN' ? r.range(12, 46) : r.range(10, 30);
     const h = snap(tall, 3);
@@ -747,6 +836,58 @@ function genMidtown(b, r) {
     else if (b.district.id === 'MIDTOWN' && o.dr.chance(0.07)) marquee(b, l, o.dr);
   }
 }
+// A building site: plywood hoarding plastered with posters, an unfinished concrete frame, a tower crane, a site office
+function constructionSite(b, l, r) {
+  const cx = (l.x0 + l.x1) / 2, cz = (l.z0 + l.z1) / 2, bd = B(cx, cz), wood = lin(0x9a7a50, 1.2), conc = lin(0xa8a49c, 1.3), steel = lin(0xd8b020, 1.3);
+  bd.flat('asphaltOv', l.x0, l.z0, l.x1, l.z1, CURB + 0.015, 8, lin(0x8a7a62));
+  let gate = true;
+  for (const s of l.edge) {
+    const g = sideGeom(l, s), n = Math.max(1, Math.floor(g.len / 2.4));
+    for (let k = 0; k < n; k++) {
+      const t0 = k * g.len / n, t1 = (k + 1) * g.len / n;
+      if (gate && k === Math.floor(n / 2)) { gate = false; obox(bd, 'flat', g, t0, t0 + 0.12, -0.05, 0.05, CURB, CURB + 2.6, wood); obox(bd, 'flat', g, t1 - 0.12, t1, -0.05, 0.05, CURB, CURB + 2.6, wood); continue; }
+      obox(bd, 'wood', g, t0, t1, -0.06, 0.0, CURB, CURB + 2.4, mulc(wood, 0.9 + (k % 2) * 0.1), false, 2);
+      if (r.chance(0.55)) { const idx = r.int(0, BILLBOARD_COUNT - 1), u0 = (idx % 2) * 0.5, v0 = 1 - (Math.floor(idx / 2) + 1) * 0.25, tm = (t0 + t1) / 2; oquad(bd, 'billboards', g, tm - 0.95, tm + 0.95, 0.01, CURB + 0.7, CURB + 1.65, WHITE, [u0, v0, u0 + 0.5, v0 + 0.25]); }
+      G.col.addBox(Math.min(PX(g, t0, -0.06), PX(g, t1, 0)), Math.min(PZ(g, t0, -0.06), PZ(g, t1, 0)), Math.max(PX(g, t0, -0.06), PX(g, t1, 0)), Math.max(PZ(g, t0, -0.06), PZ(g, t1, 0)), 0, CURB + 2.4);
+    }
+  }
+  // the frame: columns on a 6 m grid, floor slabs, the top floor still bare
+  const F = { x0: l.x0 + 4, z0: l.z0 + 4, x1: l.x1 - 4, z1: l.z1 - 4 }, floors = r.int(3, 7), fh = 3.4, nx = Math.max(2, Math.round((F.x1 - F.x0) / 6)), nz = Math.max(2, Math.round((F.z1 - F.z0) / 6));
+  for (let f = 0; f < floors; f++) {
+    const y = CURB + f * fh;
+    if (f > 0) bd.slab('concrete', F.x0 - 0.3, y - 0.3, F.z0 - 0.3, F.x1 + 0.3, y, F.z1 + 0.3, conc, 3);
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+      const x = F.x0 + (F.x1 - F.x0) * i / nx, z = F.z0 + (F.z1 - F.z0) * j / nz;
+      if (f === floors - 1 && r.chance(0.4)) { bd.beam('flat', x, y, z, x, y + 1.4, z, 0.05, lin(0x6a4a3a)); continue; }
+      bd.box('concrete', x - 0.25, y, z - 0.25, x + 0.25, y + fh - 0.3, z + 0.25, { col: conc, tileW: 3, tileH: 3 });
+      if (f === 0) G.col.addBox(x - 0.25, z - 0.25, x + 0.25, z + 0.25, 0, CURB + fh);
+    }
+    if (f > 0 && f < floors - 1) for (const s of 'nsew') { const g = sideGeom(F, s); bd.ribbon('flat2', PX(g, 0, 0.3), y + 1.05, PZ(g, 0, 0.3), PX(g, g.len, 0.3), y + 1.05, PZ(g, g.len, 0.3), 0.08, lin(0xe86a1a, 1.2)); }
+  }
+  G.col.addBox(F.x0 - 0.3, F.z0 - 0.3, F.x1 + 0.3, F.z1 + 0.3, CURB + fh - 0.3, CURB + fh);
+  // tower crane in a corner, jib swinging out over the street
+  const mx = F.x1 - 2, mz = F.z0 + 2, H = CURB + floors * fh + r.range(14, 22), mw = 1.0, ang = r.range(0, Math.PI * 2);
+  for (const [ox, oz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bd.beam('flat', mx + ox * mw, CURB, mz + oz * mw, mx + ox * mw, H, mz + oz * mw, 0.14, steel);
+  for (let y = CURB; y < H - 2; y += 3) { bd.beam('flat', mx - mw, y, mz - mw, mx + mw, y + 3, mz - mw, 0.07, steel); bd.beam('flat', mx + mw, y, mz + mw, mx - mw, y + 3, mz + mw, 0.07, steel); bd.beam('flat', mx - mw, y, mz + mw, mx - mw, y + 3, mz - mw, 0.07, steel); bd.beam('flat', mx + mw, y, mz - mw, mx + mw, y + 3, mz + mw, 0.07, steel); }
+  G.col.addBox(mx - mw, mz - mw, mx + mw, mz + mw, 0, H);
+  const ca = Math.cos(ang), sa = Math.sin(ang), J = 34, CJ = 11, Pj = (d) => [mx + ca * d, mz + sa * d];
+  bd.box('flat', mx - 1.3, H, mz - 1.3, mx + 1.3, H + 1.2, mz + 1.3, { col: steel });
+  const [ax, az] = Pj(J), [bx, bz] = Pj(-CJ);
+  bd.beam('flat', bx, H + 1.4, bz, ax, H + 1.4, az, 0.6, steel); bd.beam('flat', mx, H + 6, mz, ax, H + 1.7, az, 0.12, steel); bd.beam('flat', mx, H + 6, mz, bx, H + 1.7, bz, 0.12, steel); bd.beam('flat', mx, H + 1.2, mz, mx, H + 6.5, mz, 0.5, steel);
+  for (let d = 2; d < J; d += 2.5) { const [px, pz] = Pj(d); bd.beam('flat', px, H + 1.1, pz, px, H + 2.1, pz, 0.06, steel); }
+  { const [px, pz] = Pj(-CJ + 1.5); bd.box('concrete', px - 1.2, H + 0.2, pz - 1.2, px + 1.2, H + 1.8, pz + 1.2, { col: lin(0x8a8a86) }); }
+  { const [px, pz] = Pj(2.5); bd.box('flat', px - 0.9, H - 1.6, pz - 0.9, px + 0.9, H, pz + 0.9, { col: lin(0xf0f0ec, 1.2) }); }
+  { const hd = r.range(12, 26), [px, pz] = Pj(hd), hy = r.range(CURB + 6, H - 6); bd.beam('flat', px, H + 1.0, pz, px, hy, pz, 0.03, DARK); bd.box('flat', px - 0.3, hy - 0.6, pz - 0.3, px + 0.3, hy, pz + 0.3, { col: steel }); }
+  world.beacons.push({ x: ax, y: H + 2.2, z: az }, { x: mx, y: H + 7, z: mz });
+  // site office, materials, a work light
+  bd.box('metal', l.x0 + 1.0, CURB, l.z1 - 3.6, l.x0 + 7.0, CURB + 2.6, l.z1 - 1.2, { col: lin(0xe8e8e0, 1.2), tileW: 3, tileH: 3 }); G.col.addBox(l.x0 + 1.0, l.z1 - 3.6, l.x0 + 7.0, l.z1 - 1.2, 0, CURB + 2.6);
+  for (let k = 0; k < 7; k++) G.props.add(r.pick(['pallet', 'pallet', 'barrel', 'cone', 'crate', 'barrier']), r.range(l.x0 + 1.5, l.x1 - 1.5), r.chance(0.5) ? r.range(l.z0 + 1, F.z0 - 0.6) : r.range(F.z1 + 0.6, l.z1 - 1), r.range(0, 6.28));
+  for (let k = 0; k < 3; k++) bd.box('wood', F.x0 + 1 + k * 0.4, CURB, F.z1 + 1.2, F.x0 + 1.3 + k * 0.4, CURB + 0.25, F.z1 + 3.4, { col: wood });
+  G.props.addGlow(cx, CURB + 7, cz, 0xfff2d8, 10, true);
+  world.buildingRects.push({ x0: F.x0, z0: F.z0, x1: F.x1, z1: F.z1, h: floors * fh, block: b });
+}
+ctx.constructionSite = constructionSite;
+
 // Theatre marquee over the sidewalk: a lit canopy with a vertical blade sign.
 function marquee(b, l, dr) {
   const s = l.edge[0], g = sideGeom(l, s); if (g.len < 14) return;
@@ -785,6 +926,7 @@ function billboard(b, l, h, r) {
     bd.box('flat', cx - w / 2 - 0.2, y - 0.2, z - face * 0.35 - 0.15, cx + w / 2 + 0.2, y + hh + 0.2, z - face * 0.35 + 0.15, { col: sc });
     for (const ox of [-4, 4]) { bd.beam('flat', cx + ox, CURB + h, z - face * 0.4, cx + ox, y, z - face * 0.4, 0.3, sc); bd.beam('flat', cx + ox, CURB + h, z - face * 2.6, cx + ox, y + hh * 0.7, z - face * 0.5, 0.16, sc); }
     bd.box('flat', cx - w / 2, y - 0.5, z + face * 0.1, cx + w / 2, y - 0.4, z + face * 1.0, { col: sc });
+    for (let k = 0; k < 4; k++) { const lx = cx - w / 2 + 1.5 + k * 3; bd.beam('flat', lx, y - 0.45, z + face * 0.5, lx, y - 0.2, z + face * 1.5, 0.06, sc); bd.box('nightglow', lx - 0.25, y - 0.32, z + face * 1.45 - 0.1, lx + 0.25, y - 0.2, z + face * 1.45 + 0.1, { col: [2.6, 2.4, 2.0] }); G.props.addGlow(lx, y + 0.4, z + face * 1.2, 0xfff0d8, 5); }
     G.props.addGlow(cx, y + hh + 0.6, z + face * 1.2, 0xfff0d8, 9);
   } else {
     const x = face > 0 ? l.x1 - 1.2 : l.x0 + 1.2;
@@ -793,6 +935,7 @@ function billboard(b, l, h, r) {
     bd.box('flat', x - face * 0.35 - 0.15, y - 0.2, cz - w / 2 - 0.2, x - face * 0.35 + 0.15, y + hh + 0.2, cz + w / 2 + 0.2, { col: sc });
     for (const oz of [-4, 4]) { bd.beam('flat', x - face * 0.4, CURB + h, cz + oz, x - face * 0.4, y, cz + oz, 0.3, sc); bd.beam('flat', x - face * 2.6, CURB + h, cz + oz, x - face * 0.5, y + hh * 0.7, cz + oz, 0.16, sc); }
     bd.box('flat', x + face * 0.1 - (face < 0 ? 0.9 : 0), y - 0.5, cz - w / 2, x + face * 0.1 + (face > 0 ? 0.9 : 0), y - 0.4, cz + w / 2, { col: sc });
+    for (let k = 0; k < 4; k++) { const lz = cz - w / 2 + 1.5 + k * 3; bd.beam('flat', x + face * 0.5, y - 0.45, lz, x + face * 1.5, y - 0.2, lz, 0.06, sc); bd.box('nightglow', x + face * 1.45 - 0.1, y - 0.32, lz - 0.25, x + face * 1.45 + 0.1, y - 0.2, lz + 0.25, { col: [2.6, 2.4, 2.0] }); G.props.addGlow(x + face * 1.2, y + 0.4, lz, 0xfff0d8, 5); }
     G.props.addGlow(x + face * 1.2, y + hh + 0.6, cz, 0xfff0d8, 9);
   }
 }
@@ -861,6 +1004,7 @@ function genNarrows(b, r) {
     if (r.chance(0.55)) graffiti(bd, l, r);
     const dr = o.dr;
     if (dr.chance(0.4)) graffiti(bd, l, dr);
+    if (dr.chance(0.5)) graffiti(bd, l, dr, true);
     // washing strung across the alley to the next building east
     if (l.gap > 2 && l.i < l.nx - 1 && dr.chance(0.45)) {
       const z = dr.range(l.z0 + 2, l.z1 - 2), y = CURB + 5.3, xa = l.x1, xb = l.x1 + l.gap;
@@ -872,9 +1016,9 @@ function genNarrows(b, r) {
     if (dr.chance(0.5) && l.edge) { const g = sideGeom(l, l.edge[0]); const t = dr.range(1.5, g.len - 1.5); const x = PX(g, t, 0.7), z = PZ(g, t, 0.7); if (!nearDoor(b, x, z, 3)) G.props.add(dr.pick(['bags', 'trash', 'crate']), x, z, dr.range(0, 6.28)); }
   }
 }
-function graffiti(bd, l, r) {
+function graffiti(bd, l, r, low = false) {
   const idx = r.int(0, 7), u0 = (idx % 4) * 0.25, v0 = 1 - (Math.floor(idx / 4) + 1) * 0.5;
-  const s = r.pick(l.edge.split('')), w = r.range(3, 5), y = CURB + r.range(4.6, 6.5), e = 0.05;
+  const s = r.pick(l.edge.split('')), w = low ? r.range(1.6, 2.6) : r.range(3, 5), y = low ? CURB + 4.45 : CURB + r.range(4.6, 6.5), e = low ? 0.06 : 0.05;
   if (s === 's') { const x = r.range(l.x0 + w, l.x1 - w); bd.quad('graffiti', x - w / 2, y, l.z1 + e, x + w / 2, y, l.z1 + e, x + w / 2, y + w, l.z1 + e, x - w / 2, y + w, l.z1 + e, 0, 0, 1, u0, v0, u0 + 0.25, v0 + 0.5); }
   else if (s === 'n') { const x = r.range(l.x0 + w, l.x1 - w); bd.quad('graffiti', x + w / 2, y, l.z0 - e, x - w / 2, y, l.z0 - e, x - w / 2, y + w, l.z0 - e, x + w / 2, y + w, l.z0 - e, 0, 0, -1, u0, v0, u0 + 0.25, v0 + 0.5); }
   else if (s === 'e') { const z = r.range(l.z0 + w, l.z1 - w); bd.quad('graffiti', l.x1 + e, y, z + w / 2, l.x1 + e, y, z - w / 2, l.x1 + e, y + w, z - w / 2, l.x1 + e, y + w, z + w / 2, 1, 0, 0, u0, v0, u0 + 0.25, v0 + 0.5); }
@@ -934,6 +1078,8 @@ function genIronside(b, r) {
       bd.quad('metal', x - 2.2, CURB, z + 0.13, x + 2.2, CURB, z + 0.13, x + 2.2, CURB + 4.4, z + 0.13, x - 2.2, CURB + 4.4, z + 0.13, 0, 0, 1, 0, 0, 1.5, 3, dc[0], dc[1], dc[2]);
       for (const sx of [-2.6, 2.6]) bd.cyl('flat', x + sx, z + 0.6, 0.09, 0.09, CURB, CURB + 1.0, 6, fc, 2, 2);
     }
+    // flat roofs get rows of skylights and ventilators
+    if (flatRoof && W.x1 - W.x0 > 12 && W.z1 - W.z0 > 10) { for (let z = W.z0 + 3; z < W.z1 - 3; z += 6) { bd.box('shiny', W.x0 + 2.5, o.y1, z, W.x1 - 2.5, o.y1 + 0.35, z + 1.3, { col: [0.14, 0.19, 0.26] }); bd.box('flat', W.x0 + 2.4, o.y1, z - 0.06, W.x1 - 2.4, o.y1 + 0.42, z, { col: lin(0x8a8e94), noTop: false }); } for (let k = 0; k < 3; k++) { const vx = dr.range(W.x0 + 2, W.x1 - 2), vz = dr.range(W.z0 + 2, W.z1 - 2); bd.cyl('metal', vx, vz, 0.45, 0.45, o.y1, o.y1 + 0.9, 8, lin(0xb0b4b8, 1.2), 2, 2); bd.cyl('metal', vx, vz, 0.6, 0.15, o.y1 + 0.9, o.y1 + 1.2, 8, lin(0x8a8e94, 1.2), 2, 2); } }
     // sawtooth north-light roof on the sheds without flat-roof plant
     if (!flatRoof && W.x1 - W.x0 > 14 && dr.chance(0.7)) {
       const y = o.y1, bays = Math.max(2, Math.round((W.z1 - W.z0) / 7)), bz = (W.z1 - W.z0) / bays, rise = 2.2, mc = lin(0x6a7078, 1.2);
@@ -982,8 +1128,9 @@ function house(b, l, r, faceDir, big) {
   const hipped = big || r.chance(0.5);
   if (hipped) bd.hip('shingle', hx0, hz0, hx1, hz1, CURB + h, big ? 2.6 : 2.0, rc);
   else bd.gable('shingle', hx0, hz0, hx1, hz1, CURB + h, 2.2, 'x', rc, 'flat', wallCol);
-  // eaves board and chimney
+  // eaves board, gutters and downspouts, chimney
   bd.slab('flat', hx0 - 0.42, CURB + h - 0.16, hz0 - 0.42, hx1 + 0.42, CURB + h + 0.02, hz1 + 0.42, trim);
+  { const gc = lin(dr.chance(0.6) ? 0xe8e8e4 : 0x5a4a3a, 1.2); for (const gz of [hz0 - 0.52, hz1 + 0.4]) bd.box('flat', hx0 - 0.5, CURB + h - 0.26, gz, hx1 + 0.5, CURB + h - 0.12, gz + 0.12, { col: gc, bottom: true }); for (const [gx, gz] of [[hx0 - 0.42, hz0 - 0.46], [hx1 + 0.36, hz0 - 0.46], [hx0 - 0.42, hz1 + 0.4], [hx1 + 0.36, hz1 + 0.4]]) bd.box('flat', gx, CURB, gz, gx + 0.07, CURB + h - 0.2, gz + 0.07, { col: gc }); }
   const chx = hx0 + hw * dr.range(0.2, 0.8), chz = (hz0 + hz1) / 2 + dr.range(-1, 1);
   bd.box('concrete', chx - 0.4, CURB + h, chz - 0.4, chx + 0.4, CURB + h + (big ? 3.6 : 3.0), chz + 0.4, { col: lin(0x8a5a48, 1.4), tileW: 1.5, tileH: 1.5 });
   // wing for big houses
@@ -996,6 +1143,7 @@ function house(b, l, r, faceDir, big) {
     bd.flat('concreteOv', px0 - 1, pz0 - 1, px0 + 8, pz0 + 6, CURB + 0.03, 3, lin(0xe8e4d8, 1.3));
     bd.flat('pool', px0, pz0, px0 + 7, pz0 + 5, CURB + 0.05, 1);
     G.props.add('umbrella', px0 + 7.6, pz0 + 2.5, dr.range(0, 6.28));
+    for (let k = 0; k < 3; k++) G.props.addGlow(px0 + 1.2 + k * 2.3, CURB + 0.1, pz0 + 2.5, 0x5ad8ff, 3.2);
   }
   // front door with a porch: step, posts and a small roof
   const dz = faceDir === 's' ? hz1 + 0.06 : hz0 - 0.06, dxm = hx0 + hw * 0.5, dcol = lin(r.pick([0x7a2a22, 0x2a4a6a, 0x3a3a3a, 0x5a3a22]));
@@ -1026,7 +1174,7 @@ function house(b, l, r, faceDir, big) {
     const tx = r.range(l.x0 + 1, l.x1 - 1), tz = r.range(l.z0 + 1, l.z1 - 1);
     if (tx > hx0 - 1.5 && tx < hx1 + 1.5 && tz > hz0 - 1.5 && tz < hz1 + 1.5) continue;
     if (tx > gx0 - 1 && tx < gx1 + 1) continue;
-    G.props.add(r.pick(big ? ['tree', 'palm', 'pine', 'bush'] : ['tree', 'tree2', 'bush', 'pine']), tx, tz, r.range(0, 6.28), r.range(0.8, 1.2));
+    G.props.add(r.pick(big ? ['oak', 'palm', 'cypress', 'bush'] : ['tree', 'tree2', 'bush', 'oak']), tx, tz, r.range(0, 6.28), r.range(0.8, 1.2));
   }
   // hedge on the side boundary
   const hc = lin(0x3f6a34, 1.3);
@@ -1040,7 +1188,9 @@ function house(b, l, r, faceDir, big) {
     else bd.box('grass', fa, CURB, fz - 0.3, fb, CURB + 0.7, fz + 0.3, { col: hc, tileW: 3, tileH: 3 });
   }
   G.props.add('mailbox2', dxm + 1.5, fz + fs * 0.1, faceDir === 's' ? 0 : Math.PI);
+  if (big) for (let k = 1; k < 4; k++) { const zz = zf + (fz - zf) * k / 4; G.props.addGlow(dxm - 0.9, CURB + 0.35, zz, 0xffe2b0, 1.8); G.props.addGlow(dxm + 0.9, CURB + 0.35, zz, 0xffe2b0, 1.8); }
   for (const t of [-hw * 0.3, hw * 0.3]) if (Math.abs(t) > pw + 0.6) G.props.add('flowers', dxm + t, zf + fs * 0.6, 0, dr.range(0.9, 1.2));
+  { const bz0 = Math.min(zf, zf + fs * 1.1), bz1 = Math.max(zf, zf + fs * 1.1), mc = lin(0x3a2a1c); if (hx0 + 0.3 < dxm - pw - 0.4) bd.flat('paint', hx0 + 0.3, bz0, dxm - pw - 0.4, bz1, CURB + 0.012, 1, mc); if (dxm + pw + 0.4 < hx1 - 0.3) bd.flat('paint', dxm + pw + 0.4, bz0, hx1 - 0.3, bz1, CURB + 0.012, 1, mc); for (let k = 0; k < (big ? 6 : 3); k++) G.props.add(dr.chance(0.5) ? 'bush' : 'flowers', dr.range(hx0 + 0.6, hx1 - 0.6), (bz0 + bz1) / 2, dr.range(0, 6.28), dr.range(0.5, 0.8)); }
   for (let k = 0; k < (big ? 10 : 5); k++) { const tx = dr.range(l.x0 + 1, l.x1 - 1), tz = dr.range(l.z0 + 1, l.z1 - 1); if (tx > hx0 - 1 && tx < hx1 + 1 && tz > hz0 - 1 && tz < hz1 + 1) continue; if (tx > gx0 - 0.6 && tx < gx1 + 0.6) continue; if (Math.abs(tx - dxm) < 1.2) continue; G.props.add(dr.pick(['tuft', 'tuft', 'flowers', 'bush', 'rock']), tx, tz, dr.range(0, 6.28), dr.range(0.7, 1.2)); }
 }
 // small lean-to roof over a porch (face g, half width hw, depth d)
@@ -1064,13 +1214,17 @@ function genSuburb(b, r, big) {
 }
 
 // ---- points of interest (generic exterior)
+// POI shops and the business their windows show (they are also listed in world.shopDoors with poi: id)
+const POI_SHOP = { rosa: 'diner', cafe: 'cafe', jewel: 'jeweller', store1: 'store', store2: 'store', store3: 'store', store4: 'store', store5: 'store', gun1: 'gunshop', gun2: 'gunshop', gun3: 'gunshop', cloth1: 'clothes', cloth2: 'clothes', cloth3: 'clothes' };
 function poiBuilding(p, r) {
   const R = p.rect, b = B((R.x0 + R.x1) / 2, (R.z0 + R.z1) / 2);
   const side = p.side.toLowerCase();
   const styleMap = { diner: 'pastel', brick: 'brick', store: 'pastel', clinic: 'office', police: 'stone', office: 'office', boutique: 'glass', showroom: 'glass', apartment: 'apartment', garage: 'industrial', industrial: 'industrial', club: 'concrete', bar: 'oldbrick', villa: 'house' };
   const st = styleMap[p.style] || 'brick';
   const shop = ['diner', 'store', 'boutique', 'showroom', 'brick', 'bar'].includes(p.style) ? side : '';
-  const o = building({ ...R, h: p.h, style: st, tint: p.color, r, shop, edge: side, single: true, door: false, balcony: false, variant: p.style === 'club' ? 9 : undefined, sign: false, awning: p.style === 'diner' || p.style === 'store', roof: p.style !== 'villa', block: p.block });
+  const shopKind = POI_SHOP[p.id] || { diner: 'diner', store: 'store', boutique: 'clothes', showroom: 'lobby', bar: 'bar' }[p.style] || (p.kind === 'safehouse' ? 'laundromat' : 'store');
+  const o = building({ ...R, h: p.h, style: st, tint: p.color, r, shop, edge: side, single: true, shopKind, shopName: p.name, door: false, balcony: false, variant: p.style === 'club' ? 9 : undefined, sign: false, awning: p.style === 'diner' || p.style === 'store', roof: p.style !== 'villa', block: p.block });
+  if (POI_SHOP[p.id]) registerShop({ id: 'poi_' + p.id, poi: p.id, x: p.door.x, z: p.door.z, dirX: p.dir.x, dirZ: p.dir.z, w: p.w, kind: POI_SHOP[p.id], name: p.name, district: p.block.district.id, buildingRect: { ...p.rect }, alley: null, y: CURB }, p.block);
   const dx = p.dir.x, dz = p.dir.z;
   // name sign above the entrance
   const sw = Math.min(p.w - 2, p.style === 'club' ? 16 : 10);
@@ -1079,7 +1233,7 @@ function poiBuilding(p, r) {
   obox(b, 'flat', gs, -sw / 2 - 0.12, sw / 2 + 0.12, 0, 0.46, sy - 0.1, sy + sw / 4 + 0.1, DARK);
   signQuad(b, p.name, p.door.x, p.door.z, sy, dx, dz, sw, 0.48);
   G.props.addGlow(p.door.x + dx * 1.2, sy + sw / 8, p.door.z + dz * 1.2, 0xffe8c8, 6);
-  if (p.kind) doorway(p);
+  if (p.kind || POI_SHOP[p.id]) doorway(p);
   if (p.style === 'garage') {
     // roll-up bays either side of the door
     const gc = lin(0x2a2d32), w = 5.5;
@@ -1156,6 +1310,40 @@ function buildBlocks() {
   }
 }
 
+// A back or side exit for every registered shop: a free spot on the ground just outside the building's rear or side wall.
+function findAlleys() {
+  const free = (x, z) => {
+    if (M.isRoad(x, z) || Math.abs(M.groundHeight(x, z) - CURB) > 0.05) return false;
+    for (const bx of G.col.query(x - 0.4, z - 0.4, x + 0.4, z + 0.4)) if (bx.y0 < 1.8 && bx.y1 > 0.4) return false;
+    return true;
+  };
+  for (const e of world.shopDoors) {
+    const R = e.buildingRect, cx = (R.x0 + R.x1) / 2, cz = (R.z0 + R.z1) / 2, cands = [];
+    for (const off of [1.4, 0.8]) {
+      if (e.dirZ) { const bz = e.dirZ > 0 ? R.z0 - off : R.z1 + off; cands.push([clamp(e.x, R.x0 + 1, R.x1 - 1), bz], [cx, bz], [R.x0 - off, cz], [R.x1 + off, cz], [R.x0 - off, (cz + (e.dirZ > 0 ? R.z0 : R.z1)) / 2], [R.x1 + off, (cz + (e.dirZ > 0 ? R.z0 : R.z1)) / 2]); }
+      else { const bx = e.dirX > 0 ? R.x0 - off : R.x1 + off; cands.push([bx, clamp(e.z, R.z0 + 1, R.z1 - 1)], [bx, cz], [cx, R.z0 - off], [cx, R.z1 + off], [(cx + (e.dirX > 0 ? R.x0 : R.x1)) / 2, R.z0 - off], [(cx + (e.dirX > 0 ? R.x0 : R.x1)) / 2, R.z1 + off]); }
+    }
+    for (const [x, z] of cands) if (free(x, z)) { e.alley = { x: +x.toFixed(2), z: +z.toFixed(2) }; break; }
+  }
+}
+
+// Contact shadow where things stand on the ground: vertical faces darken towards their foot (facades do this in their shader).
+const NO_AO = new Set(['neon', 'nightglow', 'signs', 'billboards', 'graffiti', 'decal', 'paint', 'pool', 'sidewalk', 'asphalt', 'asphaltOv', 'grassOv', 'concreteOv', 'grass', 'sand', 'dirt', 'tarmac']);
+function groundAO(b) {
+  for (const [name, k] of b.buckets) {
+    if (NO_AO.has(name) || Builder.AUX.has(name) || name.startsWith('road') || name.startsWith('cap')) continue;
+    const p = k.p, n = k.n, c = k.c;
+    for (let i = 0, nv = p.length / 3; i < nv; i++) {
+      if (Math.abs(n[i * 3 + 1]) > 0.5) continue;
+      const y = p[i * 3 + 1]; if (y > 2.8) continue;
+      const x = p[i * 3], z = p[i * 3 + 2], g = (x > M.MAIN.x0 && x < M.MAIN.x1 && z > M.MAIN.z0 && z < M.MAIN.z1) ? (y < CURB - 0.01 ? 0 : CURB) : M.groundHeight(x, z), h = y - Math.max(g, 0);
+      if (h > 1.3 || h < -0.5) continue;
+      const f = 0.58 + 0.42 * Math.min(1, Math.max(0, h / 1.3));
+      c[i * 3] *= f; c[i * 3 + 1] *= f; c[i * 3 + 2] *= f;
+    }
+  }
+}
+
 export function buildCity(scene) {
   const names = [...new Set(Object.values(M.POI).map((p) => p.name))];
   names.push('MERIDIAN', 'PVX', 'ARRIVALS', 'DEPARTURES', 'HANGAR 7', 'AZURE PIER', 'VALENCIA ARENA', 'HALE', 'TICKETS');
@@ -1166,11 +1354,13 @@ export function buildCity(scene) {
   buildRoads(); lap.push(performance.now());
   buildBlocks(); lap.push(performance.now());
   buildLandmarks(ctx); lap.push(performance.now());
+  findAlleys();
   for (const b of M.blocks) { b.rects = []; }
   for (const rc of world.buildingRects) if (rc.block) rc.block.rects.push(rc);
   buildSignals();
   let tris = 0, meshes = 0;
   for (const [k, b] of builders) {
+    groundAO(b);
     const g = new THREE.Group(); g.name = 'chunk ' + k; g.matrixAutoUpdate = false;
     b.build(MATS, g);
     for (const m of g.children) { meshes++; tris += m.geometry.index.count / 3; }
