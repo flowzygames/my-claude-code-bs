@@ -601,6 +601,7 @@ export class Character {
     this._mouth += (clamp(talk, 0, 1) - this._mouth) * (dt > 0 ? 1 - Math.exp(-30 * dt) : 1);
     if (this.talk > 0) this.talk = Math.max(0, this.talk - dt * 5); // the voice system refreshes this every frame while speaking
     if (this._mouth > 0.15 && !g && gestOk && !TALKY[a]) { t[HPITCH] += 0.025 * Math.sin(tm * 6.3); t[HROLL] += 0.02 * Math.sin(tm * 2.9); }
+    if (this.poseHook) snap = this.poseHook(t, this.pose, snap) || snap; // gameplay overlays (player roll / vault)
     this.snap = snap;
     const k = dt > 0 ? 1 - Math.exp(-snap * dt) : 1, p = this.pose;
     for (let i = 0; i < NPOSE; i++) p[i] += (t[i] - p[i]) * k;

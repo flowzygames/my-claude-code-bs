@@ -135,14 +135,15 @@ export class Voice {
     if (!key) return false;
     const loud = !!(ix.fxk && ix.fxk[key]), far = loud ? 4 : 1; // loudspeakers and the helicopter carry much further
     const cam = G.camera.position, d = Math.hypot(ped.x - cam.x, ped.z - cam.z); if (d > 34 * far) return false;
-    const b = { ch: ped.ch, t0, dur: e[1] / 1000, env: null }; this.barks.push(b);
+    // a bark heard again is never quite the same take: up to +-3% speed and pitch, lips follow at the same rate
+    const rate = 1 + (Math.random() - 0.5) * 0.06, b = { ch: ped.ch, t0, dur: e[1] / 1000 / rate, env: null, rate }; this.barks.push(b);
     this._clip(ix.groups[e[0]], key, true).then((c) => {
       if (!c || G.paused || now() - b.t0 > 0.6) return;
       b.env = c.env;
       try {
         const ctx = A.ctx, src = ctx.createBufferSource(), g = ctx.createGain(), dd = Math.hypot(ped.x - cam.x, ped.z - cam.z); src.buffer = c.buf;
         g.gain.value = clamp(1.2 / (1 + (dd / (10 * far)) ** 2), 0, 1) * (this.speaking ? 0.4 : 1) * (G.player && G.player.interior && !ped.interior ? 0.3 : 1);
-        let out = g; src.connect(g);
+        src.playbackRate.value = rate; let out = g; src.connect(g);
         if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(), yaw = G.cam ? G.cam.yaw : 0; p.pan.value = clamp(((ped.x - cam.x) * -Math.cos(yaw) + (ped.z - cam.z) * Math.sin(yaw)) / (dd + 4), -0.8, 0.8); g.connect(p); out = p; }
         this._fx(out, ix.fxk && ix.fxk[key]).connect(this.bus()); src.start();
       } catch (err) { /* stay silent */ }
@@ -180,7 +181,7 @@ export class Voice {
   _mouth(t, el, dt) {
     if (!t.ch) return;
     let a;
-    if (t.env) { const i = Math.floor(el * 30); a = i < t.env.length ? parseInt(t.env[i], 16) / 15 : 0; }
+    if (t.env) { const i = Math.floor(el * 30 * (t.rate || 1)); a = i < t.env.length ? parseInt(t.env[i], 16) / 15 : 0; }
     else a = 0.18 + 0.5 * Math.abs(Math.sin(el * 12.5) * Math.sin(el * 4.3 + 1));
     const cur = t.ch.talk || 0; t.ch.talk = cur + (a - cur) * Math.min(1, dt * 24);
   }
