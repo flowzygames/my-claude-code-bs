@@ -4,7 +4,7 @@
 // (turned whichever way keeps it inside the building; the cab opens both sides); the flat behind the corridor wall at its door.
 // A plan is per floor and flat (the shell is rebuilt when you change floor or open another door, while you ride or step).
 import { G } from '../g.js';
-import { Frame, Regions, Door, RollDoor, addFloor, buildingFor } from '../world/inworld.js';
+import { Frame, Regions, Door, RollDoor, addFloor, buildingFor, inBuilding } from '../world/inworld.js';
 import * as M from '../world/map.js';
 import { BX, BZ } from '../world/bldgint.js';
 import { seedOf } from '../world/shopint.js';
@@ -84,7 +84,7 @@ export function planRoom(e) {
   let back = null;
   if (k === 'house' && d >= depth - 2 * T - 0.4) for (const bx of [1.5, w / 2]) {
     const p = P(bx, -T - 0.02), nx = F.dx(0, -1), nz = F.dz(0, -1), ex = p.x + nx * 1.1, ez = p.z + nz * 1.1;
-    if (G.col.pointBlocked(ex, ez, 0.4, 0.3, 1.7) || G.col.pointBlocked(p.x + nx * 1.8, p.z + nz * 1.8, 0.3, 0.3, 1.7) || M.groundHeight(ex, ez) < -0.2 || M.groundHeight(ex, ez) > 0.6) continue;
+    if (inBuilding(ex, ez) || inBuilding(p.x + nx * 1.8, p.z + nz * 1.8) || G.col.pointBlocked(ex, ez, 0.4, 0.3, 1.7) || G.col.pointBlocked(p.x + nx * 1.8, p.z + nz * 1.8, 0.3, 0.3, 1.7) || M.groundHeight(ex, ez) < -0.2 || M.groundHeight(ex, ez) > 0.6) continue;
     back = { bx, x: p.x, z: p.z, nx, nz, ex, ez, yaw: Math.atan2(nx, nz) }; break;
   }
   if (k === 'house') spec.backX = back ? back.bx : null;

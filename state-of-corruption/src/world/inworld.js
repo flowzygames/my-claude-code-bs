@@ -123,6 +123,15 @@ export function setHoles() {
 export function addHoles(list) { for (const h of list) HOLES.push(h); setHoles(); }
 export function removeHoles(list) { for (const h of list) { const i = HOLES.indexOf(h); if (i >= 0) HOLES.splice(i, 1); } setHoles(); }
 
+// is a point inside a building's footprint? (the static city, whatever rooms are loaded and carved out of it right now: a
+// plan must not depend on which neighbours happen to be loaded when it is made)
+let BGRID = null;
+export function inBuilding(x, z, pad = 0.3) {
+  if (!BGRID) { BGRID = new Map(); for (const b of world.buildingRects || []) for (let i = Math.floor((b.x0 - 1) / 50); i <= Math.floor((b.x1 + 1) / 50); i++) for (let j = Math.floor((b.z0 - 1) / 50); j <= Math.floor((b.z1 + 1) / 50); j++) { const k = i + ',' + j; let a = BGRID.get(k); if (!a) BGRID.set(k, a = []); a.push(b); } }
+  const a = BGRID.get(Math.floor(x / 50) + ',' + Math.floor(z / 50)); if (!a) return false;
+  for (const b of a) if (x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad) return true;
+  return false;
+}
 // building rect -> its record in world.buildingRects (the solid collider and how tall it is)
 let RECTS = null;
 export function buildingFor(r) {

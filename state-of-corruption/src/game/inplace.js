@@ -15,7 +15,7 @@
 // are never loaded together (the streaming manager keeps the one nearer the player, or the one the player is in).
 import { G } from '../g.js';
 import * as M from '../world/map.js';
-import { Frame, Regions, Door, addFloor, buildingFor } from '../world/inworld.js';
+import { Frame, Regions, Door, addFloor, buildingFor, inBuilding } from '../world/inworld.js';
 import { OX, OZ } from '../world/shopint.js';
 import { KINDS } from './shopdata.js';
 import { clamp } from '../util.js';
@@ -66,7 +66,7 @@ export function planShop(e) {
   const F = new Frame(OX + fdx, OZ + D + T + 0.02, wx, wz, rot, 0);
   const P = (x, z) => ({ x: F.X(OX + x, OZ + z), z: F.Z(OX + x, OZ + z) });
   // the back door outside: the rear face, else the side face of a corner bay, only onto walkable ground
-  const outside = (p, nx, nz) => { const ex = p.x + nx * 1.1, ez = p.z + nz * 1.1; return !G.col.pointBlocked(ex, ez, 0.4, 0.3, 1.7) && !G.col.pointBlocked(p.x + nx * 1.6, p.z + nz * 1.6, 0.3, 0.3, 1.7) && M.groundHeight(ex, ez) > -0.2; };
+  const outside = (p, nx, nz) => { const ex = p.x + nx * 1.1, ez = p.z + nz * 1.1; return !inBuilding(ex, ez) && !inBuilding(p.x + nx * 1.6, p.z + nz * 1.6) && !G.col.pointBlocked(ex, ez, 0.4, 0.3, 1.7) && !G.col.pointBlocked(p.x + nx * 1.6, p.z + nz * 1.6, 0.3, 0.3, 1.7) && M.groundHeight(ex, ez) > -0.2; };
   const stockOf = (lf) => { const Ws = clamp(Math.round(W * 0.58 * 2) / 2, 2.4, W - 2.2); return lf ? [0, Ws] : [W - Ws, W]; };
   let backNorth = true, back = null, bdx = 0, bdz = clamp(BD * 0.42, 1.0, BD - 1.0);
   const rearAt = (lf) => { const st = stockOf(lf); return clamp((st[0] + st[1]) / 2 + (lf ? -0.6 : 0.6), st[0] + 0.85, st[1] - 0.85); };
