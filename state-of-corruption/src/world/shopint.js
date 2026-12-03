@@ -20,13 +20,13 @@ const P2 = (n) => { let v = 64; while (v < n) v *= 2; return v; };
 export function seedOf(id) { let h = 2166136261; for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
 // ---- builder context (module state while one interior is being built). BL collects light pools for the bake.
-let B = null, COLS = null, R = null, BL = null, XF = null;
+let B = null, COLS = null, R = null, BL = null, XF = null, SRC = null; // SRC: this build's colliders in the room's own frame (shopint lanes)
 const inOX = (x, z) => x > OX - 60 && x < OX + 160 && z > OZ - 60 && z < OZ + 160; // a point in the source window
 function box(mat, x0, y0, z0, x1, y1, z1, col, o = {}) {
   if (x1 < x0) { const t = x0; x0 = x1; x1 = t; } if (z1 < z0) { const t = z0; z0 = z1; z1 = t; }
   B.box(mat, OX + x0, y0, OZ + z0, OX + x1, y1, OZ + z1, { col, tileW: o.tw || 2, tileH: o.th || 2, noTop: o.noTop, sides: o.sides, bottom: o.bottom, top: o.top });
 }
-function addCol(x0, z0, x1, z1, y0, y1, flags = null) { const a = OX + Math.min(x0, x1), c = OZ + Math.min(z0, z1), b2 = OX + Math.max(x0, x1), d = OZ + Math.max(z0, z1); const b = XF ? colBox(XF, a, c, b2, d, y0, y1, flags || { noCam: y1 < 1.7 }) : G.col.addBox(a, c, b2, d, y0, y1, flags || { noCam: y1 < 1.7 }); COLS.push(b); return b; }
+function addCol(x0, z0, x1, z1, y0, y1, flags = null) { const a = OX + Math.min(x0, x1), c = OZ + Math.min(z0, z1), b2 = OX + Math.max(x0, x1), d = OZ + Math.max(z0, z1); const b = XF ? colBox(XF, a, c, b2, d, y0, y1, flags || { noCam: y1 < 1.7 }) : G.col.addBox(a, c, b2, d, y0, y1, flags || { noCam: y1 < 1.7 }); COLS.push(b); if (SRC) SRC.push({ x0: a - OX, z0: c - OZ, x1: b2 - OX, z1: d - OZ, y0, y1, b }); return b; }
 function solid(x0, y0, z0, x1, y1, z1, hex, mat = 'flat', o = {}) { box(mat, x0, y0, z0, x1, y1, z1, Array.isArray(hex) ? hex : C(hex, o.mul ?? 1.15), o); if (o.collide !== false) addCol(x0, z0, x1, z1, y0, y1, o.flags); }
 function deco(x0, y0, z0, x1, y1, z1, hex, mat = 'flat', o = {}) { solid(x0, y0, z0, x1, y1, z1, hex, mat, { ...o, collide: false }); }
 function qz(mat, x0, x1, y0, y1, z, n, uv, col = WHITE) { const Z = OZ + z, a = OX + x0, b = OX + x1; if (n > 0) B.quad(mat, a, y0, Z, b, y0, Z, b, y1, Z, a, y1, Z, 0, 0, 1, uv[0], uv[1], uv[2], uv[3], col[0], col[1], col[2]); else B.quad(mat, b, y0, Z, a, y0, Z, a, y1, Z, b, y1, Z, 0, 0, -1, uv[0], uv[1], uv[2], uv[3], col[0], col[1], col[2]); }
@@ -256,7 +256,7 @@ export class ShopInterior {
   *gen(shop, st, plan, shell) {
     if (!shell) this.clear();
     const kind = KINDS[shop.kind] ? shop.kind : 'bodega', K = KINDS[kind];
-    R = new RNG(seedOf(shop.id) ^ 0x5bd1e995); B = new Builder(); COLS = shell ? shell.cols : this.cols; BL = []; XF = plan ? plan.regs : null;
+    R = new RNG(seedOf(shop.id) ^ 0x5bd1e995); B = new Builder(); COLS = shell ? shell.cols : this.cols; BL = []; XF = plan ? plan.regs : null; SRC = plan ? [] : null;
     const bdr = K.bd || [4.6, 5.4];
     let W = Math.round(R.range(K.w[0], K.w[1]) * 2) / 2, SD = Math.round(R.range(K.sales[0], K.sales[1]) * 2) / 2, BD = Math.round(R.range(bdr[0], bdr[1]) * 2) / 2; const PT = 0.2;
     if (plan) { W = plan.W; SD = plan.SD; BD = plan.BD; }
@@ -371,13 +371,17 @@ export class ShopInterior {
     const wallO = { axis: 'z', at: left ? W : 0, n: left ? -1 : 1, a0: S0 + 0.95, a1: D - 1.6 }; // the long wall away from the counter
     const wallS = { axis: 'z', at: sideX, n: inward, a0: cz1 + 0.6, a1: D - 1.6 }; // the counter-side wall, in front of the counter
     yield;
+    const nStruct = SRC ? SRC.length : 0;
     this._salesFloor(L, kind, A, wallN, wallO, wallS, { cx0: minX, cx1: maxX, cz0, cz1, sideX, inward, left, accent, H, fdx, cType, S0, D, W });
+    if (plan) yield;
+    if (plan) this._lanes(L, nStruct, { x0: 0, z0: S0, x1: W, z1: D, start: { x: fdx, z: D - 0.5 }, goals: [{ x: L.spots.counter.x - OX, z: L.spots.counter.z - OZ }, { x: sdx, z: S0 + 0.45 }] });
     yield;
     // ---- ceiling lights
     if (!VF.ownLights(kind)) for (let x = 1.6; x < W - 1; x += 3.2) for (let z = S0 + 1.6; z < D - 0.8; z += 2.8) lamp(x, z, H, lightStyle === 'warm' ? 'warm' : 'panel', LC);
     lamp((stock.x0 + stock.x1) / 2, BD / 2, H, 'panel', [0.92, 0.95, 1]); lamp((office.x0 + office.x1) / 2, BD / 2, H, 'warm', [1, 0.88, 0.7]);
     if (lightStyle === 'neon') { const nc = R.pick([[3, 0.4, 2.4], [0.4, 2.4, 3], [3, 1.2, 0.3]]); glow(0.02, H - 0.25, S0 + 0.4, 0.06, H - 0.2, D - 0.4, nc); glow(W - 0.06, H - 0.25, S0 + 0.4, W - 0.02, H - 0.2, D - 0.4, nc); if (!plan) glow(0.4, H - 0.25, D - 0.06, W - 0.4, H - 0.2, D - 0.02, nc); }
     // ---- back room and office
+    if (plan) yield;
     this._backRoom(L, { stock, office, BD, H, left, backNorth, bdx, bdz, sdx, px, PT, odz, S0, W, plan });
     yield;
     // ---- extra floors and rooms some venues have (hotel corridor and room, office floor, auditorium...)
@@ -588,6 +592,41 @@ export class ShopInterior {
     }
   }
 
+  // ================================================================ the ways through a fitted room
+  // A room built in place is fitted to its bay, often a third of the width the layouts were drawn for, and the furniture can
+  // close the way from the door to the counter or round it to the staff door. If it does, the fewest pieces in the way of
+  // the shortest way the walls and the counter leave are taken out (their colliders, geometry and seats).
+  // o: the area (x0, z0, x1, z1 in the room's frame), where you come in (start) and where you must be able to get to (goals)
+  _lanes(L, n0, o) {
+    const { start, goals } = o, C = 0.2, gx0 = o.x0, gz0 = o.z0, nx = Math.ceil((o.x1 - o.x0) / C), nz = Math.ceil((o.z1 - o.z0) / C), r = 0.36;
+    const raster = (from, to) => { const g = new Uint8Array(nx * nz); for (let k = from; k < to; k++) { const q = SRC[k]; if (q.dead || q.y1 < 0.4 || q.y0 > 1.7) continue; const i0 = Math.max(0, Math.floor((q.x0 - r - gx0) / C)), i1 = Math.min(nx - 1, Math.floor((q.x1 + r - gx0) / C)), j0 = Math.max(0, Math.floor((q.z0 - r - gz0) / C)), j1 = Math.min(nz - 1, Math.floor((q.z1 + r - gz0) / C)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) g[j * nx + i] = 1; } return g; };
+    const cell = (p) => [clamp(Math.floor((p.x - gx0) / C), 0, nx - 1), clamp(Math.floor((p.z - gz0) / C), 0, nz - 1)];
+    const path = (g, a, b) => { const s = cell(a), t = cell(b), prev = new Int32Array(nx * nz).fill(-2), q = [s[1] * nx + s[0]]; prev[q[0]] = -1; g[q[0]] = 0; g[t[1] * nx + t[0]] = 0;
+      for (let h = 0; h < q.length; h++) { const k = q[h], i = k % nx, j = (k - i) / nx; if (i === t[0] && j === t[1]) { const out = []; for (let m = k; m !== -1; m = prev[m]) out.push(m); return out; } for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue; const kk = jj * nx + ii; if (g[kk] || prev[kk] !== -2) continue; prev[kk] = k; q.push(kk); } } return null; };
+    // the cheapest way when furniture can be moved at a price: through the fewest blocked cells, never through a wall
+    const cheapest = (gs, gf, a, b) => { const s = cell(a), t = cell(b), N = nx * nz, dist = new Float32Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N), heap = [];
+      const push = (k, d) => { heap.push([d, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+      const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, rr = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (rr < heap.length && heap[rr][0] < heap[m][0]) m = rr; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+      const k0 = s[1] * nx + s[0], kt = t[1] * nx + t[0]; dist[k0] = 0; push(k0, 0);
+      while (heap.length) { const [d, k] = pop(); if (done[k]) continue; done[k] = 1; if (k === kt) { const out = []; for (let m = k; m !== -1; m = prev[m]) out.push(m); return out; } const i = k % nx, j = (k - i) / nx;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue; const kk = jj * nx + ii; if (gs[kk] && kk !== kt) continue; const nd = d + (gf[kk] && kk !== kt ? 30 : 1); if (nd < dist[kk]) { dist[kk] = nd; prev[kk] = k; push(kk, nd); } } }
+      return null; };
+    const gone = [];
+    for (const goal of goals) {
+      const full = raster(0, SRC.length);
+      if (path(full, start, goal)) continue; // already walkable
+      const way = cheapest(raster(0, n0), raster(0, SRC.length), start, goal); if (!way) continue; // the walls and the counter close it: nothing to do here
+      const on = new Uint8Array(nx * nz); for (const k of way) on[k] = 1;
+      for (let k = n0; k < SRC.length; k++) { const q = SRC[k]; if (q.dead || q.y1 < 0.4 || q.y0 > 1.7) continue; const i0 = Math.max(0, Math.floor((q.x0 - r - gx0) / C)), i1 = Math.min(nx - 1, Math.floor((q.x1 + r - gx0) / C)), j0 = Math.max(0, Math.floor((q.z0 - r - gz0) / C)), j1 = Math.min(nz - 1, Math.floor((q.z1 + r - gz0) / C)); let hit = false; for (let j = j0; j <= j1 && !hit; j++) for (let i = i0; i <= i1; i++) if (on[j * nx + i]) { hit = true; break; } if (hit) { q.dead = true; gone.push(q); } }
+    }
+    if (!gone.length) return;
+    G.col.purge(gone.map((q) => q.b)); for (const q of gone) { const i = COLS.indexOf(q.b); if (i >= 0) COLS.splice(i, 1); }
+    const inside = (x, y, z) => gone.some((q) => x > q.x0 - 0.06 && x < q.x1 + 0.06 && z > q.z0 - 0.06 && z < q.z1 + 0.06 && y > q.y0 - 0.06 && y < q.y1 + 0.5);
+    for (const k of B.buckets.values()) { const P = k.p, I = k.i, out = []; for (let t = 0; t < I.length; t += 3) { let all = true; for (let e = 0; e < 3 && all; e++) { const v = I[t + e]; if (!inside(P[v * 3] - OX, P[v * 3 + 1], P[v * 3 + 2] - OZ)) all = false; } if (!all) out.push(I[t], I[t + 1], I[t + 2]); } k.i = out; }
+    const near = (p) => gone.some((q) => p.x - OX > q.x0 - 0.8 && p.x - OX < q.x1 + 0.8 && p.z - OZ > q.z0 - 0.8 && p.z - OZ < q.z1 + 0.8);
+    for (const a of [L.seats, L.browse, L.v && L.v.seats]) if (a) for (let i = a.length - 1; i >= 0; i--) if (near(a[i])) a.splice(i, 1);
+    L.cleared = (L.cleared || 0) + gone.length;
+  }
   // ================================================================ stock room and office
   _backRoom(L, o) {
     const { stock, office, BD, H, left, backNorth, bdx, bdz, sdx, px, PT, odz, W } = o;
@@ -598,7 +637,7 @@ export class ShopInterior {
     L.doors.staff = { axis: 'x', a0: sdx - 0.5, a1: sdx + 0.5, at: BD + PT, n: -1, sign: 'staff' }; L.doors.office = { axis: 'z', a0: odz - 0.5, a1: odz + 0.5, at: left ? px : px + PT, n: left ? 1 : -1, sign: 'office' };
     sign('x', sdx - 0.45, sdx + 0.45, 2.3, 2.5, BD + PT, 1, 'staff', false);
     // stock room: shelving, boxes, mop bucket, breaker box, water heater, lockers
-    const sm = (s0 + s1) / 2;
+    const sm = (s0 + s1) / 2, nBack = SRC ? SRC.length : 0;
     const kLeft = bdx - s0 > s1 - bdx, outerX = left ? 0 : W, outN = left ? 1 : -1;
     // the way through the stock room, from the staff door to the back door, stays clear of crates and the water heater (a
     // narrow room fitted to a real bay has little floor to spare)
@@ -613,6 +652,7 @@ export class ShopInterior {
     const c2 = L.inworld ? spot(sm + (left ? -0.4 : 0.4), BD / 2 + 0.6, 0.35, 0.25) : [sm + (left ? -0.4 : 0.4), BD / 2 + 0.6], n2 = R.int(1, 3); if (c2 && !(c1 && L.inworld && Math.abs(c2[0] - c1[0]) < 0.8 && Math.abs(c2[1] - c1[1]) < 0.6)) crates(c2[0], c2[1], n2, 0.5);
     const mopx = sdx + (left ? 0.8 : -0.8); cyl('flat', mopx, BD - 0.45, 0.2, 0.2, 0, 0.32, 10, 0xd8b028); deco(mopx - 0.02, 0.3, BD - 0.47, mopx + 0.02, 1.4, BD - 0.43, 0x8a6a4a);
     }
+    if (L.inworld) this._lanes(L, nBack, { x0: Math.min(s0, s1), z0: 0, x1: Math.max(s0, s1), z1: BD, start: { x: sdx, z: BD - 0.45 }, goals: [backNorth ? { x: bdx, z: 0.5 } : { x: outerX + outN * 0.5, z: bdz }] });
     const brx = left ? s1 - 0.02 : s0 + 0.02, brn = left ? -1 : 1; wbox('z', 1.0, 1.5, 1.3, 1.9, brx, brn, 0.12, 0x8a8e94, 'metal', { collide: false }); L.spots.breaker = { x: OX + brx + brn * 0.13, y: 1.6, z: OZ + 1.25, stand: { x: OX + brx + brn * 0.75, z: OZ + 1.25 } };
     let whx = left ? 0.5 : W - 0.5, whz = BD - 0.5;
     if (L.inworld) { const q = [[whx, BD - 0.5], [whx, 0.5], [left ? s1 - 0.5 : s0 + 0.5, BD - 0.5], [left ? s1 - 0.5 : s0 + 0.5, 0.5]].find(([x, z]) => !inLane(x - 0.33, z - 0.33, x + 0.33, z + 0.33) && !(backNorth && Math.abs(x - bdx) < 1.0 && z < 1)); if (q) [whx, whz] = q; else whz = null; }
