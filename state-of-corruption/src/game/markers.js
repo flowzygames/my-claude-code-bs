@@ -84,7 +84,7 @@ export class Markers {
   }
   _routeArrows() {
     const P = G.player, H = G.hud, R = H && H.route, A = this.arrows;
-    if (!R || !P.inVehicle || R.length < 2 || (G.hud && G.hud.cinema)) { A.count = 0; return; }
+    if (!R || !P.inVehicle || P.interior || R.length < 2 || (G.hud && G.hud.cinema)) { A.count = 0; return; } // never in a garage or a mod-shop bay
     // nearest segment to the car
     let bi = 0, bd = Infinity, bt = 0;
     for (let i = 0; i < R.length - 1; i++) { const a = R[i], b = R[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1, t = clamp(((P.x - a.x) * dx + (P.z - a.z) * dz) / l2, 0, 1), ex = a.x + dx * t - P.x, ez = a.z + dz * t - P.z, d = ex * ex + ez * ez; if (d < bd) { bd = d; bi = i; bt = t; } }
@@ -173,12 +173,12 @@ export class Markers {
           o.line.visible = true; o.line.position.set(m.x, m.y + 0.05, m.z); o.line.rotation.set(0, yaw, 0); o.line.scale.set(w * 2, 1, 0.45); o.line.material.color.setHex(m.color); o.line.material.opacity = 0.32 * a;
         }
       } else if (look === 'chevron') {
-        const a = fade(3.5, 40) * 0.75;
+        const a = P.interior ? 0 : fade(3.5, 40) * 0.75; // never indoors
         if (a > 0.01) { used = true; o.chev.visible = true; faceCam(o.chev, m.x, m.y + (m.h ?? 1.25) + Math.sin(t * 2.2 + n) * 0.06, m.z); o.chev.scale.setScalar(0.34 * (1 + d / 40)); o.chev.material.color.setHex(m.color); o.chev.material.opacity = a * near(o.chev.position.x, o.chev.position.y, o.chev.position.z); }
       } else if (look === 'tag') {
         // a small mark over whoever (or whatever) you are looking for: there at a distance, gone by the time you can talk
         const ob = m.obj, inCar = ob && ob.vehicle && !ob.s;
-        const a = inCar ? 0 : clamp((d - 9) / 8, 0, 1) * clamp((160 - d) / 40, 0, 1) * 0.8;
+        const a = inCar || P.interior ? 0 : clamp((d - 9) / 8, 0, 1) * clamp((160 - d) / 40, 0, 1) * 0.8;
         if (a > 0.01) {
           used = true; o.chev.visible = true;
           const h = m.h ?? ((ob && ob.ch && ob.ch.look ? ob.ch.look.height || 1 : 1) * 1.95 + 0.35);
