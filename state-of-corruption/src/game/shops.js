@@ -406,7 +406,9 @@ export class Shops {
   }
   _pickActive() {
     const IW = G.inworld, P = G.player; if (!IW || this.inside || P.inVehicle || P.dead) return;
-    let best = null, bd = 9 * 9;
+    // the first shop door you walk up to gets its people; another takes over only once you are at its door (walking past a
+    // row of shops does not hand the staff from one to the next)
+    let best = null, bd = this.cur && this.cur.shell ? 3.5 * 3.5 : 9 * 9;
     for (const s of IW.shells.values()) { if (!s.ready || s.prov !== shopProvider || !s.L) continue; const f = s.plan.front, b = s.plan.back; let d = dist2(P.x, P.z, f.x, f.z); if (b) d = Math.min(d, dist2(P.x, P.z, b.ex, b.ez)); if (d < bd) { bd = d; best = s; } }
     const I = this.cur;
     if (best && (!I || I.shell !== best)) { if (I && I.shell && !I.rob && !I.crime && !I.al.bell) { const f = I.shell.plan.front; if (dist2(P.x, P.z, f.x, f.z) < bd - 4) return; } if (I && (I.rob || I.crime || I.al.bell)) return; this._activate(best); }
