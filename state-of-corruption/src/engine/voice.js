@@ -118,12 +118,12 @@ export class Voice {
     const ix = this.index, e = ix && this.enabled ? ix.keys[lineKey(who, text)] : null;
     const fem = !!(ch && ch.look && ch.look.female);
     if (!e) { // no recording: the lips follow the text for a plausible time
-      if (ch) { this.cur = { ch, t0: now(), dur: 0.5 + vnorm(text).split(' ').length * 0.3, env: null, src: null }; this.lip.begin(ch, { text, dur: this.cur.dur, t0: this.cur.t0, fem }); }
+      if (ch) { this.cur = { ch, t0: now(), dur: 0.5 + vnorm(text).split(' ').length * 0.3, env: null, src: null, acc: 0 }; this.lip.begin(ch, { text, dur: this.cur.dur, fem }); }
       return 0;
     }
     const key = lineKey(who, text), group = ix.groups[e[0]];
     const dur = e[1] / 1000, tok = this.cur = { ch, t0: now(), dur, env: null, src: null, fx: (opts && opts.fx) || (ix.fx && ix.fx[who]) || null, vol: (opts && opts.vol) || 1 };
-    if (ch) this.lip.begin(ch, { text, dur, t0: tok.t0, env: this._env(group, key), fem });
+    if (ch) this.lip.begin(ch, { text, dur, env: this._env(group, key), fem });
     this._clip(group, key).then((c) => {
       if (c && ch && this.cur === tok) { const tr = this.lip.tracks.get(ch); if (tr && !tr.env && c.env) tr.setEnv(c.env); }
       const A = G.audio; if (!c || this.cur !== tok || !A || !A.ready || G.paused) return;
@@ -172,7 +172,7 @@ export class Voice {
     // a bark heard again is never quite the same take: up to +-3% speed and pitch, lips follow at the same rate
     const rate = 1 + (Math.random() - 0.5) * 0.06, b = { ch: ped.ch, t0, dur: e[1] / 1000 / rate, env: null, rate }; this.barks.push(b);
     const grp = ix.groups[e[0]];
-    if (ped.ch) this.lip.begin(ped.ch, { text, dur: e[1] / 1000, rate, t0: t0 + 1e6, env: this._env(grp, key), fem: !!(ped.ch.look && ped.ch.look.female) }); // the lips wait for the sound (attach)
+    if (ped.ch) this.lip.begin(ped.ch, { text, dur: e[1] / 1000, rate, wait: true, env: this._env(grp, key), fem: !!(ped.ch.look && ped.ch.look.female) }); // the lips wait for the sound (attach)
     this._clip(grp, key, true).then((c) => {
       if (!c || G.paused || now() - b.t0 > 0.6) { if (b.ch) this.lip.end(b.ch); return; }
       b.env = c.env;
@@ -218,7 +218,8 @@ export class Voice {
   update(dt) {
     const n = now(), t = this.cur;
     if (t) {
-      const A = G.audio, el = t.src && A && A.ctx ? t.off + A.ctx.currentTime - t.ctx0 : n - t.t0; // a playing line is timed on the audio clock
+      const A = G.audio; if (t.acc !== undefined) t.acc += dt;
+      const el = t.src && A && A.ctx ? t.off + A.ctx.currentTime - t.ctx0 : t.acc !== undefined ? t.acc : n - t.t0; // a playing line on the audio clock, a silent one on frame time
       if (G.paused && t.src) this.stop();
       else if (el >= t.dur + 0.05) { if (t.ch) this.lip.end(t.ch); this.cur = null; }
     }

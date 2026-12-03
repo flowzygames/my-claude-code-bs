@@ -1077,11 +1077,11 @@ function face(ch, a, t, dt, an, T) {
   ch._lid += (lidT - ch._lid) * (dt > 0 ? k1(40, dt) : 1);
   ch._lidA = clamp((1 - ch._lid) * 0.64, -0.2, 0.66);
   // the mouth: a lip-sync track (engine/lipsync.js: the voice that is playing) gives how open and which viseme; people
-  // chatting with no recording babble in syllables; silent mouths rest closed
+  // chatting with no recording babble in syllables (not between the lines of a voiced exchange); silent mouths rest closed
   const LS = ch.vis && ch.vis.f >= G.frame - 2 ? ch.vis : null;
   let talk = ch.talk || 0, rnd = 0, wid = 0, fv = 0;
   if (LS) { talk = LS.open; rnd = LS.O; wid = LS.E; fv = LS.FV; }
-  else if (TALKY[an]) { const b = babble(T, a.r[2] * 20 + a.r[3] * 7); if (b.open > talk) { talk = b.open; rnd = b.shape === 'O' ? 1 : 0; wid = b.shape === 'E' ? 1 : 0; fv = b.shape === 'FV' ? 1 : 0; } }
+  else if (TALKY[an] && !(ch.vis && G.frame - ch.vis.f < 240)) { const b = babble(T, a.r[2] * 20 + a.r[3] * 7); if (b.open > talk) { talk = b.open; rnd = b.shape === 'O' ? 1 : 0; wid = b.shape === 'E' ? 1 : 0; fv = b.shape === 'FV' ? 1 : 0; } }
   if (ch.expr === 'fear') talk = Math.max(talk, 0.3);
   if (a.exert > 0.5 && !dead) talk = Math.max(talk, (a.exert - 0.5) * 0.6 * (0.5 + 0.5 * Math.sin(a.breath)));
   const km = dt > 0 ? k1(30, dt) : 1;

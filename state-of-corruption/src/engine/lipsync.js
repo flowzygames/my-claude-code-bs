@@ -80,7 +80,7 @@ export function babble(T, seed = 0) {
 // ---------------------------------------------------------------------------------------------------------------
 class Track {
   constructor(ch, o) {
-    this.ch = ch; this.t0 = o.t0 ?? now(); this.dur = Math.max(0.3, o.dur || 1); this.rate = o.rate || 1; this.text = o.text || '';
+    this.ch = ch; this.acc = 0; this.wait = !!o.wait; this.dur = Math.max(0.3, o.dur || 1); this.rate = o.rate || 1; this.text = o.text || '';
     this.units = textUnits(this.text); this.T = timeline(this.units, this.dur, true);
     this.env = null; this.cumV = null; this.Tv = null; this.vTot = 0;
     if (o.env) this.setEnv(o.env);
@@ -96,8 +96,9 @@ class Track {
     this.env = a; this.envMax = mx || 1; this.cumV = cum; this.vTot = cum[n];
     if (this.vTot > 0.1) this.Tv = timeline(this.units, this.vTot + 0.05, false);
   }
-  // clip time: on the audio clock once the clip plays (so the mouth and the sound share one clock), else wall time
-  el(tn) { return this.actx ? this.off + (this.actx.currentTime - this.ctx0) * this.rate : (tn - this.t0) * this.rate; }
+  // clip time: on the audio clock once the clip plays (so the mouth and the sound share one clock); until then (or with
+  // no audio at all) on frame time, like the subtitle it goes with; a bark waits for its sound
+  el() { return this.actx ? this.off + (this.actx.currentTime - this.ctx0) * this.rate : this.wait ? -1 : this.acc * this.rate; }
   envAt(t) { const e = this.env; if (!e) return -1; const x = t * 30, i = Math.floor(x); if (i < 0) return 0; if (i >= e.length - 1) return i < e.length ? e[i] / this.envMax : 0; const f = x - i; return (e[i] * (1 - f) + e[i + 1] * f) / this.envMax; }
   // the text segment for clip time t: on the voiced-time warp when the envelope is known, else on the plain timeline
   textAt(t) {
@@ -108,7 +109,7 @@ class Track {
 
 export class LipSync {
   constructor() { this.tracks = new Map(); this.stats = { tracks: 0, live: 0, ms: 0 }; }
-  // a line starts. o: { text, dur (seconds of clip), env (loudness string), rate, t0 (performance.now()/1000 when the clip time is 0), fem }
+  // a line starts. o: { text, dur (seconds of clip), env (loudness string), rate, wait (no motion until the sound starts), fem }
   begin(ch, o = {}) {
     if (!ch) return null;
     const old = this.tracks.get(ch); const tr = new Track(ch, o);
@@ -134,7 +135,7 @@ export class LipSync {
     let live = 0;
     for (const [ch, tr] of this.tracks) {
       if (!ch || ch.dead) { this.tracks.delete(ch); continue; }
-      const el = tr.el(tn);
+      const el = tr.el(); if (!tr.actx && !tr.wait) tr.acc += dt;
       if (!tr.end && el > tr.dur + 0.08) tr.end = tn;
       const fading = tr.end > 0, fadeT = fading ? tn - tr.end : 0;
       if (fading && fadeT > 0.35) { this.tracks.delete(ch); if (ch.vis) { ch.vis.open = 0; ch.vis.on = false; for (const k of SHAPES) ch.vis[k] = 0; ch.vis.f = G.frame; } ch.talk = 0; continue; }
@@ -144,7 +145,7 @@ export class LipSync {
         const seg = tr.textAt(el), tShape = seg ? seg[2] : 'rest', tOpen = seg ? seg[3] : 0;
         let lvl = -1, spec = null, fric = 0;
         if (tr.an && running) { const f = this._features(tr, dt); if (f) { lvl = f.lvl; spec = f; fric = f.fric; live++; } }
-        if (lvl < 0) { const e = tr.envAt(el); lvl = e >= 0 ? sm(0.1, 0.85, e) : -1; }
+        if (lvl < 0) { const e = tr.envAt(el); lvl = e >= 0 ? Math.pow(sm(0.12, 0.95, e), 1.2) : -1; }
         if (lvl < 0) open = tOpen; // text alone: open as the timeline says
         else open = lvl * (tShape === 'MBP' ? 0.25 : tShape === 'FV' ? 0.45 : 1);
         // shape: the text's viseme, blended with the spectral guess when the audio is live
@@ -157,7 +158,7 @@ export class LipSync {
       }
       let tot = 0; for (const k of SHAPES) tot += w[k]; if (tot > 1) for (const k of SHAPES) w[k] /= tot;
       // ---- smoothing: quick to open, a little slower to close; shapes cross-fade in ~50 ms
-      const ka = 1 - Math.exp(-dt / 0.028), kr = 1 - Math.exp(-dt / (fading ? 0.07 : 0.055)), kw = 1 - Math.exp(-dt / 0.05);
+      const ka = 1 - Math.exp(-dt / 0.026), kr = 1 - Math.exp(-dt / (fading ? 0.07 : 0.045)), kw = 1 - Math.exp(-dt / 0.05);
       tr.open += (open - tr.open) * (open > tr.open ? ka : kr);
       for (const k of SHAPES) tr.w[k] += (w[k] - tr.w[k]) * kw;
       tr.emph = Math.max(0, tr.emph - dt * 3.2);
@@ -180,7 +181,7 @@ export class LipSync {
     const tot = lo + mi + hi + 1e-12, cent = cw > 0 ? cs / cw : tr.cent;
     // loudness against a slowly falling peak, gated
     tr.peak = Math.max(rms, tr.peak * Math.exp(-dt / 2.5), 0.02);
-    const rel = rms / tr.peak, lvl = sm(0.07, 0.75, rel);
+    const rel = rms / tr.peak, lvl = Math.pow(sm(0.1, 0.9, rel), 1.2); // the loudest syllables open fully, the rest in proportion
     const voiced = (lo + mi) / tot, fric = sm(0.28, 0.6, hi / tot) * sm(0.1, 0.22, zcr) * sm(0.03, 0.12, rel) * (1 - sm(0.55, 0.8, voiced));
     // vowel colour: centroid against this speaker's running mean (adapts to the voice)
     if (lvl > 0.3 && voiced > 0.6) tr.cent += (cent - tr.cent) * (1 - Math.exp(-dt / 1.2));

@@ -861,7 +861,7 @@ Object.assign(CharBatch.prototype, {
     if (err > 0.002) {
       const sink = Math.min(err, MAX_SINK - (c._sdropC || 0));
       if (sink > 0) { c._sdropC = (c._sdropC || 0) + sink; const ux = R[4], uy = R[5], uz = R[6], ul = Math.hypot(ux, uy, uz) || 1; R[12] -= ux / ul * sink; R[13] -= uy / ul * sink; R[14] -= uz / ul * sink; }
-      if (err - Math.max(0, sink) > 0.003) c._seatS = Math.max(0.93, (c._seatS || 1) - 0.006); // out of room to sink: a slightly smaller frame from next frame
+      if (err - Math.max(0, sink) > 0.003) c._seatS = Math.max(0.9, (c._seatS || 1) - 0.006); // out of room to sink: a slightly smaller frame from next frame
     } else if (err < -0.025 && dt > 0) { if (c._sdropC > 0) c._sdropC = Math.max(0, c._sdropC - dt * 0.04); else if ((c._seatS || 1) < 1) c._seatS = Math.min(1, c._seatS + dt * 0.02); }
   },
   // the face rig from a head frame (shared by the animated skeleton and the ragdoll)
