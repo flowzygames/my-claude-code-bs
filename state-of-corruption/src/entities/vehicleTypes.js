@@ -297,6 +297,18 @@ function wheelWell(body, sec, zw, wr, ra, depth, lod, lipM, yb = 0.2) {
     }
   }
 }
+// a function of (x, z) sampled on a 2 cm grid as it is asked for and read back bilinearly (the seated-head check asks
+// for the same few spots every frame)
+function gridded(f, xr, z0, z1) {
+  const R = 0.02, nx = Math.ceil(2 * xr / R) + 2, nz = Math.ceil((z1 - z0) / R) + 2, T = new Float32Array(nx * nz).fill(NaN);
+  const at = (i, j) => { const k = j * nx + i; let v = T[k]; if (v !== v) v = T[k] = f(-xr + i * R, z0 + j * R); return v; };
+  return (x, z) => {
+    const fx = (x + xr) / R, fz = (z - z0) / R, i = Math.floor(fx), j = Math.floor(fz);
+    if (i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1) return f(x, z);
+    const u = fx - i, v = fz - j;
+    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+  };
+}
 function seat(body, x, y, z, m, w = 0.5, rec = 0.22, hero = false) {
   if (!hero) {
     body.box(w, 0.13, 0.5, x, y - 0.07, z + 0.06, m);
@@ -671,7 +683,7 @@ function carGeo(s, lod) {
     if (ax <= g.cx + g.r) return g.yC + Math.sqrt(Math.max(0, g.r * g.r - (ax - g.cx) * (ax - g.cx)));
     return st.tumble > 0 ? Math.min(g.yC, g.yLow + (g.gw - ax) * hFull / st.tumble) : g.yLow; // out on the tumblehome: the side glass
   };
-  const cabin = { roofIn: (x, z) => roofSkin(x, z) - 0.018, front: cowl - 0.25, back: deck + 0.02 };
+  const cabin = { roofIn: gridded((x, z) => roofSkin(x, z) - 0.018, 1.2, deck - 0.05, cowl + 0.05), front: cowl - 0.25, back: deck + 0.02 };
   if (!far) {
     body.part = 9;
     const INT = M(st.int, 0.12), INT2 = M(0x111214, 0.1), gw0 = gwAt(seatZ), rec = seatRec;
@@ -797,7 +809,7 @@ function boxGeo(s, lod) {
   // ---- cab interior
   // upright cab seats, far enough from the cab's back wall that a head never goes through it
   const floorY = yb + 0.3, hipY = floorY + 0.3, seatZ = Math.max(zWT - (s.bus ? 0.55 : 0.5), s.bus ? -9 : cabBack + 0.38), seatX = s.bus ? 0.72 : Math.min(0.5, W2 - 0.48), seats = s.bus ? [[seatX, hipY, seatZ, 1, 0.2]] : [[seatX, hipY, seatZ, 1, 0.2], [-seatX, hipY, seatZ, 1, 0.2]];
-  const cabin = { roofIn: (x, z) => { const g = sec(z), ax = Math.abs(x); return (ax <= g.cx ? g.ty(ax) : g.yC + Math.sqrt(Math.max(0, g.r * g.r - Math.min(g.r, ax - g.cx) ** 2))) - 0.018; }, front: zWT, back: cabBack + 0.04 };
+  const cabin = { roofIn: gridded((x, z) => { const g = sec(z), ax = Math.abs(x); return (ax <= g.cx ? g.ty(ax) : g.yC + Math.sqrt(Math.max(0, g.r * g.r - Math.min(g.r, ax - g.cx) ** 2))) - 0.018; }, W2, cabBack - 0.2, hl), front: zWT, back: cabBack + 0.04 };
   if (!far) {
     body.part = 9;
     const INT = M(0x1c1d21, 0.12), INT2 = M(0x111214, 0.1), iw = W2 - 0.08;

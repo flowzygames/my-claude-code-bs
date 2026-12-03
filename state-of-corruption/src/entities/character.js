@@ -633,7 +633,7 @@ export class CharBatch {
       c.animate(dt);
       const lk = c.look, D = derive(lk), h = lk.height || 1;
       // root frame
-      if (seat) { mCopy(_R, seat); if (c._cab && !c._rag) this._fitCrown(c, _R, D, dt); }
+      if (seat) { mCopy(_R, seat); if (c._cab && !c._rag && c._d2 < 1600) this._fitCrown(c, _R, D, dt); } // (past 40 m the last fit holds)
       else {
         const p = c.pose, ycos = Math.cos(c.yaw), ysin = Math.sin(c.yaw);
         _R[0] = ycos * h; _R[1] = 0; _R[2] = -ysin * h; _R[3] = 0; _R[4] = 0; _R[5] = h; _R[6] = 0; _R[7] = 0; _R[8] = ysin * h; _R[9] = 0; _R[10] = ycos * h; _R[11] = 0; _R[12] = c.x; _R[13] = c.y + p[YOFF]; _R[14] = c.z; _R[15] = 1;
