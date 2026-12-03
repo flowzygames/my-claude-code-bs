@@ -686,8 +686,9 @@ export class Driver {
     for (let i = 0; i < L.length; i++) {
       const o = L[i]; if (o === v || o.speed < 7 || (o.ai && o.ai.mode === 'cruise' && !o.ai.panicT)) continue;
       const rx = o.x - v.x, rz = o.z - v.z, rvx = o.vx - v.vx, rvz = o.vz - v.vz, rv2 = rvx * rvx + rvz * rvz; if (rv2 < 25) continue;
-      const tca = -(rx * rvx + rz * rvz) / rv2; if (tca < 0 || tca > 1.5) continue;
-      const cx = rx + rvx * tca, cz = rz + rvz * tca, miss = Math.hypot(cx, cz); if (miss > v.hl + o.hl * 0.6 + 0.5) continue;
+      const tca = -(rx * rvx + rz * rvz) / rv2; if (tca < 0 || tca > 2.2) continue;
+      const cx = rx + rvx * tca, cz = rz + rvz * tca, miss = Math.hypot(cx, cz), rl = Math.sqrt(rv2), ux = rvx / rl, uz = rvz / rl;
+      if (miss > extAcross(v, ux, uz) + extAcross(o, ux, uz) + 0.45) continue; // they will pass clear
       // where is it coming from? swerve to the side away from it (only if that side is open road)
       const side = (rx * fz - rz * fx) > 0 ? -1 : 1, sx = v.x + fz * side * 2.8 + fx * 4, sz = v.z - fx * side * 2.8 + fz * 4;
       if (M.isRoad(sx, sz) && !G.col.pointBlocked(sx, sz, 1, v.y + 0.3, v.y + 1.4) && v.speed > 4) { this.threatT = 0.9; this.threatSide = side; }
