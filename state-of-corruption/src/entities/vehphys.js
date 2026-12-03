@@ -94,7 +94,7 @@ class VPhys {
     this.dF = [0, 0, 0, 0]; this.tsA = this.w.map(() => 0); this.gone = this.w.map(() => 0);
     // mod-shop tuning (v.tune multipliers, read every step): power, grip, brake, suspension, shift speed, top speed
     this.tPow = 1; this.tGrip = 1; this.tBrake = 1; this.tSusp = 1; this.tShift = 1; this.tTop = 1; this.rideDrop = 0;
-    this.gear = 1; this.shiftT = 0; this.lockT = 0; this.x = 0.2; this.rev = false; this.nGround = 0; this.airT = 0; this.wasAir = false; this.lean = 0; this.down = false; this.downT = 0;
+    this.gear = 1; this.shiftT = 0; this.lockT = 0; this.x = 0.2; this.rev = false; this.nGround = 0; this.airT = 0; this.wasAir = false; this.lean = 0; this.down = false; this.downT = 0; this.downWhy = '';
     this.prevVy = 0; this.waterT = 0; this.landV = 0; this.contactT = -9; this.lastHit = 0; this.skidT = 0; this.spinVis = 0;
     // per-step scratch (declared here so the object keeps one shape)
     this.on = false; this.sync = null; this.props = null; this.kerbJ = 0; this.vGear = 10; this.slip = 0; this.nearStep = false; this.maxX = 0; this.sumN = 0; this.tiltOk = true; this.stopK = 1; this.nd = 2; this.teleT = -9; this.v0x = 0; this.v0y = 0; this.v0z = 0;
@@ -714,18 +714,20 @@ function bikePost(ph, h) {
   b.wx -= fx * wr; b.wy -= fy * wr; b.wz -= fz * wr; // no free roll while ridden
 }
 export function bikeCrash(v, why) {
-  const ph = v.ph; if (!ph || ph.down) return; ph.down = true; ph.downT = 0;
+  const ph = v.ph; if (!ph || ph.down) return; ph.down = true; ph.downT = 0; ph.downWhy = why;
   const b = ph.body; b.wake();
   // the bike falls the way it leans, the rider comes off
   const fx = b.r2, fz = b.r8, side = ph.lean >= 0 ? 1 : -1, w = 1.8 * side;
   b.wx += fx * w; b.wz += fz * w;
   const d = v.driver, spd = v.speed;
+  // a story rider (invincible, or on a mission's bike) goes down with it and picks it up again (Vehicle._updateDyn
+  // stands it up while someone is on it): a scripted tail or chase must not end with the target lying in the road
+  if (d && d !== 'player' && !v.isPlayer && (d.invincible || v.invincible || v.owner === 'mission')) return;
   if (d === 'player' || v.isPlayer) {
     const P = G.player; if (P && P.vehicle === v) { const vx = v.vx, vz = v.vz; P.leaveVehicle(true); if (P.knockDown) P.knockDown(vx * 0.85, vz * 0.85, clamp(spd * 1.4, 5, 60), null); if (P.ch && P.ch.startRagdoll) P.ch.startRagdoll({ ix: vx * 80, iy: 250, iz: vz * 80, px: P.x, py: P.y + 1, pz: P.z, kind: 'bike', speed: spd, vehicle: v }); }
   } else if (d && d.leaveVehicle) {
     const vx = v.vx, vz = v.vz; d.leaveVehicle(); if (d.launch) d.launch(vx * 0.85, 2.5 + spd * 0.08, vz * 0.85); if (d.ch && d.ch.startRagdoll) d.ch.startRagdoll({ ix: vx * 80, iy: 250, iz: vz * 80, px: d.x, py: d.y + 1, pz: d.z, kind: 'bike', speed: spd, vehicle: v }); if (d.damage) d.damage(clamp(spd * 2, 5, 80), null, 'fall', 0, 0);
   }
-  void why;
 }
 // stand a downed bike back up (when someone gets on it)
 export function bikeUpright(v) {
