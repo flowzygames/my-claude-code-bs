@@ -402,6 +402,8 @@ export class Driver {
       if (L.gap < 8 + spd * 0.4 && (L.vl < vf - 1.5 || L.vl < 2.5)) { const sdl = this._dodgeSide(L); if (sdl) this.avoidLat = sdl; else if (!pursuit || L.gap < 7) aCmd = Math.min(aCmd, this._idm(vf, vDes, L.gap, L.vl, 1.5, 0.5)); }
       if (L.ped || (this.mode === 'route' && v.siren && !this.ignoreTraffic && L.gap < 10 && !this.avoidLat)) aCmd = Math.min(aCmd, this._idm(vf, vDes, L.gap, L.vl, L.ped ? 2.5 : 3, 0.6)); // never through people; ambulances do not ram
       else if (L.gap < 3 && L.vl < 2 && !pursuit) aCmd = Math.min(aCmd, this._idm(vf, vDes, L.gap, L.vl, 1, 0.3));
+      // boxed in with no way round: a getaway or a chaser shoves through (as a desperate driver would)
+      if ((pursuit || this.ignoreTraffic) && !L.ped && L.gap < 4 && spd < 1.2 && !this.avoidLat) { this.shoveT = (this.shoveT || 0) + dt; if (this.shoveT > 2.5) { this.shoveT = 0; this.ignoreV = L.o; this.ignoreT = 3.5; } } else this.shoveT = 0;
     }
     if (stopAt < Infinity) { aCmd = Math.min(aCmd, this._idm(vf, vDes, stopAt, 0, 0.4, 0.45)); if (stopAt < 0.3) aCmd = Math.min(aCmd, -B_HARD); }
     if (pursuit) aCmd = Math.min(aCmd, this._pursuitSpeed(vf, vDes));
@@ -529,7 +531,8 @@ export class Driver {
     if (n.hasLight && !panic) {
       let p = (G.traffic.t + ((n.i + n.j) & 1) * 13) % M.LIGHT_CYCLE; if (w0.axis === 1) p = (p + 13) % M.LIGHT_CYCLE;
       const canStop = vf * vf / (2 * (this.bCom + 2.5)) < dFront - 0.3, mustGo = vf * vf / (2 * B_HARD * 0.85) > dFront + 1.5;
-      if (p >= 12) { go = mustGo; light = !go; }                                         // red
+      if (p >= 10 && p < 13 && w0.turn === 1 && (g.sneak || g.waitT > 3) && dFront < 3) { go = true; g.sneak = true; } // a left turn that waited through the green goes as it changes
+      else if (p >= 12) { go = mustGo; light = !go; }                                    // red
       else if (p >= 10) { const tTo = dFront / Math.max(vf, 1); go = !canStop || (g.go && tTo < 12 - p - 0.25 && this.temp !== 'calm'); light = !go; } // amber
     } else if (!n.hasLight && !panic && dFront < 15 && n.nlinks > 2) {
       // No signal. The bigger road has priority; between equals the two directions take turns (a stop sign each way):
@@ -566,7 +569,7 @@ export class Driver {
         const rq = rr + (o.speed > 4 && o.vx * ox + o.vz * oz < 0 ? o.speed * (this.minor ? 3 : 1.2) : 0); if (Math.abs(ox) < rq && Math.abs(oz) < rq) return 'cross';
       }
       if (inBox && o.speed < 1.2 && !o.parked && Math.abs(hd) < 0.65 && dFront < 6) return 'stuckInBox'; // someone stranded across our way
-      if (left && hd < -0.7 && o.speed > 2.5 && !inBox) { const lf = (o.x - v.x) * fx + (o.z - v.z) * fz, ll = (o.x - v.x) * fz - (o.z - v.z) * fx; if (lf > 2 && lf < 30 + o.speed * 3.2 && ll > -1 && ll < 12) return 'oncoming'; } // turning left: oncoming traffic goes first
+      if (left && hd < -0.7 && o.speed > 2.5 && !inBox) { const lf = (o.x - v.x) * fx + (o.z - v.z) * fz, ll = (o.x - v.x) * fz - (o.z - v.z) * fx; if (lf > 2 && lf < (this.gate && this.gate.sneak ? 16 + rr : 30 + o.speed * 3.2) && ll > -1 && ll < 12) return 'oncoming'; } // turning left: oncoming traffic goes first
       if (left && hd < -0.7 && inBox && o.speed > 1) return 'oncoming';
     }
     // room on the far side: the exit lane must have space for the whole car before we enter
@@ -812,7 +815,7 @@ export class Driver {
     const v = this.v, s = Math.sin(tv.yaw), c = Math.cos(tv.yaw), rx = v.x - tv.x, rz = v.z - tv.z, lf = rx * s + rz * c, ll = rx * c - rz * s;
     const side = ll >= 0 ? 1 : -1, wide = tv.hw + v.hw + 0.5, at = (px, pz) => { _e.x = tv.x + px * c + pz * s; _e.z = tv.z - px * s + pz * c; return _e; };
     const T = this.tactic;
-    if (T === 'tail') { this.follow = { o: tv, gap: 9 }; return null; }
+    if (T === 'tail') { const k = this.slot || 0; this.follow = { o: tv, gap: 8 + k * 7 }; return k ? at((k & 1 ? 1 : -1) * 1.6, -(8 + k * 7) + 4) : null; } // the second and later cars stagger behind
     this.follow = null;
     if (T === 'pit') {
       const P = this.pit || (this.pit = { phase: 'line', t: 0, side, cd: 0 }); P.t += dt; if (P.cd > 0) { P.cd -= dt; return at(side * (wide + 1.5), -tv.hl - v.hl - 5); }
@@ -1049,6 +1052,12 @@ export class Traffic {
       let n = 0; for (const d of this.drivers) if (d.mode === 'cruise') n++;
       const hour = G.sky ? G.sky.hour : 12, dens = (hour > 6.5 && hour < 22 ? 1 : 0.5) * this.density;
       if (n < this.cap * dens) this._spawnAmbient();
+    }
+    // a gun pointed at a driver: stopped, they get out and run; moving, they floor it
+    this.aimT = (this.aimT || 0) - dt;
+    if (this.aimT <= 0 && P.aiming && !P.inVehicle && G.combat && G.combat.current && G.combat.current().ranged) {
+      this.aimT = 0.3; const ax = Math.sin(P.yaw), az = Math.cos(P.yaw);
+      for (const d of this.drivers.slice()) { const v = d.v; if (d.mode !== 'cruise' || d.out || d.bailed) continue; const dx = v.x - P.x, dz = v.z - P.z, dd = Math.hypot(dx, dz); if (dd > 22 || dd < 1 || (dx * ax + dz * az) / dd < 0.93) continue; if (!d.aimedAt) { d.aimedAt = true; if (v.speed < 3 && chance(0.7)) d._bail(P.x, P.z); else d.panic(12); } }
     }
     this.parkT -= dt; if (this.parkT <= 0) { this.parkT = 0.6; this._parkSpots(); }
     this.pullT -= dt; if (this.pullT <= 0) { this.pullT = rand(14, 26); this._pullOut(); }

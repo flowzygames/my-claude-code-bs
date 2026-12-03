@@ -195,13 +195,14 @@ export class Police {
   // who does what: the closest car tails or goes for the PIT, the next boxes in or cuts across ahead, rams at four stars
   _assignTactics() {
     const P = G.player, pv = P.inVehicle ? P.vehicle : null, L = this.level, list = [];
-    for (const u of this.units) if (!u.kind && u.drv && u.state === 'pursue' && !u.standDown && !u.v.dead) list.push(u);
+    if (!(this.seen || this.unseenT < 2.5)) return; // nobody knows where the suspect is: tactics wait for a sighting
+    for (const u of this.units) if (!u.kind && u.drv && u.state === 'pursue' && !u.standDown && !u.v.dead && !u.searching) list.push(u);
     list.sort((a, b) => dist2(a.v.x, a.v.z, P.x, P.z) - dist2(b.v.x, b.v.z, P.x, P.z));
     const chaseT = this.contactT; // how long they have had a car on the suspect
     list.forEach((u, k) => {
       let t = 'tail';
       if (pv) {
-        if (L >= 4) t = ['ram', 'pit', 'block', 'box', 'ram'][k % 5];
+        if (L >= 4) t = ['ram', 'pit', 'block', 'box', 'tail'][k % 5];
         else if (L === 3) t = ['pit', 'box', 'block', 'tail'][k % 4];
         else if (L === 2) t = chaseT > 6 ? ['pit', 'tail', 'box'][k % 3] : 'tail';
         else t = chaseT > 20 && k === 0 ? 'pit' : 'tail';
@@ -209,7 +210,7 @@ export class Police {
       }
       if (t === 'block' && !u.block) { if (!this._intercept(u)) t = 'tail'; }
       if (t !== 'block' && u.block) { u.block = null; u.drv.haltT = 0; u.drv.pursue(P); }
-      u.drv.tactic = t === 'block' ? 'ram' : t;
+      u.drv.tactic = t === 'block' ? 'ram' : t; u.drv.slot = k; // the slot spaces out cars that tail
     });
   }
   // cut across ahead of a fleeing car: a junction on its way, reached before it gets there
@@ -561,8 +562,12 @@ export class Police {
       } else if (u.state === 'deployed') {
         // the suspect drove off, or vanished: get back in and chase or search
         const close = !P.inVehicle && u.cops.some((c) => !c.dead && !c.vehicle && dist2(c.x, c.z, P.x, P.z) < 30); // officers on a foot chase do not turn back for the car
-        const far = knows ? ((d > 55 && !close) || (P.inVehicle && P.vehicle.speed > 9 && d > 25)) : this.unseenT > 12 && !u.cops.some((c) => !c.dead && !c.vehicle && c.los);
-        if (far && !v.dead) { u.remountT = (u.remountT || 0) + dt; if (u.remountT > 0.6) { u.remountT = 0; this._mount(u); } }
+        const far = knows ? ((d > 55 && !close) || (P.inVehicle && P.vehicle.speed > 9 && d > 25)) : this.unseenT > 8 && !u.cops.some((c) => !c.dead && !c.vehicle && dist2(c.x, c.z, P.x, P.z) < 95 && this.eyes(c, P.x, P.y + 1.3, P.z));
+        if (far && !v.dead) {
+          // left behind out of sight (people that far off are not simulated on foot): the crew is back in the car
+          if (d > 130 && !inView(v.x, v.y, v.z, 340)) { for (const c of u.cops) if (!c.dead && !c.removed && !c.vehicle) { c.target = null; c._dropCover(); c.cs = null; c.showWeapon(false); c.enterVehicle(v, u.cops.indexOf(c)); c.setState('stand'); } }
+          u.remountT = (u.remountT || 0) + dt; if (u.remountT > 0.6) { u.remountT = 0; this._mount(u); }
+        }
       }
     }
     if (searchers.length) this._search(searchers, dt);
