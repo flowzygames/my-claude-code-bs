@@ -28,8 +28,6 @@ const CRIMES = {
   trespass: { stars: 2, heat: 1.5, witness: 1, label: 'Restricted area' },
 };
 const HEAT_LEVEL = [0, 0.01, 3, 6.5, 11, 17];
-const TACTICS = ['pit', 'box', 'ram', 'pit', 'ram']; // what each successive pursuit car tries to do (re-dealt by _assignTactics)
-const _sp = { x: 0, z: 0 };
 const _d = { x: 0, z: 0 };
 
 export class Police {
