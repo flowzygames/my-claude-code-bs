@@ -5,6 +5,7 @@ import { G } from '../g.js';
 import { clamp, damp, sign, obbOverlap, closestOnObb, pick, rand, TAU } from '../util.js';
 import { VT, buildVehicleGeometry, wheelGeometry, hubGeometry, paintVehicleAtlas, paintTreadNormal, paintLiveryAtlas, modPartGeometry, neonGeometry, randomMods, RIMS, FINISHES, LIVERIES, MOD_SLOTS } from './vehicleTypes.js';
 export { MOD_SLOTS, randomMods } from './vehicleTypes.js';
+import { occupantGeometry } from './vehicleTypes.js'; // missing after the cars/characters merges: boot threw "occupantGeometry is not defined"
 import { groundHeight, isWater, WATER_Y, surfaceAt } from '../world/map.js';
 import { TEX } from '../world/textures.js';
 import { installPhysics } from './physapi.js';

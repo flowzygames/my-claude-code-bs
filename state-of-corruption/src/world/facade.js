@@ -9,6 +9,7 @@ export const FX = {
   uNight: { value: 0 }, uDayK: { value: 1 }, uWet: { value: 0 },
   uSkyH: { value: new THREE.Color(0.62, 0.72, 0.82) }, uSkyZ: { value: new THREE.Color(0.22, 0.42, 0.78) },
   uNoise: { value: null },
+  uDark: { value: new THREE.Vector4(0, 0, -1, -1) }, // blackout rectangle x0,z0,x1,z1: windows inside it stay dark (game/eventfx.js power cuts)
 };
 
 // Business kinds a shop bay can show through its windows (index = value packed into the aux attribute, see city.js shopfront()).
@@ -397,8 +398,9 @@ uniform vec4 uTrim;   // rgb surround colour, a width (m)
 uniform vec4 uFrame;  // rgb frame colour, a frame width (m)
 uniform vec4 uLook;   // lit probability, floor band (m), pier width (m), AC probability
 uniform vec4 uPane;   // panes x, panes y, wall roughness, row period (0 = windows on every row)
-uniform float uNight; uniform float uDayK; uniform vec3 uSkyH; uniform vec3 uSkyZ;
+uniform float uNight; uniform float uDayK; uniform vec3 uSkyH; uniform vec3 uSkyZ; uniform vec4 uDark;
 varying vec3 vFW; varying vec3 vFN; varying vec4 vFAux; varying vec2 vFUv;
+float fcPower() { return 1.0 - step(uDark.x, vFW.x) * step(vFW.x, uDark.z) * step(uDark.y, vFW.z) * step(vFW.z, uDark.w); } // 0 inside a blackout
 vec3 fcEmi = vec3(0.0); float fcRough = 0.9; float fcMetal = 0.0; vec3 fcN = vec3(0.0, 1.0, 0.0); float fcNk = 0.0;
 
 float fh(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -545,7 +547,7 @@ void fcFacade(inout vec3 alb) {
   }
   float fl = fh(vec2(cell.y, seed));
   float litP = uLook.x * (0.3 + 1.5 * fl * step(0.3, fh(vec2(cell.y, seed + 2.0))));
-  float on = step(fh(vec2(floor(cell.x / 3.0), cell.y) + seed + 2.2), litP) * step(0.12, fh(id + 2.9)) * smoothstep(0.1, 0.55, uNight + 0.3 * (fh(id + 6.1) - 0.5));
+  float on = step(fh(vec2(floor(cell.x / 3.0), cell.y) + seed + 2.2), litP) * step(0.12, fh(id + 2.9)) * smoothstep(0.1, 0.55, uNight + 0.3 * (fh(id + 6.1) - 0.5)) * fcPower();
   vec3 room = vec3(cs.x, cs.y, 7.0 + 5.0 * fh(id + 1.7));
   vec3 inner = fcRoom(q, vt, room, id, on, 0.0);
   float cover = step(0.6, fh(vec2(cell.y, seed + 5.0))) * fh(id + 9.1) * 0.6;
@@ -612,7 +614,7 @@ void fcFacade(inout vec3 alb) {
   vec4 dc = texture2D(uDecal, vec2((mod(di, 4.0) + duc.x) * 0.25, (3.0 - floor(di / 4.0) + duc.y) * 0.25));
   if (min(dq.x, dq.y) < 0.0) { alb = trim * 0.7; return; }
   float lit = step(0.15, fh(id + 2.2));
-  float on = mix(0.1, 0.78, lit) * smoothstep(0.05, 0.4, uNight) + 0.3 * uDayK;
+  float on = (mix(0.1, 0.78, lit) * smoothstep(0.05, 0.4, uNight) + 0.3 * uDayK) * mix(0.05, 1.0, fcPower());
   vec3 room = vec3(W, H - 0.3, 5.0 + 3.5 * fh(id + 1.7));
   vec3 inner = fcShop(q, vt, room, kind, id, on);
   if (inDoor) {
@@ -627,7 +629,7 @@ void fcFacade(inout vec3 alb) {
   vec3 sR = reflect(V, N);
   fcEmi = mix(inner, fcSky(sR, seed) * uGlass.rgb, clamp(sfres + uGlass.a + 0.05 * grime, 0.0, 1.0));
   float dk = dc.a * step(0.0, min(du.x, du.y)) * step(max(du.x, du.y), 1.0) * step(0.3, fh(id + 52.0)) * (inDoor ? 0.0 : 1.0) * step(0.0, di);
-  fcEmi = mix(fcEmi, dc.rgb * (uDayK * 0.7 + (glowD ? 1.7 * smoothstep(0.0, 0.3, uNight) * lit : 0.5 * on)), dk);
+  fcEmi = mix(fcEmi, dc.rgb * (uDayK * 0.7 + (glowD ? 1.7 * smoothstep(0.0, 0.3, uNight) * lit * fcPower() : 0.5 * on)), dk);
   alb = vec3(0.02); fcRough = 0.06;
   return;
   #endif
@@ -673,7 +675,7 @@ void fcFacade(inout vec3 alb) {
     #endif
     if (fd < uFrame.a) { alb = uFrame.rgb * headShade; fcRough = 0.55; return; }
     float litP = uLook.x * (0.5 + fh(vec2(cell.y, seed)));
-    float on = step(fh(id + 2.2), litP) * smoothstep(0.1, 0.55, uNight + 0.3 * (fh(id + 6.1) - 0.5));
+    float on = step(fh(id + 2.2), litP) * smoothstep(0.1, 0.55, uNight + 0.3 * (fh(id + 6.1) - 0.5)) * fcPower();
     vec3 room = vec3(cw, cs.y, 3.5 + 3.0 * fh(id + 1.7));
     vec3 inner = fcRoom(q, vt, room, id, on, 0.0);
     float hb = fh(id + 3.3);
@@ -728,7 +730,7 @@ void fcFacade(inout vec3 alb) {
 function inject(mat, uniforms, std) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
-    sh.uniforms.uNight = FX.uNight; sh.uniforms.uDayK = FX.uDayK; sh.uniforms.uSkyH = FX.uSkyH; sh.uniforms.uSkyZ = FX.uSkyZ;
+    sh.uniforms.uNight = FX.uNight; sh.uniforms.uDayK = FX.uDayK; sh.uniforms.uSkyH = FX.uSkyH; sh.uniforms.uSkyZ = FX.uSkyZ; sh.uniforms.uDark = FX.uDark;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aux;\nvarying vec3 vFW; varying vec3 vFN; varying vec4 vFAux; varying vec2 vFUv;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFW = (modelMatrix * vec4(transformed, 1.0)).xyz; vFN = normalize(mat3(modelMatrix) * normal); vFAux = aux; vFUv = uv;');

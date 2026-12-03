@@ -18,6 +18,7 @@ import { Venues } from './venues.js';
 import { Buildings } from './buildings.js';
 import { ModShops } from './modshop.js';
 import { Garages } from './garage.js';
+import { Events } from './events.js'; // random world events + emergency services (events.js)
 import { POI } from '../world/map.js';
 
 export function installGame() {
@@ -63,4 +64,5 @@ export function installGame() {
     bldg(kind, opts = {}) { const B = G.buildings, e = B.byId.get(kind) || B.list.find((b) => b.kind === kind && (opts.big === undefined || !!b.big === opts.big)); if (!e) return null; B.enter(e, opts); return e; },
     door(id, open = true) { const S = G.shops, e = S.byId.get(id) || S.list.find((s) => s.kind === id && (!open || S.isOpen(s))); if (!e) return null; const f = S.front(e); G.player.teleport(f.x, f.z, e.yaw + Math.PI); return e; },
   };
+  G.events = new Events(); // random world events (events.js); adds G.test.event(id, opts)
 }
