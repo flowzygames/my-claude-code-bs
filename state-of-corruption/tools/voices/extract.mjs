@@ -1,8 +1,9 @@
 // Collects every spoken line in the game into tools/voices/script.json for recording.
 //   node tools/voices/extract.mjs
 // Dialogue is found in the source by shape: a call or array whose first two entries are string literals and whose
-// first entry is a speaker id from SPEAKERS (src/game/missions.js). Barks come from BARKS (src/entities/peds.js),
-// radio talk from src/game/radio.js.
+// first entry is a speaker id from SPEAKERS (src/game/missions.js). Barks come from BARKS (src/entities/peds.js) and
+// LIFE_BARKS (src/entities/pedtalk.js); two-person street conversations from CONVOS (pedtalk.js), each line recorded once
+// by its speaker's street voice as a bark clip; radio talk from src/game/radio.js.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,13 +57,30 @@ for (const f of ['src/game/story_act1.js', 'src/game/story_act2.js', 'src/game/s
 
 // barks: BARKS = { category: ['...'] } — each category is recorded by the voices listed for it in cast.json
 let nb = 0;
-walk.simple(parse('src/entities/peds.js'), { VariableDeclarator(n) {
-  if (n.id.name !== 'BARKS' || !n.init || n.init.type !== 'ObjectExpression') return;
+for (const [file, name] of [['src/entities/peds.js', 'BARKS'], ['src/entities/pedtalk.js', 'LIFE_BARKS']]) walk.simple(parse(file), { VariableDeclarator(n) {
+  if (n.id.name !== name || !n.init || n.init.type !== 'ObjectExpression') return;
   for (const p of n.init.properties) {
     const cat = p.key.name || p.key.value; if (p.value.type !== 'ArrayExpression') continue;
     const voices = cast.barkCategories[cat] || cast.barkCategories['*'];
     if (!cast.barkCategories[cat]) warn.push(`bark category '${cat}' has no voices in cast.json (using default)`);
     for (const e of p.value.elements) { const t = str(e); if (!t) continue; nb++; for (const v of voices) add('bark', v, t, 'bk_' + v, { cat, ...((cast.megaCategories || []).includes(cat) ? { fx: 'mega' } : {}) }); } // one pack per bark voice, loaded as that voice is first heard
+  }
+} });
+// street conversations: CONVOS = [{ id, a: 'voice', b: 'voice', where, need?, lines: [['a' | 'b', '...'], ...] }]
+let nc = 0, ncl = 0;
+walk.simple(parse('src/entities/pedtalk.js'), { VariableDeclarator(n) {
+  if (n.id.name !== 'CONVOS' || !n.init || n.init.type !== 'ArrayExpression') return;
+  for (const o of n.init.elements) {
+    if (!o || o.type !== 'ObjectExpression') continue;
+    const id = str(prop(o, 'id')?.value), va = str(prop(o, 'a')?.value), vb = str(prop(o, 'b')?.value), L = prop(o, 'lines')?.value;
+    if (!va || !vb || !L || L.type !== 'ArrayExpression') { warn.push(`convo ${id}: needs literal a, b and lines`); continue; }
+    for (const v of [va, vb]) if (!cast.barkVoices[v]) warn.push(`convo ${id}: voice '${v}' is not in cast.json barkVoices`);
+    nc++;
+    for (const ln of L.elements) {
+      const who = ln && ln.type === 'ArrayExpression' ? str(ln.elements[0]) : null, t = ln && ln.type === 'ArrayExpression' ? str(ln.elements[1]) : null;
+      if ((who !== 'a' && who !== 'b') || !t) { warn.push(`convo ${id}: a line is not ['a' | 'b', 'literal text']`); continue; }
+      const v = who === 'a' ? va : vb; ncl++; add('bark', v, t, 'bk_' + v, { convo: id });
+    }
   }
 } });
 
@@ -75,6 +93,7 @@ for (const n of radio.NEWS) for (const [w, t] of n.lines) add('line', w, t, 'rad
 fs.writeFileSync(path.join(root, 'tools/voices/script.json'), JSON.stringify({ notes, items }, null, 1));
 const by = {}; for (const it of items) { const g = by[it.group] || (by[it.group] = { n: 0, c: 0 }); g.n++; g.c += it.text.length; }
 const whoN = {}; for (const it of items) if (it.kind === 'line') whoN[it.who] = (whoN[it.who] || 0) + 1;
+console.log('conversations', nc, '| conversation lines', ncl);
 console.log('clips', items.length, '| bark texts', nb, '| est. minutes', (items.reduce((s, i) => s + i.text.length, 0) / 15 / 60).toFixed(1));
 console.log('groups', Object.entries(by).map(([g, v]) => `${g}:${v.n}`).join(' '));
 console.log('speakers', Object.entries(whoN).sort((a, b) => b[1] - a[1]).map(([w, n]) => `${w}:${n}`).join(' '));

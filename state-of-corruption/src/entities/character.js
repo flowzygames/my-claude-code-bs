@@ -13,7 +13,7 @@ import { charMaterial, charDepthMaterial, ROW, BONE_TEXELS } from './charshade.j
 import { animate as animStep, resetPose, hitReact } from './charanim.js'; // [anim]
 import { CharPhys } from './charphys.js';
 
-const MAXC = 110;
+let MAXC = 110; // HOOK(npc): CharBatch raises this from G.quality.maxChars (the crowd budget set in pedtypes.js)
 // pose indices (the first 20 keep their historic meaning)
 const HIP = 0, RPITCH = 1, RROLL = 2, SPITCH = 3, SYAW = 4, HYAW = 5, HPITCH = 6,
   LSP = 7, LSR = 8, LEL = 9, RSP = 10, RSR = 11, REL = 12,
@@ -21,6 +21,8 @@ const HIP = 0, RPITCH = 1, RROLL = 2, SPITCH = 3, SYAW = 4, HYAW = 5, HPITCH = 6
   PYAW = 20, PROLL = 21, SROLL = 22, HROLL = 23, LST = 24, RST = 25, LAN = 26, RAN = 27, LWR = 28, RWR = 29,
   // [anim] channels added by the animation system (charanim.js): pelvis offset, leg twist, shoulder raise / protraction, finger curl
   PX = 30, PZ = 31, LTW = 32, RTW = 33, LSH = 34, RSH = 35, LSF = 36, RSF = 37, LFC = 38, RFC = 39, NPOSE = 40;
+// HOOK(npc): pose indices for the walk-style / held-prop overlay in pedtypes.js (Character.styleFn)
+export { POSE } from './animclips.js';
 // skeleton (metres at height 1)
 const TL = 0.54, UARM = 0.30, FARM = 0.27, THIGH = 0.45, SHIN = 0.43, ANKLE = 0.065;
 
@@ -305,7 +307,7 @@ export class Character {
 const FISTY = { punch: 1, guard: 1, run: 1, sprint: 1, carry: 1, cower: 1, tied: 1 };
 const GRIPPY = { drive: 1, ride: 1 };
 const NO_BLOB = { drive: 1, ride: 1, swim: 1, tread: 1, sit: 1, sitTalk: 1 };
-const MAXR = 128; // rows in the bone texture (characters drawn per frame, seated occupants included)
+let MAXR = 128; // rows in the bone texture (characters drawn per frame, seated occupants included); raised for big crowds below
 const _c3 = new THREE.Color();
 // ---- look -> shape and shading parameters
 const SIG_KEYS = ['skin', 'hair', 'shirt', 'jacket', 'pants', 'shoes', 'hat', 'female', 'bulk', 'belly', 'sleeves', 'shorts', 'tie', 'tieColor', 'jacketStyle', 'hatStyle', 'hairStyle', 'beard', 'glasses', 'vest', 'gloves', 'boots', 'top', 'tucked', 'dress', 'skirt', 'apron', 'mask', 'age', 'lips', 'eyes', 'bald', 'longHair', 'hood', 'goggles', 'label', 'pattern', 'height', 'track', 'cargo', 'freckles', 'tights', 'belt', 'duty', 'pads'];
@@ -413,6 +415,7 @@ export class CharBatch {
     const Q = G.quality, low = Q.level === 0, hi = Q.level >= 2;
     this.low = low; this.hi = hi;
     // bone texture: one row per drawn character
+    MAXR = Math.max(128, Math.min(320, (G.quality.maxChars || 0) + 24)); // HOOK(npc): crowd budget (pedtypes.js applyCrowdBudget)
     this.boneData = new Float32Array(ROW * MAXR * 4);
     this.boneTex = new THREE.DataTexture(this.boneData, ROW, MAXR, THREE.RGBAFormat, THREE.FloatType);
     this.boneTex.magFilter = this.boneTex.minFilter = THREE.NearestFilter; this.boneTex.generateMipmaps = false; this.boneTex.needsUpdate = true;
@@ -640,8 +643,9 @@ export class CharBatch {
       if (c._rag) { this.phys.frame(c, dt, D, _R, _W); mT(_t2, Wb(BN.chest), 0, -SK.chestY, 0); } // the physics drives the skeleton
       else {
         this._skeleton(c, _R, D);
-          if (seat && c._eyeT > 0) { const H = Wb(BN.head), err = H[13] + H[5] * 0.085 - c._vy0 - c._eyeT; c._sdrop = clamp((c._sdrop || 0) + err * 0.5, 0, 0.09); }
+        if (seat && c._eyeT > 0) { const H = Wb(BN.head), err = H[13] + H[5] * 0.085 - c._vy0 - c._eyeT; c._sdrop = clamp((c._sdrop || 0) + err * 0.5, 0, 0.09); }
       }
+      { const SKT = c.sockets; if (SKT) { SKT.torso.set(_t2); SKT.hand[0].set(Wb(BN.handL)); SKT.hand[1].set(Wb(BN.handR)); SKT.frame = G.frame; } } // HOOK(npc): torso / hand frames for held props (pedprops.js)
       // track speed for the ragdoll's initial velocity, and the held-weapon socket
       if (dt > 0) { c._vx = (c.x - (c._px ?? c.x)) / dt; c._vz = (c.z - (c._pz ?? c.z)) / dt; if (Math.abs(c._vx) > 30 || Math.abs(c._vz) > 30) c._vx = c._vz = 0; } c._px = c.x; c._pz = c.z;
       this._socket(c);
