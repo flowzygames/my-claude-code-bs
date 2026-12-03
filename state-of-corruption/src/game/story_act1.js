@@ -4,7 +4,7 @@ import { G } from '../g.js';
 import { POI } from '../world/map.js';
 import { dist2 } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { cast, at, lane, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, autopilot, scriptedHeli, rooftopGunman, flipCar, onSet, exterior, beat } from './storykit.js';
+import { cast, at, lane, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, autopilot, scriptedHeli, rooftopGunman, flipCar, onSet, exterior, beat, opening, greet, toDoor, adopt, adoptProp, walkTalk, backToWork } from './storykit.js';
 
 let introStage = 0; // checkpoint inside the prologue (survives a retry)
 
@@ -107,21 +107,22 @@ export function defineAct1(S) {
           9,
           [['DISPATCH', 'Suspect vehicle eastbound, approaching the port. All units, he is not stopping.', { fx: 'radio' }], ['DEKE', 'He never stops. That\'s the whole point of him.']],
         ]);
-        await m.goTo(hp.park, { r: 8, text: 'Get the crew to the <b>switch car</b> at Halcyon Imports, by the docks.', vehicle: car, stop: true });
+        // the warehouse: the car brakes into the kerb by itself and the scene picks up from the follow camera
+        await m.arrive(hp.park, { r: 8, text: 'Get the crew to the <b>switch car</b> at Halcyon Imports, by the docks.', vehicle: car, stop: true, park: true, yaw: hp.parkYaw });
         m.clearFail(bail); cops.remove(); if (air) air.stop();
 
         // ---- the switch: somebody has to go loud
-        m.cine(true); introStage = 2; m.mood('storm');
-        car.x = hp.park.x; car.z = hp.park.z; car.yaw = hp.parkYaw; car.vx = car.vz = 0; car.angVel = 0;
+        m.cine(true, { blend: 1.2 }); introStage = 2; m.mood('storm');
+        car.vx = car.vz = 0; car.angVel = 0;
         const sw = m.driven('calder', hp.park.x - 10.5, hp.park.z, hp.parkYaw, { kind: 'hale' }, { color: 0x6a6f78 }); sw.drv.halt(99999); sw.drv.ignoreTraffic = true;
         P.leaveVehicle(true); for (const p of [saint, deke, danny]) p.leaveVehicle(-1);
         const vm = at(hp, 1.0, -1.6), sm = at(hp, 1.0, 1.1), dm = at(hp, 2.1, -3.2), km = at(hp, 2.2, -7.6);
-        m.put(P, vm.x, vm.z); m.put(saint, sm.x, sm.z); m.put(danny, dm.x, dm.z); m.put(deke, car.x - 2.6, car.z - 1.9);
-        face(P, saint); face(saint, P); face(danny, P);
-        // wide and wet: the warehouse, two cars nose to tail, the crew spilling out into the rain
+        // wide and wet: the warehouse, two cars nose to tail, the crew spilling out into the rain and onto their marks
         m.establish(hp, { r: 30, h: 13, r1: 12, h1: 2.6, dur: 7, lookY: 1.2, sweep: 0.25 });
+        m.walk(P, vm.x, vm.z, { timeout: 3 }); m.walk(saint, sm.x, sm.z, { timeout: 3 }); m.walk(danny, dm.x, dm.z, { timeout: 3 });
         m.walk(deke, km.x, km.z, { wait: false, then: () => { deke.ch.weapon = 'none'; m.pose(deke, animOr('lean', 'idle')); } });
         await m.say('SAINT', 'Out. Bags in the grey one. Move.', { ch: saint.ch });
+        face(P, saint); face(saint, P); face(danny, P);
         m.frame('cu', deke, P, { dur: 6 });
         await m.say('DEKE', 'Whole district lit up before we touched the glass, boss. Somebody sang.', { ch: deke.ch });
         // Saint hands the bag off to Deke and turns on Vincent
@@ -171,7 +172,7 @@ export function defineAct1(S) {
         7,
         [['DISPATCH', 'Spike strip going down at Fifteenth and Carver. He is driving straight into it.', { fx: 'radio' }]],
       ]);
-      await m.goTo(end, { r: 14, text: 'Go loud. Drag the cops <b>away from the docks</b>.', vehicle: car });
+      await m.arrive(end, { r: 14, text: 'Go loud. Drag the cops <b>away from the docks</b>.', vehicle: car });
       m.clearFail(bail2);
       // the end of the road: the car slews into the blockade in slow motion
       m.cine(true); cops2.stop(); m.mood('storm');
@@ -255,7 +256,9 @@ export function defineAct1(S) {
           await m.fade(0, 1.0);
         }
         m.help({ kbm: 'Move with [[key:KeyW]][[key:KeyA]][[key:KeyS]][[key:KeyD]]. Hold [[key:ShiftLeft]] to sprint. Move the mouse to look.', pad: 'Move with [[LS]] and look with [[RS]]. Click [[foot:sprint]] to sprint.', touch: 'Left thumb moves. Drag the right side of the screen to look around.' }, 10);
-        await m.goTo(at(rp, 2.6), { r: 3.2, text: 'Walk to <b>Rosa\'s Diner</b>.', onFoot: true });
+        // the diner's door is the trigger: he reaches it, the camera falls in beside him, and he pushes in
+        await m.door(rp, { text: 'Walk to <b>Rosa\'s Diner</b>.', r: 3 });
+        await toDoor(m, rp);
 
         // ---- the diner: Rosa is behind the counter; he takes the stool in front of her
         await onSet(m, 'diner', rp, async (I, X, Z) => {
@@ -299,13 +302,17 @@ export function defineAct1(S) {
         const g1 = at(gp, 0.8, -2.8), g2 = at(gp, 1.4, 4.4);
         const t1 = m.enemy(g1.x, g1.z, 'hale', 'fists', { health: 70, hostile: false, anim: 'smoke' }), t2 = m.enemy(g2.x, g2.z, 'hale', 'bat', { health: 60, hostile: false });
         t1.yaw = t2.yaw = gp.faceYaw; t1.alertRange = 0; t2.alertRange = 0;
-        await m.goTo(at(gp, 6), { r: 7, text: 'Go to <b>Cross Auto</b> on Mercy Ave.' });
+        // an invisible volume across the forecourt: walk or drive into it and the scene picks up where he stands
+        await m.arrive(at(gp, 6), { r: 10, text: 'Go to <b>Cross Auto</b> on Mercy Ave.', pull: true });
+        m.cine(true, { blend: 1.1 });
         if (P.inVehicle) P.leaveVehicle(true);
-        m.cine(true);
-        const vp = at(gp, 1.7, -1.3); m.put(P, vp.x, vp.z); face(P, deke); face(deke, P); face(t1, P); face(t2, P);
-        m.establish(gp, { r: 26, h: 9, r1: 15, h1: 1.7, dur: 8, lookY: 1.6, credit: ['Mercy Avenue', 'Cross Auto'] });
+        const vp = at(gp, 1.7, -1.3), wk = m.walk(P, vp.x, vp.z, { timeout: 8 });
+        // over his shoulder as he walks up to his father's car, Deke leaning on it like he paid for it
+        m.frame('back', P, deke, { dur: 10, still: true }); G.menus.credit('Mercy Avenue', 'Cross Auto');
+        deke.faceTarget = P; t1.faceTarget = P; t2.faceTarget = P;
         await m.say('VINCENT', 'A seventy-one Brigand. Dad rebuilt that engine twice. I rebuilt it once, and he rebuilt it again to fix what I did.', { ch: P.ch });
         G.menus.credit('', '');
+        await wk; face(P, deke);
         await m.talk({ VINCENT: P, DEKE: deke }, [
           ['DEKE', 'Shop\'s closed, pal. Under new management.', { anim: 'lean', shot: 'low' }],
           ['VINCENT', 'You\'re leaning on a Cross family car.', { shot: 'ots' }],
@@ -352,8 +359,9 @@ export function defineAct1(S) {
       G.police.setLevel(1); G.police.lastSeen.x = P.x; G.police.lastSeen.z = P.z;
       m.help('The stars are your <b>wanted level</b>. Get out of sight and stay there until they stop flashing. More stars means more cops, and they stop asking nicely.', 12);
       await m.loseWanted('Lose the <b>cops</b>.');
-      await m.goTo(rp.park, { r: 6, text: 'Drive back to <b>Rosa\'s</b>.', stop: true });
-      if (P.inVehicle) P.leaveVehicle(true);
+      // pull up outside: a faint parking bay on the kerb, the car eases in, and he walks in through the door
+      await m.arrive(rp.park, { r: 6, text: 'Drive back to <b>Rosa\'s</b>.', stop: true, park: true, yaw: rp.parkYaw });
+      await toDoor(m, rp);
 
       // ---- the booth: she slides a plate across and sits down opposite him
       await onSet(m, 'diner', rp, async (I, X, Z) => {
@@ -387,14 +395,10 @@ export function defineAct1(S) {
       const P = m.P, jp = POI.jax, st = POI.storage, sp = at(jp, 2.7), unit = at(st, 1.5, 14);
       let jax = null;
       if (m.before(1)) {
+        // Jax, on his knees at somebody's front wheel; he does not look up until he hears the voice
         const j0 = at(jp, 0.3); jax = cast(m, 'jax', j0.x, j0.z, jp.faceYaw, { anim: 'kneel' });
-        if (P.inVehicle) P.leaveVehicle(true);
-        m.cine(true); m.put(P, sp.x + jp.dir.x * 5, sp.z + jp.dir.z * 5, jp.faceYaw + Math.PI);
-        m.establish(jp, { r: 26, h: 9, r1: 11, h1: 1.9, dur: 7, lookY: 1.2, credit: ['Ironside', 'Wrench Works'] });
-        const wk = m.walk(P, sp.x, sp.z, { timeout: 6 });
-        await m.wait(3.2); G.menus.credit('', '');
+        await opening(m, jax, { name: 'JAX', notice: false, dist: 2.1, mark: m.giver ? null : sp, est: [jp, { r: 26, h: 9, r1: 11, h1: 1.9, dur: 7, lookY: 1.2, credit: ['Ironside', 'Wrench Works'] }], estHold: 3.2 });
         m.frame('profile', jax, null, { dur: 6 });
-        await wk;
         await m.talk({ VINCENT: P, JAX: jax }, [
           ['JAX', 'We\'re closed unless you\'re bleeding oil.', { shot: 'hold', gest: '', noTurn: true }],
           ['JAX', 'Oh. Oh, no way. You\'re him. You\'re taller in the stories.', { shot: 'cu', anim: 'idle', expr: 'smile' }],
@@ -411,13 +415,15 @@ export function defineAct1(S) {
         ]);
         m.armed = false;
         m.cine(false); G.combat.give('pistol', 48); G.hud.pickupText('P9 Pistol acquired');
+        backToWork(jax, 'kneel');
         m.help({ kbm: '[[key:Digit1]]–[[key:Digit8]] or the mouse wheel switches weapons. Hold [[key:RMB]] to aim, [[key:LMB]] to fire, [[key:KeyR]] to reload.', pad: 'Tap [[foot:wheel]] for the next weapon, hold it for the wheel. Hold [[foot:aim]] to aim, [[foot:fire]] to fire, [[foot:reload]] to reload.', touch: 'WPN switches weapons. Hold the red button to fire — your aim snaps to the nearest threat.' }, 12);
         // Tillman Street is a drive: if his own car is not close by, Jax lends him the shop runabout
         { const lv = P.lastVehicle; if (!lv || lv.removed || lv.dead || dist2(lv.x, lv.z, P.x, P.z) > 60) { const lp = at(jp, 7, -6); const loan = m.vehicle('calder', lp.x, lp.z, jp.faceYaw + Math.PI / 2, { color: 0x3a5a78 }); loan.locked = false; loan.owner = 'player'; m.banter([['JAX', 'Take the blue Calder out front. It\'s a loaner. Everything in here is a loaner, technically.']]); } }
-        await m.goTo(unit, { r: 3, text: 'Search <b>unit 14</b> at U-Lock Storage.', onFoot: true });
+        // the shutter of unit 14 is the trigger; its padlock catches the light as he comes down the row
+        await m.arrive(unit, { r: 2.4, text: 'Search <b>unit 14</b> at U-Lock Storage.', onFoot: true, cue: 'glint', h: 1.05 });
         // ---- the unit: shutter up, the letter
-        m.cine(true);
-        m.put(P, unit.x, unit.z, st.faceYaw + Math.PI); m.pose(P, 'kneel'); if (G.audio) G.audio.play('door', 0.6);
+        m.cine(true, { blend: 0.9 });
+        m.walk(P, unit.x, unit.z, { timeout: 1.6, yaw: st.faceYaw + Math.PI, anim: 'kneel' }); if (G.audio) G.audio.play('door', 0.6);
         m.shot({ x: unit.x + 3.2, y: 1.7, z: unit.z + st.dir.z * 4.2 - 1 }, { x: unit.x, y: 0.9, z: unit.z }, { to: { x: unit.x + 2.2, y: 1.2, z: unit.z + st.dir.z * 3 - 1 }, dur: 9, fov: 38, sway: 0.4, light: P });
         await m.say('VINCENT', 'My name on the envelope. He still dots the i with a circle.', { ch: P.ch });
         // over his shoulder, down onto the letter in his hands
@@ -453,10 +459,10 @@ export function defineAct1(S) {
         m.checkpoint(2, 'Out of Tillman Street');
       }
       await m.loseWanted();
-      await m.goTo(at(jp, 3), { r: 4, text: 'Bring the laptop back to <b>Jax</b>.' });
-      if (P.inVehicle) P.leaveVehicle(true);
-      const j1 = at(jp, 0.6, 1.2); if (!jax || jax.removed) jax = cast(m, 'jax', j1.x, j1.z, jp.faceYaw); else { m.put(jax, j1.x, j1.z, jp.faceYaw); m.pose(jax, 'idle'); }
-      m.cine(true); m.put(P, sp.x, sp.z, jp.faceYaw + Math.PI);
+      // Jax is back at work at the garage: find him, walk up, and the scene starts where he is
+      const j1 = at(jp, 0.6, 1.2); if (!jax || jax.removed) jax = cast(m, 'jax', j1.x, j1.z, jp.faceYaw, { anim: 'kneel' });
+      await m.meet(jax, { text: 'Bring the laptop back to <b>Jax</b>.', name: 'Jax' });
+      await opening(m, jax, { name: 'JAX', rise: true, noGreet: true, dist: 1.9 });
       await m.talk({ VINCENT: P, JAX: jax }, [
         ['JAX', 'Okay. Okay. That is military-grade. That is Danny being paranoid. Which, fair.', { do: () => { jax.ch.weapon = 'phone'; } }],
         ['JAX', 'I know a girl. Izzy. She cracks bank apps to relax. Give her a few days and a lot of energy drinks.', { gest: 'shrug' }],
@@ -474,40 +480,44 @@ export function defineAct1(S) {
     restart() { const p = at(POI.elysium, 6); G.player.teleport(p.x, p.z, POI.elysium.faceYaw + Math.PI); },
     async run(m) {
       const P = m.P, ep = POI.elysium, jw = POI.jewel, hp = POI.halcyon;
-      if (P.inVehicle && m.before(1)) P.leaveVehicle(true);
-      G.sky.setTime(m.before(1) ? 21.2 : 21.6); G.sky.locked = true;
+      // walked up to the door at whatever hour it is; the night falls inside, where nobody can see the sky
+      if (!m.giver) { G.sky.setTime(m.before(1) ? 21.2 : 21.6); } G.sky.locked = true;
       let car = null, c1 = null, c2 = null;
       const crew = (v) => { c1 = cast(m, 'deke', v.x + 2.5, v.z + 2, 0, { kind: 'hale', weapon: 'smg' }); c2 = m.ped({ x: v.x + 2.5, z: v.z - 2, kind: 'hale', name: 'Crew', invincible: true, weapon: 'shotgun' }); };
       if (m.before(1)) {
-        // the door: neon, a queue, a bouncer built like a vending machine
-        m.cine(true);
-        const b0 = at(ep, 0.5, 1.3), bouncer = m.ped({ x: b0.x, z: b0.z, yaw: ep.faceYaw, kind: 'hale', name: 'Bouncer', invincible: true, anim: animOr('arms', 'idle') });
-        for (let i = 0; i < 4; i++) { const q = at(ep, 1.4 + i * 0.1, -2.2 - i * 0.9); m.ped({ x: q.x, z: q.z, yaw: ep.faceYaw + Math.PI / 2, kind: 'club', anim: i % 2 ? 'phone' : 'talk', state: 'stand' }); }
-        const sp = at(ep, 2.6); m.put(P, sp.x + ep.dir.x * 6, sp.z + ep.dir.z * 6, ep.faceYaw + Math.PI);
-        m.establish(ep, { r: 34, h: 14, r1: 13, h1: 2.0, dur: 8, lookY: 3.4, lookY0: 8, fov: 46, credit: ['Ocean Drive', 'Club Elysium'] });
-        const wk = m.walk(P, sp.x, sp.z, { timeout: 7 });
-        await m.wait(2.6); G.menus.credit('', '');
-        m.track(P, { side: -1, dist: 2.6, ahead: 2.2, fov: 34 });
+        // the door: neon, a queue, a bouncer built like a vending machine (out there already, if he walked up to him)
+        const b0 = at(ep, 0.5, 1.3), bouncer = m.giver && m.giver.ped ? adopt(m, m.giver.ped) : m.ped({ x: b0.x, z: b0.z, yaw: ep.faceYaw, kind: 'hale', name: 'Bouncer', invincible: true, anim: 'idle' });
+        if (bouncer.ch) bouncer.ch.gest = 'arms';
+        if (!m.giver || !(m.giver.extras || []).length) for (let i = 0; i < 4; i++) { const q = at(ep, 1.4 + i * 0.1, -2.2 - i * 0.9); m.ped({ x: q.x, z: q.z, yaw: ep.faceYaw + Math.PI / 2, kind: 'club', anim: i % 2 ? 'phone' : 'talk', state: 'stand' }); }
+        const sp = at(ep, 2.6);
+        await opening(m, bouncer, { name: 'GUARD', mark: sp, wait: false, notice: false, noGreet: true, est: [ep, { r: 34, h: 14, r1: 13, h1: 2.0, dur: 8, lookY: 3.4, lookY0: 8, fov: 46, credit: ['Ocean Drive', 'Club Elysium'] }], estHold: 2.6,
+          first: () => m.track(P, { side: -1, dist: 2.6, ahead: 2.2, fov: 34 }) });
+        const wk = m.walks.length ? m.until(() => !m.walks.length, 8) : Promise.resolve();
+        if (!m.giver) m.track(P, { side: -1, dist: 2.6, ahead: 2.2, fov: 34 });
         await m.say('VINCENT', 'Club Elysium. He always did like a name with a halo on it.', { ch: P.ch });
-        await wk;
+        await wk; face(P, bouncer); bouncer.faceTarget = P;
         m.stage({ VINCENT: P, GUARD: bouncer });
         await m.d('GUARD', 'List only, pal.', { shot: 'low' });
         await m.d('GUARD', 'Oh. Mister Hale said send you straight up. He said you\'d look hungry.', { shot: 'ots', gest: 'wave' });
         // inside: across the dance floor to the white sofa
         await onSet(m, 'vip', ep, async (I, X, Z) => {
-          // clear the floor between the door and the sofa, so the lens has a path through the crowd
-          for (const p of G.interiors.npcs) { if (p.removed) continue; if (dist2(p.x, p.z, X + 20.6, Z + 7.4) < 1.6 || (p.x > X + 12.5 && p.z > Z + 5) || dist2(p.x, p.z, X + 16, Z + 10) < 4) G.peds.remove(p); }
-          const saint = cast(m, 'saint', X + 20.6, Z + 7.4, -Math.PI / 2), deke = cast(m, 'deke', X + 19.7, Z + 10.0, -Math.PI / 2, { anim: animOr('arms', 'idle') });
-          m.seat(saint, X + 20.6, Z + 7.4, -Math.PI / 2, { y: 0.6 });
-          m.put(P, X + 11, Z + 15.4, Math.PI);
-          m.shot({ x: X + 6, y: 2.2, z: Z + 15 }, { x: X + 20, y: 1.6, z: Z + 7.4 }, { to: { x: X + 9, y: 1.9, z: Z + 12 }, dur: 9, fov: 42, sway: 0.4, light: saint });
+          // under the fade: the doorman goes back to his door, and by the time Vincent comes out it is night
+          G.peds.remove(bouncer); G.sky.setTime(21.2);
+          car = m.vehicle('vesta', ep.park.x, ep.park.z + 9, ep.parkYaw, { color: 0x101014 }); crew(car);
+          // Saint's room over the dance floor (the 'vip' room: U-sofa round a low table, the bar, one-way glass on the floor
+          // below): Saint holds court from the side sofa, Deke props up the bar, Vincent comes in by the door
+          const saint = cast(m, 'saint', X + 2.6, Z + 4.6, Math.PI / 2), deke = cast(m, 'deke', X + 7.9, Z + 2.6, -1.2, { anim: 'idle' }); if (deke.ch) deke.ch.gest = 'arms';
+          m.seat(saint, X + 2.6, Z + 4.6, Math.PI / 2, { y: 0.06 });
+          m.put(P, X + 5.0, Z + 7.4, Math.PI);
+          m.shot({ x: X + 8.9, y: 2.1, z: Z + 3.4 }, { x: X + 3.0, y: 1.2, z: Z + 5.2 }, { to: { x: X + 8.4, y: 1.9, z: Z + 4.1 }, dur: 9, fov: 44, sway: 0.4, light: saint });
           await m.fade(0, 0.6);
-          const w = m.walk(P, X + 17.1, Z + 7.5, { timeout: 9 });
+          const w = m.walk(P, X + 4.1, Z + 5.85, { timeout: 6 });
           m.stage({ VINCENT: P, SAINT: saint, DEKE: deke }, { face: false, noMaster: true });
           await m.d('SAINT', 'There he is! Somebody turn that down! My brother is home, and I want to hear him say something ungrateful!', { shot: 'hold', gest: 'wave', expr: 'smile', after: () => { if (G.audio) G.audio.setMusic('clubOut'); } });
-          m.track(P, { side: 1, dist: 0.75, ahead: -2.3, h: 1.55, at: saint, sx: 0.12, fov: 30 }); // following him in, over his shoulder
+          // from the glass, Vincent walking in past the table with Saint at the edge of frame
+          m.shot({ x: X + 6.3, y: 1.7, z: Z + 1.5 }, { x: X + 4.4, y: 1.45, z: Z + 6.3 }, { fov: 36, dur: 6, sway: 0.4, light: P });
           await m.d('SAINT', 'Vincent Cross. Five years, and you still walk in like the building owes you money.', { shot: 'hold', to: 'VINCENT' });
-          await w;
+          await w; face(P, saint); face(deke, P);
           await m.d('VINCENT', 'Marcus.', { shot: 'low', to: 'SAINT', gest: '', push: 0.1 });
           await m.d('SAINT', 'Saint. Nobody has called me Marcus since my mother passed. God rest her, she would have hated this suit.', { shot: 'ots', to: 'VINCENT' });
           await m.d('VINCENT', 'You said a lawyer. Before my prints were dry.', { shot: 'cu', to: 'SAINT' });
@@ -525,9 +535,6 @@ export function defineAct1(S) {
           await m.d('VINCENT', 'You want me to drive the same job that put me away.', { shot: 'low', to: 'SAINT' });
           await m.d('SAINT', 'I want you to finish it. Bring my boys home, and tomorrow we go and find your brother together. Like family.', { shot: 'ecu', to: 'VINCENT', gest: '', push: 0.16 });
         });
-        G.peds.remove(bouncer);
-        car = m.vehicle('vesta', ep.park.x, ep.park.z + 9, ep.parkYaw, { color: 0x101014 });
-        crew(car);
         m.checkpoint(1, 'Club Elysium');
       } else {
         car = P.vehicle && P.vehicle.type === 'vesta' ? P.vehicle : m.vehicle('vesta', P.x + 3, P.z, P.yaw, { color: 0x101014 });
@@ -539,9 +546,10 @@ export function defineAct1(S) {
         c1.enterVehicle(car, 1); c2.enterVehicle(car, 2);
         m.banter([['DEKE', 'Castellan. Park it out front, and don\'t get creative, legend.'], ['VINCENT', 'How long?'], ['DEKE', 'Four minutes.'], ['VINCENT', 'It\'s always four minutes.']]);
         const lost = m.failIf(() => car.dead || car.exploded, 'The crew car was destroyed.');
-        await m.goTo(jw.park, { r: 6, text: 'Drive the crew to <b>Castellan Jewelers</b>.', vehicle: car, stop: true });
+        // a faint bay painted on the kerb outside the jeweller's: roll in and the car settles into it by itself
+        await m.arrive(jw.park, { r: 6, text: 'Drive the crew to <b>Castellan Jewelers</b>.', vehicle: car, stop: true, park: true, yaw: jw.parkYaw });
         // they go in; the camera stays with the car and the empty street
-        m.cine(true);
+        m.cine(true, { blend: 1.0 });
         c1.leaveVehicle(-1); c2.leaveVehicle(-1); c1.showWeapon(true); c2.showWeapon(true);
         c1.goTo(jw.door.x, jw.door.z, true, (p) => { p.hidden = true; p.ch.visible = false; }, 1.6); c2.goTo(jw.door.x, jw.door.z + 1, true, (p) => { p.hidden = true; p.ch.visible = false; }, 1.6);
         m.carShot(car, 'side', { dur: 5, fov: 34 });
@@ -588,10 +596,15 @@ export function defineAct1(S) {
           3, [['DEKE', 'Saint talks about you like you\'re his kid brother. Like you\'re coming back for my chair.'], ['VINCENT', 'Keep the chair, Deke.'], ['DEKE', 'Yeah? Then what do you want?'], ['VINCENT', 'My brother. And for you to stop touching the radio.']]]);
       } else { c1.enterVehicle(car, 1); c2.enterVehicle(car, 2); if (P.vehicle !== car) await m.enterVehicle(car, 'Get in the <b>crew car</b>.'); }
       const lost2 = m.failIf(() => car.dead || car.exploded, 'The crew car was destroyed.');
-      await m.goTo(hp.park, { r: 7, text: 'Deliver the crew to <b>Halcyon Imports</b>.', vehicle: car, stop: true });
-      m.clearFail(lost2); P.leaveVehicle(true); c1.leaveVehicle(-1); c2.leaveVehicle(-1); c1.showWeapon(false);
-      const k0 = at(hp, 0.5), dk = c1; m.put(dk, k0.x, k0.z, hp.faceYaw); dk.stand('idle');
-      m.cine(true); const kp = at(hp, 2.9); m.put(P, kp.x, kp.z, hp.faceYaw + Math.PI);
+      await m.arrive(hp.park, { r: 7, text: 'Deliver the crew to <b>Halcyon Imports</b>.', vehicle: car, stop: true, park: true, yaw: hp.parkYaw });
+      m.clearFail(lost2);
+      // out of the car and onto the pavement, the camera easing out of the follow view into a two-shot
+      m.cine(true, { blend: 1.0 });
+      P.leaveVehicle(true); c1.leaveVehicle(-1); c2.leaveVehicle(-1); c1.showWeapon(false);
+      const k0 = at(hp, 0.5), dk = c1, kp = at(hp, 2.9);
+      m.frame('wide', dk, P, { dur: 6 });
+      m.walk(dk, k0.x, k0.z, { timeout: 4, yaw: hp.faceYaw, anim: 'idle' }); await m.walk(P, kp.x, kp.z, { timeout: 4 });
+      face(P, dk); face(dk, P);
       await m.talk({ VINCENT: P, DEKE: dk }, [
         ['DEKE', 'Halcyon. Funny place to end up again, huh?', { shot: 'two' }],
         ['DEKE', 'Four grand. Same as the last driver got. He complained too.', { shot: 'cu', gest: 'shrug', do: () => { dk.ch.weapon = 'phone'; } }],
@@ -627,11 +640,14 @@ export function defineAct1(S) {
       const j0 = at(jp, 0.4, 1.5), jax = cast(m, 'jax', j0.x, j0.z, jp.faceYaw + 1.2, { anim: 'phone' });
       let vireo = null, esc = null;
       if (m.before(1)) {
-      if (P.inVehicle) P.leaveVehicle(true);
-      m.cine(true); const sp = at(jp, 2.6); m.put(P, sp.x, sp.z, jp.faceYaw + Math.PI);
-      jax.ch.weapon = 'phone'; m.frame('profile', jax, null, { dur: 9, push: 0.08 });
+      // Jax pacing the forecourt on the phone: he finishes the call before he sees who is standing there
+      const sp = at(jp, 2.6);
+      jax.ch.weapon = 'phone';
+      await opening(m, jax, { name: 'JAX', notice: false, noGreet: true, wait: false, mark: m.giver ? null : sp, dist: 2.0, first: () => m.frame('profile', jax, null, { dur: 9, push: 0.08 }) });
       await m.say('JAX', 'No. No, I said Friday. Friday is a day. It\'s coming. Okay. Okay. Bye. Love you. I mean, bye.', { ch: jax.ch });
-      m.pose(jax, 'idle'); jax.ch.weapon = 'none';
+      await m.until(() => !m.walks.length, 6);
+      m.pose(jax, 'idle'); jax.ch.weapon = 'none'; jax.faceTarget = P; face(P, jax);
+      await greet(m, jax, 'JAX'); // what kind of day it has been, now that he has hung up
       await m.talk({ VINCENT: P, JAX: jax }, [
         ['VINCENT', 'Bad time?', { shot: 'two' }],
         ['JAX', 'It\'s the bank. Well. It was the bank. Then the bank sold my loan to an outfit called Harborline, and Harborline has a guy named Tony with a hammer.', { shot: 'cu', gest: 'shrug' }],
@@ -646,8 +662,10 @@ export function defineAct1(S) {
       jax.invincible = true; esc = escort(m, jax);
       vireo = m.vehicle('vireo', tw.park.x, tw.park.z, tw.parkYaw, { color: 0xd8a028 }); vireo.locked = false;
       const v0 = at(tw, 0.7, 2.4), valet = m.ped({ x: v0.x, z: v0.z, yaw: tw.faceYaw, kind: 'suit', role: 'civ', name: 'Valet', anim: 'idle' });
-      m.chatter([4, [['JAX', 'Seabreeze Towers, on Ocean Drive. Rich people, bad locks.'], ['JAX', 'Can I ask you something? Inside. Was it like the movies?'], ['VINCENT', 'Less music.']], 10, [['JAX', 'Danny used to count the days, you know. He had an app. He\'d say, eleven hundred to go. Like it was his sentence.'], ['VINCENT', 'He never said.'], ['JAX', 'Yeah. He doesn\'t say the big stuff. He just carries it around until it gets heavy.']]]);
-      await m.goTo(at(tw, 9), { r: 12, text: 'Drive <i>Jax</i> to <b>Seabreeze Towers</b> in Azure Beach.' });
+      // walk-and-talk: he falls in beside Vincent on the way to the car, and keeps going once they are rolling
+      m.chatter([0.6, [['JAX', 'I call shotgun. I always call shotgun. Danny never once let me have it.'], ['VINCENT', 'Danny drives like a bus.'], ['JAX', 'Danny drives like a bus that is worried about you.']],
+        3, [['JAX', 'Seabreeze Towers, on Ocean Drive. Rich people, bad locks.'], ['JAX', 'Can I ask you something? Inside. Was it like the movies?'], ['VINCENT', 'Less music.']], 10, [['JAX', 'Danny used to count the days, you know. He had an app. He\'d say, eleven hundred to go. Like it was his sentence.'], ['VINCENT', 'He never said.'], ['JAX', 'Yeah. He doesn\'t say the big stuff. He just carries it around until it gets heavy.']]]);
+      await m.arrive(at(tw, 9), { r: 12, text: 'Drive <i>Jax</i> to <b>Seabreeze Towers</b> in Azure Beach.', pull: true });
       m.stopChatter();
       if (P.inVehicle && jax.vehicle === P.vehicle) {
         // in the car across the street, both of them looking at the same yellow car
@@ -682,13 +700,18 @@ export function defineAct1(S) {
       let lastH = vireo.health, dings = 0, dingT = 0;
       const dingF = m.failIf(() => { dingT -= G.dt; if (vireo.health < lastH - 10) { dings++; if (dingT <= 0) { dingT = 7; m.banter([dings % 2 ? ['JAX', 'That\'s a hundred! Every scratch is a hundred bucks!'] : ['JAX', 'Okay, that one I felt in my actual wallet.']]); } } lastH = vireo.health; return false; }, '');
       m.chatter([6, [['JAX', 'Camera on Ocean and Third. Smile! No, don\'t smile!']], 14, [['JAX', 'You know the buyer\'s one of Petrov\'s guys? The dock Russians. They pay on time. It\'s the only organised thing about this city.']]]);
-      const b = m.blip(fp.park, 'dest', 'Buyer', true), mk = m.marker({ x: fp.park.x, z: fp.park.z, r: 7, color: 0xb8e06a, style: 'pillar', inVehicle: 'only' });
-      await m.until(() => dist2(P.x, P.z, fp.park.x, fp.park.z) < 9 && P.vehicle === vireo && vireo.speed < 3 && G.police.level === 0);
-      m.unblip(b); m.unmarker(mk); m.timer(null); m.fails.length = 0; void dingF; void esc;
+      // the buyer is already out there, smoking at the gate of Dockside Freight; the bay on the kerb is his
+      const k0 = at(fp, 0.6), buyer = m.ped({ x: k0.x, z: k0.z, yaw: fp.faceYaw, kind: 'kozak', name: 'Buyer', invincible: true, anim: 'smoke', persist: true });
+      await m.arrive(fp.park, { r: 8, park: true, yaw: fp.parkYaw, vehicle: vireo, stop: true, name: 'Buyer', also: () => G.police.level === 0 });
+      m.timer(null); m.fails.length = 0; void dingF; void esc;
       const clean = vireo.health > vireo.maxHealth * 0.8;
-      P.leaveVehicle(true); if (jax.vehicle) jax.leaveVehicle(-1); vireo.locked = true;
-      const k0 = at(fp, 0.6), buyer = m.ped({ x: k0.x, z: k0.z, yaw: fp.faceYaw, kind: 'kozak', name: 'Buyer', invincible: true });
-      m.cine(true); const pp = at(fp, 2.8, -0.8), jj = at(fp, 2.6, 1.3); m.put(P, pp.x, pp.z); jax.followPlayer = false; m.put(jax, jj.x, jj.z); jax.stand('idle'); face(P, buyer); face(jax, buyer); face(buyer, P);
+      m.cine(true, { blend: 1.0 });
+      P.leaveVehicle(true); if (jax.vehicle) jax.leaveVehicle(-1); vireo.locked = true; jax.followPlayer = false;
+      const pp = at(fp, 2.8, -0.8), jj = at(fp, 2.6, 1.3);
+      buyer.faceTarget = P; m.pose(buyer, 'idle');
+      m.frame('wide', buyer, P, { dur: 6 });
+      m.walk(jax, jj.x, jj.z, { timeout: 4 }); await m.walk(P, pp.x, pp.z, { timeout: 4 });
+      jax.stand('idle'); face(P, buyer); face(jax, buyer); face(buyer, P);
       await m.talk({ VINCENT: P, KOZAK: buyer, JAX: jax }, [
         clean ? ['KOZAK', 'Not a mark on her. The old man will want to meet the driver.', { shot: 'cu', to: 'VINCENT' }] : ['KOZAK', 'She has seen things tonight. I take a little off, for the fender.', { shot: 'cu', to: 'VINCENT' }],
         ['JAX', 'Nine grand. I\'m a free man until the first of the month. Vin, I owe you. Like, actually.', { shot: 'cu', to: 'VINCENT', expr: 'smile' }],
@@ -710,18 +733,34 @@ export function defineAct1(S) {
       const P = m.P, lp = POI.ledger, rp = POI.rosa;
       let elena = null;
       if (m.before(1)) {
-      await exterior(m, lp, ['Midtown', 'The Valencia Ledger'], { r: 40, h: 22, r1: 16, h1: 3, lookY: 6 });
+      // the black Warden is already across the street, engine running, when he gets there
+      const tail = gangCar(m, 'warden', lp.street.x + 26, lp.street.z + lp.dir.z * -1, Math.PI / 2, 'hale', ['pistol', 'smg', 'pistol']);
+      tail.drv.halt(99999);
+      // Elena on the Ledger steps, on the phone or smoking, depending on the hour: walk up and she does the talking
+      const out = m.giver ? cast(m, 'elena', lp.front.x, lp.front.z, lp.faceYaw) : null;
+      if (out) {
+        await opening(m, out, { name: 'ELENA', dist: 1.9, noGreet: true });
+        m.stage({ VINCENT: P, ELENA: out }, { face: false, noMaster: true });
+        if (out.idleAnim === 'phone') await m.d('ELENA', 'No, I will not hold. I have been holding since Tuesday.', { shot: 'cu', gest: '', after: () => { m.pose(out, 'idle'); out.ch.weapon = 'none'; } });
+        else await m.d('ELENA', 'I quit in March. Then somebody parked a black Warden across the street.', { shot: 'cu', gest: '', after: () => m.pose(out, 'idle') });
+        await m.d('VINCENT', 'Elena Reyes?', { shot: 'ots' });
+        await m.d('ELENA', 'Not out here. Don\'t look at the car across the street. Look at me, and walk inside like you are delivering a sandwich.', { shot: 'cu', gest: 'point' });
+        m.unstage();
+        await toDoor(m, lp, [out]);
+      } else await exterior(m, lp, ['Midtown', 'The Valencia Ledger'], { r: 40, h: 22, r1: 16, h1: 3, lookY: 6 });
       // the city desk: phones, paper, one reporter who has not slept
       await onSet(m, 'newsroom', lp, async (I, X, Z) => {
-        const elena = cast(m, 'elena', X + 6.8, Z + 3.4, 0);
+        const desk = out || cast(m, 'elena', X + 6.8, Z + 3.4, 0);
+        if (out) { m.put(out, X + 6.8, Z + 3.4, 0); m.pose(out, 'idle'); }
         m.put(P, X + 7, Z + 8.2, Math.PI);
-        elena.ch.weapon = 'phone';
-        m.shot({ x: X + 12.4, y: 2.0, z: Z + 8.6 }, { x: X + 6.8, y: 1.3, z: Z + 3.4 }, { to: { x: X + 11.4, y: 1.8, z: Z + 7.6 }, dur: 9, fov: 42, sway: 0.3, light: elena });
+        desk.ch.weapon = out ? 'none' : 'phone';
+        m.shot({ x: X + 12.4, y: 2.0, z: Z + 8.6 }, { x: X + 6.8, y: 1.3, z: Z + 3.4 }, { to: { x: X + 11.4, y: 1.8, z: Z + 7.6 }, dur: 9, fov: 42, sway: 0.3, light: desk });
         await m.fade(0, 0.6);
         const w = m.walk(P, X + 8.9, Z + 4.4, { timeout: 8 });
-        m.stage({ VINCENT: P, ELENA: elena }, { noMaster: true });
-        await m.d('ELENA', 'If you\'re from Meridian legal, the answer is still no. If you\'re here to break my fingers, the line starts by the copier.', { shot: 'hold' });
-        elena.ch.weapon = 'none';
+        m.stage({ VINCENT: P, ELENA: desk }, { noMaster: true });
+        if (!out) await m.d('ELENA', 'If you\'re from Meridian legal, the answer is still no. If you\'re here to break my fingers, the line starts by the copier.', { shot: 'hold' });
+        else await m.d('ELENA', 'Sit anywhere that isn\'t paper. So, nowhere. Stand.', { shot: 'hold', gest: 'shrug' });
+        desk.ch.weapon = 'none';
         await w;
         await m.d('VINCENT', 'Danny Cross sent me.', { shot: 'cu' });
         await m.d('ELENA', 'You\'re the brother. He said you were taller.', { shot: 'cu', expr: 'smile' });
@@ -737,14 +776,17 @@ export function defineAct1(S) {
         await m.d('VINCENT', 'Get your bag. We\'re leaving by the front.', { shot: 'ots' });
         await m.d('ELENA', 'That is a terrible plan.', { shot: 'cu' });
         await m.d('VINCENT', 'I didn\'t say it was a plan.', { shot: 'two', gest: '' });
-      });
-      const e0 = at(lp, 0.4, 1.2); elena = cast(m, 'elena', e0.x, e0.z, lp.faceYaw, { invincible: false, health: 260 });
-      const tail = gangCar(m, 'warden', lp.street.x + 26, lp.street.z + lp.dir.z * -1, Math.PI / 2, 'hale', ['pistol', 'smg', 'pistol']);
-      tail.drv.halt(99999);
+        // under the fade: she is at his shoulder on the front steps when the door opens
+        const e0 = at(lp, 0.4, 1.2);
+        if (out) { m.put(out, e0.x, e0.z, lp.faceYaw); out.invincible = false; out.health = out.maxHealth = 260; elena = out; } else G.peds.remove(desk);
+        const pe = at(lp, 1.4, 0.2); m.put(P, pe.x, pe.z, lp.faceYaw);
+      }, { stay: true });
+      const e0 = at(lp, 0.4, 1.2); if (!elena) elena = cast(m, 'elena', e0.x, e0.z, lp.faceYaw, { invincible: false, health: 260, fresh: true });
       const dead = m.failIf(() => elena.dead, 'Elena was killed.');
-      // the black Warden across the street, engine running
-      m.cine(true); m.mood('day');
+      // out of the door and straight onto the black Warden across the street, engine running
+      m.mood('day');
       m.shot({ x: e0.x + lp.dir.x * 1.2 - lp.dir.z * 1.5, y: 1.55, z: e0.z + lp.dir.z * 1.2 + lp.dir.x * 1.5 }, { x: tail.v.x, y: 1.1, z: tail.v.z }, { dur: 4, fov: 24, fov1: 20, sway: 0.5, light: null, focus: dist2(e0.x, e0.z, tail.v.x, tail.v.z) });
+      await m.fade(0, 0.5);
       await m.say('ELENA', 'Watch. He waves.', { ch: elena.ch });
       m.cine(false);
       m.objective('Take out the <u>men watching Elena</u>.');
@@ -775,12 +817,13 @@ export function defineAct1(S) {
       m.failIf(() => { if (flipped) return false; for (const u of [u1, u2]) { const v = u.v; if (!v.removed && !v.dead && v.health < v.maxHealth * 0.5 && v.speed > 9 && dist2(v.x, v.z, P.x, P.z) < 45) { flipped = true; flipCar(m, v, { burn: true, side: Math.random() < 0.5 ? 1 : -1 }); m.cutaway(v, { dur: 2.2, lookH: 0.8 }); m.banter([['ELENA', 'Did that car just. Okay. Okay, I am writing that down.']]); } } return false; }, '');
       m.chatter([[['ELENA', 'Behind us! Two cars!'], ['ELENA', 'You drive like you\'re late for your own funeral!'], ['VINCENT', 'Head down.'], ['ELENA', 'I have been shot at in three countries. I know where my head goes!']], 7, [['ELENA', 'Where are we going?'], ['VINCENT', 'A diner in the Narrows.'], ['ELENA', 'A diner. I\'m being hunted by the Mayor\'s private army, and you\'re taking me for pie.'], ['VINCENT', 'It\'s good pie.']]]);
       m.objective('Drive <i>Elena</i> to <b>Rosa\'s Diner</b>. Shake the pursuit.');
-      const b = m.blip(rp.park, 'dest', "Rosa's", true);
-      await m.until(() => dist2(P.x, P.z, rp.park.x, rp.park.z) < 8 && P.speed < 3 && (elena.vehicle === P.vehicle || dist2(elena.x, elena.z, P.x, P.z) < 12) && [u1, u2].every((u) => u.crew.every((c) => c.dead || dist2(c.x, c.z, P.x, P.z) > 70)));
-      m.unblip(b); m.clearFail(dead); m.clearFail(esc); if (P.inVehicle) P.leaveVehicle(true); if (elena.vehicle) elena.leaveVehicle(-1);
-      G.peds.remove(elena);
+      await m.arrive(rp.park, { r: 8, park: true, yaw: rp.parkYaw, stop: true, name: 'Rosa\'s', also: () => (elena.vehicle === P.vehicle || dist2(elena.x, elena.z, P.x, P.z) < 12) && [u1, u2].every((u) => u.crew.every((c) => c.dead || dist2(c.x, c.z, P.x, P.z) > 70)) });
+      m.clearFail(dead); m.clearFail(esc);
+      // out of the car and in through the door together
+      await toDoor(m, rp, [elena]);
       await onSet(m, 'diner', rp, async (I, X, Z) => {
-        const rosa = cast(m, 'rosa', X + 10.6, Z + 6.1, Math.PI / 2), el = cast(m, 'elena', X + 12.6, Z + 5.25, 0);
+        G.peds.remove(elena);
+        const rosa = cast(m, 'rosa', X + 10.6, Z + 6.1, Math.PI / 2), el = cast(m, 'elena', X + 12.6, Z + 5.25, 0, { fresh: true });
         m.seat(el, X + 12.6, Z + 5.25, 0); m.put(P, X + 10.9, Z + 7.6, 2.2);
         m.shot({ x: X + 7.6, y: 1.7, z: Z + 8.6 }, { x: X + 12, y: 1.1, z: Z + 6 }, { to: { x: X + 8.4, y: 1.5, z: Z + 7.8 }, dur: 8, fov: 42, sway: 0.3 });
         await m.fade(0, 0.6);

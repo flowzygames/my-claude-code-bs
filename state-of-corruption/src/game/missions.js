@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G } from '../g.js';
 import { clamp, dist2, lerp, smoothstep, rand, TAU, damp, dampAngle } from '../util.js';
 import { groundHeight } from '../world/map.js';
+import { Driver } from '../entities/traffic.js';
 
 // speaker id -> subtitle colour. Every spoken line in the game names one of these ids.
 export const SPEAKERS = {
@@ -267,7 +268,7 @@ export class MissionCtx {
     this.sys = sys; this.def = def; this.dead = false; this.watch = []; this.fails = []; this.cleanup = []; this.peds = []; this.vehicles = []; this.blips = []; this.markers = []; this.cineOn = false; this.skipTalk = false; this.data = {};
     this.shotAnim = null; this.skipLine = false; this.started = G.time;
     this.st = null; this.pins = new Map(); this.walks = []; this.voiceCh = null; this.noPolice = false; this.god = false;
-    this.cp = 0; this.lates = []; this.perches = new Map(); this.timers = [];
+    this.cp = 0; this.lates = []; this.perches = new Map(); this.timers = []; this.walkRecs = [];
   }
   get P() { return G.player; }
   _check() { if (this.abortErr) throw this.abortErr; if (this.dead) throw new Abort('aborted', false); }
@@ -284,7 +285,20 @@ export class MissionCtx {
   timer(sec, label = '') { G.hud.setTimer(sec, label); }
   timeLeft() { return G.hud.timeLeft(); }
   // ---- world helpers (everything spawned is cleaned up automatically)
-  ped(opts) { const p = G.peds.spawn({ persist: true, state: 'stand', role: 'story', ...opts }); this.peds.push(p); return p; }
+  ped(opts) {
+    // the person this mission was started by walking up to, asked for by name: hand them over rather than spawn a twin
+    const g = this.giver, gp = g && g.ped;
+    if (gp && !opts.fresh && opts.name && opts.name === g.who && !gp.removed && !gp.adopted && !gp.dead) {
+      gp.adopted = true; gp.persist = true; gp.role = opts.role || 'story'; gp.faceTarget = null;
+      if (opts.anim) { gp.idleAnim = opts.anim; if (gp.ch) gp.ch.anim = opts.anim; }
+      for (const k of ['invincible', 'kind', 'health', 'hostile', 'faction', 'weapon', 'accuracy']) if (opts[k] !== undefined) gp[k] = opts[k];
+      // the script wants them somewhere (usually a room it has just faded into): put them there
+      if (opts.x != null && opts.z != null && Math.hypot(gp.x - opts.x, gp.z - opts.z) > 0.3) this.put(gp, opts.x, opts.z, opts.yaw ?? null, opts.y ?? null);
+      this.peds.push(gp); return gp;
+    }
+    const o = { persist: true, state: 'stand', role: 'story', ...opts }; delete o.fresh;
+    const p = G.peds.spawn(o); this.peds.push(p); return p;
+  }
   enemy(x, z, faction = 'hale', weapon = 'pistol', opts = {}) { const p = G.peds.spawnEnemy(x, z, faction, weapon, opts); this.peds.push(p); return p; }
   ally(x, z, kind, weapon, opts = {}) { const p = G.peds.spawn({ x, z, kind, role: 'gang', faction: 'ally', weapon, persist: true, state: 'stand', accuracy: 0.5, health: 220, noFlee: true, showWeapon: true, ...opts }); p.blip = false; this.peds.push(p); return p; }
   vehicle(type, x, z, yaw, opts = {}) { const v = G.vehicles.spawn(type, x, z, yaw, { mission: true, persist: true, owner: 'mission', parked: true, ...opts }); this.vehicles.push(v); return v; }
@@ -296,25 +310,125 @@ export class MissionCtx {
   onCleanup(fn) { this.cleanup.push(fn); }
   // the wanted system is off for this mission (cutscenes will not switch it back on)
   policeOff(on = true) { this.noPolice = on; G.police.disabled = on || this.cineOn; }
-  // ---- common objectives
-  // go to a position. opts: {r, text, vehicle (must be in this one), anyVehicle, onFoot, type, color, stop}
-  async goTo(pos, opts = {}) {
+  // ---- common objectives. Nothing in this game asks you to stand in a glowing circle: places are invisible trigger
+  // volumes with a GPS route and a blip, people are found by walking up to them, doors are doors, and cars and items
+  // show themselves (a faint tag at a distance, a glint up close).
+  // go to a position. Kept for older scripts: arrive() under another name.
+  goTo(pos, opts = {}) { return this.arrive(pos, opts); }
+  // Arrive somewhere. o: { r, text, vehicle (must be in this one), anyVehicle, onFoot, stop, park (a faint parking-bay
+  // outline at the spot, lined up with o.yaw), cue: 'bay' | 'chevron' | 'glint' | 'none', pull (on by default with stop
+  // or park: the car slows and pulls up by itself for the scene that follows), also: () => bool (an extra condition) }
+  async arrive(pos, opts = {}) { await this.arriveAny([{ ...pos, yaw: opts.yaw, name: opts.name, type: opts.type, color: opts.color }], opts); }
+  // Arrive at whichever of several places the player picks (a delivery with a choice). spots: [{ x, z, y?, yaw, name,
+  // type, color, route }], opts as arrive(). Resolves with the index of the one he went to.
+  async arriveAny(spots, opts = {}) {
     const r = opts.r || 4, P = this.P;
     if (opts.text) this.objective(opts.text);
-    const b = this.blip({ x: pos.x, z: pos.z }, opts.type || 'dest', opts.name || '', true);
-    const mk = this.marker({ x: pos.x, z: pos.z, y: pos.y, r, color: opts.color ?? 0xffd23d, style: 'pillar', inVehicle: opts.onFoot ? false : true });
-    await this.until(() => {
-      if (dist2(P.x, P.z, pos.x, pos.z) > r + (P.inVehicle ? 1.5 : 0)) return false;
-      if (pos.y !== undefined && Math.abs(P.y - pos.y) > 4) return false;
+    const cue = opts.cue || (opts.park ? 'bay' : 'none');
+    const bs = spots.map((s, i) => this.blip({ x: s.x, z: s.z }, s.type || opts.type || 'dest', s.name || opts.name || '', s.route ?? i === 0));
+    const trs = spots.map((s) => this.marker({ x: s.x, z: s.z, y: s.y, r, style: s.cue || cue, yaw: s.yaw ?? opts.yaw, h: opts.h, color: s.color ?? opts.color ?? 0xffd23d, inVehicle: opts.onFoot ? false : (opts.vehicle || opts.anyVehicle) ? 'only' : true, trigger: true }));
+    const want = (opts.pull ?? !!(opts.stop || opts.park)) && !opts.onFoot;
+    let pu = null, puI = -1, hit = -1;
+    const ok = (s) => {
       if (opts.vehicle && P.vehicle !== opts.vehicle) return false;
       if (opts.anyVehicle && !P.inVehicle) return false;
       if (opts.onFoot && P.inVehicle) return false;
-      if (opts.stop && P.inVehicle && P.vehicle.speed > 3) return false;
-      return true;
-    });
-    this.unblip(b); this.unmarker(mk);
+      if (s.y !== undefined && Math.abs(P.y - s.y) > 4) return false;
+      return !opts.also || !!opts.also();
+    };
+    try {
+      await this.until(() => {
+        if (pu) { if (!pu.live) { pu = null; return false; } if (pu.update()) { pu.stop(); pu = null; if (ok(spots[puI])) { hit = puI; return true; } } return false; }
+        for (let i = 0; i < spots.length; i++) {
+          const s = spots[i], d = dist2(P.x, P.z, s.x, s.z);
+          // rolling in by car: past the edge of the volume the car takes over, slows and pulls up at the spot
+          if (want && P.inVehicle && !P.vehicle.dead && d < r + 16 && d > 2.2 && !this.cineOn && ok(s)) {
+            const v = P.vehicle, ux = (s.x - v.x) / (d || 1), uz = (s.z - v.z) / (d || 1);
+            if (v.speed < 24 && (v.speed < 1.5 || (v.vx * ux + v.vz * uz) / Math.max(v.speed, 0.1) > 0.35)) { pu = this._pullUp(v, s); puI = i; return false; }
+          }
+          if (d > r + (P.inVehicle ? 1.5 : 0)) continue;
+          if (opts.stop && P.inVehicle && P.vehicle.speed > 3) continue;
+          if (ok(s)) { hit = i; return true; }
+        }
+        return false;
+      });
+    } finally { if (pu && pu.live) pu.stop(); for (const b of bs) this.unblip(b); for (const t of trs) this.unmarker(t); }
+    return hit;
   }
-  async enterVehicle(v, text) { if (text) this.objective(text); const b = this.blip(v, 'dest', v.s.name, true); await this.until(() => this.P.vehicle === v); this.unblip(b); }
+  // The car finishes the approach by itself: it eases down to walking pace and stops at the spot, the player's hands
+  // off the wheel for a second or two. Returns { update() (true once stopped), stop(), live }.
+  _pullUp(v, pos) {
+    const P = this.P, stand = { ch: P.ch, dead: false, look: P.ch.look, autopilot: true }, prev = v.driver;
+    v.driver = stand; const drv = new Driver(v, 'route'); G.traffic.drivers.push(drv); v.awake = true; v.parked = false; drv.ignoreTraffic = false;
+    const d0 = dist2(v.x, v.z, pos.x, pos.z), ux = (pos.x - v.x) / (d0 || 1), uz = (pos.z - v.z) / (d0 || 1);
+    drv.setRoute([{ x: pos.x + ux * 3.5, z: pos.z + uz * 3.5 }], Math.max(6, Math.min(16, v.speed)));
+    const lock = !P.controlLocked; if (lock) P.controlLocked = true;
+    this._auto = true; let t = 0;
+    const o = { live: true,
+      update: () => {
+        if (v.dead || P.vehicle !== v) { o.stop(); return false; }
+        t += G.dt; const d = dist2(v.x, v.z, pos.x, pos.z);
+        drv.maxSpeed = clamp(Math.sqrt(2 * 2.8 * Math.max(0, d - 1.2)), 0, 16); if (drv.wps[0]) drv.wps[0].v = drv.maxSpeed;
+        if (d < 2.4 || drv.wps.length === 0 || t > 7 || (d < 7 && v.speed < 0.5 && t > 1)) { drv.haltT = 99; v.throttle = 0; v.brakeIn = 1; return v.speed < 1.2 || t > 8; }
+        return false;
+      },
+      stop: () => { if (!o.live) return; o.live = false; this._auto = false; drv.release(); if (v.ai === drv) v.ai = null; if (v.driver === stand) v.driver = P.vehicle === v ? 'player' : prev === 'player' ? null : prev; v.throttle = 0; v.brakeIn = 1; if (lock && !this.cineOn) P.controlLocked = false; } };
+    this.onCleanup(() => o.stop());
+    return o;
+  }
+  // within reach of someone: on foot, close enough to talk and able to see them; in a car, pulled up beside them
+  near(ent, o = {}) {
+    const P = this.P; if (!ent || ent.removed) return false;
+    const d = dist2(P.x, P.z, ent.x, ent.z);
+    if (P.inVehicle) { if (d > (o.car ?? 15) || P.vehicle.speed > 2.5) return false; }
+    else if (d > (o.r ?? 8)) return false;
+    if (d < 3 || o.los === false || !G.col) return true;
+    const k = o._los || (o._los = { t: 0, ok: false }); k.t -= G.dt;
+    if (k.t <= 0) { k.t = 0.2; const ey = (P.y || 0) + (P.inVehicle ? 1.2 : 1.6), ty = (ent.y ?? groundHeight(ent.x, ent.z)) + 1.5; k.ok = G.col.lineOfSight(P.x, ey, P.z, ent.x, ty, ent.z); }
+    return k.ok;
+  }
+  // Meet someone: they are out there doing something, blipped, with a faint tag over them that fades as you get close.
+  // Walking up to them (or pulling up beside them) is the trigger. o: { text, r, car, name, color, los }
+  async meet(ent, o = {}) {
+    if (o.text) this.objective(o.text);
+    const b = this.blip(ent, o.type || 'dest', o.name || ent.name || '', true), foot = (o.car ?? 15) < 0, P = this.P;
+    const tag = this.marker({ x: ent.x, z: ent.z, r: o.r ?? 8, style: 'tag', obj: ent, color: o.color ?? 0xffd23d, inVehicle: !foot, trigger: true });
+    try {
+      await this.until(() => {
+        // someone you have to walk up to: pull up close and Vincent gets out of the car
+        if (foot && P.inVehicle && !this.cineOn && P.vehicle.speed < 1.2 && dist2(P.x, P.z, ent.x, ent.z) < 16) P.leaveVehicle(true);
+        return this.near(ent, o);
+      });
+    } finally { this.unblip(b); this.unmarker(tag); }
+  }
+  // Go through a door: the doorway is the trigger, on foot. Pull up outside in a car and Vincent gets out and walks in.
+  // p: a place (its door is used) or a point. o: { text, r }
+  async door(p, o = {}) {
+    const P = this.P, d = p.door ? { x: p.door.x + p.dir.x * 0.6, z: p.door.z + p.dir.z * 0.6 } : p, r = o.r || 1.8;
+    if (o.text) this.objective(o.text);
+    const b = this.blip({ x: d.x, z: d.z }, o.type || 'dest', o.name || '', true);
+    const tr = this.marker({ x: d.x, z: d.z, r, style: 'none', inVehicle: false, trigger: true });
+    try {
+      await this.until(() => {
+        const dd = dist2(P.x, P.z, d.x, d.z);
+        if (P.inVehicle) { if (dd < 16 && P.vehicle.speed < 1.2 && !this.cineOn) { P.leaveVehicle(true); this.walk(P, d.x, d.z, { tol: 0.6 }); } return false; }
+        return dd < r;
+      });
+    } finally { this.unblip(b); this.unmarker(tr); this.stopWalks(P); }
+  }
+  // Pick something up: the item glints where it lies; walk over it. o: { text, r, h (height of the glint), name }
+  async pickup(pos, o = {}) {
+    const P = this.P; if (o.text) this.objective(o.text);
+    const b = this.blip({ x: pos.x, z: pos.z }, o.type || 'dest', o.name || '', true);
+    const g = this.marker({ x: pos.x, z: pos.z, y: pos.y, r: o.r || 1.3, style: 'glint', h: o.h ?? 0.4, inVehicle: false, trigger: true });
+    try { await this.until(() => !P.inVehicle && dist2(P.x, P.z, pos.x, pos.z) < (o.r || 1.3)); } finally { this.unblip(b); this.unmarker(g); }
+  }
+  // get in a car: it is blipped and wears a faint tag on its roof until you are close
+  async enterVehicle(v, text) {
+    if (text) this.objective(text);
+    const b = this.blip(v, 'dest', v.s.name, true), tag = this.marker({ x: v.x, z: v.z, r: 0.01, style: 'tag', obj: v, h: v.s.H + 0.6, color: 0xffd23d, inVehicle: true });
+    try { await this.until(() => this.P.vehicle === v); } finally { this.unblip(b); this.unmarker(tag); }
+  }
   async killAll(list, text) {
     if (text) this.objective(text);
     for (const p of list) p.hostile = true;
@@ -325,17 +439,23 @@ export class MissionCtx {
 
   // ================================================================ cinematics
   async fade(to, dur = 0.5) { this._check(); if (G.hud.fadeV === to && G.hud.fadeTarget === to) return; await new Promise((res) => G.hud.fade(to, dur, res)); this._check(); }
-  // enter / leave cutscene mode: letterbox, HUD away, controls locked, player safe
-  cine(on) {
-    const P = this.P; if (this.cineOn === on) return; this.cineOn = on; this._cutT = 0;
+  // enter / leave cutscene mode: letterbox, HUD away, controls locked, player safe.
+  // The camera blends: from the gameplay view into the first shot, and from the last shot back behind the player
+  // (o.blend = seconds, or 0 for a hard cut). Under a black screen there is nothing to blend, so it cuts.
+  cine(on, o = {}) {
+    const P = this.P; this._held = null; if (this.cineOn === on) return; this.cineOn = on; this._cutT = 0;
+    const dark = G.hud.fadeV > 0.3 || G.hud.fadeTarget > 0.3, bl = o.blend ?? (on ? 1.0 : 0.9);
     G.hud.setCinema(on); P.controlLocked = on; G.police.disabled = on || this.noPolice; P.godMode = on || this.god; G.mode = on ? 'cutscene' : 'play';
     if (on) {
       P.vx = P.vz = 0; if (P.vehicle && !this._auto) { P.vehicle.throttle = 0; P.vehicle.brakeIn = 1; }
       this.skipTalk = false; this._chat = null; this.sys.flushChat();
       G.menus.showSkip(true, () => { this.skipTalk = true; this.skipLine = true; hush(); });
+      if (bl > 0 && !dark && G.cam.blendIn && (G.cam.mode !== 'cine' || G.cam.blending)) G.cam.blendIn(bl); else if (G.cam.bl) G.cam.bl = null;
     } else {
       this.unstage(); this._clearActing(); this.mood(null);
+      const wasCine = G.cam.mode === 'cine';
       G.cam.endCine(); if (G.cam.snapBehind) G.cam.snapBehind(P.vehicle ? P.vehicle.yaw : P.yaw);
+      if (bl > 0 && !dark && wasCine && G.cam.blendOut) G.cam.blendOut(bl); else if (G.cam.bl) G.cam.bl = null;
       G.hud.clearSubtitle(); this.shotAnim = null; G.menus.showSkip(false); if (P.vehicle) P.vehicle.brakeIn = 0; hush();
     }
   }
@@ -511,7 +631,7 @@ export class MissionCtx {
     this.st = null;
   }
   _clearActing() {
-    const P = this.P; P.autoMove = null; P.idleAnim = null; this.walks.length = 0;
+    const P = this.P; this.stopWalks(); P.autoMove = null; P.idleAnim = null; this.walks.length = 0;
     for (const e of this.pins.keys()) { if (e.ch) { e.ch.gest = ''; e.ch.lookAt = null; } }
     this.pins.clear(); if (P.ch) { P.ch.gest = ''; P.ch.lookAt = null; P.ch.expr = 'neutral'; }
     for (const p of this.peds) if (p.ch && !p.removed) { p.ch.gest = ''; p.ch.lookAt = null; }
@@ -537,9 +657,15 @@ export class MissionCtx {
   }
   unpin(ent, anim = 'idle') { if (!this.pins.delete(ent)) return; if (ent === this.P) ent.idleAnim = anim === 'idle' ? null : anim; else { ent.setState('stand'); ent.idleAnim = anim; } }
   // walk (or run) an actor to a mark. Resolves on arrival; snaps there if the scene is skipped or the path is blocked.
+  // A new walk replaces any walk the same actor was on, and stopWalks() (entering a room, the end of a scene) cancels
+  // them outright: a cancelled walk just ends where it is, it never snaps anybody anywhere afterwards.
   walk(ent, x, z, o = {}) {
     const tol = o.tol ?? 0.3, run = !!o.run, P = this.P;
+    for (const r of this.walkRecs) if (r.ent === ent) r.dead = true;
+    const rec = { ent, dead: false }; this.walkRecs.push(rec);
     const finish = (snap) => {
+      const k = this.walkRecs.indexOf(rec); if (k >= 0) this.walkRecs.splice(k, 1);
+      if (rec.dead) return; rec.dead = true;
       const i = this.walks.findIndex((w) => w.ent === ent); if (i >= 0) this.walks.splice(i, 1);
       if (ent === P) P.autoMove = null;
       if (snap) this.put(ent, x, z); else if (ent !== P && ent.state === 'goto') ent.setState('stand');
@@ -549,12 +675,19 @@ export class MissionCtx {
     };
     this.unpin(ent);
     if (this.skipTalk) { finish(true); return Promise.resolve(); }
-    if (ent === P) { P.idleAnim = null; this.walks.push({ ent, x, z, mag: run ? 1 : 0.5 }); }
+    if (ent === P) { P.idleAnim = null; for (let i = this.walks.length - 1; i >= 0; i--) if (this.walks[i].ent === P) this.walks.splice(i, 1); this.walks.push({ ent, x, z, mag: run ? 1 : 0.5 }); }
     else { ent.faceTarget = null; ent.idleAnim = 'idle'; ent.goTo(x, z, run, null, tol); }
     let t = o.timeout ?? (Math.hypot(ent.x - x, ent.z - z) / (run ? 3.6 : 1.15) + 1.5);
-    const p = this.until(() => { t -= G.dt; return Math.hypot(ent.x - x, ent.z - z) < tol + 0.12 || t <= 0 || this.skipTalk || (ent !== P && ent.state !== 'goto'); })
+    const p = this.until(() => { t -= G.dt; return rec.dead || Math.hypot(ent.x - x, ent.z - z) < tol + 0.12 || t <= 0 || this.skipTalk || (ent !== P && ent.state !== 'goto'); })
       .then(() => finish(this.skipTalk || Math.hypot(ent.x - x, ent.z - z) > tol + 0.5));
     return p.catch(() => {}); // await it to block on the move, or let it run
+  }
+  // cancel walks in progress (everyone's, or one actor's): they stop where they are
+  stopWalks(only = null) {
+    const P = this.P;
+    for (const r of this.walkRecs) { if (only && r.ent !== only) continue; r.dead = true; const e = r.ent; if (e !== P && !e.removed && e.state === 'goto') e.setState('stand'); }
+    this.walkRecs = this.walkRecs.filter((r) => !r.dead);
+    if (!only || only === P) { for (let i = this.walks.length - 1; i >= 0; i--) if (!only || this.walks[i].ent === only) this.walks.splice(i, 1); P.autoMove = null; }
   }
 
   // ---- speech
@@ -644,6 +777,7 @@ export class MissionCtx {
   // control; no letterbox. Then the follow camera takes over again. show: an entity, a point, or a function that frames a shot.
   cutaway(show, o = {}) {
     if (this.cineOn) return;
+    if (G.cam.blendIn && G.cam.mode !== 'cine') G.cam.blendIn(o.blend ?? 0.45); // a quick swing round to look, and back
     if (typeof show === 'function') show();
     else {
       const P = this.P, t = show, ty = (t.y ?? groundHeight(t.x, t.z)) + (o.lookH ?? 1.1), dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz) || 1;
@@ -657,9 +791,14 @@ export class MissionCtx {
   }
   // run fn after sec seconds of mission time (dropped if the mission ends first)
   later(sec, fn) { this.timers.push({ t: sec, fn }); }
+  // Keep the letterbox up for whatever comes next: if the script frames a shot, fades or calls cine() itself it carries
+  // straight on in the scene; if it goes straight into play, the camera eases back behind the player instead.
+  holdCine() { if (this.cineOn) this._held = { t: G.time, shot: this.shotAnim }; }
   _update(dt) {
+    const H = this._held;
+    if (H) { if (!this.cineOn || this.shotAnim !== H.shot || G.hud.fadeTarget > 0.3) this._held = null; else if (G.time - H.t > 0.3) { this._held = null; this.cine(false); } }
     for (let i = this.timers.length - 1; i >= 0; i--) { const k = this.timers[i]; k.t -= dt; if (k.t <= 0) { this.timers.splice(i, 1); try { k.fn(); } catch (e) { console.error(e); } } }
-    if (this._cutT > 0 && !this.cineOn) { this._cutT -= dt; if (this._cutT <= 0) { this._cutT = 0; this.shotAnim = null; G.cam.endCine(); } }
+    if (this._cutT > 0 && !this.cineOn) { this._cutT -= dt; if (this._cutT <= 0) { this._cutT = 0; this.shotAnim = null; G.cam.endCine(); if (G.cam.blendOut) G.cam.blendOut(0.55); } }
     this._applyShot(dt);
     // scripted player movement
     if (this.walks.length) { const P = this.P; let mv = null; for (const w of this.walks) if (w.ent === P) { const dx = w.x - P.x, dz = w.z - P.z, d = Math.hypot(dx, dz) || 1; mv = { x: dx / d * w.mag, z: dz / d * w.mag }; } P.autoMove = mv; }
@@ -682,7 +821,8 @@ export class MissionCtx {
     if (this.cineOn) this.cine(false); else { this.unstage(); this._clearActing(); if (this._cutT > 0 || (G.cam && G.cam.mode === 'cine')) { this._cutT = 0; this.shotAnim = null; G.cam.endCine(); } }
     this.sys.flushChat();
     for (const b of this.blips) G.markers.removeBlip(b); for (const m of this.markers) G.markers.remove(m);
-    for (const p of this.peds) { if (p.removed) continue; p.persist = false; p.hostile = false; p.followPlayer = false; if (p.dead) continue; if (p.vehicle) { if (p.vehicle === G.player.vehicle) p.leaveVehicle(); else continue; } if (p.state === 'follow' || p.state === 'stand' || p.state === 'scripted' || p.state === 'attack' || p.state === 'goto') { if (dist2(p.x, p.z, G.player.x, G.player.z) > 60 || p.role === 'story' || p.keep === false) G.peds.remove(p); else { p.target = null; p.block = null; p.role = p.role === 'story' ? 'civ' : p.role; p.setState('walk'); p.showWeapon(false); } } }
+    // people you know go back to what they were doing (story.js decides where); everyone else is let go
+    for (const p of this.peds) { if (p.removed) continue; if (p.person && this.sys.reclaim && !p.dead && this.sys.reclaim(p)) continue; p.persist = false; p.hostile = false; p.followPlayer = false; if (p.dead) continue; if (p.vehicle) { if (p.vehicle === G.player.vehicle) p.leaveVehicle(); else continue; } if (p.state === 'follow' || p.state === 'stand' || p.state === 'scripted' || p.state === 'attack' || p.state === 'goto') { if (dist2(p.x, p.z, G.player.x, G.player.z) > 60 || p.role === 'story' || p.keep === false) G.peds.remove(p); else { p.target = null; p.block = null; p.role = p.role === 'story' ? 'civ' : p.role; p.setState('walk'); p.showWeapon(false); } } }
     for (const v of this.vehicles) { if (v.removed) continue; v.mission = false; v.locked = false; v.invincible = false; if (v === G.player.vehicle || v === G.vehicles.playerCar) { v.owner = 'player'; continue; } v.persist = false; if (v.ai) { v.ai.mode = 'cruise'; v.ai.maxSpeed = null; v.ai.wps.length = 0; try { const n = G.map.nearestNode(v.x, v.z); let d0 = 0; for (let d = 0; d < 4; d++) if (n.links[d]) { d0 = d; break; } v.ai.startOn(n, d0, 0); } catch (e) { /* ignore */ } } if (!keepVehicles && !v.driver && dist2(v.x, v.z, G.player.x, G.player.z) > 70) G.vehicles.removeVehicle(v); }
     for (const f of this.cleanup) { try { f(); } catch (e) { console.error(e); } }
     G.hud.objective(''); G.hud.missionTitle(''); G.hud.setTimer(null); G.hud.clearSubtitle(); if (G.hud.helpT > 0) G.hud.helpT = 0.01;
@@ -701,6 +841,8 @@ export class Missions {
   async start(id, opts = {}) {
     const def = typeof id === 'string' ? this.defs.get(id) : id; if (!def || this.active) return false;
     this.active = def; const m = this.ctx = new MissionCtx(this, def);
+    // started by walking up to someone: the living person (and how Vincent arrived) is handed to the script
+    m.giver = opts.giver || null; m.via = opts.via || (opts.giver ? 'giver' : opts.retry ? 'retry' : 'direct');
     const cp = this.cps[def.id]; if (opts.retry && cp) { m.cp = cp.n; Object.assign(m.data, cp.data || {}); } else delete this.cps[def.id];
     this.flushChat();
     try { if (G.voice && G.voice.preload) G.voice.preload(def.id); } catch (e) { /* optional */ }
@@ -708,7 +850,7 @@ export class Missions {
     if (def.kind !== 'side' && !opts.quiet) { if (G.menus.missionCard) G.menus.missionCard(def.title, def.sub || '', def.act || ''); else G.hud.toast(def.title.toUpperCase(), def.sub || '', '#ffd23d', 3.2); }
     if (G.audio && !opts.quiet) G.audio.play('objective', 0.5);
     let result = 'pass', reason = '';
-    try { await def.run(m, opts); }
+    try { if (opts.prelude) await opts.prelude(m); await def.run(m, opts); } // prelude: the walk-up to a giver, for scripts that do not stage their own
     catch (e) { if (e && e.abort) { result = e.fail ? 'fail' : 'abort'; reason = e.reason; } else { console.error('mission error', e); result = 'abort'; reason = 'error'; } }
     if (this.ctx !== m) return false; // superseded
     const cash = m.rewardCash || 0, rep = m.rewardRep || 0;

@@ -1250,6 +1250,27 @@
    "group": "borrowed"
   },
   {
+   "key": "1826975a",
+   "kind": "line",
+   "who": "JAX",
+   "text": "I call shotgun. I always call shotgun. Danny never once let me have it.",
+   "group": "borrowed"
+  },
+  {
+   "key": "1bca334f",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Danny drives like a bus.",
+   "group": "borrowed"
+  },
+  {
+   "key": "d09b0f34",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Danny drives like a bus that is worried about you.",
+   "group": "borrowed"
+  },
+  {
    "key": "2185eb83",
    "kind": "line",
    "who": "JAX",
@@ -1397,10 +1418,45 @@
    "group": "borrowed"
   },
   {
+   "key": "031c8d41",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "No, I will not hold. I have been holding since Tuesday.",
+   "group": "papertrail"
+  },
+  {
+   "key": "7cd4bfd2",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "I quit in March. Then somebody parked a black Warden across the street.",
+   "group": "papertrail"
+  },
+  {
+   "key": "838b5116",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Elena Reyes?",
+   "group": "papertrail"
+  },
+  {
+   "key": "7febb762",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Not out here. Don't look at the car across the street. Look at me, and walk inside like you are delivering a sandwich.",
+   "group": "papertrail"
+  },
+  {
    "key": "04830fba",
    "kind": "line",
    "who": "ELENA",
    "text": "If you're from Meridian legal, the answer is still no. If you're here to break my fingers, the line starts by the copier.",
+   "group": "papertrail"
+  },
+  {
+   "key": "212e3497",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Sit anywhere that isn't paper. So, nowhere. Stand.",
    "group": "papertrail"
   },
   {
@@ -1831,6 +1887,13 @@
    "group": "bluewall"
   },
   {
+   "key": "bbd4f473",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Not on the street. Inside.",
+   "group": "bluewall"
+  },
+  {
    "key": "95d308dc",
    "kind": "line",
    "who": "OKAFOR",
@@ -1899,6 +1962,13 @@
    "who": "OKAFOR",
    "text": "That is the whole trouble with this city. Everybody is holding something.",
    "group": "bluewall"
+  },
+  {
+   "key": "40557863",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Inside, wheelman. Out here the walls have only small ears, but there are many of them.",
+   "group": "dockside"
   },
   {
    "key": "dd1ec9fd",
@@ -2073,6 +2143,13 @@
    "kind": "line",
    "who": "PETROV",
    "text": "A man gets into a car by himself for two reasons. He trusts the driver. Or the driver knows something.",
+   "group": "dockside"
+  },
+  {
+   "key": "aa84aed4",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Leave the keys in it. A truck this honest should not be left alone on the street.",
    "group": "dockside"
   },
   {
@@ -3609,6 +3686,20 @@
    "group": "letters"
   },
   {
+   "key": "d20cb597",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "You still drive with both hands at ten and two?",
+   "group": "letters"
+  },
+  {
+   "key": "658626ab",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "I drive with whatever's free.",
+   "group": "letters"
+  },
+  {
    "key": "0de9f646",
    "kind": "line",
    "who": "DANNY",
@@ -4076,6 +4167,13 @@
    "who": "VINCENT",
    "text": "Dad used to say an engine doesn't care who turns the key. It turns out a city doesn't either.",
    "group": "crown"
+  },
+  {
+   "key": "6ff4145b",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Not yet. Before sunrise, when Brandt changes shifts. Go and sleep in your shoes.",
+   "group": "daylight"
   },
   {
    "key": "259f6c54",
@@ -9258,6 +9356,349 @@
    "group": "common"
   },
   {
+   "key": "64bb3cf3",
+   "kind": "line",
+   "who": "JAX",
+   "text": "You drove the Castellan job again? For Saint? I listened on the scanner. I ate a whole sleeve of crackers.",
+   "group": "calls"
+  },
+  {
+   "key": "91b85e8f",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Whoa. You're bleeding, man. I have a first aid kit. It is mostly tape.",
+   "group": "calls"
+  },
+  {
+   "key": "d857c10c",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Nobody calls a mechanic this late with good news. Nobody.",
+   "group": "calls"
+  },
+  {
+   "key": "b7c3b0db",
+   "kind": "line",
+   "who": "GUARD",
+   "text": "Hey. Cross. Mister Hale is asking for you. Don't make me come over there.",
+   "group": "calls"
+  },
+  {
+   "key": "cbdb35f1",
+   "kind": "line",
+   "who": "GUARD",
+   "text": "Keep walking, pal. Mister Hale doesn't see people with sirens attached.",
+   "group": "calls"
+  },
+  {
+   "key": "5c78a963",
+   "kind": "line",
+   "who": "GUARD",
+   "text": "Not here. Take it down the block.",
+   "group": "calls"
+  },
+  {
+   "key": "ffbd9490",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "You are bleeding on my pavement, Vin. Somebody find this man a napkin. A clean one.",
+   "group": "calls"
+  },
+  {
+   "key": "75dde052",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "There he is. The man who gives trucks to policemen. Relax. I am only a little hurt.",
+   "group": "calls"
+  },
+  {
+   "key": "2b6a19e7",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Broad daylight, and you walk straight up to me. Prison made you brave or stupid. Both sell.",
+   "group": "calls"
+  },
+  {
+   "key": "5d3519bc",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Nobody in there has slept. Rosa is on her fourth pot. Come and see what Izzy found.",
+   "group": "calls"
+  },
+  {
+   "key": "fb2fdcc4",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Izzy cracked it. She has been explaining it to Rosa for an hour. Rosa has been feeding her for an hour.",
+   "group": "calls"
+  },
+  {
+   "key": "800cfe01",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "You look like the diner. Get inside before Okafor sees you and opens a file.",
+   "group": "calls"
+  },
+  {
+   "key": "598e5430",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Everyone is in the back. Petrov is being charming. It is terrifying.",
+   "group": "calls"
+  },
+  {
+   "key": "7d1ccd0f",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "You are bleeding, Cross. I am going to decide that is ketchup. Inside.",
+   "group": "calls"
+  },
+  {
+   "key": "97537267",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "You came to meet Internal Affairs in a stolen police car. I am almost impressed. Inside.",
+   "group": "calls"
+  },
+  {
+   "key": "3a4b28e5",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. Night-shift coffee. It tastes like the inside of a radiator. Inside, the booth at the back.",
+   "group": "calls"
+  },
+  {
+   "key": "964903d8",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. I have been on this coffee since six, and you are not improving it. Inside, the booth at the back.",
+   "group": "calls"
+  },
+  {
+   "key": "aace0510",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Inside. Petrov has drawn the airport on a napkin. It is a very good napkin.",
+   "group": "calls"
+  },
+  {
+   "key": "103fbc1c",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. The Mayor's hangar is real. One jet, fuelled, a flight plan for six in the morning.",
+   "group": "calls"
+  },
+  {
+   "key": "c8865b93",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Where are you?",
+   "group": "calls"
+  },
+  {
+   "key": "94e1619e",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Outside the Rusty Anchor, drinking something Petrov swears is coffee. Get here.",
+   "group": "calls"
+  },
+  {
+   "key": "9682173a",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. Elena has the presses warm and Danny has the key. I have a building to hold, and four bullets.",
+   "group": "calls"
+  },
+  {
+   "key": "bc503bd3",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "The Valencia Ledger. Before sunrise. Bring everything you have left.",
+   "group": "calls"
+  },
+  {
+   "key": "0e509717",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Look at them. Fat, loud, and they take everything that is not nailed down. They remind me of the port authority.",
+   "group": "calls"
+  },
+  {
+   "key": "31fb2860",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "A man comes to the docks at night, he is a thief or a sailor. You do not walk like a sailor.",
+   "group": "calls"
+  },
+  {
+   "key": "fe156cf1",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "I tried to sleep. I counted your letters instead. I got to three and started again.",
+   "group": "calls"
+  },
+  {
+   "key": "ae87c306",
+   "kind": "line",
+   "who": "KOZAK",
+   "text": "Wheelman. The old man is on the phone. He wants to hear you say yes.",
+   "group": "calls"
+  },
+  {
+   "key": "d16854c3",
+   "kind": "line",
+   "who": "KOZAK",
+   "text": "Wheelman! Here. The old man sent us.",
+   "group": "calls"
+  },
+  {
+   "key": "053f4fb5",
+   "kind": "line",
+   "who": "KOZAK",
+   "text": "Police. No. Lose them, wheelman, then we talk.",
+   "group": "calls"
+  },
+  {
+   "key": "27041eac",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Vin! Yo! Over here, man!",
+   "group": "calls"
+  },
+  {
+   "key": "09e003d8",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Vincent! You don't walk past family. Come here.",
+   "group": "calls"
+  },
+  {
+   "key": "31d3ca27",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Vin! Over here. The sun is out, and so am I.",
+   "group": "calls"
+  },
+  {
+   "key": "d01cf0d7",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Vincent! Over here. I'm the one pretending not to be followed.",
+   "group": "calls"
+  },
+  {
+   "key": "40d018fd",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. Over here. I am not going to shout twice.",
+   "group": "calls"
+  },
+  {
+   "key": "7f260f90",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Wheelman! Come. An old man should not have to raise his voice.",
+   "group": "calls"
+  },
+  {
+   "key": "d9e5c818",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "Vin. Hey. Over here.",
+   "group": "calls"
+  },
+  {
+   "key": "b582c46f",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "Vincent! Come here and let me look at you.",
+   "group": "calls"
+  },
+  {
+   "key": "4fdf3174",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Nope. Not with the cops on you, man. Lose them, then come back.",
+   "group": "calls"
+  },
+  {
+   "key": "4367884e",
+   "kind": "line",
+   "who": "JAX",
+   "text": "Is that gunfire? Go and be shot at somewhere else!",
+   "group": "calls"
+  },
+  {
+   "key": "0631ccc0",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Not with half the PVPD on your tail, Vin. Lose them first. I will keep the champagne cold.",
+   "group": "calls"
+  },
+  {
+   "key": "bb15feb7",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Finish your argument, Vin. I will wait. I am a very patient man.",
+   "group": "calls"
+  },
+  {
+   "key": "cb00a547",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Are those sirens yours? Go away. Come back without them.",
+   "group": "calls"
+  },
+  {
+   "key": "bb2f3b72",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Not now! Get your head down and get out of here!",
+   "group": "calls"
+  },
+  {
+   "key": "03fbb0f5",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Cross. I am a police officer. Do not bring me a pursuit. Lose them.",
+   "group": "calls"
+  },
+  {
+   "key": "41ced6a8",
+   "kind": "line",
+   "who": "OKAFOR",
+   "text": "Shots fired, and you walk up to a cop. Go. Now.",
+   "group": "calls"
+  },
+  {
+   "key": "ca80c6eb",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "You bring police to my door? Go. Come back when you are alone.",
+   "group": "calls"
+  },
+  {
+   "key": "aecfb3b6",
+   "kind": "line",
+   "who": "PETROV",
+   "text": "Wheelman, the bullets are following you. Take them for a walk.",
+   "group": "calls"
+  },
+  {
+   "key": "abdf5cb5",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "Vin, they're right behind you. Lose them. I'll be here.",
+   "group": "calls"
+  },
+  {
+   "key": "94d4b432",
+   "kind": "line",
+   "who": "ROSA",
+   "text": "Not here! Not in front of my diner! Go, and come back when it's quiet.",
+   "group": "calls"
+  },
+  {
    "key": "a8a44501",
    "kind": "line",
    "who": "JAX",
@@ -9654,6 +10095,111 @@
    "kind": "line",
    "who": "OKAFOR",
    "text": "It is terrible. That is why nobody from headquarters comes here.",
+   "group": "calls"
+  },
+  {
+   "key": "beabe5fe",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Whatever Lang told you up in that tower, she rehearsed it. Come and ask me something real.",
+   "group": "calls"
+  },
+  {
+   "key": "603b332c",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Where were you the night of the Castellan job, Marcus?",
+   "group": "calls"
+  },
+  {
+   "key": "048634a2",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Not that real.",
+   "group": "calls"
+  },
+  {
+   "key": "eb557b42",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Vin! Twice in one week. People will say we are friends again.",
+   "group": "calls"
+  },
+  {
+   "key": "065507eb",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Are we?",
+   "group": "calls"
+  },
+  {
+   "key": "30a5f8d4",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "People will say all kinds of things.",
+   "group": "calls"
+  },
+  {
+   "key": "f1fce1bb",
+   "kind": "line",
+   "who": "SAINT",
+   "text": "Kessler has been practising braking late. He has hit two lampposts. I sent flowers to both.",
+   "group": "calls"
+  },
+  {
+   "key": "ba145ca9",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "Rosa says I can stay as long as I eat. I have gained four pounds and a mother.",
+   "group": "calls"
+  },
+  {
+   "key": "bc71c2d7",
+   "kind": "line",
+   "who": "ELENA",
+   "text": "I have filed nothing in a week. My editor thinks I am dead. It is the most relaxed he has been in years.",
+   "group": "calls"
+  },
+  {
+   "key": "40e959e3",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Stay dead a while.",
+   "group": "calls"
+  },
+  {
+   "key": "a28fb70b",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "Petrov taught me a card game. I think I owe him a boat.",
+   "group": "calls"
+  },
+  {
+   "key": "1fd9496f",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "Don't sign anything.",
+   "group": "calls"
+  },
+  {
+   "key": "bb670200",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "Rosa made me eat two slices of the pie. One for each year I didn't call.",
+   "group": "calls"
+  },
+  {
+   "key": "eb333164",
+   "kind": "line",
+   "who": "VINCENT",
+   "text": "It was five years.",
+   "group": "calls"
+  },
+  {
+   "key": "53ed91a8",
+   "kind": "line",
+   "who": "DANNY",
+   "text": "She is pacing herself.",
    "group": "calls"
   },
   {
