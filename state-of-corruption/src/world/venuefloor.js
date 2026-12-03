@@ -121,7 +121,7 @@ function clutter(kind, L, A, wN, wO, wC, c) {
   SI.deco(fdx - 0.32, 2.58, D - 0.14, fdx + 0.32, 2.8, D - 0.04, 0x1c1e22); SI.qz('shopGlow', fdx - 0.28, fdx + 0.28, 2.61, 2.77, D - 0.145, -1, UV.sign_exit, [1, 1, 1]);
   for (let x = 2.5; x < W - 1; x += 5) for (let z = S0 + 2.5; z < D - 1; z += 5) { SI.cyl('flat', x, z, 0.07, 0.07, H - 0.04, H - 0.005, 8, 0xf0f0ec, false); SI.cyl('neon', x + 0.03, z, 0.008, 0.008, H - 0.045, H - 0.04, 4, [2.4, 0.2, 0.2], false); }
   for (let k = 0; k < 3; k++) { const x = 1.5 + R.next() * (W - 3), z = S0 + 1.5 + R.next() * (D - S0 - 3); SI.deco(x - 0.3, H - 0.02, z - 0.3, x + 0.3, H - 0.005, z + 0.3, dark ? 0x2a2a30 : 0xd8d8d4); for (let j = 0; j < 5; j++) SI.deco(x - 0.25, H - 0.025, z - 0.25 + j * 0.11, x + 0.25, H - 0.02, z - 0.2 + j * 0.11, 0x5a5e64); }
-  const swx = fdx + (fdx > W / 2 ? 1.25 : -1.25); SI.deco(swx - 0.05, 1.25, D - 0.04, swx + 0.05, 1.4, D - 0.02, 0xf0f0ec); SI.deco(swx - 0.05, 0.3, D - 0.04, swx + 0.05, 0.4, D - 0.02, 0xf0f0ec);
+  const swx = clamp(fdx + (fdx > W / 2 ? 1.25 : -1.25), 0.15, W - 0.15); SI.deco(swx - 0.05, 1.25, D - 0.04, swx + 0.05, 1.4, D - 0.02, 0xf0f0ec); SI.deco(swx - 0.05, 0.3, D - 0.04, swx + 0.05, 0.4, D - 0.02, 0xf0f0ec);
   if (wN.a1 - wN.a0 > 1.4) { const ex = wN.a1 - 0.5; SI.deco(ex - 0.06, 0.95, S0 + 0.02, ex + 0.06, 1.0, S0 + 0.12, 0x2a2a2e); SI.cyl('flat', ex, S0 + 0.12, 0.075, 0.075, 0.5, 1.05, 8, 0xc81c1c); SI.cyl('flat', ex, S0 + 0.12, 0.03, 0.03, 1.05, 1.15, 6, 0x1c1c1c); }
   { const bx = fdx + (fdx > W / 2 ? -1.15 : 1.15), bz = D - 0.45; if (bx > 0.5 && bx < W - 0.5) { SI.cyl('flat', bx, bz, 0.2, 0.17, 0, 0.62, 10, dark ? 0x2a2a2e : 0x5a5e64); SI.addCol(bx - 0.2, bz - 0.2, bx + 0.2, bz + 0.2, 0, 0.62); } }
   if (wC.a1 - wC.a0 > 1.5 && kind !== 'restaurant' && kind !== 'cinema') SI.wq('shopAtlas', wC.axis, wC.a1 - 0.6, wC.a1 - 0.25, 2.2, 2.55, wC.at + wC.n * 0.03, wC.n, UV.clock);
@@ -315,11 +315,11 @@ function hotelFloor(L, A, wN, wO, wC, c) {
   // the elevators on the far wall
   if (wO.axis === 'z') { const n = wO.n, at = wO.at, zm = (wO.a0 + wO.a1) / 2; for (const e of [-1, 1]) elevatorDoor('z', zm + e * 1.2, at, n); vq(true, 'z', zm - 1.0, zm + 1.0, 2.85, 3.25, at + n * 0.02, n, VUV.vs_lift); V.marks.push({ type: 'elevator', x: X(at + n * 1.2), z: Z(zm), r: 1.4, yaw: n > 0 ? Math.PI / 2 : -Math.PI / 2 }); SI.light(at + n * 0.8, 2.6, zm, [1, 0.85, 0.65], 0.3, 2.2); }
   // a sitting area: two sofas facing over a coffee table on a big rug, floor lamps, plants
-  const sx = (A.x0 + A.x1) / 2 + (wO.n > 0 ? 1.2 : -1.2), sz = (A.z0 + A.z1) / 2;
+  const sx = clamp((A.x0 + A.x1) / 2 + (wO.n > 0 ? 1.2 : -1.2), Math.min(2.4, W / 2), Math.max(W - 2.4, W / 2)), sz = (A.z0 + A.z1) / 2; // the rug and its lamps inside a narrow lobby too
   rug(sx - 2.2, sz - 1.8, sx + 2.2, sz + 1.8, 0x7a2a2a, 0xb8905a);
   for (const [dz, n] of [[-1.15, 1], [1.15, -1]]) for (const s of sofa(sx, sz + dz, 'x', 2.2, n, 0x3a2a4a)) V.seats.push({ ...s, y: 0.1, anim: 'sit', who: 'guest' });
   SI.solid(sx - 0.6, 0, sz - 0.35, sx + 0.6, 0.42, sz + 0.35, 0x3a2414, 'wood'); SI.cyl('flat', sx, sz, 0.08, 0.06, 0.42, 0.62, 8, 0xe8e8e8); for (let k = 0; k < 4; k++) SI.deco(sx - 0.05 + Math.cos(k) * 0.05, 0.62, sz - 0.05 + Math.sin(k) * 0.05, sx + 0.05 + Math.cos(k) * 0.05, 0.75, sz + 0.05 + Math.sin(k) * 0.05, 0xe85a7a);
-  lampStand(sx - 2.0, sz - 1.4); lampStand(sx + 2.0, sz + 1.4);
+  lampStand(clamp(sx - 2.0, 0.35, W - 0.35), sz - 1.4); lampStand(clamp(sx + 2.0, 0.35, W - 0.35), sz + 1.4);
   for (const [px, pz] of [[0.6, D - 0.7], [W - 0.6, D - 0.7], [0.6, S0 + 0.6], [W - 0.6, S0 + 0.6]]) if (Math.abs(px - fdx) > 1.4) plant(px, pz, 1.2);
   { const lx = cx1 + 0.9, lz = cz1 + 0.7; if (lx < W - 1) { SI.deco(lx - 0.5, 0.15, lz - 0.3, lx + 0.5, 0.2, lz + 0.3, 0xd8b040, 'shiny'); for (const e of [-0.48, 0.48]) SI.deco(lx + e - 0.02, 0.2, lz - 0.02, lx + e + 0.02, 1.9, lz + 0.02, 0xd8b040, 'shiny'); SI.deco(lx - 0.5, 1.88, lz - 0.02, lx + 0.5, 1.92, lz + 0.02, 0xd8b040, 'shiny'); SI.deco(lx - 0.4, 0.2, lz - 0.25, lx - 0.0, 0.85, lz + 0.2, 0x3a2a1a); SI.deco(lx + 0.05, 0.2, lz - 0.2, lx + 0.38, 0.6, lz + 0.18, 0x7a1a1a); } }
   // the chandelier and warm wall washers
@@ -387,26 +387,28 @@ function clubFloor(L, A, wN, wO, wC, c) {
   V.spots.bars = [{ x: X(bx + inward * 1.2), z: Z((cz0 + cz1) / 2), yaw: inward > 0 ? -Math.PI / 2 : Math.PI / 2 }];
   SI.light(sideX + inward * 1.0, 2.6, (cz0 + cz1) / 2, [1, 0.4, 0.9], 0.5, 3.4);
   // the DJ booth on a riser against the partition, speaker stacks, the LED wall behind (pooled, animated)
-  const dm = W / 2, dz1 = S0 + 2.3; SI.solid(dm - 2.4, 0, S0, dm + 2.4, 0.9, dz1, 0x101014); SI.glow(dm - 2.4, 0.86, dz1, dm + 2.4, 0.9, dz1 + 0.02, [0.3, 2.4, 2.8]);
-  SI.solid(dm - 1.3, 0.9, dz1 - 0.7, dm + 1.3, 1.95, dz1 - 0.1, 0x16161c); SI.qz('venueGlow', dm - 1.25, dm + 1.25, 1.0, 1.85, dz1 - 0.095, 1, VUV.led, [0.9, 0.9, 0.9]); SI.qy('venueAtlas', dm - 1.2, dm + 1.2, dz1 - 0.68, dz1 - 0.12, 1.955, VUV.decks);
-  for (const e of [-1, 1]) { const sx = dm + e * 3.3; SI.solid(sx - 0.55, 0, S0 + 0.1, sx + 0.55, 2.6, S0 + 1.0, 0x0c0c10); for (let k = 0; k < 3; k++) { SI.cyl('flat', sx, S0 + 1.0, 0.3 - k * 0.06, 0.3 - k * 0.06, 0.4 + k * 0.85, 0.42 + k * 0.85, 10, 0x2a2a30); } }
+  // (sized for a 20 m room; in place a club can have a narrow bay, so every piece keeps inside the walls it has)
+  const dm = W / 2, dz1 = S0 + 2.3, bw = Math.min(2.4, W / 2 - 0.2), cw = Math.min(1.3, bw - 0.1), spk = Math.min(3.3, W / 2 - 0.75);
+  SI.solid(dm - bw, 0, S0, dm + bw, 0.9, dz1, 0x101014); SI.glow(dm - bw, 0.86, dz1, dm + bw, 0.9, dz1 + 0.02, [0.3, 2.4, 2.8]);
+  SI.solid(dm - cw, 0.9, dz1 - 0.7, dm + cw, 1.95, dz1 - 0.1, 0x16161c); SI.qz('venueGlow', dm - cw + 0.05, dm + cw - 0.05, 1.0, 1.85, dz1 - 0.095, 1, VUV.led, [0.9, 0.9, 0.9]); SI.qy('venueAtlas', dm - cw + 0.1, dm + cw - 0.1, dz1 - 0.68, dz1 - 0.12, 1.955, VUV.decks);
+  for (const e of [-1, 1]) { const sx = dm + e * spk; SI.solid(sx - 0.55, 0, S0 + 0.1, sx + 0.55, 2.6, S0 + 1.0, 0x0c0c10); for (let k = 0; k < 3; k++) { SI.cyl('flat', sx, S0 + 1.0, 0.3 - k * 0.06, 0.3 - k * 0.06, 0.4 + k * 0.85, 0.42 + k * 0.85, 10, 0x2a2a30); } }
   V.spots.dj = { x: X(dm), z: Z(S0 + 0.9), y: 0.9, yaw: 0 };
-  V.led = { x: X(dm), z: Z(S0 + 0.06), y: 2.0, w: 6.4, h: 2.8 };
+  V.led = { x: X(dm), z: Z(S0 + 0.06), y: 2.0, w: Math.min(6.4, W - 0.4), h: 2.8 };
   vq(true, 'x', dm - 1.2, dm + 1.2, 4.0, 4.5, S0 + 0.05, 1, VUV.vs_dj);
   // the dance floor (pooled LED tiles) under a truss with moving heads
-  const fx0 = dm - 4.5, fx1 = dm + 4.5, fz0 = dz1 + 0.8, fz1 = Math.min(D - 3.4, fz0 + 7.2);
+  const hx = Math.min(4.5, W / 2 - 0.3), fx0 = dm - hx, fx1 = dm + hx, fz0 = dz1 + 0.8, fz1 = Math.min(D - 3.4, fz0 + 7.2);
   V.dance = { x0: X(fx0), z0: Z(fz0), x1: X(fx1), z1: Z(fz1) };
   SI.deco(fx0 - 0.1, 0, fz0 - 0.1, fx1 + 0.1, 0.012, fz1 + 0.1, 0x0c0c10);
   const ty = H - 0.7; for (const z of [fz0, fz1]) SI.deco(fx0, ty, z - 0.08, fx1, ty + 0.16, z + 0.08, 0x3a3a40, 'metal'); for (const x of [fx0, fx1]) SI.deco(x - 0.08, ty, fz0, x + 0.08, ty + 0.16, fz1, 0x3a3a40, 'metal'); for (const x of [fx0, fx1]) for (const z of [fz0, fz1]) SI.deco(x - 0.04, ty + 0.16, z - 0.04, x + 0.04, H, z + 0.04, 0x3a3a40, 'metal');
   V.heads = []; for (let k = 0; k < 6; k++) V.heads.push({ x: X(fx0 + (fx1 - fx0) * ((k % 3) + 0.5) / 3), y: ty - 0.05, z: Z(k < 3 ? fz0 : fz1) });
   // the VIP corner behind a rope, a sofa round a low table with an ice bucket
-  const vx0 = wO.n > 0 ? 0.2 : W - 6.4, vx1 = vx0 + 6.2, vz0 = S0 + 0.2, vz1 = S0 + 4.8, vin = wO.n;
+  const vw = Math.min(6.2, W - 0.4), vx0 = wO.n > 0 ? 0.2 : W - 0.2 - vw, vx1 = vx0 + vw, vz0 = S0 + 0.2, vz1 = S0 + 4.8, vin = wO.n;
   SI.B.flat('paint', X(vx0), Z(vz0), X(vx1), Z(vz1), 0.006, 1, C(0x3a1a2a, 1)); SI.glow(vx0, 0.02, vz1 - 0.02, vx1, 0.04, vz1 + 0.02, [2.6, 2.0, 0.5]);
   const edgeX = vin > 0 ? vx1 : vx0; SI.solid(edgeX - 0.08, 0, vz0 + 2.0, edgeX + 0.08, 1.0, vz1, 0x2a1a20); SI.solid(Math.min(vx0, vx1) + (vin > 0 ? 0 : 1.6), 0, vz1 - 0.08, Math.max(vx0, vx1) - (vin > 0 ? 1.6 : 0), 1.0, vz1 + 0.08, 0x2a1a20);
   const ropeX0 = vin > 0 ? vx1 - 1.6 : vx0, ropeX1 = vin > 0 ? vx1 : vx0 + 1.6; for (const x of [ropeX0, ropeX1]) { SI.cyl('shiny', x, vz1, 0.04, 0.04, 0, 1.0, 6, [1.2, 1.0, 0.5]); SI.cyl('shiny', x, vz1, 0.15, 0.15, 0, 0.03, 8, [1.2, 1.0, 0.5]); }
   V.vipRope = { x: X((ropeX0 + ropeX1) / 2), z: Z(vz1), x0: X(ropeX0), x1: X(ropeX1), col: SI.addCol(ropeX0, vz1 - 0.06, ropeX1, vz1 + 0.06, 0, 1.4, { noCam: true }) };
   SI.deco(Math.min(ropeX0, ropeX1), 0.82, vz1 - 0.02, Math.max(ropeX0, ropeX1), 0.86, vz1 + 0.02, 0x8a1420);
-  V.vipSeats = []; for (const s of sofa((vx0 + vx1) / 2, vz0 + 0.55, 'x', 4.4, 1, 0x5a1a3a)) { const q = { ...s, y: 0.1, anim: 'sitTalk', who: 'vip' }; V.seats.push(q); V.vipSeats.push(q); }
+  V.vipSeats = []; for (const s of sofa((vx0 + vx1) / 2, vz0 + 0.55, 'x', Math.min(4.4, vw - 0.6), 1, 0x5a1a3a)) { const q = { ...s, y: 0.1, anim: 'sitTalk', who: 'vip' }; V.seats.push(q); V.vipSeats.push(q); }
   const sideV = vin > 0 ? vx0 + 0.5 : vx1 - 0.5; for (const s of sofa(sideV, (vz0 + vz1) / 2 + 0.6, 'z', 2.0, vin, 0x5a1a3a)) { const q = { ...s, y: 0.1, anim: 'sitTalk', who: 'vip' }; V.seats.push(q); V.vipSeats.push(q); }
   const tvx = (vx0 + vx1) / 2, tvz = vz0 + 1.8; SI.solid(tvx - 0.8, 0, tvz - 0.35, tvx + 0.8, 0.42, tvz + 0.35, 0x0c0c10); SI.glow(tvx - 0.8, 0.42, tvz - 0.35, tvx + 0.8, 0.44, tvz + 0.35, [1.4, 1.0, 0.4]); SI.cyl('shiny', tvx, tvz, 0.15, 0.12, 0.44, 0.7, 10, [0.85, 0.85, 0.9]); for (let k = 0; k < 3; k++) SI.cyl('flat', tvx - 0.5 + k * 0.5, tvz + (k % 2) * 0.15, 0.04, 0.04, 0.44, 0.78, 6, 0x1a3a1a);
   SI.light(tvx, 2.2, tvz, [1, 0.7, 0.35], 0.4, 3); V.spots.vipBouncer = { x: X((ropeX0 + ropeX1) / 2 + vin * 0.0), z: Z(vz1 + 0.9), yaw: 0 };
@@ -415,11 +417,12 @@ function clubFloor(L, A, wN, wO, wC, c) {
   for (let z = vz1 + 1.2; z < D - 5.0; z += 2.1) { booth(L, wO.at + wO.n * 0.62, z, 'z', wO.n, 0x3a1a3a, 0x0c0c10, 'booth'); SI.light(wO.at + wO.n * 0.8, 1.8, z, [0.8, 0.3, 1.0], 0.25, 1.8); }
   // the bathrooms in the front corner: two rooms with stalls, sinks and a mirror
   const bA = wO.at, bn = wO.n, bz0 = D - 3.6; V.bath = [];
-  for (let k = 0; k < 2; k++) { const u0 = bA + bn * (k * 2.8), u1 = bA + bn * ((k + 1) * 2.8), xs = Math.min(u0, u1), xe = Math.max(u0, u1);
+  const bw2 = Math.min(2.8, (W - 0.4) / 2); // each room's width: the pair fits the room
+  for (let k = 0; k < 2; k++) { const u0 = bA + bn * (k * bw2), u1 = bA + bn * ((k + 1) * bw2), xs = Math.min(u0, u1), xe = Math.max(u0, u1);
     const dmx = (xs + xe) / 2; wallGaps('x', xs, xe, bz0, 0.2, H, [[dmx - 0.45, dmx + 0.45, 2.15]], 0x1c1820);
     SI.solid(xe - 0.08, 0, bz0, xe + 0.08, H, D, 0x1c1820);
     SI.B.flat('paint', X(xs + 0.1), Z(bz0 + 0.12), X(xe - 0.1), Z(D - 0.05), 0.006, 1, C(0x3a3a44, 1));
-    for (let s = 0; s < 2; s++) { const sx = xs + 0.35 + s * 1.0; SI.deco(sx - 0.02, 0, D - 1.5, sx + 0.02, 2.0, D - 0.05, 0x5a5a64); SI.deco(sx + 0.98 - 0.02, 0, D - 1.5, sx + 0.98 + 0.02, 2.0, D - 0.05, 0x5a5a64); SI.deco(sx, 0, D - 1.52, sx + 0.7, 2.0, D - 1.48, 0x4a4a54); SI.cyl('flat', sx + 0.5, D - 0.5, 0.18, 0.2, 0, 0.42, 10, 0xe8e8e8); }
+    for (let s = 0; s < (bw2 >= 2.4 ? 2 : 1); s++) { const sx = xs + 0.35 + s * 1.0; SI.deco(sx - 0.02, 0, D - 1.5, sx + 0.02, 2.0, D - 0.05, 0x5a5a64); SI.deco(sx + 0.98 - 0.02, 0, D - 1.5, sx + 0.98 + 0.02, 2.0, D - 0.05, 0x5a5a64); SI.deco(sx, 0, D - 1.52, sx + 0.7, 2.0, D - 1.48, 0x4a4a54); SI.cyl('flat', sx + 0.5, D - 0.5, 0.18, 0.2, 0, 0.42, 10, 0xe8e8e8); }
     SI.deco(xe - 0.6, 0.85, bz0 + 0.3, xe - 0.1, 0.9, bz0 + 1.6, 0x1c1c20); SI.picture('z', bz0 + 0.4, bz0 + 1.5, 1.2, 2.0, xe - 0.09, -1, UV.mirror); SI.light((xs + xe) / 2, 2.6, bz0 + 1.6, [0.9, 0.95, 1.0], 0.4, 2.2);
     V.bath.push({ x: X((xs + xe) / 2), z: Z(bz0 + 1.3), x0: X(xs), x1: X(xe), z0: Z(bz0), z1: Z(D) }); L.rooms.push({ x0: X(xs), z0: Z(bz0 + 0.1), x1: X(xe), z1: Z(D), y1: H });
     vq(true, 'x', (xs + xe) / 2 - 0.5, (xs + xe) / 2 + 0.5, 2.3, 2.55, bz0 - 0.11, -1, k ? VUV.vs_women : VUV.vs_men); }
@@ -515,14 +518,15 @@ export function back(kind, L, o) {
 }
 
 // ---------------------------------------------------------------- annexes (built beside the shop, reached by stairs, elevator or doors)
-function annexRoom(L, x0, z0, x1, z1, H, floorMat, floorHex, wallHex, ceilHex = 0xe8e8e4, wallMat = 'flat', gaps = {}) {
+// roof: how thick the ceiling's collider is (a vault 3.6 m down keeps its own under the street: 1 m would reach 0.4 m above it)
+function annexRoom(L, x0, z0, x1, z1, H, floorMat, floorHex, wallHex, ceilHex = 0xe8e8e4, wallMat = 'flat', gaps = {}, roof = 1) {
   const B = SI.B; B.flat(floorMat, X(x0), Z(z0), X(x1), Z(z1), 0, floorMat.startsWith('i') ? 3 : 4, C(floorHex, 1.2));
   B.quad('flat', X(x0), H, Z(z0), X(x1), H, Z(z0), X(x1), H, Z(z1), X(x0), H, Z(z1), 0, -1, 0, 0, 0, 1, 1, ...C(ceilHex, 0.9));
   const t = 0.25, hd = 2.25;
   const wx = (a0, a1, b0, b1, g) => { if (!g) { SI.solid(a0, 0, b0, a1, H, b1, wallHex, wallMat, { noTop: true }); return; } SI.solid(a0, 0, b0, g[0], H, b1, wallHex, wallMat, { noTop: true }); SI.solid(g[1], 0, b0, a1, H, b1, wallHex, wallMat, { noTop: true }); if ((g[2] || hd) < H) SI.solid(g[0], g[2] || hd, b0, g[1], H, b1, wallHex, wallMat, { noTop: true }); };
   const wz = (a0, a1, b0, b1, g) => { if (!g) { SI.solid(a0, 0, b0, a1, H, b1, wallHex, wallMat, { noTop: true }); return; } SI.solid(a0, 0, b0, a1, H, g[0], wallHex, wallMat, { noTop: true }); SI.solid(a0, 0, g[1], a1, H, b1, wallHex, wallMat, { noTop: true }); if ((g[2] || hd) < H) SI.solid(a0, g[2] || hd, g[0], a1, H, g[1], wallHex, wallMat, { noTop: true }); };
   wx(x0 - t, x1 + t, z0 - t, z0, gaps.n); wx(x0 - t, x1 + t, z1, z1 + t, gaps.s); wz(x0 - t, x0, z0, z1, gaps.w); wz(x1, x1 + t, z0, z1, gaps.e);
-  SI.addCol(x0, z0, x1, z1, H, H + 1);
+  SI.addCol(x0, z0, x1, z1, H, H + roof);
   L.rooms.push({ x0: X(x0), z0: Z(z0), x1: X(x1), z1: Z(z1), y1: H });
   const b = L.bounds; b.x0 = Math.min(b.x0, X(x0) - 1); b.z0 = Math.min(b.z0, Z(z0) - 1); b.x1 = Math.max(b.x1, X(x1) + 1); b.z1 = Math.max(b.z1, Z(z1) + 1); b.y1 = Math.max(b.y1, H);
 }
@@ -534,7 +538,7 @@ export function annex(kind, L, o) {
   if (kind === 'bank') {
     // the vault level: a stair landing, a barred gate, the deposit-box room, the round vault door and the vault itself
     const H = 3.0, ax = AX;
-    annexRoom(L, ax, 0, ax + 13, 10, H, 'concrete', 0x8a8a84, 0xc8c4b8, 0xd8d8d4, 'concrete', o.plan ? { n: [ax + 0.3, ax + 1.5, H] } : {}); // in place the stair comes down through this gap: no lintel to hit your head on
+    annexRoom(L, ax, 0, ax + 13, 10, H, 'concrete', 0x8a8a84, 0xc8c4b8, 0xd8d8d4, 'concrete', o.plan ? { n: [ax + 0.3, ax + 1.5, H] } : {}, o.plan ? 0.45 : 1); // in place the stair comes down through this gap: no lintel to hit your head on
     SI.solid(ax, 0, 3.9, ax + 1.2, H, 4.1, 0xc8c4b8, 'concrete'); SI.solid(ax + 2.8, 0, 3.9, ax + 8, H, 4.1, 0xc8c4b8, 'concrete'); // landing | boxes
     SI.solid(ax + 4, 0, 0, ax + 13, H, 4.1, 0x9a968c, 'concrete'); // solid rock beside the landing
     SI.solid(ax + 7.9, 0, 4.1, ax + 8.5, H, 6.0, 0x6a6e74, 'metal'); SI.solid(ax + 7.9, 0, 8.0, ax + 8.5, H, 10, 0x6a6e74, 'metal'); SI.solid(ax + 7.9, 2.4, 6.0, ax + 8.5, H, 8.0, 0x6a6e74, 'metal'); // the vault wall with its doorway

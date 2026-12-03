@@ -657,7 +657,7 @@ export class ShopInterior {
     if (backNorth) wallShelf(L, 'z', 1.6, BD - 0.4, outerX, outN, 2.2, R.chance(0.5) ? 'cardboard' : 'detergent', 4, 0x6a6e74, false);
     const c1 = L.inworld ? spot(sm + (left ? 0.6 : -0.6), BD / 2 + 0.2, 0.4, 0.3) : [sm + (left ? 0.6 : -0.6), BD / 2 + 0.2], n1 = R.int(2, 4); if (c1) crates(c1[0], c1[1], n1);
     const c2 = L.inworld ? spot(sm + (left ? -0.4 : 0.4), BD / 2 + 0.6, 0.35, 0.25) : [sm + (left ? -0.4 : 0.4), BD / 2 + 0.6], n2 = R.int(1, 3); if (c2 && !(c1 && L.inworld && Math.abs(c2[0] - c1[0]) < 0.8 && Math.abs(c2[1] - c1[1]) < 0.6)) crates(c2[0], c2[1], n2, 0.5);
-    const mopx = sdx + (left ? 0.8 : -0.8); cyl('flat', mopx, BD - 0.45, 0.2, 0.2, 0, 0.32, 10, 0xd8b028); deco(mopx - 0.02, 0.3, BD - 0.47, mopx + 0.02, 1.4, BD - 0.43, 0x8a6a4a);
+    const mopx = clamp(sdx + (left ? 0.8 : -0.8), 0.3, W - 0.3); /* in a narrow bay the mop stays inside the side wall */ cyl('flat', mopx, BD - 0.45, 0.2, 0.2, 0, 0.32, 10, 0xd8b028); deco(mopx - 0.02, 0.3, BD - 0.47, mopx + 0.02, 1.4, BD - 0.43, 0x8a6a4a);
     }
     if (L.inworld) this._lanes(L, nBack, { x0: Math.min(s0, s1), z0: 0, x1: Math.max(s0, s1), z1: BD, start: { x: sdx, z: BD - 0.45 }, goals: [backNorth ? { x: bdx, z: 0.5 } : { x: outerX + outN * 0.5, z: bdz }] });
     const brx = left ? s1 - 0.02 : s0 + 0.02, brn = left ? -1 : 1; wbox('z', 1.0, 1.5, 1.3, 1.9, brx, brn, 0.12, 0x8a8e94, 'metal', { collide: false }); L.spots.breaker = { x: OX + brx + brn * 0.13, y: 1.6, z: OZ + 1.25, stand: { x: OX + brx + brn * 0.75, z: OZ + 1.25 } };
