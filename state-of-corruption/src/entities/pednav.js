@@ -70,7 +70,7 @@ function gather(p, L, gx, gz, skipV) {
   for (let i = 0; i < PL.length; i++) {
     const q = PL[i], rr = q.def.r * q.scale; if (rr < 0.05) continue;
     const dx = q.x - x, dz = q.z - z; if (dx * dx + dz * dz > (L + rr + R) * (L + rr + R)) continue;
-    let RR = rr + R; const dg = Math.hypot(gx - q.x, gz - q.z); if (dg < RR + 0.05) RR = Math.max(rr * 0.6, dg - 0.08);
+    let RR = rr + 0.27; const dg = Math.hypot(gx - q.x, gz - q.z); if (dg < RR + 0.05) RR = Math.max(rr * 0.6, dg - 0.08); // (props only push a body out at 0.7 of its radius: squeeze through what really fits)
     _pr.push(q.x, q.z, RR);
   }
   const BL = G.col.query(x - L - 1, z - L - 1, x + L + 1, z + L + 1, _boxQ);

@@ -113,9 +113,9 @@ class FightAct extends Act {
     const [pa, pb] = this.fighters;
     // the shared melee code only lands blows on the player; between two pedestrians the swing is resolved here
     for (const [x, y] of [[pa, pb], [pb, pa]]) {
-      const w = x.windT || 0;
-      if (x._pw > 0 && w <= 0 && !x.dead && !y.dead && x.state === 'attack' && x.target === y) { const dx = y.x - x.x, dz = y.z - x.z, d = Math.hypot(dx, dz) || 1; if (d < 1.7) { y.damage(rand(6, 11), x, 'melee', dx / d, dz / d); if (G.audio) G.audio.playAt('punch', y.x, y.y + 1.4, y.z, 0.7); if (G.particles) G.particles.burst('puff', y.x, y.y + 1.3, y.z, 3, 1.2); } }
-      x._pw = w;
+      const n = x.strikeN || 0;
+      if (n !== (x._psn || 0) && !x.dead && !y.dead && x.state === 'attack' && x.target === y) { const dx = y.x - x.x, dz = y.z - x.z, d = Math.hypot(dx, dz) || 1; if (d < 1.7) { if (y.ch && y.ch.physHit) y.ch.physHit({ kind: 'melee', strike: ['jab', 'cross', 'hook', 'body'][n % 4], from: x, dx: dx / d, dy: 0, dz: dz / d, dmg: 9 }); y.damage(rand(6, 11), x, 'melee', dx / d, dz / d); if (G.audio) G.audio.playAt('punch', y.x, y.y + 1.4, y.z, 0.7); if (G.particles) G.particles.burst('puff', y.x, y.y + 1.3, y.z, 3, 1.2); } }
+      x._psn = n;
     }
     for (const q of this.crowd) if (q.state === 'gawk' && chance(dt * 0.12) && Math.hypot(P.x - q.x, P.z - q.z) < 25) q.say('fightCrowd');
     // the player cut in: whoever he hit turns on him or runs, the other one runs

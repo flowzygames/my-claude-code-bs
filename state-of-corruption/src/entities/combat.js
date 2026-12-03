@@ -653,7 +653,7 @@ export class Combat {
     if (target.isPlayer) p *= target.ch.anim === 'sprint' ? 0.4 : 0.58;
     if (target.isPlayer && !inVeh) {
       if (target.rolling) p *= 0.25;
-      if (target.cover) p *= (target.coverShields && target.coverShields(mz.x, mz.z)) ? 0.06 : target.exposed ? 0.62 : 0.4;
+      if (target.cover) p *= (target.coverShields && target.coverShields(mz.x, mz.z)) ? 0.06 : target.exposed ? 0.62 : 0.8; // flanked: the cover is no help
     }
     if (this.smokeBlocks(mz.x, mz.z, tx, tz)) p *= 0.12;
     const n = w.pellets ? 3 : 1, near = (mz.x - G.camera.position.x) ** 2 + (mz.z - G.camera.position.z) ** 2 < 60 * 60;
