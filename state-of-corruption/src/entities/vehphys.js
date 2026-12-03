@@ -468,8 +468,9 @@ function tyres(ph, h) {
         const bk = h * (wantBrake + hbF) / den;
         if (bk > 0) { if (Math.abs(ws) <= bk) ws = 0; else ws -= (ws > 0 ? 1 : -1) * bk; }
       }
-      // ABS on the service brake: the tread is held near its peak slip, never locked (the handbrake is not ABS)
-      if (wantBrake > 0 && !hbF && avl > 1) { const lim = 1.2 * kpk * vden; if (vlong > 0 && ws < vlong - lim) { ws = vlong - lim; ph.absT = 0.12; } else if (vlong < 0 && ws > vlong + lim) { ws = vlong + lim; ph.absT = 0.12; } }
+      // ABS on the service brake: the front treads are held at their peak slip, the rears well short of it (EBD), so a
+      // car braking hard keeps its line and can still be steered; never locked (the handbrake is not ABS)
+      if (wantBrake > 0 && !hbF && avl > 1) { const lim = (w.front || bike ? 1.05 : 0.55) * kpk * vden; if (vlong > 0 && ws < vlong - lim) { ws = vlong - lim; ph.absT = 0.12; } else if (vlong < 0 && ws > vlong + lim) { ws = vlong + lim; ph.absT = 0.12; } }
       // traction: AI cars keep the driven tyres at their peak; the player's help lets them spin up past it (burnouts,
       // power slides) but not run away
       if (w.drv && Fd !== 0) { const cap = tcK * kpk * vden; if (Fd > 0 && ws > vlong + cap) ws = vlong + cap; else if (Fd < 0 && ws < vlong - cap) ws = vlong - cap; }
