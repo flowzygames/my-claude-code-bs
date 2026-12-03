@@ -25,7 +25,8 @@ export const LOOK = {
   kessler: { skin: 0xf4d4b8, hair: 0xd0b070, shirt: 0xf8f8f8, jacket: 0xc83a32, pants: 0x1c1c22, shoes: 0xf0f0f0, sleeves: true, female: false, height: 1.0, bulk: 0.92, hat: 0 },
 };
 const NAMES = { rosa: 'Rosa', jax: 'Jax', saint: 'Saint', saintYoung: 'Saint', deke: 'Deke', elena: 'Elena', okafor: 'Okafor', petrov: 'Petrov', danny: 'Danny', dannyYoung: 'Danny', lang: 'Lang', pruitt: 'Pruitt', izzy: 'Izzy', aldane: 'Aldane', brandt: 'Brandt', kessler: 'Kessler' };
-export const look = (id) => (G.castLook && G.castLook(id)) || LOOK[id];
+// castId tags the look so the close-up head system (entities/hero.js) can recognise the named cast
+export const look = (id) => { const l = (G.castLook && G.castLook(id)) || LOOK[id]; return l ? { ...l, castId: id } : l; };
 // spawn a named cast member as a scene actor
 export const cast = (m, id, x, z, yaw = 0, o = {}) => m.ped({ x, z, yaw, look: look(id), name: NAMES[id], invincible: true, ...o });
 
@@ -210,13 +211,15 @@ const groundOf = (p) => (p.y != null ? p.y : M.groundHeight(p.x, p.z));
 export function flipCar(m, v, o = {}) {
   if (!v || v.removed || v.flipping) return; v.flipping = true;
   const side = o.side ?? (Math.random() < 0.5 ? 1 : -1), lx = Math.cos(v.yaw) * side, lz = -Math.sin(v.yaw) * side;
-  v.vy = o.up ?? 8.5; v.onGround = false; v.vx = v.vx * 0.6 + lx * (o.push ?? 5); v.vz = v.vz * 0.6 + lz * (o.push ?? 5); v.angVel += side * 1.2;
+  const real = !!G.phys; // a rigid body: thrown with a roll, the physics lands it
+  if (real) G.phys.flip(v, { side, up: o.up, push: o.push, turns: o.turns });
+  else { v.vy = o.up ?? 8.5; v.onGround = false; v.vx = v.vx * 0.6 + lx * (o.push ?? 5); v.vz = v.vz * 0.6 + lz * (o.push ?? 5); v.angVel += side * 1.2; }
   if (G.audio) G.audio.playAt ? G.audio.playAt('crash', v.x, 1, v.z, 1.2) : G.audio.play('crash', 0.9);
   if (G.cam && dist2(v.x, v.z, G.player.x, G.player.z) < 40) G.cam.shake(0.5);
   let t = 0; const T = o.time ?? 1.15;
   const hook = m.onLate((dt) => {
     if (v.removed) { done(); return; } t += dt; const k = Math.min(1, t / T);
-    v.roll = side * k * Math.PI * 2 * (o.turns ?? 1); if (k >= 1 || (v.onGround && t > 0.35)) { v.roll = 0; done(); if (o.burn) { v.health = 0; v.burning = Math.max(v.burning || 0, 0.6); } else v.damage(o.dmg ?? 400); }
+    if (!real) v.roll = side * k * Math.PI * 2 * (o.turns ?? 1); if (k >= 1 || (v.onGround && t > 0.35)) { if (!real) v.roll = 0; done(); if (o.burn) { v.health = 0; v.burning = Math.max(v.burning || 0, 0.6); } else v.damage(o.dmg ?? 400); }
   });
   function done() { const i = m.lates.indexOf(hook); if (i >= 0) m.lates.splice(i, 1); v.flipping = false; }
 }

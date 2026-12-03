@@ -87,6 +87,8 @@ html.handheld .shp-hud{zoom:var(--hs);width:min(360px,calc(46vw / var(--hs)))}
 `;
 
 const NAV_ITEMS = 'button:not([disabled]), input[type=range], [data-nav]';
+// the pause map (worldmap.js) drives itself from the pad while it is up: menu navigation steps aside
+const mapOwnsPad = () => !!(G.worldmap && G.worldmap.wantsPad && G.worldmap.wantsPad());
 const isPassive = (s) => (typeof s.passive === 'function' ? !!s.passive() : !!s.passive);
 const visible = (e) => { if (!e || !e.isConnected) return false; if (e.checkVisibility && !e.checkVisibility({ visibilityProperty: true })) return false; const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2; };
 const gap = (a0, a1, b0, b1) => Math.max(0, Math.max(a0, b0) - Math.min(a1, b1));
@@ -166,7 +168,7 @@ export class PadNav {
   }
   _topNow() { for (const s of this.screens) { try { if (s.active()) return s; } catch (e) { /* a screen not built yet */ } } return null; }
   // Input asks this every frame before handing pad presses to the game
-  capturing() { if (this._capF !== G.frame) { this._capF = G.frame; const s = this._topNow(); this._cap = !!(s && s.capture); } return this._cap; }
+  capturing() { if (this._capF !== G.frame) { this._capF = G.frame; const s = this._topNow(); this._cap = !!(s && s.capture) && !mapOwnsPad(); } return this._cap; }
   _list(s) { const r = s.root && s.root(); if (!r) return []; const it = typeof s.items === 'function' ? s.items(r) : r.querySelectorAll(s.items); return [...it].filter(visible); }
   _focus(e, scroll = true, silent = false) {
     if (this.fEl === e) return; if (this.fEl) this.fEl.classList.remove('pn-focus'); this.fEl = e; if (!e) return;
@@ -209,6 +211,7 @@ export class PadNav {
       if (s) s._keep = null;
     }
     this._legend(dt);
+    if (mapOwnsPad()) { this._barUpdate(null); return; }
     this._barUpdate(s);
     if (!s) return;
     if (s.tick) { try { s.tick(dt, this); } catch (e) { console.error(e); } }
@@ -317,11 +320,13 @@ export class PadNav {
     // story choices
     this.register({ id: 'choice', priority: 18, active: () => H() && H().e.choice.classList.contains('on'), root: () => H().e.choice, items: '.co', hints: () => [['[[UP]][[DOWN]]', 'Choose'], ['A', 'Confirm']] });
     // the phone: messages and calls
-    this.register({ id: 'phone', priority: 30, active: () => H() && H().phoneOpen, root: () => H().e.phone, items: (r) => r.querySelectorAll('.ph-tabs button, .ph-row, .ph-empty'),
+    this.register({ id: 'phone', priority: 30, active: () => H() && H().phoneOpen, root: () => H().e.phone, items: (r) => [...r.querySelectorAll('.ph-tabs button, .ph-list button:not([disabled]), .ph-row, .ph-empty')].filter((e) => !(e.classList.contains('ph-row') && e.querySelector('button'))), // rows with actions (the Car tab) focus their buttons
       back: () => H().togglePhone(false), start: () => H().togglePhone(false),
-      tabs: (d) => { const h = H(), T = ['msg', 'calls']; h.phoneTab = T[(T.indexOf(h.phoneTab) + d + T.length) % T.length]; h._renderPhone(); },
+      tabs: (d) => { const T = [...H().e.phone.querySelectorAll('.ph-tabs button')]; const i = Math.max(0, T.findIndex((b) => b.classList.contains('on'))); if (T.length) T[(i + d + T.length) % T.length].click(); },
       initial: (L) => L.find((e) => e.classList.contains('ph-row')) || L[0],
-      hints: () => [['[[LB]][[RB]]', 'Messages · Calls'], ['RS', 'Scroll'], ['B', 'Close']] });
+      hints: (f) => [f && f.closest('.ph-list') && f.matches('button') ? ['A', 'Select'] : null, ['[[LB]][[RB]]', 'Tabs'], ['RS', 'Scroll'], ['B', 'Close']] });
+    // the mod shop and the gun workshop read the pad themselves (modui.js, workshop.js through shopui.js)
+    this.register({ id: 'modshop', priority: 50, self: true, active: () => !!(G.modshops && G.modshops.ui && G.modshops.ui.open), root: () => G.modshops.ui.root });
     // shop counters and the break-in minigames read the pad themselves (shopui.js)
     this.register({ id: 'shopui', priority: 50, self: true, active: () => G.shops && G.shops.ui && G.shops.ui.open, root: () => G.shops.ui.modal });
     // cutscenes: A next line (missions.js), hold B to skip the scene

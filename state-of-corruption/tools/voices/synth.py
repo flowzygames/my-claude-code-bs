@@ -65,6 +65,10 @@ def recipe(it):
     return r
 
 
+def cast_ok(it):  # a bark voice listed with only a description has not been cast yet: its lines wait
+    return 'mix' in recipe(it)
+
+
 _dir = {}
 def dirn(it):
     if it['key'] not in _dir: _dir[it['key']] = direction.resolve(it, D, cast)
@@ -150,7 +154,9 @@ def record(it):
 
 
 def main():
-    todo = [it for it in items if not os.path.exists(os.path.join(args.cache, sha(it) + '.json'))]
+    uncast = sorted({it['who'] for it in items if not cast_ok(it)})
+    if uncast: print('not cast yet (skipped):', ' '.join(uncast), flush=True)
+    todo = [it for it in items if cast_ok(it) and not os.path.exists(os.path.join(args.cache, sha(it) + '.json'))]
     if args.pack_only: todo = []
     if args.part:
         pi, pn = map(int, args.part.split('/')); todo = todo[pi::pn]

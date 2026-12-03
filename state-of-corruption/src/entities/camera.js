@@ -160,7 +160,7 @@ export class Cam {
     this.speedBlur = damp(this.speedBlur, P.sprinting ? 0.06 : P.rolling ? 0.12 : 0, 6, dt);
   }
   // 0..1: how far the current weapon zooms when aimed (rifles further than pistols)
-  zoomK() { const w = G.combat && G.combat.current(); return w ? (w.id === 'rifle' ? 1 : w.id === 'smg' ? 0.35 : w.id === 'shotgun' ? 0.15 : 0.25) : 0; }
+  zoomK() { const c = G.combat; return c && c.aimZoom ? c.aimZoom() : 0; } // combat.js: by weapon class and optic
 
   // ---------------------------------------------------------------- vehicles
   _vehicle(v, dt, cam, inp) {

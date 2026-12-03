@@ -284,6 +284,8 @@ export class Input {
     } else { this._sprint = false; this._wDown = false; this._wUsed = false; }
     for (const k in now) if (now[k] && !P.prev[k] && k !== 'gasV' && k !== 'brakeV') P.hit[k] = true;
     P.prev = now; now.next = false;
+    // the pause map (worldmap.js) reads this state itself: triggers zoom, the d-pad steps its filters, R3 / RB switch view
+    if (G.worldmap && G.worldmap.wantsPad && G.worldmap.wantsPad()) { const e = (k) => this.rawHit(k); now.gasV = an('RT'); now.brakeV = an('LT'); if (e(12) || e(14)) P.hit.camera = true; if (e(13) || e(15)) P.hit.sub = true; if (e(11)) P.hit.horn = true; P.btn = now; P.mx = mx; P.my = -my; P.lx = lx; P.ly = ly; return; }
     // a menu, the phone or a dialog has the pad: the game sees nothing (the raw state stays for the menu)
     if (G.padnav && G.padnav.capturing()) { P.btn = {}; P.hit = {}; P.mx = P.my = P.lx = P.ly = 0; return; }
     P.btn = now; P.mx = mx; P.my = -my; P.lx = lx; P.ly = ly;

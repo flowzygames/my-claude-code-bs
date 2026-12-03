@@ -17,7 +17,9 @@ import { Cam } from './entities/camera.js';
 import { Combat } from './entities/combat.js';
 import { Peds } from './entities/peds.js';
 import { Traffic } from './entities/traffic.js';
+import { Heroes } from './entities/hero.js';
 import { installGame } from './game/install.js';
+import { applyCrowdBudget } from './entities/pedtypes.js';
 import { loadSettingsEarly } from './game/save.js';
 import './engine/handheld.js'; // the Handheld preset and its picker (graphics on Auto on a Legion Go or Steam Deck)
 
@@ -28,6 +30,7 @@ function boot() {
   loadSettingsEarly();
   try { const q = window.__QUALITY || new URLSearchParams(location.search).get('q'); if (q) G.settings.quality = q; } catch (e) { /* ignore */ }
   initRenderer();
+  applyCrowdBudget(G.quality); // how many people and animals this preset can afford (pedtypes.js)
   G.input = new Input(G.renderer.domElement);
   initTextures(G.renderer, G.quality);
   G.col = new Collision();
@@ -36,6 +39,7 @@ function boot() {
   const t0 = performance.now();
   G.world = buildCity(G.scene);
   G.chars = new CharBatch(G.scene);
+  G.heroes = new Heroes(G.scene); // close-up heads for the named cast (hero.js)
   G.vehicles = new Vehicles(G.scene);
   G.particles = new Particles(G.scene, world);
   G.sky = new Sky(G.scene, G.renderer);
@@ -75,7 +79,8 @@ function frame(now) {
   } else if (G.sky) { /* frozen world: keep rendering */ }
   if (G.voice) G.voice.update(dt);
   try { if (G.uiUpdate) G.uiUpdate(dt); } catch (e) { if ((G.errCount = (G.errCount || 0) + 1) < 20) console.error(e); }
-  const t1 = performance.now(); if (!G.noRender) render(dt); G.perfDraw = (G.perfDraw || 0) * 0.95 + (performance.now() - t1) * 0.05; // G.noRender: headless behaviour tests skip drawing
+  // while the pause map is open it draws instead of the paused world (worldmap.js)
+  const t1 = performance.now(); if (!G.noRender) { if (G.worldmap && G.worldmap.active) G.worldmap.render(dt); else render(dt); } G.perfDraw = (G.perfDraw || 0) * 0.95 + (performance.now() - t1) * 0.05; // G.noRender: headless behaviour tests skip drawing
   inp.endFrame();
 }
 
@@ -89,10 +94,13 @@ function step(dt) {
   G.traffic.update(dt);
   if (G.police) G.police.update(dt);
   G.vehicles.update(dt);
+  if (G.destruction) G.destruction.update(dt); // tyres, fuel and fire, wreck state (destruction.js)
   if (G.activities) G.activities.update(dt);
   if (G.economy) G.economy.update(dt);
   if (G.interiors) G.interiors.update(dt);
   if (G.shops) G.shops.update(dt);
+  if (G.modshops) G.modshops.update(dt); // mod shops (game/modshop.js)
+  if (G.garage) G.garage.update(dt); // personal vehicles and safehouse garages (game/garage.js)
   if (G.pickups) G.pickups.update(dt);
   if (G.markers) G.markers.update(dt);
   G.cam.update(dt);
@@ -103,6 +111,10 @@ function step(dt) {
   G.fx.update(dt, G.time, G.sky);
   G.particles.update(dt, cam);
   G.chars.update(dt, cam);
+  G.combat.lateUpdate(dt); // guns into hands at the rig's sockets, decals, scope view
+  G.heroes.update(dt, cam); // after the characters have placed their heads
+  if (G.pedProps) G.pedProps.update(dt, cam); // held props and printed logos follow the hands posed just above
+  if (G.animals) G.animals.update(dt, cam);
   G.vehicles.render(dt, cam);
   // player headlights
   const v = P.vehicle;
