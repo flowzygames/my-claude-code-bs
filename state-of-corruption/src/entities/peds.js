@@ -6,6 +6,11 @@ import { Character, randomLook } from './character.js';
 import { WEAPONS, PROP_COVER_H } from './combat.js';
 import { gangWeapon } from './weapons.js';
 import * as M from '../world/map.js';
+import { ARCH, pickArch, archLook, archVoice, archTemper, archHold, legacyArch, applyStyle } from './pedtypes.js';
+import { LIFE_BARKS } from './pedtalk.js';
+import { PedLife, ARCH_BARK } from './pedlife.js';
+import { PedProps, wantSockets, tintFor } from './pedprops.js';
+import { Animals } from './animals.js';
 
 const _p = { x: 0, z: 0 }, _d = { x: 0, z: 0 }, _n = { x: 0, z: 0 };
 const _boxes = [], _props = [], _props2 = [];
@@ -315,9 +320,12 @@ export const BARKS = {
   // ---- car dealer
   dealerSales: ['She runs like a dream. A dream with a check-engine light.', 'Low mileage. The odometer swears.', 'I\'ll throw in the floor mats. Some of them.', 'Congratulations. You\'ve made a decision.'],
 };
+Object.assign(BARKS, LIFE_BARKS); // street-life categories (pedtalk.js); recorded the same way
 const KIND_BY_DISTRICT = { CROWN: ['suit', 'suit', 'civ', 'suit', 'civ'], MIDTOWN: ['civ', 'civ', 'suit', 'civ', 'poor'], AZURE: ['beach', 'club', 'civ', 'beach', 'club'], NARROWS: ['poor', 'poor', 'civ', 'poor', 'worker'], IRONSIDE: ['worker', 'worker', 'poor', 'civ'], DOCKS: ['worker', 'worker', 'worker'], VISTA: ['civ', 'suit', 'civ', 'beach'], EASTBROOK: ['civ', 'civ', 'poor', 'worker'], AIRPORT: ['civ', 'suit', 'civ'] };
 const HOLD = { pistol: 14, smg: 12, shotgun: 8, rifle: 22 }; // preferred fighting distance by weapon
-const CALM = { walk: 1, idle: 1, group: 1, wait: 1, sit: 1, gawk: 1 };
+const CALM = { walk: 1, idle: 1, group: 1, wait: 1, sit: 1, gawk: 1, act: 1 };
+const LEGACY_CIV = { civ: 1, suit: 1, poor: 1, worker: 1, beach: 1, club: 1 };
+const BIG_HOLD = { cart: 1, sign: 1, guitar: 1, rod: 1, surfboard: 1, broom: 1, rake: 1, suitcase: 1 };
 
 // 'crouch' / 'crouchAim' come from the character system; fall back to poses that already exist when they are missing
 let _cr = null;
@@ -447,7 +455,11 @@ export class Ped {
   constructor(opts = {}) {
     this.id = PID++;
     this.kind = opts.kind || 'civ';
-    this.ch = new Character(opts.look || randomLook(this.kind));
+    // who they are: an archetype (pedtypes.js) for civilians, unless the caller dressed them
+    let arch = opts.arch ? (typeof opts.arch === 'string' ? ARCH[opts.arch] : opts.arch) : null, legacy = false;
+    if (!arch && !opts.look && !opts.noArch && (opts.role || 'civ') === 'civ' && LEGACY_CIV[this.kind]) { const d = M.districtAt(opts.x || 0, opts.z || 0); arch = legacyArch(this.kind, d ? d.id : 'MIDTOWN', G.sky ? G.sky.hour : 12); legacy = !!arch; }
+    let look = opts.look; if (!look) { look = randomLook(arch ? arch.base : this.kind); if (arch) archLook(arch, look); }
+    this.arch = arch; this.ch = new Character(look);
     this.x = opts.x || 0; this.z = opts.z || 0; this.y = opts.y ?? M.groundHeight(this.x, this.z); this.yaw = opts.yaw ?? rand(0, TAU);
     this.vx = 0; this.vz = 0; this.vy = 0; this.air = false;
     this.role = opts.role || 'civ'; this.faction = opts.faction || 'civ';
@@ -474,7 +486,26 @@ export class Ped {
     this.gx = 0; this.gz = 0; this.gawkT = 0; this.gAnim = 'idle'; this.gDist = 5; this.callT = 0; this.sitProp = null; this.crossNode = null; this.crossAxis = 0;
     this.arr = 'approach'; this.arrT = 0; this.tackleCd = 0;
     this.ch.weapon = 'none'; this._syncCh();
+    this.act = null; this.actSpec = null; this._pinned = false; this.baseHold = null; this.baseExtra = null;
+    if (arch) this._initArch(arch, opts, legacy);
   }
+  // archetype: walk, temperament, voice, posture, what they carry
+  _initArch(a, opts, legacy) {
+    const ch = this.ch, look = ch.look;
+    this.walkSpeed = rand(a.walk[0], a.walk[1]); if (!opts.temper) this.temper = archTemper(a);
+    this.voice = archVoice(a, !!look.female); this.voicePool = look.female ? a.vf : a.vm;
+    ch.style = a.style; ch.styleFn = applyStyle; if (a.limp && chance(a.limp)) ch.limp = true;
+    wantSockets(ch);
+    if (!opts.noHold) { let h = archHold(a); if (legacy && h && BIG_HOLD[h]) h = null; if (h) { ch.hold = h; ch._tint = tintFor(h); if (h === 'sign') ch._sign = randInt(0, 3); } }
+    if (a.foodbag) ch.extra = ['foodbag'];
+    this.baseHold = ch.hold || null; this.baseExtra = ch.extra || null; this.homeHold = this.baseHold;
+    if (a.jog && !legacy) this.jog = true;
+    if (a.id === 'drunk') this.weave = 0.5;
+    if (this.voice && G.voice && G.voice.preload) G.voice.preload('bk_' + this.voice);
+  }
+  // scenes (pedlife.js): a pedestrian takes a part in an Act until it ends or something scares them off
+  joinAct(act, s) { this._leaveAct(); this.act = act; this.actSpec = s; if (s.hold !== undefined) { this.ch.hold = s.hold; if (s.hold) this.ch._tint = tintFor(s.hold); } this.vx = this.vz = 0; this.setState('act'); }
+  restoreHold() { this.ch.hold = this.baseHold; this.ch.extra = this.baseExtra; this.ch.groundSit = 0; }
   get speed() { return Math.hypot(this.vx, this.vz); }
   headY() { return this.y + (this.ch.anim === 'cower' || this.low ? 0.98 : 1.62) * this.ch.look.height; }
   _syncCh() { const c = this.ch; c.x = this.x; c.y = this.y; c.z = this.z; c.yaw = this.yaw; }
@@ -509,7 +540,7 @@ export class Ped {
   launch(vx, vy, vz, kind) { if (this.vehicle) return; this._leaveAct(); this.air = true; this.vx = vx; this.vy = vy; this.vz = vz; if (!this.dead) { this.ch.anim = 'ragdoll'; this.ch.actionT = 0; } if (this.ch.startRagdoll) this.ch.startRagdoll({ ix: vx, iy: vy, iz: vz, px: this.x, py: this.y + 0.9, pz: this.z, kind: kind || (vy > 5.5 ? 'explosion' : 'car') }); }
   // stand and look at something: rubbernecking, filming, helping
   gawk(x, z, time = 5, anim = 'idle', dist = 5) { if (this.dead || this.vehicle) return; this._leaveAct(); this.gx = x; this.gz = z; this.gawkT = time; this.gAnim = anim; this.gDist = dist; this.callT = 0; this.setState('gawk'); }
-  _leaveAct() { if (this.sitProp) { if (this.sitProp.sitter === this) this.sitProp.sitter = null; this.sitProp = null; } this.crossing = false; if (this.ch.gest) this.ch.gest = ''; this.low = false; }
+  _leaveAct() { if (this.act) { const a = this.act; this.act = null; this.actSpec = null; this._pinned = false; this.restoreHold(); a.release(this); } if (this.sitProp) { if (this.sitProp.sitter === this) this.sitProp.sitter = null; this.sitProp = null; } this.crossing = false; if (this.ch.gest) this.ch.gest = ''; this.low = false; }
   _dropCover() { this.cover = null; this.low = false; this.hid = false; this.aimY = 0; }
 
   enterVehicle(v, seat = 0) {
@@ -535,6 +566,7 @@ export class Ped {
     if (this.armor > 0) { const a = Math.min(this.armor, amount * 0.7); this.armor -= a; amount -= a; }
     this.health -= amount; this.ch.hitT = 0.25;
     const byPlayer = from === G.player || from === 'player';
+    if (byPlayer) this.lastHitByPlayer = true;
     if (this.health <= 0) { this.die(from, kind, dx, dz); return; }
     if (kind === 'melee' || kind === 'car') { if (!this.ch._rag) { this.ch.anim = 'stagger'; this.ch.actionT = 0; this.stagT = 0.45; this.vx += dx * 3; this.vz += dz * 3; } this.windT = 0; }
     else if (kind === 'bullet') { // a hit makes anyone flinch and duck
@@ -582,6 +614,7 @@ export class Ped {
     let dx = tx - this.x, dz = tz - this.z; const d = Math.hypot(dx, dz) || 0.001;
     dx /= d; dz /= d;
     if (this.avoidT > 0) { this.avoidT -= dt; const a = this.avoidDir * 1.25, c = Math.cos(a), s = Math.sin(a); const nx = dx * c - dz * s, nz = dx * s + dz * c; dx = nx; dz = nz; }
+    else if (this.weave && this.state === 'walk') { const a = this.weave * Math.sin(G.time * 0.8 + this.id * 1.7), c = Math.cos(a), s = Math.sin(a); const nx = dx * c - dz * s, nz = dx * s + dz * c; dx = nx; dz = nz; } // a drunk's line home
     const sp = speed * this.speedMul;
     this.vx = damp(this.vx, dx * sp, 9, dt); this.vz = damp(this.vz, dz * sp, 9, dt);
     if (face) this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 9, dt);
@@ -619,12 +652,15 @@ export class Ped {
     const byPlayer = v.isPlayer;
     const dmg = (s - 2) * 7 * clamp(v.mass, 0.6, 3);
     const nx = G.vehicles.hitNx, nz = G.vehicles.hitNz;
-    const phys = this.ch.carHit ? this.ch.carHit(v, s, nx, nz) : false;
-    if (phys) this._leaveAct(); else this.launch(v.vx * 0.75 + nx * 3, clamp(s * 0.28, 2, 7), v.vz * 0.75 + nz * 3);
+    // the car feels the bump (physapi.js pedHit); the character physics decides stumble / bonnet / under (charphys.js)
+    const hit = G.phys ? G.phys.pedHit(this, v, s, nx, nz) : null;
+    const phys = this.ch && this.ch.carHit ? this.ch.carHit(v, s, nx, nz) : false;
+    if (phys) this._leaveAct();
+    else { if (hit) this.launch(hit.vx, hit.vy, hit.vz); else this.launch(v.vx * 0.75 + nx * 3, clamp(s * 0.28, 2, 7), v.vz * 0.75 + nz * 3); if (hit && this.ch && this.ch.startRagdoll) this.ch.startRagdoll(hit.opts); }
     if (G.audio) G.audio.playAt('bodyHit', this.x, this.y + 1, this.z, clamp(s / 14, 0.4, 1));
     if (G.particles) G.particles.burst('puff', this.x, this.y + 1, this.z, 4, 2);
     this.damage(dmg, byPlayer ? G.player : v.driver, 'car', nx, nz);
-    v.vx *= 0.96; v.vz *= 0.96; v.damage(4);
+    if (!hit) { v.vx *= 0.96; v.vz *= 0.96; } v.damage(4);
     if (byPlayer && G.cam) G.cam.shake(0.25);
     if (byPlayer && G.police && !this.dead) G.police.crime(this.role === 'cop' ? 'hitCop' : 'hitPed', this.x, this.z);
   }
@@ -632,7 +668,7 @@ export class Ped {
   _evade(ex, ez, t = 0.5) { const l = Math.hypot(ex, ez) || 1; this.evx = ex / l; this.evz = ez / l; this.evadeT = t; }
   // is a moving vehicle about to hit us? dive sideways out of its path
   _carCheck(pdist) {
-    if (this.diveCd > 0 || this.role === 'story' || this.state === 'scripted' || this.state === 'sit' || this.state === 'cower' || this.invincible) return;
+    if (this.diveCd > 0 || this.role === 'story' || this.state === 'scripted' || this.state === 'sit' || this._pinned || this.state === 'cower' || this.invincible) return;
     const VL = G.vehicles.list;
     for (let i = 0; i < VL.length; i++) {
       const v = VL[i], sp = v.speed; if (sp < 6.5) continue;
@@ -711,6 +747,12 @@ export class Ped {
       }
       case 'attack': anim = this._attack(dt, pdist, near); break;
       case 'arrest': anim = this._arrest(dt, pdist); break;
+      case 'act': {
+        if (!this.act || this.act.done) { if (this.act) { this.act = null; this.restoreHold(); } this.block = null; this.setState('walk'); break; }
+        anim = this.act.tick(this, dt, pdist);
+        if (this._pinned && this.state === 'act') { this.vx = this.vz = 0; ch.anim = anim; ch.speed = 0; this._syncCh(); return; }
+        break;
+      }
       case 'group': anim = this._group(dt, pdist); break;
       case 'wait': anim = this._waitCross(dt); break;
       case 'gawk': {
@@ -718,7 +760,7 @@ export class Ped {
         if (dd > this.gDist + 0.9) { this._moveTo(this.gx, this.gz, this.walkSpeed * 1.35, dt); anim = 'walk'; }
         else { this._halt(dt); this.yaw = dampAngle(this.yaw, Math.atan2(this.gx - this.x, this.gz - this.z), 6, dt); anim = this.gAnim; }
         if (this.callT > 0 && this.stateT > this.callT) { this.callT = 0; if (G.police && G.police.tip) G.police.tip(this.gx, this.gz); }
-        if (this.stateT > this.gawkT) { this.block = null; this.setState('walk'); }
+        if (this.stateT > this.gawkT) { this.block = null; this.setState('walk'); if (this._disperse) { this._disperse = false; if (chance(0.45)) this.say('disperse'); } }
         break;
       }
       case 'sit': {
@@ -1017,10 +1059,12 @@ export class Ped {
     out.x = m === a ? 1 : m === c ? -1 : 0; out.z = out.x ? 0 : m === e ? 1 : -1; return out;
   }
   _walk(dt, near, pdist) {
+    if (this.zone) return this._walkZone(dt, near, pdist);
     if (!this.block) this._pickRoute();
     if (!this.block) return 'idle';
     const rain = G.sky ? G.sky.w.rain : 0;
-    let sp = this.walkSpeed; if (this.jog) sp = 3.3; else if (rain > 0.5) sp *= 1.55; if (this.crossing) sp *= 1.25;
+    let sp = this.walkSpeed; if (this.jog) sp = this.arch ? this.walkSpeed : 3.3; else if (rain > 0.5) sp *= this.ch.hold === 'umbrella' ? 1.08 : 1.55; if (this.crossing) sp *= 1.25;
+    if (this.jog && pdist < 4 && this.barkT <= 0 && chance(dt * 2)) this.say('jogger');
     const d = this._moveTo(this.tx, this.tz, sp, dt);
     if (d < 1.0) this._nextCorner();
     if (near) {
@@ -1029,12 +1073,39 @@ export class Ped {
     }
     return sp > 2.6 ? 'run' : 'walk';
   }
+  // the beach, the boardwalk, the pier and the park have no blocks to walk round: wander between points instead
+  _walkZone(dt, near, pdist) {
+    const Z = this.zone, rain = G.sky ? G.sky.w.rain : 0;
+    if (this.ztx === undefined || Math.hypot(this.ztx - this.x, this.ztz - this.z) < 1.2) {
+      if (this.ztx !== undefined && !this.jog && chance(0.35)) { this.ztx = undefined; this._idleAt(pick(['idle', 'idle', 'phone', 'arms']), rand(4, 12), Z.look ?? null); return 'idle'; }
+      if (Z.axis === 'z') { this.ztz = clamp(this.z + (chance(0.5) ? 1 : -1) * rand(25, 110), Z.z0, Z.z1); this.ztx = rand(Z.x0, Z.x1); }
+      else if (Z.axis === 'x') { this.ztx = clamp(this.x + (chance(0.5) ? 1 : -1) * rand(20, 80), Z.x0, Z.x1); this.ztz = rand(Z.z0, Z.z1); }
+      else { this.ztx = clamp(this.x + rand(-40, 40), Z.x0, Z.x1); this.ztz = clamp(this.z + rand(-40, 40), Z.z0, Z.z1); }
+      if (Z.avoid && Math.abs(this.ztz - Z.avoid) < 16) this.ztz = Z.avoid + (this.ztz < Z.avoid ? -17 : 17);
+      this.lastX = this.x; this.lastZ = this.z; this.stuckT = 0;
+    }
+    let sp = this.walkSpeed; if (!this.jog && rain > 0.5) sp *= this.ch.hold === 'umbrella' ? 1.08 : 1.55;
+    this._moveTo(this.ztx, this.ztz, sp, dt);
+    if (this.jog && pdist < 4 && this.barkT <= 0 && chance(dt * 2)) this.say('jogger');
+    if (near) { this.actT -= dt; if (this.actT <= 0) { this.actT = rand(6, 15); this._ambient(pdist, rain); } if (this._stuck(dt)) { this.ztx = undefined; this.stuckN = 0; } }
+    return sp > 2.6 ? 'run' : 'walk';
+  }
   _idleAt(anim, time, yaw = null) { this.idleAnim = anim; this.idleTime = time; this.faceYaw = yaw; this.setState('idle'); }
   // every so often a walker does something other than walk
   _ambient(pdist, rain) {
     if (this.state !== 'walk' || this.jog || this.crossing || this.role !== 'civ' || this.beat) return;
     if (this.followers) { if (chance(0.3)) this._idleAt('talk', rand(6, 12)); return; } // a group stops to talk
-    const r = Math.random(), inw = this._inward(_n);
+    const r = Math.random(), inw = this._inward(_n), A = this.arch, P = G.player;
+    if (A) { // things only some people do
+      const id = A.id;
+      if (id === 'drunk' && r < 0.45) { if (pdist < 16) this.say('drunk'); this._idleAt(chance(0.25) ? 'kneel' : 'idle', rand(3, 8)); return; }
+      if (id === 'influencer' && r < 0.5) { if (pdist < 18) this.say('vlog'); this._idleAt('talk', rand(5, 10), P && chance(0.5) ? Math.atan2(this.x - P.x, this.z - P.z) : null); return; }
+      if (id === 'homeless' && pdist < 10 && r < 0.6) { this.say('homeless'); this._idleAt('idle', rand(3, 6), Math.atan2(P.x - this.x, P.z - this.z)); return; }
+      if (id === 'tourist' && this.ch.hold === 'camera' && r < 0.4) { if (pdist < 16) this.say('photo'); this._idleAt('idle', rand(3, 6), this.yaw + rand(-1.2, 1.2)); return; }
+      if (id === 'dogwalker' && r < 0.3) { if (pdist < 14) this.say('dogwalk'); this._idleAt('idle', rand(4, 9), this.dog ? Math.atan2(this.dog.x - this.x, this.dog.z - this.z) : null); return; }
+      if (id === 'office' && r < 0.12 && G.sky && G.sky.hour > 11.5 && G.sky.hour < 14 && pdist < 12) this.say('lunch');
+      if ((id === 'courier' || id === 'delivery' || id === 'postal') && r < 0.5) { if (pdist < 12 && chance(0.5)) this.say('delivery'); return; } // no time to stop
+    }
     if (rain > 0.5 && r < 0.35 && inw.x + inw.z !== 0) { // wait it out against the buildings
       const x = this.x + inw.x * 1.5, z = this.z + inw.z * 1.5, yaw = Math.atan2(-inw.x, -inw.z);
       if (!G.col.pointBlocked(x, z, 0.4)) { this.say('rain'); this.goTo(x, z, true, (p) => p._idleAt('idle', rand(14, 35), yaw), 0.7); this.goRun = true; return; }
@@ -1050,10 +1121,10 @@ export class Ped {
       const x = this.x + inw.x * 1.1, z = this.z + inw.z * 1.1;
       if (!G.col.pointBlocked(x, z, 0.4)) { const yaw = Math.atan2(inw.x, inw.z); this.goTo(x, z, false, (p) => p._idleAt('idle', rand(4, 9), yaw), 0.6); return; }
     }
-    if (r < 0.52) { this.say('phone'); this._idleAt('phone', rand(6, 14)); return; }
+    if (r < 0.52) { this.say(A && (A.id === 'exec' || A.id === 'lawyer') ? 'execPhone' : 'phone'); this._idleAt('phone', rand(6, 14)); return; }
     if (r < 0.57) { this._idleAt('smoke', rand(8, 15)); return; }
     if (r < 0.63 && G.traffic && G.traffic.hail && G.traffic.hail(this)) return;
-    if (pdist < 6) this.say(this.onPhone ? 'phone' : this.temper === 'hothead' && chance(0.25) ? 'insult' : this.temper === 'nosy' && chance(0.2) ? 'flirt' : 'chat');
+    if (pdist < 6) this.say(this.onPhone ? 'phone' : this.temper === 'hothead' && chance(0.25) ? 'insult' : this.temper === 'nosy' && chance(0.2) ? 'flirt' : A && ARCH_BARK[A.id] && chance(0.5) ? ARCH_BARK[A.id] : 'chat');
   }
   // walking with friends: hold a place beside the leader, stop when they stop
   _group(dt, pdist) {
@@ -1117,9 +1188,14 @@ export class Peds {
   constructor() {
     this.list = []; this.spawnT = 0; this.ambientCap = G.quality.peds; this.enabled = true; this.density = 1;
     this.squads = new Map(); this.squadT = 0; this.coverBudget = 2; this.barkAt = 0; this.scanT = 0; this.nadeT = 0; this.bodyT = 3; this._body = null;
+    // crowd: target is how many ambient people should be around right now; crowdScale backs off when frames drop
+    this.target = 0; this.ambientNow = 0; this.crowdScale = 1; this.slowT = 0; this.fastT = 0; this.frameN = 0; this.cullT = 0;
+    this.life = new PedLife(); G.barks = BARKS; // (tests and tools look lines up by category)
+    try { G.pedProps = new PedProps(G.scene); } catch (e) { console.error('pedprops', e); }
+    try { G.animals = new Animals(G.scene); } catch (e) { console.error('animals', e); }
   }
   spawn(opts) {
-    const p = new Ped(opts); this.list.push(p); G.chars.add(p.ch);
+    const p = new Ped(opts); this.list.push(p); G.chars.add(p.ch); if (!p.persist && !p.vehicle) this.ambientNow++;
     if (opts.weapon && opts.showWeapon) p.showWeapon(true);
     return p;
   }
@@ -1140,6 +1216,7 @@ export class Peds {
   // something loud or ugly happened at (x,z). kind: gunfire | explosion | body | crash
   alarm(x, z, radius, kind, source) {
     const P = G.player, byPlayer = source === P || source === 'player';
+    if (G.animals && (kind === 'gunfire' || kind === 'explosion' || kind === 'crash')) G.animals.scare(x, z, kind === 'explosion' ? 90 : kind === 'crash' ? 25 : 55);
     const ax = Math.sin(P.yaw), az = Math.cos(P.yaw), body = this._body;
     for (const p of this.list) {
       if (p.dead || p.vehicle || p.air) continue;
@@ -1159,14 +1236,14 @@ export class Peds {
           const armedNear = byPlayer && dist2(P.x, P.z, x, z) < 16;
           if (armedNear || p.temper === 'timid') { p.flee(x, z); if (chance(0.35)) p.say('dead'); }
           else if (body && !body.helper && p.temper !== 'hothead' && chance(0.5)) { body.helper = p; p.gawk(x, z, rand(7, 12), 'kneel', 1.1); p.say('help', true); }
-          else if (p.temper === 'nosy') { p.gawk(x, z, rand(6, 12), 'phone', Math.max(4, d)); p.say(chance(0.5) ? 'record' : 'dead'); }
+          else if (p.temper === 'nosy') { if (G.life && chance(0.6)) { G.life._film(p, x, z, rand(6, 12)); p.say('record'); } else { p.gawk(x, z, rand(6, 12), 'phone', Math.max(4, d)); p.say('dead'); } } // phone up and recording, or phoning it in
           else if (chance(0.6)) { p.gawk(x, z, rand(4, 9), 'idle', 4.5); if (chance(0.5)) p.say(chance(0.5) ? 'dead' : 'gawk'); }
           continue;
         }
         if (byPlayer && p.weapon !== 'fists' && p.aggression > 0.6 && kind === 'gunfire' && d < 25) { p.attack(P); p.say('thug', true); continue; }
         if (d < 9 && (p.courage < 0.35 || p.temper === 'timid')) { p.cower(); p.say('cower'); }
         else if (p.temper === 'nosy' && d > 24 && kind === 'gunfire' && chance(0.55)) { // film it or phone it in from a safe distance
-          const call = chance(0.5); p.gawk(x, z, rand(4, 8), 'phone', d); if (call) p.callT = rand(2.5, 4); p.say(call ? 'callCops' : 'record');
+          const call = chance(0.5); if (call || !G.life) p.gawk(x, z, rand(4, 8), 'phone', d); else G.life._film(p, x, z, rand(4, 8)); if (call) p.callT = rand(2.5, 4); p.say(call ? 'callCops' : 'record');
         }
         else { p.flee(x, z); if (chance(0.35)) p.say('flee'); }
       } else if (p.guard && p.hostile && p.state === 'stand' && byPlayer && d < 55 && kind !== 'body' && kind !== 'crash') { p.attack(P); if (p.onAlert) { const f = p.onAlert; p.onAlert = null; f(p); } }
@@ -1196,7 +1273,7 @@ export class Peds {
   pushApart(p, r, self) {
     const spd = self.speed;
     for (const o of this.list) {
-      if (o.dead || o.vehicle || o.air || o.state === 'sit') continue;
+      if (o.dead || o.vehicle || o.air || o.state === 'sit' || o._pinned) continue;
       const dx = p.x - o.x, dz = p.z - o.z, rr = r + o.radius, d2 = dx * dx + dz * dz;
       if (d2 >= rr * rr || d2 < 1e-6 || Math.abs(o.y - self.y) > 1.5) continue;
       const d = Math.sqrt(d2), push = rr - d;
@@ -1210,8 +1287,43 @@ export class Peds {
   }
   nearest(x, z, maxD, filter) { let b = null, bd = maxD * maxD; for (const p of this.list) { if (filter && !filter(p)) continue; const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; b = p; } } return b; }
 
-  _spawnAmbient() {
-    const P = G.player, cam = G.cam;
+  // where the next person turns up: a sidewalk, or the boardwalk, the beach, the pier or the park when they are close
+  _zoneFor(P, hour, rain) {
+    const Z = this._zones || (this._zones = (() => { const pk = M.POI.park && M.POI.park.block; return {
+      board: { x0: -21, x1: -12.5, z0: 6, z1: 1900, axis: 'z', look: -Math.PI / 2, place: 'board' },
+      beach: { x0: -56, x1: -31, z0: 12, z1: 1880, look: -Math.PI / 2, place: 'beach', avoid: 950 },
+      pier: { x0: -186, x1: -42, z0: 944.5, z1: 955.5, axis: 'x', place: 'pier' },
+      park: pk ? { x0: pk.x0 + 7, x1: pk.x1 - 7, z0: pk.z0 + 7, z1: pk.z1 - 7, place: 'park' } : null,
+    }; })());
+    const W = []; let tot = 0; const add = (z, w) => { if (z && w > 0) { W.push(z, w); tot += w; } };
+    const day = hour > 7 && hour < 19.5;
+    if (P.x < 140 && P.z > -20 && P.z < 1930) { add(Z.board, 2.4); add(Z.beach, day && rain < 0.3 ? 2.6 : 0.12); if (Math.abs(P.z - 950) < 170) add(Z.pier, 1.6); }
+    if (Z.park && P.x > Z.park.x0 - 140 && P.x < Z.park.x1 + 140 && P.z > Z.park.z0 - 140 && P.z < Z.park.z1 + 140) add(Z.park, day ? 1.6 : 0.3);
+    if (!tot) return null;
+    const street = P.x < -9 ? 0.6 : 3; let r = Math.random() * (tot + street); if (r < street) return null; r -= street;
+    for (let i = 0; i < W.length; i += 2) { r -= W[i + 1]; if (r <= 0) return W[i]; } return null;
+  }
+  _visibleSpot(x, z, fill) {
+    const P = G.player, cam = G.cam, d = dist2(x, z, P.x, P.z); if (d < (fill ? 24 : 34) || d > 115) return false;
+    if (fill || d >= 62) return true; const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw); return ((x - P.x) * fx + (z - P.z) * fz) / d <= 0.25;
+  }
+  _spawnZone(Z, fill, hour, rain) {
+    const P = G.player;
+    for (let tries = 0; tries < 5; tries++) {
+      let x = rand(Z.x0, Z.x1), z = clamp(P.z + rand(-110, 110), Z.z0, Z.z1); if (Z.axis === 'x') x = clamp(P.x + rand(-110, 110), Z.x0, Z.x1);
+      if (Z.avoid && Math.abs(z - Z.avoid) < 16) continue;
+      if (!this._visibleSpot(x, z, fill) || G.col.pointBlocked(x, z, 0.4) || M.groundHeight(x, z) < M.WATER_Y + 0.2) continue;
+      const a = pickArch(Z.place === 'park' ? ((M.districtAt(x, z) || {}).id || 'MIDTOWN') : 'AZURE', hour, rain, Z.place, (A) => !A.acts.includes('vend') && A.id !== 'bouncer' && A.id !== 'lifeguard', true);
+      const p = this.spawn({ x, z, arch: a, role: 'civ', state: 'walk' }); p.zone = Z;
+      if (a.dog && G.animals) G.animals.addDog(p);
+      if (!a.jog && !a.dog && chance(0.28)) { const n = chance(0.3) ? 2 : 1; p.followers = n; p.walkSpeed = Math.min(p.walkSpeed, rand(1.0, 1.3)); for (let k = 0; k < n; k++) { const sl = (k === 0 ? 1 : -1) * 0.88, q = this.spawn({ x: x + sl * 0.7, z: z + 0.5 * (k + 1), arch: chance(0.6) ? a : pickArch('AZURE', hour, rain, Z.place, (A) => !A.jog && A.acts.includes('chat')), role: 'civ', state: 'group' }); q.leader = p; q.slot = sl; q.zone = Z; q.jog = false; } }
+      return p;
+    }
+    return null;
+  }
+  _spawnAmbient(fill = false) {
+    const P = G.player, hour = G.sky ? G.sky.hour : 12, rain = G.sky ? G.sky.w.rain : 0;
+    const Z = this._zoneFor(P, hour, rain); if (Z) return this._spawnZone(Z, fill, hour, rain);
     const bi0 = Math.floor(P.x / M.PITCH), bj0 = Math.floor(P.z / M.PITCH);
     for (let tries = 0; tries < 6; tries++) {
       const b = M.blockAt(bi0 + randInt(-1, 1), bj0 + randInt(-1, 1));
@@ -1220,30 +1332,42 @@ export class Peds {
       const side = randInt(0, 3), t = Math.random(), m = 1.9;
       let x, z;
       if (side === 0) { x = b.x0 + m + t * (b.x1 - b.x0 - 2 * m); z = b.z0 + m; } else if (side === 2) { x = b.x0 + m + t * (b.x1 - b.x0 - 2 * m); z = b.z1 - m; } else if (side === 3) { x = b.x0 + m; z = b.z0 + m + t * (b.z1 - b.z0 - 2 * m); } else { x = b.x1 - m; z = b.z0 + m + t * (b.z1 - b.z0 - 2 * m); }
-      const d = dist2(x, z, P.x, P.z); if (d < 34 || d > 115) continue;
-      const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), dot = ((x - P.x) * fx + (z - P.z) * fz) / d;
-      if (d < 62 && dot > 0.25) continue;
+      if (!this._visibleSpot(x, z, fill)) continue;
       if (G.col.pointBlocked(x, z, 0.4)) continue;
-      const dist = b.district.id, hour = G.sky ? G.sky.hour : 12;
-      let kind = pick(KIND_BY_DISTRICT[dist] || ['civ']);
-      if (dist === 'AZURE' && (hour > 20 || hour < 4)) kind = 'club';
-      const o = { x, z, kind, role: 'civ', state: 'walk' };
+      const dist = b.district.id;
+      const o = { x, z, role: 'civ', state: 'walk' };
       const r = Math.random();
-      if (dist === 'NARROWS' && r < 0.14) { o.kind = 'poor'; o.weapon = gangWeapon('street', chance(0.45) ? 'pistol' : chance(0.5) ? 'knife' : 'bat'); o.aggression = rand(0.55, 1); o.courage = 1; o.cash = randInt(60, 220); }
+      if (dist === 'NARROWS' && r < 0.1) { o.kind = 'poor'; o.arch = ARCH.corner; o.noHold = true; o.weapon = gangWeapon('street', chance(0.45) ? 'pistol' : chance(0.5) ? 'knife' : 'bat'); o.aggression = rand(0.55, 1); o.courage = 1; o.cash = randInt(60, 220); }
       else if ((dist === 'CROWN' || dist === 'MIDTOWN' || dist === 'AZURE') && r < 0.035) { o.kind = 'cop'; o.role = 'cop'; o.faction = 'police'; o.weapon = 'pistol'; o.health = 110; o.accuracy = 0.45; o.beat = true; }
-      else if (r > 0.88) { o.state = 'idle'; o.anim = pick(['phone', 'smoke', 'lean', 'talk', 'idle']); }
+      else { o.arch = pickArch(dist, hour, rain, 'street', null, true); if (r > 0.9) { o.state = 'idle'; o.anim = pick(['phone', 'smoke', 'lean', 'talk', 'idle']); } }
       const p = this.spawn(o);
-      if (o.state === 'idle') { p.idleTime = rand(12, 40); return; }
-      if (o.beat) { p.walkSpeed = 1.3; p.beat = true; if (chance(0.5)) { const q = this.spawn({ ...o, x: x + 0.9, z: z + 0.4, state: 'group' }); q.leader = p; q.slot = 0.9; q.beat = true; } return; }
-      if (o.weapon) return;
+      if (o.state === 'idle') { p.idleTime = rand(12, 40); return p; }
+      if (o.beat) { p.walkSpeed = 1.3; p.beat = true; if (chance(0.5)) { const q = this.spawn({ ...o, x: x + 0.9, z: z + 0.4, state: 'group' }); q.leader = p; q.slot = 0.9; q.beat = true; } return p; }
+      if (o.weapon) return p;
+      const a = p.arch;
+      if (a && a.dog && G.animals) { G.animals.addDog(p); return p; }
       // who are they today?
-      if (r > 0.62 && r < 0.84) { // friends walking together
-        const n = chance(0.3) ? 2 : 1; p.followers = n; p.walkSpeed = rand(1.2, 1.45);
-        for (let k = 0; k < n; k++) { const sl = (k === 0 ? 1 : -1) * 0.88; const q = this.spawn({ x: x + sl * 0.7, z: z + 0.5 * (k + 1), kind, role: 'civ', state: 'group' }); q.leader = p; q.slot = sl; }
-      } else if (r > 0.84 && (dist === 'AZURE' || dist === 'VISTA' || dist === 'CROWN' || dist === 'MIDTOWN' || dist === 'EASTBROOK') && hour > 5.5 && hour < 21) { p.jog = true; p.ch.look.shorts = true; p.ch.look.jacket = 0; p.ch.look.sleeves = false; }
-      else if (r < 0.1 + 0.14) { if (r > 0.14) { p.onPhone = true; p.ch.gest = 'phone'; } }
-      return;
+      if (a && !a.jog && r > 0.6 && r < 0.82 && a.acts.includes('chat')) { // friends walking together
+        const n = chance(0.3) ? 2 : 1; p.followers = n; p.walkSpeed = Math.min(p.walkSpeed, rand(1.15, 1.45));
+        for (let k = 0; k < n; k++) { const sl = (k === 0 ? 1 : -1) * 0.88; const q = this.spawn({ x: x + sl * 0.7, z: z + 0.5 * (k + 1), arch: chance(0.65) ? a : pickArch(dist, hour, rain, 'street', (A) => !A.jog && A.acts.includes('chat')), role: 'civ', state: 'group' }); q.leader = p; q.slot = sl; q.jog = false; }
+      } else if (r < 0.1 && !p.ch.hold) { p.onPhone = true; p.ch.hold = p.baseHold = 'phone'; }
+      return p;
     }
+    return null;
+  }
+  // frames dropping for a while: thin the crowd a little; plenty of headroom: bring it back
+  _crowdAuto(dt) {
+    const q = G.quality; if (!q || q.level < 1 || !q.auto || G.noAdapt || G.noRender || G.paused || (typeof document !== 'undefined' && document.hidden)) return;
+    const fps = G.fps || 60;
+    if (fps < 25) { this.slowT += dt; this.fastT = 0; if (this.slowT > 5) { this.slowT = 0; this.crowdScale = Math.max(0.45, this.crowdScale - 0.12); } }
+    else if (fps > 48) { this.fastT += dt; this.slowT = Math.max(0, this.slowT - dt); if (this.fastT > 20 && this.crowdScale < 1) { this.fastT = 0; this.crowdScale = Math.min(1, this.crowdScale + 0.1); } }
+    else { this.slowT = Math.max(0, this.slowT - dt * 0.5); this.fastT = 0; }
+  }
+  // too many people for the moment (night falling, the crowd backing off): drop someone out of sight
+  _cull() {
+    const P = G.player, cam = G.cam, fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw); let best = null, bd = 55;
+    for (const p of this.list) { if (p.persist || p.vehicle || p.act || p.state !== 'walk' || p.followers || p.leader) continue; const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz); if (d < bd || (dx * fx + dz * fz) > 0) continue; bd = d; best = p; }
+    if (best) this.remove(best);
   }
   // sort fighters into squads (same side, same enemy) and hand out jobs
   _squads() {
@@ -1291,7 +1415,7 @@ export class Peds {
         crime = true;
         if (p.weapon !== 'fists' && p.aggression > 0.6) { p.attack(P); p.say('thug', true); }
         else if (p.temper === 'timid' || d < 5) { p.cower(rand(3, 6)); p.say('cower', true); }
-        else if (p.temper === 'nosy' && d > 9) { p.gawk(P.x, P.z, rand(4, 7), 'phone', d); p.say('record'); }
+        else if (p.temper === 'nosy' && d > 9) { if (G.life) G.life._film(p, P.x, P.z, rand(4, 7)); else p.gawk(P.x, P.z, rand(4, 7), 'phone', d); p.say('record'); }
         else { p.flee(P.x, P.z, rand(6, 10)); p.say(chance(0.5) ? 'stare' : 'flee'); }
       } else if (p.temper === 'timid') { p.flee(P.x, P.z, rand(3, 5), true); p.say('stare'); }
       else if (p.temper === 'nosy') { p.gawk(P.x, P.z, rand(2.5, 4), 'idle', Math.max(5, d)); p.say('stare'); }
@@ -1332,18 +1456,26 @@ export class Peds {
     this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 0.4; this._weaponScan(); }
     this.nadeT -= dt; if (this.nadeT <= 0) { this.nadeT = 0.15; this._grenades(); }
     this.bodyT -= dt; if (this.bodyT <= 0) { this.bodyT = 3; this._bodies(); }
-    // population control
-    this.spawnT -= dt;
+    // population control: how busy this part of the city is at this hour, in this weather
+    this.frameN++; this.spawnT -= dt;
+    let ambient = 0; for (const p of L) if (!p.persist && !p.vehicle) ambient++; this.ambientNow = ambient;
+    { const hour = G.sky ? G.sky.hour : 12, rain = G.sky ? G.sky.w.rain : 0, d = M.districtAt(P.x, P.z), did = d ? d.id : '';
+      let dens = (hour > 7 && hour < 21 ? 1 : hour >= 21 || hour < 1 ? 0.62 : hour < 5 ? 0.24 : 0.5) * (1 - rain * 0.45) * this.density;
+      if (did === 'CROWN') { if (hour > 11.5 && hour < 14) dens *= 1.3; else if (hour > 19 || hour < 6) dens *= 0.45; else if (hour > 7.5 && hour < 9.5 || hour > 17 && hour < 19) dens *= 1.1; } // lunch hour and the commute
+      if (did === 'AZURE') { if (hour >= 20 || hour < 3) dens = Math.max(dens, 0.95); else if (hour > 10 && hour < 18 && rain < 0.3) dens *= 1.15; } // nightlife; the beach on a sunny afternoon
+      if (did === 'IRONSIDE' || did === 'DOCKS') dens *= hour > 6 && hour < 18 ? 0.6 : 0.3; if (did === 'VISTA' || did === 'EASTBROOK') dens *= 0.55; if (did === 'AIRPORT') dens *= 0.4;
+      if (did === 'BAY' || did === 'OCEAN' || did === 'HILLS' || did === 'BRIDGE') dens *= 0.3;
+      if (G.quality.crowd === 'phone') dens = Math.min(dens, 1); // phones and Low keep their old ceiling
+      this.target = P.interior ? 0 : Math.max(2, Math.round(this.ambientCap * dens * this.crowdScale)); }
     if (this.enabled && this.spawnT <= 0 && !P.interior) {
       this.spawnT = 0.25;
-      let ambient = 0; for (const p of L) if (!p.persist && !p.vehicle) ambient++;
-      const hour = G.sky ? G.sky.hour : 12, rain = G.sky ? G.sky.w.rain : 0;
-      const d = M.districtAt(P.x, P.z), did = d ? d.id : '';
-      let dens = (hour > 7 && hour < 21 ? 1 : hour >= 21 || hour < 2 ? 0.55 : 0.3) * (1 - rain * 0.5) * this.density;
-      if (did === 'AZURE' && (hour >= 20 || hour < 3)) dens = Math.max(dens, 0.9);
-      if (did === 'IRONSIDE' || did === 'DOCKS' || did === 'VISTA' || did === 'EASTBROOK') dens *= 0.55; if (did === 'AIRPORT') dens *= 0.4;
-      if (ambient < this.ambientCap * dens) this._spawnAmbient();
+      const reserve = Math.max(0, Math.round(this.target * 0.3) - (this.life ? this.life.count : 0)), want = this.target - reserve, fill = ambient < this.target * 0.35;
+      const per = Math.max(1, Math.min(4, Math.round(this.ambientCap / 38)));
+      for (let k = 0; k < per && ambient + k < want; k++) this._spawnAmbient(fill);
+      if (ambient > this.target * 1.3 + 4) { this.cullT -= 0.25; if (this.cullT <= 0) { this.cullT = 1; this._cull(); } }
     }
+    this._crowdAuto(dt);
+    if (this.life) { try { this.life.update(dt); } catch (e) { if ((G.errCount = (G.errCount || 0) + 1) < 20) console.error(e); } }
     const cyaw = G.cam ? G.cam.yaw : 0, fx = Math.sin(cyaw), fz = Math.cos(cyaw);
     for (let i = L.length - 1; i >= 0; i--) {
       const p = L[i];
@@ -1353,7 +1485,10 @@ export class Peds {
         if (d > 150 || (d > 95 && (dx * fx + dz * fz) < 0) || (p.dead && p.deadT > 40 && d > 30) || (p.dead && p.deadT > 120)) { this.remove(p); continue; }
         if (P.interior && d > 60) { this.remove(p); continue; }
       } else if (p.dead && p.persist && p.deadT > 60 && d > 60 && !p.keepBody) { this.remove(p); continue; }
-      p.update(dt, d < 75, d);
+      // simulation LOD: calm people far away think less often
+      let n = 1; if (!p.persist && !p.vehicle && p.role !== 'cop' && (p.state in CALM || p.state === 'flee') && !p.air && !(p.evadeT > 0) && !(p.stagT > 0) && !(p.downT > 0)) n = d > 75 ? 4 : d > 45 ? 2 : 1;
+      if (n > 1) { p._simAcc = (p._simAcc || 0) + dt; if ((this.frameN + p.id) % n) continue; const sdt = Math.min(0.3, p._simAcc); p._simAcc = 0; p.update(sdt, d < 75, d); }
+      else { p._simAcc = 0; p.update(dt, d < 75, d); }
     }
   }
 }

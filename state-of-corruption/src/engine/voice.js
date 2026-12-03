@@ -7,7 +7,9 @@ import { clamp } from '../util.js';
 import { vnorm, lineKey, barkKey } from './vkey.js';
 
 const now = () => performance.now() / 1000;
-const POOLS = { copm: ['cop1', 'cop2'], copf: ['copf'], gang: ['g1', 'g2', 'g3'], m: ['m1', 'm2'], f: ['f1', 'f2'] };
+// street voices: archetypes (entities/pedtypes.js) give each pedestrian one of the m_* / f_* voices and a pool to fall back on
+const POOLS = { copm: ['cop1', 'cop2'], copf: ['copf'], gang: ['g1', 'g2', 'g3'], m: ['m1', 'm2'], f: ['f1', 'f2'],
+  mStreet: ['m_young', 'm_mid', 'm_old', 'm_rough', 'm_posh', 'm_bro', 'm_nerd', 'm_deep', 'm_boom'], fStreet: ['f_young', 'f_mid', 'f_old', 'f_rough', 'f_posh', 'f_bright', 'f_dry'] };
 const ANY = ['cop1', 'cop2', 'copf', 'g1', 'g2', 'g3', 'm1', 'm2', 'f1', 'f2']; // last resort: a line recorded by some other voice
 const CACHE_MAX = 30;
 
@@ -21,7 +23,7 @@ export class Voice {
       if (!this.index) return;
       for (const g of this._want) this.preload(g);
       // street voices load one after another in the background; gang and police voices load when first heard
-      const street = this.index.groups.filter((g) => /^bk_[mf]/.test(g)); let chain = Promise.resolve();
+      const street = this.index.groups.filter((g) => /^bk_[mf]\d$/.test(g)); let chain = Promise.resolve(); // the archetype voices (bk_m_young ...) load as those people first appear
       for (const g of street) chain = chain.then(() => this._pack(g));
     });
   }
@@ -119,15 +121,17 @@ export class Voice {
   _voices(ped) {
     if (!ped._vp) {
       const f = !!(ped.ch && ped.ch.look && ped.ch.look.female), cop = ped.role === 'cop' || ped.kind === 'cop' || ped.kind === 'swat';
+      if (ped.voice && !cop) { const own = [ped.voice, ...(ped.voicePool || []).filter((v) => v !== ped.voice)]; ped._vp = [...own, ...(f ? POOLS.fStreet : POOLS.mStreet).filter((v) => !own.includes(v)), ...(f ? POOLS.f : POOLS.m), ...ANY]; return ped._vp; }
       const pool = cop ? (f ? POOLS.copf : POOLS.copm) : f ? POOLS.f : (ped.role && ped.role !== 'civ') ? POOLS.gang : POOLS.m, k = this._n++ % pool.length;
       ped._vp = [pool[k], ...pool.filter((v, i) => i !== k), ...(f ? POOLS.f : POOLS.m), ...ANY];
     }
     return ped._vp;
   }
-  bark(ped, text) {
+  // voices: optional list to use instead of the pedestrian's own (a conversation line is recorded by one voice only)
+  bark(ped, text, voices = null) {
     const ix = this.index, A = G.audio; if (!ix || !this.enabled || !ped || !A || !A.ready || G.paused) return false;
-    const t0 = now(); if (this.barks.length >= 2) return false;
-    let key = null, e = null; for (const v of this._voices(ped)) { const k = barkKey(v, text); if (ix.keys[k]) { key = k; e = ix.keys[k]; break; } }
+    const t0 = now(); if (this.barks.length >= (voices ? 3 : 2)) return false;
+    let key = null, e = null; for (const v of voices || this._voices(ped)) { const k = barkKey(v, text); if (ix.keys[k]) { key = k; e = ix.keys[k]; break; } }
     if (!key) return false;
     const loud = !!(ix.fxk && ix.fxk[key]), far = loud ? 4 : 1; // loudspeakers and the helicopter carry much further
     const cam = G.camera.position, d = Math.hypot(ped.x - cam.x, ped.z - cam.z); if (d > 34 * far) return false;
@@ -146,6 +150,9 @@ export class Voice {
     }, () => {});
     return true;
   }
+
+  // length in seconds of a recorded bark line for this voice, or 0
+  clipLen(voice, text) { const e = this.index && this.index.keys[barkKey(voice, text)]; return e ? e[1] / 1000 : 0; }
 
   // ---- radio breaks: a list of [who, text] lines played back to back through the car radio. Returns total seconds.
   radio(lines) {
