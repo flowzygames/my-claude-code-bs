@@ -678,7 +678,11 @@ export class Combat {
           if (G.particles && !target.isPlayer) G.particles.burst('blood', tx, ty, tz, 3, 2);
         }
       } else {
-        const mx = tx + rand(-1.6, 1.6), my = ty + rand(-0.9, 1.1), mzz = tz + rand(-1.6, 1.6);
+        // a miss you can read: wide while the shooter is still finding his aim (peds.js _aimK), then cracking past close,
+        // never straight through you; some land at your feet or in the wall behind
+        const ak = npc.aimKv !== undefined ? clamp(npc.aimKv, 0, 1) : 0.5, spr = 2.3 - 1.6 * ak, hx = (tx - mz.x) / (d || 1), hz = (tz - mz.z) / (d || 1), sd = Math.random() < 0.5 ? -1 : 1;
+        const lat = sd * (0.45 + Math.random() * spr), along = rand(-0.6, 2.2) * (0.5 + spr * 0.5);
+        const mx = tx - hz * lat + hx * along, my = ty + (Math.random() < 0.3 ? rand(-1.15, -0.7) : rand(-0.5, 0.35 + spr * 0.35)), mzz = tz + hx * lat + hz * along;
         // where the miss lands: walls and cars get holes
         let ex = mx + (mx - mz.x) * 0.25, ey = my, ez = mzz + (mzz - mz.z) * 0.25;
         if (near) {
@@ -757,6 +761,12 @@ export class Combat {
     this.proj.push(q); P.ch.anim = 'punch'; P.ch.actionT = 0; this.meleeT = 0.35; this.meleeHit = true; P.yaw = Math.atan2(_dir.x, _dir.z);
     if (G.audio) G.audio.play('whoosh', 0.4);
     if (kind === 'sticky' && G.hud && G.hud.help && !this._stickyTip) { this._stickyTip = true; G.hud.help({ kbm: '[[key:KeyR]] detonates your sticky bombs.', pad: '[[foot:reload]] detonates your sticky bombs.', touch: 'Reload detonates your sticky bombs.' }, 4); }
+  }
+  // an NPC's grenade or molotov, already on its arc (peds.js picks the arc); the thrower's own body does not stop it
+  npcThrow(npc, kind, x, y, z, vx, vy, vz) {
+    const molo = kind === 'molotov', w = WEAPONS[molo ? 'molotov' : 'grenade'];
+    this.proj.push({ kind: molo ? 'molotov' : 'frag', w, x, y, z, vx, vy, vz, t: 0, fuse: molo ? null : 2.4, by: npc, ignore: npc, mesh: this._projMesh(molo ? 'molotov' : 'frag'), spin: rand(6, 12), stuck: null, armed: false, dead: false });
+    if (G.audio) G.audio.playAt('whoosh', x, y, z, 0.45);
   }
   throwGrenade(x, y, z, vx, vy, vz, by) { this.proj.push({ kind: 'frag', w: WEAPONS.grenade, x, y, z, vx, vy, vz, t: 0, fuse: 2.3, by, mesh: this._projMesh('frag'), spin: 8, stuck: null, dead: false }); }
   _stickies() { let n = 0; for (const q of this.proj) if (q.kind === 'sticky' && !q.dead) n++; return n; }

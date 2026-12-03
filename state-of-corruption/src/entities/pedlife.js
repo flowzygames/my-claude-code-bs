@@ -207,7 +207,7 @@ export class PedLife {
     return best;
   }
   recruitMany(x, z, r, n) { const out = []; for (const p of G.peds.list) { if (out.length >= n) break; if (!this._free(p) || p.temper === 'timid') continue; if (Math.hypot(p.x - x, p.z - z) < r) out.push(p); } return out; }
-  _free(p) { return p && !p.dead && !p.removed && !p.vehicle && !p.persist && p.role === 'civ' && !p.act && !p.leader && !p.followers && !p.dog && (p.state === 'walk' || p.state === 'idle') && !p.jog && p.weapon === 'fists'; }
+  _free(p) { return p && !p.dead && !p.removed && !p.vehicle && !p.persist && p.role === 'civ' && !p.act && !p.leader && !p.followers && !p.dog && (p.state === 'walk' || (p.state === 'idle' && !p.afterIdle)) && !p.jog && p.weapon === 'fists' && !(p.scareT > 0); } // (not someone still shaken)
   // spawn a scene member (an ordinary ambient pedestrian)
   _spawn(x, z, arch, o = {}) {
     const a = typeof arch === 'string' ? ARCH[arch] : arch;
