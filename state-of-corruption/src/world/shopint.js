@@ -625,6 +625,7 @@ export class ShopInterior {
     for (const k of B.buckets.values()) { const P = k.p, I = k.i, out = []; for (let t = 0; t < I.length; t += 3) { let all = true; for (let e = 0; e < 3 && all; e++) { const v = I[t + e]; if (!inside(P[v * 3] - OX, P[v * 3 + 1], P[v * 3 + 2] - OZ)) all = false; } if (!all) out.push(I[t], I[t + 1], I[t + 2]); } k.i = out; }
     const near = (p) => gone.some((q) => p.x - OX > q.x0 - 0.8 && p.x - OX < q.x1 + 0.8 && p.z - OZ > q.z0 - 0.8 && p.z - OZ < q.z1 + 0.8);
     for (const a of [L.seats, L.browse, L.v && L.v.seats]) if (a) for (let i = a.length - 1; i >= 0; i--) if (near(a[i])) a.splice(i, 1);
+    if (L.cases) for (let i = L.cases.length - 1; i >= 0; i--) { const c = L.cases[i]; if (gone.some((q) => c.x - OX > q.x0 - 0.05 && c.x - OX < q.x1 + 0.05 && c.z - OZ > q.z0 - 0.05 && c.z - OZ < q.z1 + 0.05)) L.cases.splice(i, 1); } // a display case taken out goes from the hold-up too
     L.cleared = (L.cleared || 0) + gone.length;
   }
   // ================================================================ stock room and office
