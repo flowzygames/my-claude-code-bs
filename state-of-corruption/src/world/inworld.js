@@ -161,7 +161,7 @@ export function carve(b, cut, on) {
 // ================================================================ doors
 // A hinged leaf at a doorway: hinge at (hx, hz), the closed leaf running along the unit vector (ux, uz) for w metres, swinging
 // towards (nx, nz) (into the room). Opens for the player and for anyone walking through, unless locked.
-const DOOR_GEO = new THREE.BoxGeometry(1, 1, 1); DOOR_GEO.translate(0.5, 0.5, 0);
+const DOOR_GEO = new THREE.BoxGeometry(1, 1, 1); DOOR_GEO.translate(0.5, 0.5, 0); DOOR_GEO.userData.shared = true;
 const MATS_D = {};
 function doorMat(hex, glass) { const k = hex + (glass ? 'g' : ''); return MATS_D[k] || (MATS_D[k] = glass ? new THREE.MeshStandardMaterial({ color: hex, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.3, depthWrite: false }) : new THREE.MeshLambertMaterial({ color: hex })); }
 export class Door {
@@ -354,7 +354,7 @@ export class InWorld {
     return this.sync(s);
   }
   _ready(s) {
-    s.ready = true; this.stats.built++; if (s.ms > this.stats.maxBuild) this.stats.maxBuild = s.ms;
+    s.ready = true; this.stats.built++; s.group.traverse((o) => { if (o.isMesh && o.geometry && !o.geometry.userData.shared) this.stats.geoMade = (this.stats.geoMade || 0) + 1; }); if (s.ms > this.stats.maxBuild) this.stats.maxBuild = s.ms;
     this.root.add(s.group);
     if (s.holes.length) addHoles(s.holes);
     for (const c of s.cuts) carve(c.b, c, true);
@@ -373,7 +373,7 @@ export class InWorld {
     for (const d of s.doors) d.dispose(); s.doors.length = 0;
     if (s.ready) { if (s.holes.length) removeHoles(s.holes); for (const c of s.cuts) carve(c.b, c, false); }
     if (s.floors.length) removeFloors(s.floors); s.floors.length = 0;
-    s.group.traverse((o) => { if (o.isMesh && o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
+    s.group.traverse((o) => { if (o.isMesh && o.geometry && !o.geometry.userData.shared && !o.geometry.userData.freed) { o.geometry.dispose(); o.geometry.userData.freed = true; this.stats.geoFreed = (this.stats.geoFreed || 0) + 1; } });
     if (s.group.parent) s.group.parent.remove(s.group);
     s.ready = false; s.dead = true;
   }

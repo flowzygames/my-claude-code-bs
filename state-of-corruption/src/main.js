@@ -108,7 +108,7 @@ function step(dt) {
   G.cam.update(dt);
   const focus = P;
   G.sky.update(dt, cam, focus);
-  updateCityLighting(G.sky.interior ? 0.9 : G.sky.lampsOn, G.sky.wetness);
+  updateCityLighting(G.sky.remoteInterior ? 0.9 : G.sky.lampsOn, G.sky.wetness);
   G.props.update(dt, G.sky.lampsOn, G.traffic.t);
   G.fx.update(dt, G.time, G.sky);
   G.particles.update(dt, cam);
