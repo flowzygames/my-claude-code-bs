@@ -8,6 +8,8 @@ import { vnorm, lineKey, barkKey } from './vkey.js';
 
 const now = () => performance.now() / 1000;
 // street voices: archetypes (entities/pedtypes.js) give each pedestrian one of the m_* / f_* voices and a pool to fall back on
+// every bark voice, for the same-gender fallback in bark()
+const STREET_VOICES = ['m1', 'm2', 'm3', 'f1', 'f2', 'f3', 'g1', 'g2', 'g3', 'cop1', 'cop2', 'copf', 'm_young', 'm_mid', 'm_old', 'm_rough', 'm_posh', 'm_bro', 'm_nerd', 'm_deep', 'm_boom', 'f_young', 'f_mid', 'f_old', 'f_rough', 'f_posh', 'f_bright', 'f_dry'];
 const POOLS = { copm: ['cop1', 'cop2'], copf: ['copf'], gang: ['g1', 'g2', 'g3'], m: ['m1', 'm2'], f: ['f1', 'f2'],
   mStreet: ['m_young', 'm_mid', 'm_old', 'm_rough', 'm_posh', 'm_bro', 'm_nerd', 'm_deep', 'm_boom'], fStreet: ['f_young', 'f_mid', 'f_old', 'f_rough', 'f_posh', 'f_bright', 'f_dry'] };
 const ANY = ['cop1', 'cop2', 'copf', 'g1', 'g2', 'g3', 'm1', 'm2', 'f1', 'f2']; // last resort: a line recorded by some other voice
@@ -132,6 +134,10 @@ export class Voice {
     const ix = this.index, A = G.audio; if (!ix || !this.enabled || !ped || !A || !A.ready || G.paused) return false;
     const t0 = now(); if (this.barks.length >= (voices ? 3 : 2)) return false;
     let key = null, e = null; for (const v of voices || this._voices(ped)) { const k = barkKey(v, text); if (ix.keys[k]) { key = k; e = ix.keys[k]; break; } }
+    if (!key) { // each street line is recorded in a few voices only: take one of the same gender, then any
+      const fem = !!(ped.ch && ped.ch.look && ped.ch.look.female);
+      for (const pass of [0, 1]) { for (const v of STREET_VOICES) { if (pass === 0 && /^f|copf/.test(v) !== fem) continue; const k = barkKey(v, text); if (ix.keys[k]) { key = k; e = ix.keys[k]; break; } } if (key) break; }
+    }
     if (!key) return false;
     const loud = !!(ix.fxk && ix.fxk[key]), far = loud ? 4 : 1; // loudspeakers and the helicopter carry much further
     const cam = G.camera.position, d = Math.hypot(ped.x - cam.x, ped.z - cam.z); if (d > 34 * far) return false;

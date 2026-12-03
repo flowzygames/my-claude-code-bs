@@ -222,6 +222,93 @@
     "af_river": 0.4
    },
    "speed": 1.08
+  },
+  "VALE": {
+   "mix": {
+    "bf_alice": 0.6,
+    "af_sarah": 0.4
+   },
+   "speed": 0.92
+  },
+  "LUCIA": {
+   "mix": {
+    "af_river": 0.5,
+    "af_nova": 0.3,
+    "if_sara": 0.2
+   },
+   "speed": 0.95
+  },
+  "WES": {
+   "mix": {
+    "am_puck": 0.6,
+    "am_liam": 0.4
+   },
+   "speed": 1.12
+  },
+  "HOLLIS": {
+   "mix": {
+    "am_onyx": 0.7,
+    "bm_george": 0.3
+   },
+   "speed": 0.86
+  },
+  "RUDY": {
+   "mix": {
+    "am_eric": 0.5,
+    "am_puck": 0.3,
+    "em_alex": 0.2
+   },
+   "speed": 1.12
+  },
+  "NEIL": {
+   "mix": {
+    "am_adam": 0.6,
+    "am_eric": 0.4
+   },
+   "speed": 1.05
+  },
+  "FISK": {
+   "mix": {
+    "bm_george": 0.5,
+    "bm_daniel": 0.5
+   },
+   "speed": 1.06
+  },
+  "PIP": {
+   "mix": {
+    "bf_lily": 0.6,
+    "af_sky": 0.4
+   },
+   "speed": 1.12
+  },
+  "DUTCH": {
+   "mix": {
+    "am_santa": 0.4,
+    "bm_george": 0.3,
+    "am_fenrir": 0.3
+   },
+   "speed": 0.96
+  },
+  "WHITCOMBE": {
+   "mix": {
+    "am_michael": 0.5,
+    "bm_lewis": 0.5
+   },
+   "speed": 0.92
+  },
+  "DEZ": {
+   "mix": {
+    "am_puck": 0.5,
+    "am_adam": 0.5
+   },
+   "speed": 1.1
+  },
+  "BERNIE": {
+   "mix": {
+    "bf_isabella": 0.6,
+    "af_kore": 0.4
+   },
+   "speed": 0.95
   }
  },
  "fx": {},
@@ -309,52 +396,132 @@
    "speed": 1.06
   },
   "m_young": {
-   "desc": "Young man, early 20s: quick, casual, a little cocky"
+   "desc": "Young man, early 20s: quick, casual, a little cocky",
+   "mix": {
+    "am_liam": 0.6,
+    "am_puck": 0.4
+   },
+   "speed": 1.1
   },
   "m_mid": {
-   "desc": "Man in his 40s: tired, dry, working dad"
+   "desc": "Man in his 40s: tired, dry, working dad",
+   "mix": {
+    "am_michael": 0.6,
+    "am_adam": 0.4
+   },
+   "speed": 1.0
   },
   "m_old": {
-   "desc": "Man in his 70s: slow, gravelly, opinionated"
+   "desc": "Man in his 70s: slow, gravelly, opinionated",
+   "mix": {
+    "am_santa": 0.5,
+    "bm_george": 0.5
+   },
+   "speed": 0.9
   },
   "m_rough": {
-   "desc": "Hard-edged street voice, 30s: low, clipped, Narrows"
+   "desc": "Hard-edged street voice, 30s: low, clipped, Narrows",
+   "mix": {
+    "am_fenrir": 0.7,
+    "am_onyx": 0.3
+   },
+   "speed": 1.02
   },
   "m_posh": {
-   "desc": "Polished Crown District executive: crisp, clipped, smug"
+   "desc": "Polished Crown District executive: crisp, clipped, smug",
+   "mix": {
+    "bm_lewis": 0.5,
+    "bm_daniel": 0.5
+   },
+   "speed": 1.04
   },
   "m_bro": {
-   "desc": "Beach and gym bro, late 20s: loud, laid-back drawl"
+   "desc": "Beach and gym bro, late 20s: loud, laid-back drawl",
+   "mix": {
+    "am_eric": 0.6,
+    "am_liam": 0.4
+   },
+   "speed": 1.06
   },
   "m_nerd": {
-   "desc": "Student or tech worker: nasal, fast, anxious"
+   "desc": "Student or tech worker: nasal, fast, anxious",
+   "mix": {
+    "am_adam": 0.6,
+    "am_puck": 0.4
+   },
+   "speed": 1.14
   },
   "m_deep": {
-   "desc": "Big calm bass voice: bouncers, security, dock foremen"
+   "desc": "Big calm bass voice: bouncers, security, dock foremen",
+   "mix": {
+    "am_onyx": 0.8,
+    "am_echo": 0.2
+   },
+   "speed": 0.9
   },
   "m_boom": {
-   "desc": "Theatrical booming voice: street preachers, vendors calling out, buskers"
+   "desc": "Theatrical booming voice: street preachers, vendors calling out, buskers",
+   "mix": {
+    "am_santa": 0.6,
+    "am_onyx": 0.4
+   },
+   "speed": 0.95
   },
   "f_young": {
-   "desc": "Young woman, early 20s: bright, fast, sarcastic"
+   "desc": "Young woman, early 20s: bright, fast, sarcastic",
+   "mix": {
+    "af_sky": 0.6,
+    "af_jessica": 0.4
+   },
+   "speed": 1.1
   },
   "f_mid": {
-   "desc": "Woman in her 40s: warm, no-nonsense"
+   "desc": "Woman in her 40s: warm, no-nonsense",
+   "mix": {
+    "af_sarah": 0.5,
+    "af_river": 0.5
+   },
+   "speed": 1.0
   },
   "f_old": {
-   "desc": "Woman in her 70s: slow, sharp, seen it all"
+   "desc": "Woman in her 70s: slow, sharp, seen it all",
+   "mix": {
+    "af_kore": 0.5,
+    "bf_alice": 0.5
+   },
+   "speed": 0.9
   },
   "f_rough": {
-   "desc": "Raspy streetwise woman, 30s: Narrows, smoker"
+   "desc": "Raspy streetwise woman, 30s: Narrows, smoker",
+   "mix": {
+    "af_nicole": 0.6,
+    "af_river": 0.4
+   },
+   "speed": 1.0
   },
   "f_posh": {
-   "desc": "Cool executive woman: precise, unimpressed"
+   "desc": "Cool executive woman: precise, unimpressed",
+   "mix": {
+    "bf_emma": 0.6,
+    "bf_alice": 0.4
+   },
+   "speed": 1.02
   },
   "f_bright": {
-   "desc": "Bubbly upbeat woman: tourists, influencers, clubbers"
+   "desc": "Bubbly upbeat woman: tourists, influencers, clubbers",
+   "mix": {
+    "af_bella": 0.6,
+    "af_heart": 0.4
+   },
+   "speed": 1.12
   },
   "f_dry": {
-   "desc": "Deadpan woman, 30s: night-shift nurse, grad student"
+   "desc": "Deadpan woman, 30s: night-shift nurse, grad student",
+   "mix": {
+    "af_aoede": 0.6,
+    "af_alloy": 0.4
+   },
+   "speed": 0.98
   }
  },
  "barkCategories": {

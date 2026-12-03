@@ -56,6 +56,16 @@ for (const f of ['src/game/story_act1.js', 'src/game/story_act2.js', 'src/game/s
 }
 
 // barks: BARKS = { category: ['...'] } — each category is recorded by the voices listed for it in cast.json
+// Big pools would record every line in every voice (the street pools have 16-20 voices). Each line gets a fixed handful
+// instead, two per gender where the pool has them: Voice.bark falls back to a recorded voice of the same gender.
+const isFem = (v) => /^f|copf/.test(v);
+function pickVoices(voices, t) {
+  if (voices.length <= 4) return voices;
+  let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+  const out = [];
+  for (const fem of [false, true]) { const g = voices.filter((v) => isFem(v) === fem); for (let k = 0; k < Math.min(2, g.length); k++) out.push(g[((h >>> (k * 5)) + k * 7) % g.length]); }
+  return [...new Set(out)];
+}
 let nb = 0;
 for (const [file, name] of [['src/entities/peds.js', 'BARKS'], ['src/entities/pedtalk.js', 'LIFE_BARKS']]) walk.simple(parse(file), { VariableDeclarator(n) {
   if (n.id.name !== name || !n.init || n.init.type !== 'ObjectExpression') return;
@@ -63,7 +73,7 @@ for (const [file, name] of [['src/entities/peds.js', 'BARKS'], ['src/entities/pe
     const cat = p.key.name || p.key.value; if (p.value.type !== 'ArrayExpression') continue;
     const voices = cast.barkCategories[cat] || cast.barkCategories['*'];
     if (!cast.barkCategories[cat]) warn.push(`bark category '${cat}' has no voices in cast.json (using default)`);
-    for (const e of p.value.elements) { const t = str(e); if (!t) continue; nb++; for (const v of voices) add('bark', v, t, 'bk_' + v, { cat, ...((cast.megaCategories || []).includes(cat) ? { fx: 'mega' } : {}) }); } // one pack per bark voice, loaded as that voice is first heard
+    for (const e of p.value.elements) { const t = str(e); if (!t) continue; nb++; for (const v of pickVoices(voices, t)) add('bark', v, t, 'bk_' + v, { cat, ...((cast.megaCategories || []).includes(cat) ? { fx: 'mega' } : {}) }); } // one pack per bark voice, loaded as that voice is first heard
   }
 } });
 // street conversations: CONVOS = [{ id, a: 'voice', b: 'voice', where, need?, lines: [['a' | 'b', '...'], ...] }]
