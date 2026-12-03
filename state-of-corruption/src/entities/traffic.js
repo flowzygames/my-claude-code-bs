@@ -942,7 +942,7 @@ export class Traffic {
       const dirs = []; for (let d = 0; d < 4; d++) if (n.links[d]) dirs.push(d); if (!dirs.length) continue;
       const dir = pick(dirs), link = n.links[dir], B = M.nodes.get(link.to), t = rand(0.25, 0.75);
       const x = n.x + (B.x - n.x) * t, z = n.z + (B.z - n.z) * t, dd = dist2(x, z, P.x, P.z);
-      if (dd < 70 || dd > (tries < 3 ? 170 : 230)) continue; // close in first, so the street around the player is busy
+      if (dd < 70 || dd > (tries < 3 ? 165 : 200)) continue; // close in first, so the street around the player is busy
       if (inView(x, M.groundHeight(x, z), z, 300)) continue;
       const dist = M.districtAt(x, z); if (!dist) continue;
       let type = pick(TYPES_BY_DISTRICT[dist.id] || TYPES_BY_DISTRICT.MIDTOWN);
@@ -1042,8 +1042,8 @@ export class Traffic {
       if (d.mode === 'cruise' && !v.persist && !v.mission) {
         // tidy away out of sight: far behind, or hopelessly stuck where nobody is looking
         const dd = dist2(v.x, v.z, P.x, P.z);
-        if (visNow && (dd > 240 || (dd > 60 && (d.blockedT > 30 || d.stuckN >= 3)))) d.vis = inView(v.x, v.y, v.z, 340) ? 1 : 0;
-        if (dd > 345 || ((dd > 240 && !d.vis) || (dd > 60 && (d.blockedT > 30 || d.stuckN >= 3) && !d.vis && visNow)) && !inView(v.x, v.y, v.z, 340)) G.vehicles.removeVehicle(v); // releases this driver (a last look: the camera may have just turned)
+        if (visNow && (dd > 200 || (dd > 60 && (d.blockedT > 30 || d.stuckN >= 3)))) d.vis = inView(v.x, v.y, v.z, 340) ? 1 : 0;
+        if (dd > 345 || ((dd > 205 && !d.vis) || (dd > 60 && (d.blockedT > 30 || d.stuckN >= 3) && !d.vis && visNow)) && !inView(v.x, v.y, v.z, 340)) G.vehicles.removeVehicle(v); // releases this driver (a last look: the camera may have just turned)
       }
     }
     if (!this.enabled || P.interior) return;
