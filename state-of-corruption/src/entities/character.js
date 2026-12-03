@@ -781,10 +781,10 @@ Object.assign(CharBatch.prototype, {
   // the face rig from a head frame (shared by the animated skeleton and the ragdoll)
   _face(c, hd) {
     const jaw = Wb(BN.jaw); mT(jaw, hd, FP.jaw[0], FP.jaw[1], FP.jaw[2]); mRX(jaw, jaw, c._jaw);
-    const sm2 = c._smile, mo = c._mouth, bt = c._bt, br = c._br;
+    const sm2 = c._smile, mo = c._mouth, bt = c._bt, br = c._br, lr = c._lipR || 0, lw = c._lipW || 0; // lip-sync visemes: round (o, u, w) pulls the corners in and forward, wide (e, i) out
     for (let si = 0; si < 2; si++) {
       const s = si === 0 ? 1 : -1, L = s > 0;
-      mT(Wb(L ? BN.cornerL : BN.cornerR), hd, s * (FP.corner[0] + 0.0035 * Math.max(0, sm2) - 0.0025 * mo), FP.corner[1] + 0.0038 * sm2 - 0.0012 * mo, FP.corner[2] - 0.002 * Math.max(0, sm2));
+      mT(Wb(L ? BN.cornerL : BN.cornerR), hd, s * (FP.corner[0] + 0.0035 * Math.max(0, sm2) - 0.0025 * mo + 0.0032 * lw - 0.0055 * lr), FP.corner[1] + 0.0038 * sm2 - 0.0012 * mo + 0.0007 * lw, FP.corner[2] - 0.002 * Math.max(0, sm2) + 0.0024 * lr - 0.0008 * lw);
       mT(Wb(L ? BN.cheekL : BN.cheekR), hd, s * FP.cheek[0], FP.cheek[1] + 0.003 * Math.max(0, sm2), FP.cheek[2] + 0.0015 * Math.max(0, sm2));
       mT(Wb(L ? BN.browInL : BN.browInR), hd, s * (FP.browIn[0] - 0.002 * Math.max(0, bt)), FP.browIn[1] - 0.011 * bt + br * 0.9, FP.browIn[2] + 0.001 * Math.max(0, bt));
       mT(Wb(L ? BN.browOutL : BN.browOutR), hd, s * FP.browOut[0], FP.browOut[1] + 0.004 * bt + br * 0.9, FP.browOut[2]);

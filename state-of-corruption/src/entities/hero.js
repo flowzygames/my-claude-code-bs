@@ -34,9 +34,18 @@ const VIS = {
   L: { jaw: 0.32, upLip: 0.12, wide: 0.15 }, CH: { jaw: 0.1, pucker: 0.45, upLip: 0.32, loLip: 0.3 },
 };
 const VIS_SEQ = ['AA', 'E', 'O', 'I', 'AA', 'MBP', 'E', 'L', 'U', 'FV', 'AA', 'CH', 'E', 'O', 'I', 'MBP'];
+// the lip-sync visemes (engine/lipsync.js) as morph weights: f = held whenever the viseme is on, o = scaled by how open
+const VKEYS = ['AA', 'E', 'O', 'FV', 'MBP'];
+const MOUTH = {
+  AA: { f: { wide: 0.04 }, o: { jaw: 0.62, loLip: 0.24, wide: 0.08, upLip: 0.05 } },
+  E: { f: { wide: 0.42, upLip: 0.08 }, o: { jaw: 0.3, wide: 0.18, upLip: 0.08, loLip: 0.05 } },
+  O: { f: { pucker: 0.55 }, o: { jaw: 0.38, pucker: 0.32 } },
+  FV: { f: { fv: 0.95, upLip: 0.1 }, o: { jaw: 0.08 } },
+  MBP: { f: { press: 0.85 }, o: {} },
+};
 const EXPR = {
   neutral: {}, smile: { smile: 0.8, squint: 0.32, browUp: 0.08, wide: 0.1 }, angry: { browDown: 0.9, sneer: 0.28, squint: 0.3, press: 0.25, frown: 0.25 },
-  sad: { browIn: 0.85, frown: 0.65, blinkL: 0.18, blinkR: 0.18, loLip: 0.1 }, fear: { browIn: 0.75, browUp: 0.55, lidUp: 0.55, wide: 0.28, jaw: 0.08 },
+  sad: { browIn: 0.85, frown: 0.65, blinkL: 0.18, blinkR: 0.18, press: 0.12 }, fear: { browIn: 0.75, browUp: 0.55, lidUp: 0.55, wide: 0.28, jaw: 0.08 }, // sad holds the lips together
   worried: { browIn: 0.7, browUp: 0.25, frown: 0.2, press: 0.15 }, surprised: { browUp: 0.95, lidUp: 0.8, jaw: 0.32, pucker: 0.2 }, smug: { smile: 0.4, squint: 0.2, browDown: 0.15 },
 };
 
@@ -50,6 +59,17 @@ export class Heroes {
   }
   quality() { const lv = G.quality ? G.quality.level : 2; return lv === 0 ? { tex: 512, cheap: true, max: 2, a2c: false } : lv === 1 ? { tex: 1024, cheap: false, max: 3, a2c: false } : { tex: 1024, cheap: false, max: 4, a2c: true }; }
   castOf(c) { if (c.isPlayer) return 'vincent'; const l = c.look; if (!l) return null; const id = l.castId || l.heroId; return id && CAST_IDS.has(id) ? id : null; }
+  // the top of this person's hero head (skin, hair, hat) in the head frame, for seating under a car roof (character.js)
+  crownOf(c) {
+    const id = this.castOf(c), a = id && this.assets.get(id); if (!a) return null;
+    if (!a.crown) { // every vertex within 6 cm of the top, in the head frame (character.js keeps the highest few)
+      const oy = EYE_IN_NODE[1], oz = EYE_IN_NODE[2] + (a.P.eyeDepth || 0), geos = [a.H.geo, ...a.hair.meshes.map((m) => m.geo)]; let my = -9;
+      for (const g of geos) { const p = g.attributes.position.array; for (let i = 1; i < p.length; i += 3) if (p[i] > my) my = p[i]; }
+      const out = []; for (const g of geos) { const p = g.attributes.position.array; for (let i = 0; i < p.length; i += 3) if (p[i + 1] > my - 0.06) out.push([p[i], p[i + 1] + oy, p[i + 2] + oz]); }
+      a.crown = out;
+    }
+    return a.crown;
+  }
   // ---------------------------------------------------------------------------------------------------------------
   // asset building: one step per frame so a new cast member costs a few short hitches, not one long one
   request(id, look) { if (this.assets.has(id) || this.queue.some((q) => q.id === id) || (this.busy && this.busy.id === id)) return; this.queue.push({ id, look, step: 0 }); }
@@ -165,18 +185,27 @@ export class Heroes {
   _animate(I, c, dt, cine) {
     const s = I.s, P = I.asset.P, w = I.w;
     w.fill(0);
-    // ---- speech: envelope -> jaw and a viseme that changes on every new syllable
-    const talk = clamp(c.talk || 0, 0, 1);
-    const env = s.env = damp(s.env, talk, 22, dt), rate = (env - s.envPrev) / Math.max(dt, 1e-3); s.envPrev = env;
-    if (env > 0.16 && s.low) { s.low = false; s.syl++; s.vis = VIS_SEQ[(s.syl * 7 + (s.seed * 13 | 0)) % VIS_SEQ.length]; if (env > 0.55 || rate > 6) s.emph = 1; }
-    if (env < 0.08) s.low = true;
-    const V = VIS[s.vis] || VIS.AA, open = Math.pow(env, 0.8);
-    for (const k in V) { const target = k === 'press' ? V[k] * (1 - open) * 0.8 : V[k] * (k === 'jaw' ? 0.25 + 0.95 * open : open); s.vw[k] = damp(s.vw[k] || 0, target, 26, dt); }
-    for (const k in s.vw) if (!(k in V)) s.vw[k] = damp(s.vw[k], 0, 20, dt);
-    // between words the lips meet briefly
-    const closing = s.low && s.prevTalk > 0.05 ? 1 : 0; s.prevTalk = talk; s.closeT = closing ? 0.09 : Math.max(0, s.closeT - dt);
-    for (const k in s.vw) w[SI[k]] += s.vw[k];
-    if (s.closeT > 0) w[SI.press] += 0.4;
+    // ---- speech (engine/lipsync.js): how open and which viseme, from the voice that is playing. Silent = lips closed.
+    const LS = c.vis && c.vis.f >= G.frame - 2 ? c.vis : null, tg = s.tg;
+    for (const k in tg) tg[k] = 0;
+    if (LS) {
+      const open = clamp(LS.open, 0, 1);
+      for (const v of VKEYS) { const wv = LS[v]; if (wv > 0.001) { const M = MOUTH[v]; for (const k in M.f) tg[k] += wv * M.f[k]; for (const k in M.o) tg[k] += wv * M.o[k] * open; } }
+      tg.jaw = Math.max(tg.jaw, 0.42 * open); // loud enough to hear is open enough to see
+      if (LS.emph > s.emph) s.emph = LS.emph;
+      if (LS.on && !s.wasOn && Math.random() < 0.45 && s.blink === 0) s.blink = 0.001; // people blink as they start a phrase
+      s.wasOn = LS.on;
+    } else {
+      // something set ch.talk directly (no voice track): open on the envelope, a new viseme on every syllable
+      const talk = clamp(c.talk || 0, 0, 1);
+      const env = s.env = damp(s.env, talk, 22, dt), rate = (env - s.envPrev) / Math.max(dt, 1e-3); s.envPrev = env;
+      if (env > 0.16 && s.low) { s.low = false; s.syl++; s.vis = VIS_SEQ[(s.syl * 7 + (s.seed * 13 | 0)) % VIS_SEQ.length]; if (env > 0.55 || rate > 6) s.emph = 1; }
+      if (env < 0.08) s.low = true;
+      const V = VIS[s.vis] || VIS.AA, open = Math.pow(env, 0.8);
+      for (const k in V) tg[k] += k === 'press' ? V[k] * (1 - open) * 0.8 * (env > 0.02 ? 1 : 0) : V[k] * open;
+      s.wasOn = false;
+    }
+    for (const k in tg) { s.vw[k] = damp(s.vw[k] || 0, tg[k], 30, dt); w[SI[k]] += s.vw[k]; }
     // ---- expression
     const ex = EXPR[c.expr] || EXPR.neutral, base = P.rest || {};
     for (const k of SHAPES) { const t = (ex[k] || 0) + (base[k] || 0); s.ew[k] = damp(s.ew[k] || 0, t, 5, dt); w[SI[k]] += s.ew[k]; }
@@ -189,8 +218,9 @@ export class Heroes {
     const bl = s.blink > 0 ? Math.sin(Math.PI * Math.min(1, s.blink / 0.17)) : 0;
     // ---- gaze: at the look-at target in head space, else idle wandering; micro-saccades on top
     let gy = 0, gp = 0;
-    if (c.lookAt && I.node) {
-      _m2.copy(I.root.matrixWorld).invert(); _v.set(c.lookAt.x, c.lookAt.y, c.lookAt.z).applyMatrix4(_m2); // in head frame
+    const LA = c.lookAt || (c.glance && c.glance.f >= G.frame - 2 ? c.glance : null); // a glance: the eyes dart to whoever is talking (lipsync.js)
+    if (LA && I.node) {
+      _m2.copy(I.root.matrixWorld).invert(); _v.set(LA.x, LA.y, LA.z).applyMatrix4(_m2); // in head frame
       _v.sub(_v2.set(EYE_IN_NODE[0], EYE_IN_NODE[1], EYE_IN_NODE[2]));
       gy = Math.atan2(_v.x, Math.max(0.05, _v.z)); gp = Math.atan2(_v.y, Math.hypot(_v.x, _v.z));
       s.dist = clamp(_v.length(), 0.3, 5);
@@ -216,7 +246,7 @@ export class Heroes {
       u.uLidUp.value = 0.0043 + 0.0028 * w[SI.lidUp] - 0.0105 * lidW; u.uLidLo.value = -0.0052 + 0.0016 * w[SI.squint];
     }
     // ---- head micro-motion
-    s.nod = damp(s.nod, 0.012 * s.emph + 0.004 * Math.sin(this.t * 0.7 + s.seed * 9), 6, dt);
+    s.nod = damp(s.nod, 0.03 * s.emph + 0.004 * Math.sin(this.t * 0.7 + s.seed * 9), 9, dt); // a small nod on stressed syllables
     s.turn = 0.006 * Math.sin(this.t * 0.37 + s.seed * 4); s.tilt = 0.006 * Math.sin(this.t * 0.29 + s.seed * 7);
     // apply
     const inf = I.head.morphTargetInfluences;
@@ -224,7 +254,7 @@ export class Heroes {
     void cine;
   }
 }
-function makeState(P) { return { env: 0, envPrev: 0, low: true, syl: 0, vis: 'AA', vw: {}, ew: {}, emph: 0, prevTalk: 0, closeT: 0, blinkT: 1 + Math.random() * 3, blink: 0, double: false, wanderT: 0, wy: 0, wp: 0, sacT: 0, sx: 0, sy: 0, gy: 0, gp: 0, dist: 3, nod: 0, turn: 0, tilt: 0, seed: P.seed || Math.random() }; }
+function makeState(P) { return { env: 0, envPrev: 0, low: true, syl: 0, vis: 'AA', vw: {}, tg: { jaw: 0, wide: 0, loLip: 0, upLip: 0, pucker: 0, fv: 0, press: 0 }, wasOn: false, ew: {}, emph: 0, prevTalk: 0, closeT: 0, blinkT: 1 + Math.random() * 3, blink: 0, double: false, wanderT: 0, wy: 0, wp: 0, sacT: 0, sx: 0, sy: 0, gy: 0, gp: 0, dist: 3, nod: 0, turn: 0, tilt: 0, seed: P.seed || Math.random() }; }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Close-up lighting. The cutscene rig (missions.js) already places a key and a rim; when a hero head is in a close
