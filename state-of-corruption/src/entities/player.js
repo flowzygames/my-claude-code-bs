@@ -563,6 +563,8 @@ export class Player {
     this.x = v.x; this.z = v.z; this.y = v.y; this.yaw = v.yaw;
     const locked = this.controlLocked;
     v.throttle = locked ? 0 : inp.throttleAxis(); v.steerIn = locked ? 0 : -inp.steerAxis(); v.handbrake = locked ? true : inp.down('handbrake');
+    v.airPitch = locked ? 0 : inp.pad.my || 0; // in the air the left stick's forward / back pitches the car
+    v.steerDigital = inp.steerIsDigital ? inp.steerIsDigital() : true; v.throttleDigital = inp.throttleIsDigital ? inp.throttleIsDigital() : true; // keys ramp, sticks don't (vehphys.js)
     v.wheelieIn = !locked && v.s.kind === 'bike' && inp.down('sprint'); // Shift: lean back for a wheelie
     v.lights = G.sky ? G.sky.lampsOn > 0.3 || G.sky.w.rain > 0.4 : false;
     if (!locked && inp.down('horn')) { if (v.hornT <= 0) { if (v.owner0 === 'police' || v.s.police || v.s.lightbar) { if (inp.hit('horn')) { v.siren = !v.siren; } } else if (G.audio) G.audio.horn(v); v.hornT = 0.25; if (G.peds) G.peds.onHorn(v); } }
