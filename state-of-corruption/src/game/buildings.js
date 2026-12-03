@@ -283,7 +283,7 @@ export class Buildings {
     const L = I.L, e = I.e, r = I.r, night = I.night, k = e.kind, hr = G.sky.hour, sp = L.spots;
     I.res = [];
     if (k === 'apartment') {
-      { if (!night && r.chance(0.5)) this._ped(I, { x: L.areas.lobby.x0 + 2, z: L.areas.lobby.z0 + 6, yaw: 1.2 }, r.pick(['civ', 'poor']), r.pick(['phone', 'idle']), { bRole: 'passer' }); if (r.chance(0.35)) this._ped(I, { x: L.areas.hall.x0 + 1.5, z: L.areas.hall.z0 + r.range(5, 18), yaw: r.range(0, 6) }, r.pick(['civ', 'poor', 'club']), r.pick(['phone', 'smoke', 'idle']), { bRole: 'passer' }); }
+      { if (!night && r.chance(0.5)) this._ped(I, { x: L.areas.lobby.x0 + 2, z: L.areas.lobby.z0 + 6, yaw: 1.2 }, r.pick(['civ', 'poor']), r.pick(['phone', 'idle']), { bRole: 'passer' }); if (r.chance(0.35) && L.areas.hall) this._ped(I, { x: L.areas.hall.x0 + 1.5, z: L.areas.hall.z0 + r.range(5, 18), yaw: r.range(0, 6) }, r.pick(['civ', 'poor', 'club']), r.pick(['phone', 'smoke', 'idle']), { bRole: 'passer' }); }
       if (I.spec.unit != null) { const home = night ? r.chance(0.85) : r.chance(0.55); if (home) { if (night) I.res.push(this._ped(I, { ...sp.bed, y: 0.62 }, r.pick(['civ', 'poor', 'suit']), 'dead', { bRole: 'sleeper' })); else I.res.push(this._ped(I, { ...sp.sofa, y: 0.1 }, r.pick(['civ', 'poor', 'beach']), 'sit', { bRole: 'res' })); if (!night && r.chance(0.4)) I.res.push(this._ped(I, sp.kitchen, r.pick(['civ', 'poor']), 'idle', { bRole: 'res' })); } }
     } else if (k === 'house') {
       const fam = r.int(1, 3);
@@ -316,7 +316,7 @@ export class Buildings {
     if (k === 'apartment') {
       const fl = (sp.lift ? 'Elevator' : 'Stairs');
       for (const s of [sp.stairs, sp.lift]) if (s) add({ x: s.x, z: s.z, r: 1.0, when: inA('lobby'), prompt: () => `${s === sp.lift ? 'Elevator' : 'Stairs'} — up`, onUse: () => ok() && this._floorMenu(I) });
-      add({ x: sp.hallStairs.x, z: sp.hallStairs.z, r: 1.0, when: inA('hall'), prompt: () => `${fl} — floor ${I.spec.floor} · other floors`, onUse: () => ok() && this._floorMenu(I, true) });
+      if (sp.hallStairs) add({ x: sp.hallStairs.x, z: sp.hallStairs.z, r: 1.0, when: inA('hall'), prompt: () => `${fl} — floor ${I.spec.floor} · other floors`, onUse: () => ok() && this._floorMenu(I, true) });
       for (const d of L.doors) add({ x: d.x, z: d.z, r: 0.75, when: inA('hall'), prompt: () => `Apartment ${d.num}${this._unitOpen(I, d) ? '' : P.items.has('lockpick') ? ' · pick the lock' : ' · knock'}`, onUse: () => ok() && this._unitDoor(I, d) });
       if (sp.flatDoor && !I.shell) add({ x: sp.flatDoor.x, z: sp.flatDoor.z + 0.5, r: 0.75, style: 'door', color: 0x6fd08c, when: inA('flat'), prompt: () => 'Back to the corridor', onUse: () => ok() && this._goto(I, 'hall', L.doors.find((d) => d.k === I.spec.unit)) });
     }

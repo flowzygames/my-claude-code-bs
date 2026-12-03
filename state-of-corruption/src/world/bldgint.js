@@ -116,7 +116,10 @@ function buildApartment(sp) {
   B.flat('paint', X(3.7), Z(ld - 1.0), X(5.3), Z(ld - 0.2), 0.008, 1, C(0x3a3028, 1)); wbox('z', 4.7, 5.9, 0.15, 0.75, lw, -1, 0.12, 0xd8d4cc, 'metal', { collide: false }); for (let z = 4.75; z < 5.9; z += 0.09) wbox('z', z, z + 0.04, 0.17, 0.73, lw - 0.12, -1, 0.02, 0xc8c4bc, 'metal', { collide: false });
   lampPanel(4.5, 3, H); lampPanel(4.5, 7.4, H); if (posh) { rug(2.2, 3.5, 6.8, 8.5, 0x7a2a2a, 0xb8905a); shade(4.5, 5.5, H, [1, 0.85, 0.6], 0xd8b040); }
   L.areas.lobby = area(0, 0, lw, ld, { spawn: L.spots.street, tint: 0xfff4e8, level: 1.0, lights: [[X(4.5), H - 0.3, Z(3), 0xfff4e8, 14], [X(4.5), H - 0.3, Z(7.4), 0xfff4e8, 14], [X(lw - 1), 2.0, Z(5), 0xffe8c8, 6]] });
-  // ---- the corridor on floor `fl`: eight numbered doors, a window at the end
+  // ---- the corridor on floor `fl`: eight numbered doors, a window at the end. In place it exists only upstairs, where it
+  // has a frame of its own at its floor's height: a ground-floor plan has no frame for it, and through the lobby's it would
+  // stand out of the front door across the pavement and into the road.
+  if (sp.inworld && fl < 2) return;
   const cx = 14, cw = 3, cd = 22, uj = sp.unit != null ? Math.floor((sp.unit - 1) / 2) : -1, uz = 3.6 + 4.4 * uj, uside = sp.unit != null && (sp.unit - 1) % 2 === 0 ? 'w' : 'e';
   room(cx, 0, cx + cw, cd, 2.8, { floor: 'icarpet', floorCol: worn ? 0x6a5a48 : 0x5a3a3a, wall: worn ? 0xd8ccb0 : 0xe8dcc8, wallMat: worn ? 'iplaster' : 'ipaper', doors: sp.inworld && sp.unit != null ? [{ side: uside, a0: uz - 0.5, a1: uz + 0.5 }] : [] });
   if (sp.inworld && sp.unit != null) L.unitDoor = { side: uside, z: uz, at: uside === 'w' ? cx : cx + cw };
