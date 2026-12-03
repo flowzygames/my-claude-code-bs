@@ -235,7 +235,9 @@ function shapeSteer(ph, h) {
   const raw = ph.steerIn; let u = ph.steerU;
   if (ph.dig) {
     const same = u * raw >= 0, grow = Math.abs(raw) > Math.abs(u) && same;
-    const rate = grow ? 1 / (0.07 + 0.06 * clamp((ph.spd - 8) / 30, 0, 1)) : same ? 11 : 13;
+    // (at speed a key rolls the car into the turn over ~0.2 s and eases it out, rather than snapping it in and out)
+    const ks = clamp((ph.spd - 8) / 30, 0, 1), kr = clamp((ph.spd - 15) / 30, 0, 1);
+    const rate = grow ? 1 / (0.07 + 0.15 * ks) : (same ? 11 : 13) * (1 - 0.4 * kr);
     u += clamp(raw - u, -rate * h, rate * h);
   } else {
     const a = Math.abs(raw), c = (raw < 0 ? -1 : 1) * Math.pow(a, 1.3);
@@ -244,7 +246,12 @@ function shapeSteer(ph, h) {
   ph.steerU = u; return u;
 }
 // the lateral acceleration the player's tyres can hold right now (m/s^2): grip, surface, rain, tuning and downforce
-function latGrip(ph, S, avf) { return S.muLat * ph.tGrip * ph.wetK * ph.gripK * GRAV * 0.94 + S.cl * avf * avf / S.m * S.muLat * 0.5; }
+// carving grip (the player's car only): the sideways acceleration it gets on top of its tyres at speed, so a fast car still
+// turns with the bite of a slow one. It rises from ~45 km/h to full by ~145 km/h; nimble cars get the most, tall and
+// heavy ones the least. It acts at the centre of mass (chassis()), so it adds no roll: cars still slide before they tip.
+const CARVE = { super: 0.8, sports: 0.75, muscle: 0.6, police: 0.6, sedan: 0.5, compact: 0.5, luxury: 0.5, suv: 0.3, pickup: 0.3, van: 0.22, truck: 0.15, bus: 0.12, armored: 0.2, bike: 0 };
+function carveA(ph, S, avf) { if (!ph.isP || ph.ai || S.bike) return 0; const k = clamp((avf - 12.5) / 27.5, 0, 1); return (CARVE[S.kind] ?? 0.4) * GRAV * k * k * (3 - 2 * k) * ph.wetK * ph.gripK; }
+function latGrip(ph, S, avf) { return S.muLat * ph.tGrip * ph.wetK * ph.gripK * GRAV * 0.94 + S.cl * avf * avf / S.m * S.muLat * 0.5 + carveA(ph, S, avf); }
 // steering: speed-sensitive lock, a rate-limited rack, counter-steer help with the tail out
 function steering(ph, h) {
   const v = ph.v, s = v.s, S = ph.S, spd = ph.spd, avf = Math.abs(ph.vf);
@@ -252,7 +259,7 @@ function steering(ph, h) {
     const u = shapeSteer(ph, h);
     // full lock asks for a yaw rate the tyres can hold with a margin: nearly all of the grip in town, less at motorway
     // speeds (a tap of the key at 150 km/h is a lane change, not a swerve), and never more than the rack
-    const grip = latGrip(ph, S, avf), sk = clamp((avf - 14) / 28, 0, 1), aFull = grip * (0.95 - 0.27 * sk * sk * (3 - 2 * sk));
+    const grip = latGrip(ph, S, avf), sk = clamp((avf - 14) / 28, 0, 1), aFull = grip * (0.95 - 0.1 * sk * sk * (3 - 2 * sk));
     const kin = avf > 1 ? Math.atan(S.wb * aFull / (avf * avf)) : s.steer;
     const dk = u * Math.min(s.steer, kin);
     // the turn this asks for: the stability control in chassis() holds the car to it
@@ -579,6 +586,11 @@ function chassis(ph, h) {
       }
       tq *= on;
       const lim = S.m * GRAV * S.muLat * S.wb * 0.4; tq = clamp(tq, -lim, lim);
+      // carving grip: the body's sideways slide is pulled out at the centre of mass (no roll moment), up to carveA, so the
+      // car's path follows its nose at speed the way it does in town. Not on the handbrake (or just after it), not while
+      // knocked about, not in reverse.
+      const cA = ph.vf > 4 && !ph.hb ? carveA(ph, S, avf) * on * back : 0;
+      if (cA > 0) { const vl = b.vx * ex + b.vy * ey + b.vz * ez, cl = S.m * cA, F = clamp(-vl * S.m * 8, -cl, cl); b.fx += ex * F; b.fy += ey * F; b.fz += ez * F; }
     }
     b.tx += ux * tq; b.ty += uy * tq; b.tz += uz * tq;
     // at walking pace the car rolls where it points (no slip): follow the steering
