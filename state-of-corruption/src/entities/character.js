@@ -803,14 +803,14 @@ Object.assign(CharBatch.prototype, {
   // the highest point of this person's head in the head frame (height 1): skull, hair style, hat; the close-up hero head
   // when one is attached. Measured once per attachment from the built geometry.
   _crown(c, D) {
-    const key = (D.att ? D.att.join(',') : '?') + '|' + (D.mH || 0) + '|' + (c.hideHead && G.heroes ? G.heroes.castOf(c) : '');
-    if (c._crK === key) return c._crV;
+    if (c._crA === D.att && c._crM === D.mH && c._crH === !!c.hideHead && c._crV) return c._crV; // the same head as last time
+    c._crA = D.att; c._crM = D.mH; c._crH = !!c.hideHead;
     const T = this._tops || (this._tops = this._buildTops());
     let pts = T.head.slice();
     if (D.att) { for (const k of D.att) if (T[k]) pts = pts.concat(T[k]); } else pts = pts.map((q) => [q[0], q[1] + 0.03, q[2]]); // not drawn yet: allow for hair
     if (D.mH) for (const k in this.item) { const it = this.item[k]; if (T[k] && it.grp === 'head' && (D.mH & (1 << it.bit))) pts = pts.concat(T[k]); }
     if (c.hideHead && G.heroes && G.heroes.crownOf) { const hc = G.heroes.crownOf(c); if (hc) pts = pts.concat(hc); }
-    c._crK = key; c._crV = capPoints(pts); return c._crV;
+    c._crV = capPoints(pts); return c._crV;
   },
   _buildTops() {
     const hb = HEAD_BASE[1], T = {};
