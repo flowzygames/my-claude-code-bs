@@ -97,7 +97,7 @@ class VPhys {
     this.gear = 1; this.shiftT = 0; this.lockT = 0; this.x = 0.2; this.rev = false; this.nGround = 0; this.airT = 0; this.wasAir = false; this.lean = 0; this.down = false; this.downT = 0;
     this.prevVy = 0; this.waterT = 0; this.landV = 0; this.contactT = -9; this.lastHit = 0; this.skidT = 0; this.spinVis = 0;
     // per-step scratch (declared here so the object keeps one shape)
-    this.on = false; this.sync = null; this.props = null; this.kerbJ = 0; this.vGear = 10; this.slip = 0; this.nearStep = false; this.maxX = 0; this.sumN = 0; this.tiltOk = true; this.stopK = 1; this.nd = 2; this.teleT = -9;
+    this.on = false; this.sync = null; this.props = null; this.kerbJ = 0; this.vGear = 10; this.slip = 0; this.nearStep = false; this.maxX = 0; this.sumN = 0; this.tiltOk = true; this.stopK = 1; this.nd = 2; this.teleT = -9; this.v0x = 0; this.v0y = 0; this.v0z = 0;
     this.fx = 0; this.fy = 0; this.fz = 1; this.ex = 1; this.ey = 0; this.ez = 0; this.ux = 0; this.uy = 1; this.uz = 0; this.ax = 1; this.ay = 0; this.az = 0; this.Ux = 0; this.Uy = 1; this.Uz = 0;
     this.vf = 0; this.vl = 0; this.spd = 0; this.accF = 0; this.vfp = 0; this.wetK = 1; this.stun = 0; this.alive = true; this.isP = false; this.ai = true; this.hasDriver = false; this.driverless = true;
     this.parked = false; this.handbrake = false; this.engineOn = true; this.inWater = false; this.dmgK = 1; this.assistK = 1; this.wheelieIn = false; this.wg = null; this.ts = null; this.burst = false;
@@ -535,7 +535,7 @@ export class VehiclePhysics {
       for (let j = 0; j < this.dyn.length; j++) { const d = this.dyn[j], dx = d.x - k.x, dz = d.z - k.z, rr = d.hl + k.hl + 1.5; if (dx * dx + dz * dz < rr * rr && Math.abs(d.y - k.y) < 3) { this.makeDynamic(k); break; } }
     }
     // ---- external changes since the last frame (scripts teleport cars, set speeds, flip them)
-    for (let i = 0; i < this.dyn.length; i++) this._syncIn(this.dyn[i]);
+    for (let i = 0; i < this.dyn.length; i++) { const d = this.dyn[i]; this._syncIn(d); const b = d.ph.body; d.ph.v0x = b.vx; d.ph.v0y = b.vy; d.ph.v0z = b.vz; }
     // ---- fixed steps
     this.acc += dt; let n = Math.floor(this.acc / STEP + 1e-6);
     if (n > MAX_STEPS) { n = MAX_STEPS; this.acc = n * STEP; }
@@ -598,7 +598,10 @@ export class VehiclePhysics {
       if (!v) { if (body.onImpact) body.onImpact(e); continue; }
       v.ph.contactT = G.time;
       if (e.scrape > 1.5 && v.isPlayer && G.audio && G.audio.scrape) G.audio.scrape(v, e.scrape);
-      const dv = e.J / body.m; // change of speed this frame
+      // change of speed this frame: the contact impulses, but never more than the body's own change of velocity
+      // (a car wedged between surfaces that push opposite ways takes big impulses that cancel: not a crash)
+      const ph = v.ph, ddx = body.vx - ph.v0x, ddy = body.vy - ph.v0y, ddz = body.vz - ph.v0z;
+      const dv = Math.min(e.J / body.m, Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz) * 1.3 + 0.5);
       if (dv > 0.6) {
         e.ev += dv; e.evN++; e.quiet = 0; if (e.max > e.eMax) { e.eMax = e.max; e.epx = e.px; e.epz = e.pz; e.eOther = e.other; }
         if (!e.pend) { e.pend = true; PE.push(body); }
