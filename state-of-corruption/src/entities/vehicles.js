@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { G } from '../g.js';
 import { clamp, damp, sign, obbOverlap, closestOnObb, pick, rand, TAU } from '../util.js';
-import { VT, buildVehicleGeometry, wheelGeometry, hubGeometry, paintVehicleAtlas, paintTreadNormal, paintLiveryAtlas, modPartGeometry, neonGeometry, randomMods, RIMS, FINISHES, LIVERIES, MOD_SLOTS } from './vehicleTypes.js';
+import { VT, buildVehicleGeometry, wheelGeometry, hubGeometry, paintVehicleAtlas, paintTreadNormal, paintLiveryAtlas, modPartGeometry, neonGeometry, occupantGeometry, randomMods, RIMS, FINISHES, LIVERIES, MOD_SLOTS } from './vehicleTypes.js';
 export { MOD_SLOTS, randomMods } from './vehicleTypes.js';
 import { groundHeight, isWater, WATER_Y, surfaceAt } from '../world/map.js';
 import { TEX } from '../world/textures.js';
