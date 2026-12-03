@@ -271,8 +271,9 @@ export class RollDoor {
 
 // ================================================================ the lift
 // One cab for every building: it closes round the player at a lift door, rides up or down the shaft to the other level and
-// opens there, with the camera riding inside it. No fade: the doors shut, the floor moves, the doors open. The cab has doors
-// front and back, so a floor upstairs can be laid either way round.
+// opens there, with the camera riding inside it. No fade: the doors shut, the floor moves, the doors open. The other end
+// can stand elsewhere in the building and face another way (a floor upstairs goes where the building has room for it):
+// the cab, and the camera inside it, are moved there and turned while its doors are shut.
 const BOX = new THREE.BoxGeometry(1, 1, 1); BOX.userData.shared = true;
 export class Lift {
   constructor(scene) {
@@ -307,12 +308,19 @@ export class Lift {
     const R = this.ride, P = G.player; if (!R) return;
     R.t += dt; const f = R.from, t = R.to;
     if (R.ph === 'close') { this._doors(Math.min(1, R.t / 0.6), f.yaw, f.yaw); if (R.t > 0.7) { R.ph = 'move'; R.t = 0; } }
-    else if (R.ph === 'move') { const k = Math.min(1, R.t / R.T), e = k * k * (3 - 2 * k); R.y = f.y + (t.y - f.y) * e; if (k >= 1) { R.ph = 'open'; R.t = 0; if (G.audio) G.audio.play('select', 0.3); } }
-    else if (R.ph === 'open') { this._doors(1 - Math.min(1, R.t / 0.6), t.yaw, f.yaw); if (R.t > 0.65) { this._end(); return; } }
-    this.g.position.set(f.x, R.y, f.z); this.zone.h = this.zone.ramp.h0 = this.zone.ramp.h1 = R.y;
-    P.x = f.x; P.z = f.z; P.y = R.y; P.vx = P.vz = 0; P.vy = 0; P.onGround = true; P.controlLocked = true;
+    else if (R.ph === 'move') { const k = Math.min(1, R.t / R.T), e = k * k * (3 - 2 * k); R.y = f.y + (t.y - f.y) * e; if (k >= 1) { R.ph = 'open'; R.t = 0; this._arrive(); if (G.audio) G.audio.play('select', 0.3); } }
+    else if (R.ph === 'open') { this._doors(1 - Math.min(1, R.t / 0.6), t.yaw, this.g.rotation.y); if (R.t > 0.65) { this._end(); return; } }
+    const at = R.at || f; this.g.position.set(at.x, R.y, at.z); this.zone.h = this.zone.ramp.h0 = this.zone.ramp.h1 = R.y;
+    P.x = at.x; P.z = at.z; P.y = R.y; P.vx = P.vz = 0; P.vy = 0; P.onGround = true; P.controlLocked = true;
     // the camera rides in the back corner of the cab
-    const cam = G.cam; if (cam) { const y = this.g.rotation.y, c = Math.cos(y), s = Math.sin(y), bx = -0.55, bz = -0.6; this._c.set(f.x + c * bx + s * bz, R.y + 2.05, f.z - s * bx + c * bz); this._l.set(f.x + Math.sin(y) * 0.9, R.y + 1.35, f.z + Math.cos(y) * 0.9); cam.setCine(this._c, this._l, 70); }
+    const cam = G.cam; if (cam) { const y = this.g.rotation.y, c = Math.cos(y), s = Math.sin(y), bx = -0.55, bz = -0.6; this._c.set(at.x + c * bx + s * bz, R.y + 2.05, at.z - s * bx + c * bz); this._l.set(at.x + Math.sin(y) * 0.9, R.y + 1.35, at.z + Math.cos(y) * 0.9); cam.setCine(this._c, this._l, 70); }
+  }
+  // at the other end, doors still shut: the cab (the camera rides in it) where that end's lift is, turned so its front
+  // doors open on the way out (the same as before when the ends line up; front or back doors face either way)
+  _arrive() {
+    const R = this.ride, t = R.to, f = R.from; R.at = t;
+    if (Math.hypot(t.x - f.x, t.z - f.z) > 0.05 || Math.abs(Math.cos(t.yaw - f.yaw)) < 0.7) this.g.rotation.y = t.yaw;
+    const r = 0.9, z = this.zone; z.x0 = z.ramp.a0 = t.x - r; z.x1 = z.ramp.a1 = t.x + r; z.z0 = t.z - r; z.z1 = t.z + r; M.floorsChanged();
   }
   _end() {
     const R = this.ride, P = G.player; this.ride = null;

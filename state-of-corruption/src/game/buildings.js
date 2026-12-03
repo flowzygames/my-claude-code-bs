@@ -12,7 +12,7 @@ import { BuildingInterior } from '../world/bldgint.js';
 import { seedOf } from '../world/shopint.js';
 import { LOOT } from './shopdata.js';
 import { SFX } from './shopsfx.js';
-import { planApt, planRoom, ROOMK, bldgProvider, sel } from './inbldg.js';
+import { planApt, planRoom, ROOMK, bldgProvider, sel, aptOk, aptDoors } from './inbldg.js';
 import { randomLook } from '../entities/character.js';
 import { BARKS } from '../entities/peds.js';
 import { RNG, clamp, rand, randInt, pick, chance, dist2, fmtMoney } from '../util.js';
@@ -346,16 +346,20 @@ export class Buildings {
   }
   _inArea(I, p) { const A = I.L.areas[I.area]; return A && p.x > A.x0 - 0.5 && p.x < A.x1 + 0.5 && p.z > A.z0 - 0.5 && p.z < A.z1 + 0.5; }
   async _floorMenu(I, fromHall = false) {
-    const S = G.shops, n = Math.min(12, I.spec.floors); const opts = []; if (fromHall) opts.push({ label: 'Ground floor — the lobby', hint: '' }); for (let f = 2; f <= Math.max(2, n); f++) opts.push({ label: `Floor ${f}`, hint: f === I.spec.floor && I.area === 'hall' ? 'you are here' : `apartments ${f}01–${f}08`, f });
+    const S = G.shops, n = Math.min(12, I.spec.floors); const opts = [];
+    // in place the floors upstairs are only there where the building has room for their corridor
+    if (I.shell && !fromHall && !aptOk(I.e, 2)) { help(I.L.spots.lift ? 'The elevator is out of order.' : 'The stairwell door is chained shut.', 3); return; }
+    if (fromHall) opts.push({ label: 'Ground floor — the lobby', hint: '' }); for (let f = 2; f <= Math.max(2, n); f++) opts.push({ label: `Floor ${f}`, hint: f === I.spec.floor && I.area === 'hall' ? 'you are here' : `apartments ${f}01–${f}0${I.shell ? aptDoors(I.e) : 8}`, f });
     const i = await S.ui.menu(I.e.name.toUpperCase(), I.L.spots.lift ? 'The elevator smells of somebody\'s dinner.' : 'Six flights of stairs and a broken light on four.', opts);
     if (i < 0 || this.cur !== I) return; const o = opts[i];
     if (!o.f) { this._goto(I, 'lobby', I.L.spots.lift || I.L.spots.stairs); return; }
     this._goto(I, 'hall', null, { floor: o.f, unit: null });
   }
-  _unitOpen(I, d) { const r = new RNG(seedOf(I.e.bid) + I.spec.floor * 131 + d.k * 17); return r.chance(0.3); } // a door somebody forgot to lock
+  _unitOpen(I, d) { if (!this._unitRoom(I, d)) return false; const r = new RNG(seedOf(I.e.bid) + I.spec.floor * 131 + d.k * 17); return r.chance(0.3); } // a door somebody forgot to lock
+  _unitRoom(I, d) { return !I.shell || aptOk(I.e, I.spec.floor, d.k); } // in place: a flat the building has room for (the rest stay shut)
   async _unitDoor(I, d) {
     const S = G.shops, P = G.player, r = new RNG(seedOf(I.e.bid) + I.spec.floor * 131 + d.k * 17); r.chance(0.3);
-    const pickable = r.chance(0.6) || this._unitOpen(I, d);
+    const pickable = (r.chance(0.6) || this._unitOpen(I, d)) && this._unitRoom(I, d);
     if (this._unitOpen(I, d)) { this._goto(I, 'flat', null, { unit: d.k }); I.crime = I.night; return; }
     if (I.shell && I.spec.unit === d.k && I.shell.unitDoor && !I.shell.unitDoor.locked) return;
     const opts = [{ label: 'Knock', hint: '' }, { label: 'Pick the lock', hint: !pickable ? 'deadbolted — not this one' : P.items.has('lockpick') ? `${P.itemQty.pick} picks · ${this._pins(I.e)} pins` : 'needs a lockpick set', disabled: !pickable || !P.items.has('lockpick') || P.itemQty.pick <= 0 }];
