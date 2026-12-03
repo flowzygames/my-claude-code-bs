@@ -15,6 +15,8 @@ You are **Vincent Cross**, a getaway driver home after five years away. Your bro
 
 Open `index.html` in a desktop or mobile browser. No build step and no server needed — `dist/game.js` and the voice packs in `voice/` are committed. `dist/state-of-corruption.html` is the same game as a single file; it loads the voice packs from `../voice/` and falls back to subtitles alone if they are not there.
 
+`node build.mjs` also writes `dist/state-of-corruption-standalone.html`: one self-contained file (about 24 MB) with the game and every voice pack inlined, which needs nothing else and no network. It is not committed; build it, then copy that one file wherever you want to play. It is the file to use with a controller (see [Controllers and handhelds](#controllers-and-handhelds)).
+
 To serve it locally instead:
 
 ```
@@ -24,27 +26,76 @@ npm run serve      # http://localhost:8080
 
 ## Controls
 
-| | Keyboard and mouse | Gamepad |
+| | Keyboard and mouse | Controller |
 |---|---|---|
 | Move / steer | W A S D | Left stick |
-| Look / aim | Mouse (right button to aim) | Right stick / LT |
-| Sprint (stamina) · Wheelie on a bike | Shift | L3 |
-| Jump · Vault · Handbrake | Space | A |
-| Dodge roll | Z, or Space while aiming | A while aiming |
+| Look / aim | Mouse (right button to aim) | Right stick · LT aims |
+| Sprint (stamina) · Wheelie on a bike | Shift | L3 (click to toggle) |
+| Jump · Vault | Space | A |
+| Dodge roll | Z, or Space while aiming | B, or A while aiming |
 | Take / leave cover | Q | RB |
 | Enter, exit, interact | F or E | Y |
 | Fire · Punch | Left mouse | RT |
-| Reload | R | B |
-| Weapon wheel (slow motion) · Next weapon | Hold Tab · mouse wheel, 1–8 | Hold LB · X |
-| Horn / siren · Radio | H · T | |
-| Look behind · Car camera / shoulder swap | C · V | RB · D-pad up |
-| Phone (messages, calls) | N | |
-| Start a taxi shift | G (in a Cabbie) | |
-| Map · Pause | M · Esc | Back · Start |
+| Reload | R | X |
+| Weapon wheel (slow motion) · Next weapon | Hold Tab · mouse wheel, 1–8 | Hold LB · tap LB |
+| Gas · Brake / reverse · Handbrake | W · S · Space | RT · LT · A |
+| Horn / siren · Car camera · Drive-by | H · V · Left mouse | B · X · RB |
+| Look behind | C | R3 |
+| Phone (messages, calls) | N | D-pad up |
+| Radio station | T | D-pad left / right (in a vehicle) |
+| Start a taxi shift · Shoulder swap | G (in a Cabbie) · V | D-pad down (in a Cabbie) · D-pad left |
+| Map · Pause | M · Esc | View · Menu |
 
 Touch devices get an on-screen stick, a look area and context buttons, with aim assist. Landscape is recommended. In cutscenes the controls hide; tap to advance a line, or use SKIP.
 
 Click the game to capture the mouse. If the browser refuses (some embedded frames do), the camera follows the car on its own and the arrow keys turn and tilt the view on foot. On a laptop trackpad, set Aim button to Toggle and Aim assist to Light in Settings.
+
+## Controllers and handhelds
+
+Every part of the game plays with a controller alone: the title, new game and continue, pause and all of its tabs, every setting, the phone, shops and their minigames, story choices, mission results, cutscenes and the remapping screen. A highlight shows what is selected; the d-pad or left stick moves it (wrapping round lists), **A** selects, **B** goes back, **LB / RB** switch tabs, left and right adjust sliders, the right stick scrolls long pages, and **Menu** (Start) pauses or resumes. In a cutscene **A** moves to the next line and holding **B** skips the scene (a ring fills on the SKIP button).
+
+Xbox and XInput pads (the Legion Go, Steam Deck, ROG Ally, most PC pads), PlayStation and Switch Pro controllers are recognised from the name the browser reports, and every prompt, tutorial and hint switches to that pad's own buttons the moment you touch it — and back to keys when you use the keyboard or mouse. Other pads get neutral glyphs; Settings › Button prompts can force a style.
+
+**Default layout**
+
+| On foot | | Driving | |
+|---|---|---|---|
+| Left stick | Move | Left stick | Steer |
+| Right stick | Look | Right stick | Look |
+| LT | Aim | RT | Gas |
+| RT | Fire · punch | LT | Brake · reverse |
+| RB | Take / leave cover | A | Handbrake |
+| LB | Hold: weapon wheel · tap: next weapon | B | Horn · siren |
+| X | Reload | X | Camera view |
+| Y | Enter a vehicle · interact | Y | Exit |
+| A | Jump · vault (roll while aiming) | RB | Drive-by |
+| B | Dodge roll | L3 | Wheelie (bike) |
+| L3 | Sprint (click to toggle) | R3 | Look behind |
+| R3 | Look behind | | |
+
+The d-pad changes with the situation, and a small legend above the radar says what it does right now:
+
+| | On foot | In a vehicle | Inside a shop |
+|---|---|---|---|
+| Up | Phone | Phone | Phone |
+| Down | Jammer (near a shop's back door) | Taxi shift in a Cabbie, otherwise camera view | Jammer |
+| Left | Shoulder swap | Previous station | Scout (cameras and sensors) |
+| Right | Ski mask | Next station | Ski mask |
+
+Inside a shop R3 shouts at the clerk. View opens the map, Menu pauses.
+
+**Settings › Controller & handheld**: button prompts, vibration (off / low / full: gunfire by weapon class, explosions, crashes, kerb strikes, damage and a faint engine idle), look speed per axis, invert vertical look for the pad alone, dead zone and response curve (linear, smooth, precise, fast) for each stick, trigger threshold, handheld mode and interface size. **Remap buttons** opens the layout screen: pick an action, press the button you want, and anything that was on that button swaps over; the d-pad, Menu and View stay fixed. Aim assist (Settings › Aim assist) is tuned for sticks: a snap toward the nearest threat as the gun comes up, slow-down while the reticle is over a target, and a gentle pull only while you are steering or something is moving.
+
+**Handheld mode** turns itself on for a touch screen at a handheld's panel size (1280×800, 2560×1600, or 1920-wide with a controller in use), or pick it in Settings. Menus, the phone, choices and the HUD grow so they read at arm's length on an 8.8-inch 2560×1600 panel or a Steam Deck, and the Handheld graphics preset (also selectable under Graphics quality) aims for 60 fps on an integrated AMD chip: the Medium look without ambient occlusion, light shafts or MSAA, a smaller shadow map, lighter crowds, and a render resolution that drops when the frame rate does and climbs back when there is headroom.
+
+**Playing on a Lenovo Legion Go or Steam Deck**
+
+1. Build once (`npm install`, then `node build.mjs`) and copy `dist/state-of-corruption-standalone.html` to the device (a USB stick or a cloud drive works).
+2. Open it in **Edge** or **Chrome** (on a Steam Deck, Chrome from Discover in desktop mode, or added to Steam as a non-Steam game).
+3. Go full screen with **F11**, or start the browser in kiosk mode, for example `msedge --kiosk "file:///C:/Games/state-of-corruption-standalone.html" --edge-kiosk-type=fullscreen --autoplay-policy=no-user-gesture-required` or `google-chrome --kiosk --autoplay-policy=no-user-gesture-required "file:///home/deck/state-of-corruption-standalone.html"`. The autoplay flag lets sound start from the controller; without it, browsers wait for one tap on the screen or one key press before they play audio.
+4. Press any button on the controllers. On a Legion Go keep them attached (or paired) in XInput mode; on a Steam Deck use the default gamepad layout, not a keyboard-and-mouse template.
+
+The hosted page runs inside another site's frame, and browsers may hide controllers from embedded pages. If the pad does nothing there, the title screen says so; use the standalone file instead.
 
 ## What is in it
 
@@ -87,8 +138,8 @@ The source is plain ES modules bundled with esbuild; three.js is the only runtim
 | `src/world/` | Map layout, road graph, procedural textures, city and landmark generation, collision, sky and weather |
 | `src/entities/` | Characters, player, vehicles, traffic, pedestrians, police, combat, particles, camera |
 | `src/game/` | Mission framework, story, side activities, economy and shops, interiors, saves |
-| `src/ui/` | HUD, minimap and GPS, menus |
-| `src/engine/` | Renderer, post-processing and quality presets, input, audio, music and voice playback |
+| `src/ui/` | HUD, minimap and GPS, menus, controller navigation (`padnav.js`) and button glyphs (`glyphs.js`) |
+| `src/engine/` | Renderer, post-processing and quality presets, input, rumble, the handheld preset, audio, music and voice playback |
 | `tools/voices/` | Script extraction, casting and the recorder that builds `voice/` |
 
 ### Re-recording the voices
@@ -110,6 +161,8 @@ python tools/voices/direction.py list --who VINCENT                 # what each 
 python tools/voices/direction.py set "VINCENT|Get in the car." angry 0.6
 python tools/voices/measure.py clip.mp3                             # pitch, tone, loudness and artefact checks
 ```
+
+New screens get controller navigation by registering with `G.padnav.register({ id, priority, active, root, items, back, tabs, hints })` (see the top of `src/ui/padnav.js`); text with key or button hints goes through `glyphs.js` (`{ kbm, pad, touch }` variants with `[[action]]` tokens).
 
 `window.__G.test` exposes a few helpers for poking at the game from the console (`free()`, `car('vireo')`, `arm()`, `tp('elysium')`).
 

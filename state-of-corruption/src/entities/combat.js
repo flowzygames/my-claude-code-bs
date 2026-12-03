@@ -4,6 +4,7 @@
 // The catalogue lives in weapons.js, the models in weaponmodels.js, vehicle damage in destruction.js.
 import * as THREE from 'three';
 import { G } from '../g.js';
+import { padAimAssist } from '../engine/input.js';
 import { clamp, rand, rayCylinder, wrapAngle, dampAngle, chance } from '../util.js';
 import { groundHeight, surfaceAt, districtAt, WATER_Y } from '../world/map.js';
 import { WEAPONS, WEAPON_ORDER, WHEEL, ATTACH, OPTICS, FINISHES, statsFor } from './weapons.js';
@@ -133,7 +134,7 @@ export class Combat {
   _updateWheel(dt) {
     const inp = G.input, P = G.player;
     const held = inp.down('wheel') || (inp.t && inp.t.wheelHeld);
-    if (!this.wheelOpen) { if (held && !P.inVehicle) { this.wheelHoldT += dt; if (this.wheelHoldT > (inp.lastDevice === 'kbm' ? 0 : 0.12)) this.openWheel(); } else this.wheelHoldT = 0; return; }
+    if (!this.wheelOpen) { if (held && !P.inVehicle) { this.wheelHoldT += dt; if (this.wheelHoldT > (inp.lastDevice === 'kbm' ? 0 : inp.lastDevice === 'pad' ? 0.22 : 0.12)) this.openWheel(); /* pad: a tap under 0.22 s is next weapon (input.js) */ } else this.wheelHoldT = 0; return; }
     if (!held || P.dead || P.inVehicle || P.controlLocked) { this.closeWheel(!P.dead && !P.controlLocked); this.wheelHoldT = 0; return; }
     inp.look(_wl, dt); this.wheelX = clamp(this.wheelX + _wl.x, -160, 160); this.wheelY = clamp(this.wheelY + _wl.y, -160, 160);
     let ax = this.wheelX, ay = this.wheelY, far = Math.hypot(ax, ay) > 28;
@@ -337,6 +338,7 @@ export class Combat {
     let mode = G.settings.aimAssist || 'auto';
     if (mode === 'auto') mode = inp.lastDevice === 'kbm' ? (inp.locked ? 'off' : 'light') : 'strong';
     if (mode === 'off') return;
+    if (inp.lastDevice === 'pad') { padAimAssist(this, P, w, fresh, mode); return; } // sticks: snap, slow-down and a gentle pull (input.js)
     const strong = mode === 'strong', cam = G.camera, rdt = Math.min(0.1, G.dt || 0.016);
     C.dir(_dir);
     const t = this._assistTarget(cam.position.x, cam.position.y, cam.position.z, _dir, Math.min(w.range, 75), fresh ? (strong ? 0.42 : 0.24) : (strong ? 0.2 : 0.1), true);
@@ -400,6 +402,7 @@ export class Combat {
   _afterShot(P, w) {
     const C = G.cam;
     if (G.audio && w.sound) G.audio.gun(w.sound[0], P.x, P.y + 1.4, P.z, w.sound[2] || 1, { rate: w.sound[1] || 1, supp: !!w.supp });
+    if (G.rumble) G.rumble.fire(w); // controller rumble per weapon class
     if (w.stun && G.audio) this._zapSnd(P.x, P.y + 1.3, P.z, 0.6);
     const steady = (P.aiming && G.input.down('aim') ? 0.75 : 1) * (P.crouched ? 0.8 : 1) * (this.scopeOn ? 0.85 : 1);
     const rp = w.rp || { climb: 0.2, sway: 0.5, freq: 1, rnd: 0.4 }, nn = Math.min(this.sprayN, 8);
@@ -586,6 +589,7 @@ export class Combat {
     }
     if (G.particles && !w.supp) G.particles.flash(mx, my + 0.4, mzz, 30, 0.05);
     if (G.audio && w.sound) G.audio.gun(w.sound[0], v.x, v.y + 1.2, v.z, w.sound[2] || 1, { rate: w.sound[1], supp: !!w.supp });
+    if (G.rumble) G.rumble.fire(w); // controller rumble
     G.peds.alarm(P.x, P.z, w.supp ? 12 : 60, 'gunfire', P);
     if (G.police && !w.supp) G.police.crime('shooting', P.x, P.z);
   }
@@ -711,6 +715,7 @@ export class Combat {
   explosion(x, y, z, radius = 8, dmg = 220, by = null, source = null) {
     if (G.particles) G.particles.explosion(x, y, z, radius / 8);
     if (G.audio) G.audio.explosion(x, y, z);
+    if (G.rumble) G.rumble.explosion(x, z); // controller rumble, fading with distance
     const P = G.player, dp = Math.hypot(P.x - x, P.z - z);
     if (G.cam) { G.cam.shake(clamp(1.3 - dp / 45, 0, 1.2)); if (dp < radius * 2.2) G.cam.punch((P.x - x) / (dp || 1) * 0.15, 0.05, (P.z - z) / (dp || 1) * 0.15); }
     const fall = (d) => clamp(1 - d / radius, 0, 1);
@@ -751,7 +756,7 @@ export class Combat {
     const q = { kind, w, x: P.x + _dir.x * 0.5, y: P.y + 1.6, z: P.z + _dir.z * 0.5, vx: _dir.x * sp + P.vx, vy: _dir.y * sp + up, vz: _dir.z * sp + P.vz, t: 0, fuse: w.fuse ?? (kind === 'frag' ? 2.3 : null), by: 'player', mesh: this._projMesh(kind), spin: rand(6, 12), stuck: null, armed: false, dead: false };
     this.proj.push(q); P.ch.anim = 'punch'; P.ch.actionT = 0; this.meleeT = 0.35; this.meleeHit = true; P.yaw = Math.atan2(_dir.x, _dir.z);
     if (G.audio) G.audio.play('whoosh', 0.4);
-    if (kind === 'sticky' && G.hud && G.hud.help && !this._stickyTip) { this._stickyTip = true; G.hud.help((G.input.lastDevice === 'pad' ? 'Ⓑ' : '<kbd>R</kbd>') + ' detonates your sticky bombs.', 4); }
+    if (kind === 'sticky' && G.hud && G.hud.help && !this._stickyTip) { this._stickyTip = true; G.hud.help({ kbm: '[[key:KeyR]] detonates your sticky bombs.', pad: '[[foot:reload]] detonates your sticky bombs.', touch: 'Reload detonates your sticky bombs.' }, 4); }
   }
   throwGrenade(x, y, z, vx, vy, vz, by) { this.proj.push({ kind: 'frag', w: WEAPONS.grenade, x, y, z, vx, vy, vz, t: 0, fuse: 2.3, by, mesh: this._projMesh('frag'), spin: 8, stuck: null, dead: false }); }
   _stickies() { let n = 0; for (const q of this.proj) if (q.kind === 'sticky' && !q.dead) n++; return n; }

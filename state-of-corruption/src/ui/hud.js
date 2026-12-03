@@ -10,6 +10,7 @@ import { Radar } from './radar.js';
 import { paintMap } from './mapmodel.js';
 import { WHEEL } from '../entities/weapons.js';
 import { weaponIconHTML } from '../entities/weaponmodels.js';
+import * as GL from './glyphs.js';
 
 export const BLIP = {
   safe: { g: '⌂', c: '#6fd08c', n: 'Safehouse' }, gun: { g: '✦', c: '#ffb03d', n: 'Iron Sights Armory' }, clothes: { g: '☗', c: '#ff7ab8', n: 'Clothing' }, store: { g: '$', c: '#8fd0ff', n: '24/7 Store' },
@@ -89,16 +90,20 @@ export class Hud {
     this.e.phone.addEventListener('pointerdown', (ev) => ev.stopPropagation());
     window.addEventListener('keydown', (ev) => { if (ev.code === 'Escape' && this.phoneOpen) { this.togglePhone(false); ev.stopImmediatePropagation(); } }, true);
     r.querySelector('.ph-foot').onclick = () => this.togglePhone(false);
+    GL.bind(r.querySelector('.ph-foot'), { kbm: 'Close · [[key:KeyN]]', pad: '[[B]] Close · [[LB]][[RB]] Tabs', touch: 'Close' }); // glyphs follow the device
+    // a touch-screen handheld used with its controller (or a keyboard) gets the regular HUD, not the phone layout
+    window.addEventListener('soc-device', (ev) => { this.root.classList.toggle('touchhud', G.isTouch && ev.detail === 'touch'); this._scale(); });
     this.setVisible(false);
     this._scale(); window.addEventListener('resize', () => this._scale());
     this.radar = new Radar(this); // minimap (radar.js)
   }
   // scale the corner clusters with the window (1366x768 laptops up to 2560x1600 panels)
-  _scale() { const W = window.innerWidth, H = window.innerHeight, s = G.isTouch ? 1 : clamp(Math.min(W / 1600, H / 900), 0.55, 1.55); document.documentElement.style.setProperty('--hs', s.toFixed(3)); }
+  _scale() { const W = window.innerWidth, H = window.innerHeight, touch = G.isTouch && (!G.input || G.input.lastDevice === 'touch'); let s = touch ? 1 : clamp(Math.min(W / 1600, H / 900), 0.55, 1.55); if (!touch && G.ui && G.ui.hudScale) s = G.ui.hudScale(W, H, s); /* handheld mode and Interface size (handheld.js) */ document.documentElement.style.setProperty('--hs', s.toFixed(3)); }
   setVisible(v) { this.visible = v; this.root.classList.toggle('hidden', !v); if (!v && this.phoneOpen) this.togglePhone(false); }
   setCinema(on) { this.cinema = on; this.root.classList.toggle('cinema', on); const ui = document.getElementById('ui'); if (ui) ui.classList.toggle('cine', !!on); if (on && this.phoneOpen) this.togglePhone(false); }
   // ---- messages
-  help(text, dur = 5) { if (this._helpTxt === text && this.helpT > 0.5) { this.helpT = Math.max(this.helpT, dur); return; } this._helpTxt = text; this.e.help.innerHTML = text; this.e.help.classList.add('on'); this.helpT = dur; }
+  // text: a string or { kbm, pad, touch } with [[action]] glyph tokens (glyphs.js); it redraws when the device changes
+  help(text, dur = 5) { if (this._helpTxt === text && this.helpT > 0.5) { this.helpT = Math.max(this.helpT, dur); return; } this._helpTxt = text; GL.bind(this.e.help, text); this.e.help.classList.add('on'); this.helpT = dur; }
   objective(text) { this.objText = text || ''; this.e.obj.innerHTML = this.objText; this.e.obj.classList.toggle('on', !!text); if (text) { this.e.obj.classList.remove('pulse'); void this.e.obj.offsetWidth; this.e.obj.classList.add('pulse'); if (G.audio) G.audio.play('objective', 0.35); } }
   missionTitle(t) { this.e.mtitle.textContent = t || ''; this.e.mtitle.classList.toggle('on', !!t); }
   setTimer(seconds, label = '') { this.timerEnd = seconds == null ? null : G.time + seconds; this.timerLabel = label; if (seconds == null) this.e.timer.classList.remove('on'); }
@@ -260,11 +265,12 @@ export class Hud {
     if (showCross) { e.cross.classList.toggle('aim', P.aiming); const sp = clamp(((w.spread || 0) + (cb.bloom || 0)) * 260 * (P.aiming ? 0.7 : 1) + (P.speed > 3 ? 4 : 0), 0, 18); if (Math.abs(sp - (this._csp || 0)) > 0.4) { this._csp = sp; e.cross.style.setProperty('--cs', sp.toFixed(1) + 'px'); } }
     // prompt
     let pr = '';
-    if (!P.controlLocked && !P.dead && !this.cinema && !P.wheelOpen && !resultOn) {
-      const kb = G.input.lastDevice === 'kbm', pad = G.input.lastDevice === 'pad', K = (k, b) => kb ? `<kbd>${k}</kbd>` : pad && b ? `<kbd class="pad">${b}</kbd>` : '';
-      if (P.interact && P.interact.prompt) pr = K('F', 'Y') + ' ' + (typeof P.interact.prompt === 'function' ? P.interact.prompt() : P.interact.prompt);
-      else if (P.cover) { const C = P.cover, T = G.isTouch && !kb && !pad; pr = T ? `${C.low ? 'AIM pops up over cover' : C.edge ? 'AIM leans out' : 'Slide to an edge to lean out'} · FIRE blind-fires` : `${K('Q', 'RB')} Leave cover · ${K('RMB', 'LT')} ${C.low ? 'Pop up and aim' : C.edge ? 'Peek and aim' : 'Move to an edge to peek'} · ${K('LMB', 'RT')} Blind fire`; }
-      else if (P.state === 'foot' && !P.interior) { const v = P.findVehicle(); if (v) pr = K('F', 'Y') + (v.driver && v.driver !== 'player' && !v.driver.dead ? ' Jack ' : ' Enter ') + v.s.name; this._nearVeh = v; }
+    if (!P.controlLocked && !P.dead && !this.cinema && !P.wheelOpen && !resultOn && !this.phoneOpen) { // (no prompt behind the open phone)
+      // context prompts: keys, or the controller's own glyphs for the current binding (glyphs.js); touch shows none
+      const kb = G.input.lastDevice === 'kbm', pad = G.input.lastDevice === 'pad', K = (a) => (kb || pad ? GL.actGlyph(a, 'foot') : '');
+      if (P.interact && P.interact.prompt) pr = K('action') + ' ' + (typeof P.interact.prompt === 'function' ? P.interact.prompt() : P.interact.prompt);
+      else if (P.cover) { const C = P.cover, T = G.isTouch && !kb && !pad; pr = T ? `${C.low ? 'AIM pops up over cover' : C.edge ? 'AIM leans out' : 'Slide to an edge to lean out'} · FIRE blind-fires` : `${K('cover')} Leave cover · ${K('aim')} ${C.low ? 'Pop up and aim' : C.edge ? 'Peek and aim' : 'Move to an edge to peek'} · ${K('fire')} Blind fire`; }
+      else if (P.state === 'foot' && !P.interior) { const v = P.findVehicle(); if (v) pr = K('action') + (v.driver && v.driver !== 'player' && !v.driver.dead ? ' Jack ' : ' Enter ') + v.s.name; this._nearVeh = v; }
       if (G.isTouch) G.input.setTouchContext(P.wheelOpen ? 'wheel' : P.inVehicle ? 'car' : 'foot', { action: P.inVehicle ? 'EXIT' : (P.interact && P.interact.prompt) ? 'USE' : (pr && !P.cover ? 'ENTER' : ''), sub: G.activities && G.activities.subAvailable(), cover: !!P.cover, aim: !!P.aiming, armed: w.ranged && !P.interiorNoWeapons });
     } else if (G.isTouch) G.input.setTouchContext(P.wheelOpen ? 'wheel' : 'none');
     if (pr !== this._pr) { this._pr = pr; e.prompt.innerHTML = pr; e.prompt.classList.toggle('on', !!pr); }

@@ -21,6 +21,7 @@ import { Heroes } from './entities/hero.js';
 import { installGame } from './game/install.js';
 import { applyCrowdBudget } from './entities/pedtypes.js';
 import { loadSettingsEarly } from './game/save.js';
+import './engine/handheld.js'; // the Handheld preset and its picker (graphics on Auto on a Legion Go or Steam Deck)
 
 let last = 0, fpsAcc = 0, fpsN = 0;
 G.fps = 60;
@@ -95,6 +96,7 @@ function step(dt) {
   G.vehicles.update(dt);
   if (G.destruction) G.destruction.update(dt); // tyres, fuel and fire, wreck state (destruction.js)
   if (G.activities) G.activities.update(dt);
+  if (G.events) G.events.update(dt); // random world events and emergency services (game/events.js)
   if (G.economy) G.economy.update(dt);
   if (G.interiors) G.interiors.update(dt);
   if (G.shops) G.shops.update(dt);

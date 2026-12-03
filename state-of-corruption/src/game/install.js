@@ -18,7 +18,9 @@ import { Venues } from './venues.js';
 import { Buildings } from './buildings.js';
 import { ModShops } from './modshop.js';
 import { Garages } from './garage.js';
+import { Events } from './events.js'; // random world events + emergency services (events.js)
 import { POI } from '../world/map.js';
+import { PadNav } from '../ui/padnav.js';
 
 export function installGame() {
   G.hud = new Hud();
@@ -40,7 +42,8 @@ export function installGame() {
   G.story = new Story();
   G.activities = new Activities();
   G.save = new Save();
-  G.uiUpdate = (dt) => { G.hud.update(dt); G.menus.update(dt); G.shops.ui.update(dt); G.modshops.ui.update(dt); };
+  G.padnav = new PadNav(); // controller focus and navigation for every screen, rumble, handheld resolution (padnav.js)
+  G.uiUpdate = (dt) => { G.hud.update(dt); G.menus.update(dt); G.shops.ui.update(dt); G.modshops.ui.update(dt); G.padnav.update(dt); };
   G.onRespawn = (kind) => { G.shops.onRespawn(kind); const ms = G.missions; if (ms.pendingRetry) { const def = ms.pendingRetry; ms.pendingRetry = null; setTimeout(() => G.menus.failed(def.title, ms.failReason || 'You went down.', () => ms._retry(def), () => { if (def.onFail) def.onFail(); }), 1200); } };
   G.onReady = () => {
     G.activities.placeLedgers();
@@ -63,4 +66,5 @@ export function installGame() {
     bldg(kind, opts = {}) { const B = G.buildings, e = B.byId.get(kind) || B.list.find((b) => b.kind === kind && (opts.big === undefined || !!b.big === opts.big)); if (!e) return null; B.enter(e, opts); return e; },
     door(id, open = true) { const S = G.shops, e = S.byId.get(id) || S.list.find((s) => s.kind === id && (!open || S.isOpen(s))); if (!e) return null; const f = S.front(e); G.player.teleport(f.x, f.z, e.yaw + Math.PI); return e; },
   };
+  G.events = new Events(); // random world events (events.js); adds G.test.event(id, opts)
 }

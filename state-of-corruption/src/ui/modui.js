@@ -6,6 +6,7 @@
 // Every entry is a focusable <button>; the selected one holds focus and a visible ring, so focus-driven pad navigation works too.
 import { G } from '../g.js';
 import { el, clamp, fmtMoney } from '../util.js';
+import * as GL from './glyphs.js';
 
 const CSS = `
 .mx-root{position:absolute;inset:0;z-index:28;display:none;pointer-events:auto;font-family:var(--body,"Rajdhani",sans-serif);color:#eef1f5;user-select:none}
@@ -131,9 +132,9 @@ export class ModUI {
   }
   _hints(force) {
     const dev = G.input ? G.input.lastDevice : 'kbm'; if (!force && dev === this._dev) return; this._dev = dev;
-    this.e.keys.innerHTML = dev === 'pad' ? 'Ⓐ buy / open · Ⓑ back · LB/RB switch list · right stick turn · LT/RT zoom'
-      : dev === 'touch' ? 'Tap to buy or open · drag the car to turn it · tap outside the list to go back'
-        : '<kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> buy / open · <kbd>Esc</kbd> back · <kbd>Q</kbd>/<kbd>E</kbd> switch list<br><kbd>←</kbd><kbd>→</kbd> or drag: turn · wheel or <kbd>+</kbd>/<kbd>−</kbd>: zoom';
+    this.e.keys.innerHTML = GL.fmt({ pad: '[[A]] buy / open · [[B]] back · [[LB]][[RB]] switch list · [[RS]] turn · [[LT]][[RT]] zoom', // glyphs.js
+      touch: 'Tap to buy or open · drag the car to turn it · tap outside the list to go back',
+      kbm: '[[key:ArrowUp]][[key:ArrowDown]] choose · [[key:Enter]] buy / open · [[key:Escape]] back · [[key:KeyQ]]/[[key:KeyE]] switch list<br>[[key:ArrowLeft]][[key:ArrowRight]] or drag: turn · wheel or [[key:Equal]]/[[key:Minus]]: zoom' }, dev);
   }
   _key(e) {
     const c = e.code, m = this.menu, n = m ? m.items.length : 0, cols = m && m.grid ? (window.innerHeight <= 560 ? 8 : 6) : 1;

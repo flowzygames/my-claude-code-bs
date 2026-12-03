@@ -11,6 +11,7 @@ import { BLIP, roadRoute } from './hud.js';
 import { buildMapModel, prebuildMapModel, mapData, mapModel, paintMap, PAL } from './mapmodel.js';
 import { CATS, collectBlips, blipCard, drawBadge, catOf, kindOf, lighten } from './mapicons.js';
 import { KINDS } from '../game/shopdata.js';
+import * as GL from './glyphs.js';
 
 const MAPB = { x0: -330, z0: -260, x1: 2400, z1: 2640 };
 const DMIN = 60, DMAX = 4200, FOV = 36;
@@ -588,7 +589,7 @@ export class WorldMap {
     const c = this.hover, card = this.dom.card;
     if (!c || !this.cursor.on) { if (card.classList.contains('on')) card.classList.remove('on'); this._cardKey = null; return; }
     const pad = this.cursor.pad, touch = G.input.lastDevice === 'touch';
-    const act = pad ? '<kbd class="pad">A</kbd>' : touch ? 'Tap' : 'Click';
+    const act = pad ? GL.padGlyph('A') : touch ? 'Tap' : 'Click'; // glyphs.js
     let key, html;
     if (c.me) {
       const me = this._me(), d = M.districtAt(me.x, me.z);
@@ -739,9 +740,9 @@ export class WorldMap {
   }
   _help() {
     const pad = this.cursor.pad, touch = G.isTouch && G.input.lastDevice === 'touch';
-    const h = pad ? '<kbd class="pad">L</kbd> cursor · <kbd class="pad">R</kbd> rotate / tilt · <kbd class="pad">LT</kbd><kbd class="pad">RT</kbd> zoom · <kbd class="pad">A</kbd> waypoint · <kbd class="pad">X</kbd> filters · <kbd class="pad">Y</kbd> find me · <kbd class="pad">RB</kbd> 2D/3D · <kbd class="pad">B</kbd> back'
+    const h = pad ? GL.fmt('[[LS]] cursor · [[RS]] rotate / tilt · [[LT]][[RT]] zoom · [[A]] waypoint · [[LB]] filters ([[LEFT]][[RIGHT]] pick) · [[Y]] find me · [[RB]] 2D/3D · [[B]] back', 'pad') // glyphs.js; buttons as input.js maps them while the map has the pad
       : touch ? 'Drag to move · pinch to zoom · twist to rotate · two fingers up or down to tilt · tap to set a waypoint'
-        : 'Drag to move · wheel to zoom · right-drag or <kbd>Q</kbd><kbd>E</kbd> rotate, <kbd>R</kbd><kbd>F</kbd> tilt · click to set a waypoint · <kbd>V</kbd> 2D/3D · <kbd>C</kbd> find me · <kbd>1</kbd>–<kbd>5</kbd> filters';
+        : GL.fmt('Drag to move · wheel to zoom · right-drag or [[key:KeyQ]][[key:KeyE]] rotate, [[key:KeyR]][[key:KeyF]] tilt · click to set a waypoint · [[key:KeyV]] 2D/3D · [[key:KeyC]] find me · [[key:Digit1]]–[[key:Digit5]] filters', 'kbm');
     if (h !== this._helpH) { this._helpH = h; this.dom.help.innerHTML = h; }
   }
   _chrome() {

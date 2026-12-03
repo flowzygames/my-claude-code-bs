@@ -78,7 +78,7 @@ export const animOr = (name, fallback) => (hasAnim(name) ? name : fallback);
 // one voiced line. Returns the clip length in seconds when a recording exists, else 0.
 function speak(who, text, ch, fx) { let d = 0; try { d = (G.voice && G.voice.say(who, text, ch || null, fx ? { fx } : undefined)) || 0; } catch (e) { d = 0; } return d > 0 ? d : 0; }
 function hush() { try { if (G.voice && G.voice.stop) G.voice.stop(); } catch (e) { /* optional */ } }
-function advancePressed() { const inp = G.input; return inp.hit('action') || inp.hit('skip') || inp.hit('jump') || inp.mouseHit[0] || inp.t.hit.action || inp.pad.hit.jump; }
+function advancePressed() { const inp = G.input; return inp.hit('action') || inp.hit('skip') || inp.hit('jump') || inp.mouseHit[0] || inp.t.hit.action || inp.pad.hit.jump || inp.pad.hit.confirm; } // pad: A in any context, B (skip)
 // short musical punctuation, played through the game's synth
 export function sting(kind = 'low') {
   const a = G.audio; if (!a || !a.ready) return;
@@ -763,7 +763,7 @@ export class MissionCtx {
   // Stops by itself when a cutscene starts or the mission ends.
   chatter(steps) {
     const tok = this._chat = {};
-    (async () => { for (const s of steps) { if (this._chat !== tok || this.dead) return; if (typeof s === 'number') await this.wait(s); else if (typeof s === 'string') this.help(s, 9); else if (typeof s === 'function') s(); else await this.banter(s); } })().catch(() => {});
+    (async () => { for (const s of steps) { if (this._chat !== tok || this.dead) return; if (typeof s === 'number') await this.wait(s); else if (typeof s === 'string' || (s && !Array.isArray(s) && typeof s === 'object')) this.help(s, 9); /* {kbm, pad, touch} help variants (glyphs.js) */ else if (typeof s === 'function') s(); else await this.banter(s); } })().catch(() => {});
   }
   stopChatter() { this._chat = null; this.sys.flushChat(); }
   // a phone call during play: ring, caller chip, the other end filtered

@@ -164,7 +164,7 @@ export class Cam {
     this._follow(P.x, ty, P.z, P.vx, P.vy || 0, P.vz, P.rolling ? 0.13 : 0.07, P.onGround ? 0.11 : 0.2, dt, P.teleported);
     P.teleported = false;
     // look-back (hold C on foot too)
-    if (inp.down('lookBack') && inp.lastDevice !== 'pad' && !P.controlLocked && !this.aiming) { if (this.lookBackT <= 0) { this._lbYaw = this.yaw; this.yaw = P.yaw + Math.PI; this.first = true; } this.lookBackT = 1; }
+    if (inp.down('lookBack') && !P.controlLocked && !this.aiming) { /* pads: R3, no longer shared with cover */ if (this.lookBackT <= 0) { this._lbYaw = this.yaw; this.yaw = P.yaw + Math.PI; this.first = true; } this.lookBackT = 1; }
     else if (this.lookBackT > 0) { this.lookBackT = 0; if (this._lbYaw !== undefined) { this.yaw = this._lbYaw; this._lbYaw = undefined; this.first = true; } }
     this.roll = damp(this.roll, 0, 8, dt);
     // auto-recentre behind deliberate forward movement once the player stops steering the camera
