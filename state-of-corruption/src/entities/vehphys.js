@@ -13,12 +13,14 @@
 //               ABS on the service brakes, a handbrake that locks the rear wheels, aero drag and downforce.
 //   classes:    a handling table (super, sports, muscle, police, sedan, compact, luxury, SUV, pickup, van, truck, bus,
 //               armoured, motorbike) sets grip balance, power, brakes, springs, diffs and downforce.
-//   player:     keyboard steering ramps in (slower at speed); pad steering gets a response curve; full lock asks for just
-//               past the front tyres' peak at the current speed. The front wheels drift toward the direction of travel
-//               when the tail steps out (counter-steer help) and a light yaw damper catches over-rotation; both stand
-//               back on the handbrake and while the player holds a drift. Light traction help keeps keyboard power
-//               slides holdable. In the air the car eases toward its flight path and takes mild pitch / roll input; on
-//               its side or roof it can be rocked back onto its wheels.
+//   player:     arcade-sim. A key ramps the steering in within ~0.1 s and lets it go as fast; a stick gets a response
+//               curve. The steering asks for a yaw rate (nearly all of the grip in town, less at motorway speeds) and a
+//               stability control holds the car to it: no turn-in delay, no overshoot, nothing turning on after the key
+//               is let go, and a slide past ~11 deg is always brought back. It stands back on the handbrake (which helps
+//               the car pivot), after a knock from another car and while a wall glance turns the car away. The front
+//               wheels drift toward the direction of travel with the tail out; traction help keeps the tail lively but
+//               never snappy. In the air the car eases toward its flight path and takes mild pitch / roll input; on its
+//               side or roof it can be rocked back onto its wheels.
 //   AI drivers: the same car with a firm stability system, traction control and ABS. Their control interface is
 //               unchanged: v.throttle (-1..1), v.brakeIn (0..1), v.steerIn (-1..1, + = left), v.handbrake.
 // Bikes run on two wheels: the rider leans into a turn at a limited roll rate and the bike's yaw follows the lean (the
@@ -433,7 +435,7 @@ function tyres(ph, h) {
   // not a smoky crawl); with the wheel turned or the tail out they may spin up a little for a lively tail, never so far
   // that holding the gas through a bend snaps the car round
   const turnK = clamp(Math.abs(ph.steerU) * 1.3 + Math.abs(ph.vl) / Math.max(4, Math.abs(ph.vf)) * 2, 0, 1);
-  const tcK = ai ? 1.0 : (1.15 + (S.tc * (ph.thrDig ? 1 : 1.15) - 1.2) * turnK * 0.3) * (ph.assistK < 1 ? 1.6 : 1);
+  const tcK = ai ? 1.0 : (1.15 + (S.tc * (ph.thrDig ? 1 : 1.15) - 1.2) * turnK * (ph.thrDig ? 0.2 : 0.3)) * (ph.assistK < 1 ? 1.6 : 1);
   let gkS = 0, gkN = 0;
   for (let i = 0; i < W.length; i++) {
     const w = W[i], Fd = dF[i];
@@ -560,7 +562,11 @@ function chassis(ph, h) {
       // catches a slide before it becomes a spin. On the handbrake it stands back and helps the car pivot instead, then
       // comes back in over ~0.4 s, so a handbrake slide straightens out by itself.
       const grip = latGrip(ph, S, avf), rMax = grip / Math.max(avf, 3) * 1.05;
-      const rDes = clamp(ph.rDes, -rMax, rMax);
+      let rDes = clamp(ph.rDes, -rMax, rMax);
+      // a slide always comes back: with the tail out past ~11 deg the car is asked to rotate a little less than the
+      // steering says, even with the keys held (the geometric slip of a slow, tight turn has the other sign)
+      const beta = Math.atan2(ph.vl, avf), ab = Math.abs(beta);
+      if (ab > 0.2 && ph.vf > 4 && beta * wyb < 0) rDes += (beta > 0 ? 1 : -1) * (ab - 0.2) * 2.5 * clamp((ph.vf - 4) / 4, 0, 1);
       const back = clamp((ph.hbT - 0.05) / 0.4, 0, 1);
       // knocked by another car: let it be knocked; glancing off a wall: the glance (below) turns it away from the wall
       const shoved = G.time - (b.carT || -9) < 0.5 ? 0.35 : 1, glance = G.time - (b.glT || -9) < 0.6 ? 0.1 : clamp((G.time - (b.glT || -9) - 0.6) / 0.3, 0.1, 1);

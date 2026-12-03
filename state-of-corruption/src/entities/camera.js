@@ -232,8 +232,9 @@ export class Cam {
       const velYaw = sp > 2 ? Math.atan2(v.vx, v.vz) : v.yaw, fwd = v.vf >= -1;
       const slideW = clamp((sp - 4) / 14, 0, 0.6) * (fwd ? 1 : 0), slip = Math.abs(wrapAngle(velYaw - v.yaw));
       // (a hint of look into the turn; much more and the view leads the car and swings against the player's steering)
-      const look = clamp(v.angVel * 0.1, -0.15, 0.15) * clamp(sp / 10, 0, 1);
-      let want = v.yaw + wrapAngle(velYaw - v.yaw) * slideW + look;
+      // (eased, so the view leans into a turn smoothly rather than with the steering's first jolt)
+      this.lookA = damp(this.lookA || 0, clamp(v.angVel * 0.1, -0.15, 0.15) * clamp(sp / 10, 0, 1), 6, dt);
+      let want = v.yaw + wrapAngle(velYaw - v.yaw) * slideW + this.lookA;
       this.hbK = damp(this.hbK || 0, v.handbrake && Math.abs(v.vl || 0) > 1.5 ? 1 : 0, 6, dt);
       // a big slide swings the view more gently (it should not whip round with the car); every factor blends, so the
       // follow rate never jumps
