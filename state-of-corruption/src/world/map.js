@@ -99,7 +99,7 @@ function interiorFloor(x, z, y) {
   for (let k = 0; k < IFLOORS.length; k++) {
     const f = IFLOORS[k]; if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue;
     any = true; const h = floorZoneH(f, x, z);
-    if (f.ramp) { if (h <= yy + 0.7 && h >= yy - 1.2) return h; continue; }
+    if (f.ramp) { const r = f.ramp; if (h <= yy + 0.7 && h >= yy - (r.dn || 1.2) && (r.below === undefined || yy < r.below)) return h; continue; } // a stair: down as far as dn, and under a floor only from below it
     if (f.hole) hole = true;
     if (h <= yy + 0.7 && h > best) best = h;
     if (h < low) low = h;

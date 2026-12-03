@@ -190,7 +190,10 @@ export const shopProvider = {
     if (p.stair) {
       const st = p.stair, a = W(st.x0, st.zb), c = W(st.x1, st.zt + 0.02), top = W((st.x0 + st.x1) / 2, st.zt), bot = W((st.x0 + st.x1) / 2, st.zb), ax = Math.abs(top.x - bot.x) > Math.abs(top.z - bot.z) ? 'x' : 'z';
       const r = { x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), z0: Math.min(a.z, c.z), z1: Math.max(a.z, c.z) };
-      s.floors.push(addFloor({ ...r, h: 0, ramp: { axis: ax, a0: bot[ax], a1: top[ax], h0: st.dy, h1: 0 } })); s.ins.push({ ...r, y0: st.dy - 0.4, y1: L.H, area: 'stair' });
+      // the open top of the stair (rails round it) and the covered part under the staff room floor, which only counts from below
+      const cut = W((st.x0 + st.x1) / 2, st.zt - st.hole), hc = st.dy * st.hole / (st.zt - st.zb), ramp = (p0, p1, h0, h1, o) => { const a2 = { x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 }; a2[ax + '0'] = Math.min(p0[ax], p1[ax]); a2[ax + '1'] = Math.max(p0[ax], p1[ax]); s.floors.push(addFloor({ ...a2, h: 0, ramp: { axis: ax, a0: p0[ax], a1: p1[ax], h0, h1, ...o } })); };
+      ramp(cut, top, hc, 0, { dn: 3.2 }); ramp(bot, cut, st.dy, hc, { dn: 3.2, below: -1.0 });
+      s.ins.push({ ...r, y0: st.dy - 0.4, y1: L.H, area: 'stair' });
     }
     if (p.annex && p.annex.kind === 'lift' && p.annex.lob && p.bldg) { const q = p.annex.lob; s.cuts.push({ b: p.bldg, x0: q.x - 1.1, z0: q.z - 1.1, x1: q.x + 1.1, z1: q.z + 1.1, y0: 0, y1: p.annex.DY + 2.8 }); }
     const HD = L.v.hotel && L.v.hotel.roomDoor, fr = p.annex && p.annex.fr;

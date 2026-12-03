@@ -28,10 +28,10 @@ export function defineAct3(S) {
       else if (P.inVehicle) P.leaveVehicle(true);
       await onSet(m, 'anchorBack', ap, async (I, X, Z) => {
         // round the card table in the back room: Petrov in his chair, Elena and Okafor standing, Vincent by the door side
-        const pet = cast(m, 'petrov', X + 3.6, Z + 2.45, 0.4), el = elOut || cast(m, 'elena', X + 5.9, Z + 3.9, -1.33), ok = cast(m, 'okafor', X + 6.1, Z + 5.25, -2.07, { anim: 'idle' }); if (ok.ch) ok.ch.gest = 'arms';
-        if (elOut) { m.put(elOut, X + 5.9, Z + 3.9, -1.33); m.pose(elOut, 'idle'); if (elOut.ch) elOut.ch.weapon = 'none'; }
-        m.seat(pet, X + 3.6, Z + 2.45, 0.4, { y: 0.02 }); m.put(P, X + 4.1, Z + 5.2, 3.05);
-        m.shot({ x: X + 0.9, y: 1.9, z: Z + 4.6 }, { x: X + 4.8, y: 1.2, z: Z + 4.0 }, { to: { x: X + 1.3, y: 1.6, z: Z + 4.1 }, dur: 8, fov: 44, sway: 0.3 });
+        const pet = cast(m, 'petrov', ...I.at(3.6, 2.45), I.yaw(0.4)), el = elOut || cast(m, 'elena', ...I.at(5.9, 3.9), I.yaw(-1.33)), ok = cast(m, 'okafor', ...I.at(6.1, 5.25), I.yaw(-2.07), { anim: 'idle' }); if (ok.ch) ok.ch.gest = 'arms';
+        if (elOut) { m.put(elOut, ...I.at(5.9, 3.9), I.yaw(-1.33)); m.pose(elOut, 'idle'); if (elOut.ch) elOut.ch.weapon = 'none'; }
+        m.seat(pet, ...I.at(3.6, 2.45), I.yaw(0.4), { y: 0.02 }); m.put(P, ...I.at(4.1, 5.2), I.yaw(3.05));
+        m.shot(I.p3(0.9, 1.9, 4.6), I.p3(4.8, 1.2, 4.0), { to: I.p3(1.3, 1.6, 4.1), dur: 8, fov: 44, sway: 0.3 });
         await m.fade(0, 0.6);
         await m.talk({ VINCENT: P, ELENA: el, PETROV: pet, OKAFOR: ok }, [
           ['ELENA', 'The ledger is real, and it is locked. Without Danny\'s key it is forty gigabytes of noise.', { shot: 'cu', to: 'VINCENT' }],
@@ -182,13 +182,13 @@ export function defineAct3(S) {
       await onSet(m, 'anchorBack', ap, async (I, X, Z) => {
         G.sky.setTime(3.5); // whatever the hour outside, in here it is half past three in the morning
         // the back room at half past three: Petrov at the table with a map on a napkin, the others standing round it
-        const ok = okOut || cast(m, 'okafor', X + 5.9, Z + 3.8, -1.4), el = cast(m, 'elena', X + 6.2, Z + 5.3, -2.1), pv = cast(m, 'petrov', X + 3.6, Z + 2.45, 0.4);
-        if (okOut) { m.put(okOut, X + 5.9, Z + 3.8, -1.4); m.pose(okOut, 'idle'); }
-        const jax = jx ? cast(m, 'jax', X + 2.2, Z + 5.3, 2.0) : null;
+        const ok = okOut || cast(m, 'okafor', ...I.at(5.9, 3.8), I.yaw(-1.4)), el = cast(m, 'elena', ...I.at(6.2, 5.3), I.yaw(-2.1)), pv = cast(m, 'petrov', ...I.at(3.6, 2.45), I.yaw(0.4));
+        if (okOut) { m.put(okOut, ...I.at(5.9, 3.8), I.yaw(-1.4)); m.pose(okOut, 'idle'); }
+        const jax = jx ? cast(m, 'jax', ...I.at(2.2, 5.3), I.yaw(2.0)) : null;
         // Jax's tank is parked out front by the time anyone comes out
         if (jx) { const tank = m.vehicle('bastion', ap.park.x, ap.park.z, ap.parkYaw, { color: 0x2a2c30, parked: false }); tank.maxHealth *= 1.8; tank.health = tank.maxHealth; tank.locked = false; }
-        m.seat(pv, X + 3.6, Z + 2.45, 0.4, { y: 0.02 }); m.put(P, X + 4.2, Z + 5.4, Math.PI);
-        m.shot({ x: X + 1.0, y: 1.9, z: Z + 3.2 }, { x: X + 4.6, y: 1.2, z: Z + 4.4 }, { to: { x: X + 1.4, y: 1.6, z: Z + 3.6 }, dur: 8, fov: 44, sway: 0.3 });
+        m.seat(pv, ...I.at(3.6, 2.45), I.yaw(0.4), { y: 0.02 }); m.put(P, ...I.at(4.2, 5.4), I.yaw(Math.PI));
+        m.shot(I.p3(1.0, 1.9, 3.2), I.p3(4.6, 1.2, 4.4), { to: I.p3(1.4, 1.6, 3.6), dur: 8, fov: 44, sway: 0.3 });
         G.menus.credit('The Rusty Anchor', '3:30 AM');
         await m.fade(0, 0.6); await m.wait(1.2); G.menus.credit('', '');
         const A = { VINCENT: P, OKAFOR: ok, ELENA: el, PETROV: pv }; if (jax) A.JAX = jax;
@@ -592,8 +592,8 @@ export function defineAct3(S) {
       await onSet(m, 'exec', mp, async (I, X, Z) => {
       for (const p of G.interiors.npcs) if (!p.removed) G.peds.remove(p);
       // in front of her desk, between the visitors' chairs, two glasses already on the blotter
-      const lang = cast(m, 'lang', X + 15, Z + 6.9, 0); m.put(P, X + 15, Z + 9.8, Math.PI); face(lang, P);
-      m.shot({ x: X + 19.0, y: 2.2, z: Z + 10.4 }, { x: X + 15, y: 1.5, z: Z + 7.6 }, { to: { x: X + 18.2, y: 1.9, z: Z + 9.6 }, dur: 7, fov: 40, sway: 0.3, light: lang });
+      const lang = cast(m, 'lang', ...I.at(15, 6.9), I.yaw(0)); m.put(P, ...I.at(15, 9.8), I.yaw(Math.PI)); face(lang, P);
+      m.shot(I.p3(19.0, 2.2, 10.4), I.p3(15, 1.5, 7.6), { to: I.p3(18.2, 1.9, 9.6), dur: 7, fov: 40, sway: 0.3, light: lang });
       await m.fade(0, 0.5); if (G.audio) G.audio.play('clink', 0.5);
       await m.talk({ VINCENT: P, LANG: lang }, [
         ['LANG', 'Marcus is dead, then. He was becoming expensive.', { shot: 'two' }],

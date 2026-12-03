@@ -448,10 +448,14 @@ function doorway(p, w = 1.9, h = 2.5) {
   const b = B(p.door.x, p.door.z), dx = p.dir.x, dz = p.dir.z;
   const g = { ax: p.door.x, az: p.door.z, tx: dz, tz: -dx, dx, dz, len: 0 };
   const big = w > 3;
-  obox(b, 'concrete', g, -w / 2 - 0.45, w / 2 + 0.45, 0.1, 0.4, CURB, CURB + h + 0.62, lin(big ? 0x2a2e36 : 0x4a4e56, 1.2), false, 3);
-  oquad(b, 'flat', g, -w / 2, w / 2, 0.41, CURB, CURB + h, lin(0x101216));
+  // a stone portal round an open doorway; the doors are a pane of the glass facade material, which gives way to the place's
+  // room behind when it is built in place (world/inworld.js facade holes, game/inpoi.js)
+  const pc = lin(big ? 0x2a2e36 : 0x4a4e56, 1.2);
+  obox(b, 'concrete', g, -w / 2 - 0.45, -w / 2, 0.1, 0.4, CURB, CURB + h + 0.62, pc, false, 3); obox(b, 'concrete', g, w / 2, w / 2 + 0.45, 0.1, 0.4, CURB, CURB + h + 0.62, pc, false, 3);
+  obox(b, 'concrete', g, -w / 2, w / 2, 0.1, 0.4, CURB + h, CURB + h + 0.62, pc, false, 3, { sides: FRONT3(g).sides, bottom: true });
+  b.setAux(0.61, w, h, 1); oquad(b, 'glass', g, -w / 2, w / 2, 0.3, CURB, CURB + h, lin(0x3a4a58, 1.1), [0, 0, 1 / 8, 1 / 8]); b.clearAux();
   const n = big ? 4 : 2, lw = w / n;
-  for (let k = 0; k < n; k++) { const t0 = -w / 2 + k * lw; oquad(b, 'shiny', g, t0 + 0.06, t0 + lw - 0.06, 0.42, CURB + 0.12, CURB + h - 0.1, [0.1, 0.13, 0.16]); const ht = k % 2 ? t0 + 0.14 : t0 + lw - 0.14; obox(b, 'shiny', g, ht - 0.02, ht + 0.02, 0.42, 0.49, CURB + 0.9, CURB + 1.5, [1.2, 1.1, 0.8]); }
+  for (let k = 0; k < n; k++) { const t0 = -w / 2 + k * lw; const ht = k % 2 ? t0 + 0.14 : t0 + lw - 0.14; obox(b, 'shiny', g, ht - 0.02, ht + 0.02, 0.3, 0.36, CURB + 0.9, CURB + 1.5, [1.2, 1.1, 0.8]); }
   oquad(b, 'nightglow', g, -w / 2, w / 2, 0.42, CURB + h, CURB + h + 0.22, [2.2, 1.9, 1.3]);
   G.props.addGlow(PX(g, 0, 0.7), CURB + h + 0.3, PZ(g, 0, 0.7), 0xffe2b0, 3.5);
 }

@@ -24,6 +24,7 @@ import { PadNav } from '../ui/padnav.js';
 import { InWorld } from '../world/inworld.js';
 import { shopProvider } from './inplace.js';
 import { bldgProvider } from './inbldg.js';
+import { poiProvider } from './inpoi.js';
 
 export function installGame() {
   G.hud = new Hud();
@@ -40,7 +41,7 @@ export function installGame() {
   G.venues = new Venues(); // what happens inside restaurants, gyms, banks, hotels, clubs... (venues.js)
   G.shops = new Shops(G.scene); // every shop: buying, hold-ups, burglary (shops.js)
   G.buildings = new Buildings(); // every other street door: homes, warehouses, the church, the fire station, the garage (buildings.js)
-  G.inworld = new InWorld(G.scene); G.inworld.provide(shopProvider); G.inworld.provide(bldgProvider); // rooms built inside their buildings as you walk up (world/inworld.js)
+  G.inworld = new InWorld(G.scene); G.inworld.provide(shopProvider); G.inworld.provide(bldgProvider); G.inworld.provide(poiProvider); // rooms built inside their buildings as you walk up (world/inworld.js)
   void G.shops.int; // the shop builder, its atlases and pooled props, made while the game loads rather than at the first door
   G.modshops = new ModShops(G.scene); // car customisation (modshop.js)
   G.garage = new Garages(); // personal vehicles and safehouse garages (garage.js)

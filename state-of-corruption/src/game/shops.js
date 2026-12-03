@@ -1016,7 +1016,7 @@ export class Shops {
       else this.cleanT = 0;
     }
     // stash point in a safehouse
-    const ic = G.interiors && G.interiors.cur; if (ic && ic.id === 'safehouse') { if (!this.stashM) { const t = ic.t, s = t.spots.wardrobe; this.stashM = G.markers.add({ x: s.x - 1.2, z: s.z + 0.6, r: 0.9, style: 'ring', color: 0x9fe38a, prompt: () => (P.loot.cash || P.loot.items.length ? 'Stash the loot' : this.stash.length ? `Stash — ${this.stash.length} valuables` : 'Stash (empty)'), onUse: () => this._stashUse() }); } }
+    const ic = G.interiors && G.interiors.cur; if (ic && ic.id === 'safehouse') { if (!this.stashM) { const t = ic.t, s = t.spots.wardrobe, q = ic.toWorld ? ic.toWorld(s.x - 1.2 - t.x0, s.z + 0.6 - t.z0) : { x: s.x - 1.2, z: s.z + 0.6 }; this.stashM = G.markers.add({ x: q.x, z: q.z, r: 0.9, style: 'ring', color: 0x9fe38a, prompt: () => (P.loot.cash || P.loot.items.length ? 'Stash the loot' : this.stash.length ? `Stash — ${this.stash.length} valuables` : 'Stash (empty)'), onUse: () => this._stashUse() }); } }
     else if (this.stashM) { G.markers.remove(this.stashM); this.stashM = null; }
     const parts = []; if (L.cash) parts.push(`${fmtMoney(L.cash)} hot`); if (L.items.length) parts.push(`${L.items.length} valuable${L.items.length > 1 ? 's' : ''}`);
     this.ui.lootTxt = parts.length ? `LOOT  ${parts.join(' · ')}  ·  ${w.toFixed(1)} / ${cap} kg${G.police.level > 0 ? '  ·  lose the cops to keep it' : ''}` : null;

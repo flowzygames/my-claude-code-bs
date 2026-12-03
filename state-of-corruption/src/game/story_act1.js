@@ -262,21 +262,21 @@ export function defineAct1(S) {
 
         // ---- the diner: Rosa is behind the counter; he takes the stool in front of her
         await onSet(m, 'diner', rp, async (I, X, Z) => {
-          const rosa = cast(m, 'rosa', X + 7, Z + 1.5, Math.PI);
-          m.put(P, X + 7, Z + 8.3, Math.PI);
-          m.shot({ x: X + 2.2, y: 1.9, z: Z + 8.8 }, { x: X + 7, y: 1.3, z: Z + 2.2 }, { to: { x: X + 3.6, y: 1.7, z: Z + 7.6 }, dur: 10, fov: 44, sway: 0.3, light: rosa });
+          const rosa = cast(m, 'rosa', ...I.at(7, 1.5), I.yaw(Math.PI));
+          m.put(P, ...I.at(7, 8.3), I.yaw(Math.PI));
+          m.shot(I.p3(2.2, 1.9, 8.8), I.p3(7, 1.3, 2.2), { to: I.p3(3.6, 1.7, 7.6), dur: 10, fov: 44, sway: 0.3, light: rosa });
           await m.fade(0, 0.6);
-          const w = m.walk(P, X + 7.8, Z + 4.6);
+          const w = m.walk(P, ...I.at(7.8, 4.6));
           m.stage({ VINCENT: P, ROSA: rosa }, { face: false, noMaster: true });
           await m.d('ROSA', 'Kitchen opens at six. Coffee\'s a dollar. I don\'t break fifties.', { shot: 'hold', gest: '', noTurn: true });
           await w;
           m.track(P, { side: 1, dist: 2.2, ahead: -0.4, fov: 30, dur: 6 });
           await m.d('VINCENT', 'Still a dollar. You\'re going to go broke, Rosa.', { shot: 'hold' });
           // she turns round at the voice
-          await m.d('ROSA', 'Vincent Cross.', { shot: 'ecu', gest: '', do: () => { rosa.yaw = 0; rosa.ch.yaw = 0; if (G.audio) G.audio.play('clink', 0.6); }, pause: 0.5, push: 0.12 });
+          await m.d('ROSA', 'Vincent Cross.', { shot: 'ecu', gest: '', do: () => { rosa.yaw = I.yaw(0); rosa.ch.yaw = rosa.yaw; if (G.audio) G.audio.play('clink', 0.6); }, pause: 0.5, push: 0.12 });
           await m.d('ROSA', 'Five years. Not one phone call. I should throw this mug at your head.', { shot: 'cu', expr: 'angry', gest: 'point' });
           await m.d('VINCENT', 'You\'d miss. You always pull left.', { shot: 'ots' });
-          await m.d('ROSA', 'Sit down before I change my mind. You look like they fed you cardboard.', { shot: 'cu', expr: 'smile', after: () => { m.seat(P, X + 7.8, Z + 3.85, Math.PI, { y: 0.25 }); if (G.audio) G.audio.play('drink', 0.5); } });
+          await m.d('ROSA', 'Sit down before I change my mind. You look like they fed you cardboard.', { shot: 'cu', expr: 'smile', after: () => { m.seat(P, ...I.at(7.8, 3.85), I.yaw(Math.PI), { y: 0.25 }); if (G.audio) G.audio.play('drink', 0.5); } });
           await m.d('VINCENT', 'Where\'s Danny? He stopped writing in March. I went by his place. Somebody else\'s name on the bell.', { shot: 'two' });
           await m.d('ROSA', 'Three weeks ago he came in at closing. Wouldn\'t sit. Kept looking at the window.', { shot: 'ots', expr: 'sad' });
           await m.d('ROSA', 'He said, Rosa, if Vin comes home, tell him I tried to fix it. Then he left his pie. Danny has never once left his pie.', { shot: 'cu', expr: 'sad', push: 0.1 });
@@ -365,13 +365,13 @@ export function defineAct1(S) {
 
       // ---- the booth: she slides a plate across and sits down opposite him
       await onSet(m, 'diner', rp, async (I, X, Z) => {
-        const rosa = cast(m, 'rosa', X + 9.6, Z + 4.4, Math.PI / 2);
-        m.seat(P, X + 12.6, Z + 5.25, 0);
-        m.shot({ x: X + 8.4, y: 1.6, z: Z + 8.2 }, { x: X + 12.6, y: 1.0, z: Z + 6.0 }, { to: { x: X + 9.2, y: 1.4, z: Z + 7.4 }, dur: 8, fov: 40, sway: 0.3, light: P });
+        const rosa = cast(m, 'rosa', ...I.at(9.6, 4.4), I.yaw(Math.PI / 2));
+        m.seat(P, ...I.at(12.6, 5.25), I.yaw(0));
+        m.shot(I.p3(8.4, 1.6, 8.2), I.p3(12.6, 1.0, 6.0), { to: I.p3(9.2, 1.4, 7.4), dur: 8, fov: 40, sway: 0.3, light: P });
         await m.fade(0, 0.6); sting('warm');
-        await m.walk(rosa, X + 11.4, Z + 6.9, { timeout: 4 });
+        await m.walk(rosa, ...I.at(11.4, 6.9), { timeout: 4 });
         if (G.audio) G.audio.play('clink', 0.5);
-        m.seat(rosa, X + 12.6, Z + 6.75, Math.PI);
+        m.seat(rosa, ...I.at(12.6, 6.75), I.yaw(Math.PI));
         await m.talk({ VINCENT: P, ROSA: rosa }, [
           ['ROSA', 'You went over there angry.', { shot: 'two', gest: '' }],
           ['VINCENT', 'I went over there polite. It didn\'t take.', { shot: 'cu' }],
@@ -506,16 +506,16 @@ export function defineAct1(S) {
           car = m.vehicle('vesta', ep.park.x, ep.park.z + 9, ep.parkYaw, { color: 0x101014 }); crew(car);
           // Saint's room over the dance floor (the 'vip' room: U-sofa round a low table, the bar, one-way glass on the floor
           // below): Saint holds court from the side sofa, Deke props up the bar, Vincent comes in by the door
-          const saint = cast(m, 'saint', X + 2.6, Z + 4.6, Math.PI / 2), deke = cast(m, 'deke', X + 7.9, Z + 2.6, -1.2, { anim: 'idle' }); if (deke.ch) deke.ch.gest = 'arms';
-          m.seat(saint, X + 2.6, Z + 4.6, Math.PI / 2, { y: 0.06 });
-          m.put(P, X + 5.0, Z + 7.4, Math.PI);
-          m.shot({ x: X + 8.9, y: 2.1, z: Z + 3.4 }, { x: X + 3.0, y: 1.2, z: Z + 5.2 }, { to: { x: X + 8.4, y: 1.9, z: Z + 4.1 }, dur: 9, fov: 44, sway: 0.4, light: saint });
+          const saint = cast(m, 'saint', ...I.at(2.6, 4.6), I.yaw(Math.PI / 2)), deke = cast(m, 'deke', ...I.at(7.9, 2.6), I.yaw(-1.2), { anim: 'idle' }); if (deke.ch) deke.ch.gest = 'arms';
+          m.seat(saint, ...I.at(2.6, 4.6), I.yaw(Math.PI / 2), { y: 0.06 });
+          m.put(P, ...I.at(5.0, 7.4), I.yaw(Math.PI));
+          m.shot(I.p3(8.9, 2.1, 3.4), I.p3(3.0, 1.2, 5.2), { to: I.p3(8.4, 1.9, 4.1), dur: 9, fov: 44, sway: 0.4, light: saint });
           await m.fade(0, 0.6);
-          const w = m.walk(P, X + 4.1, Z + 5.85, { timeout: 6 });
+          const w = m.walk(P, ...I.at(4.1, 5.85), { timeout: 6 });
           m.stage({ VINCENT: P, SAINT: saint, DEKE: deke }, { face: false, noMaster: true });
           await m.d('SAINT', 'There he is! Somebody turn that down! My brother is home, and I want to hear him say something ungrateful!', { shot: 'hold', gest: 'wave', expr: 'smile', after: () => { if (G.audio) G.audio.setMusic('clubOut'); } });
           // from the glass, Vincent walking in past the table with Saint at the edge of frame
-          m.shot({ x: X + 6.3, y: 1.7, z: Z + 1.5 }, { x: X + 4.4, y: 1.45, z: Z + 6.3 }, { fov: 36, dur: 6, sway: 0.4, light: P });
+          m.shot(I.p3(6.3, 1.7, 1.5), I.p3(4.4, 1.45, 6.3), { fov: 36, dur: 6, sway: 0.4, light: P });
           await m.d('SAINT', 'Vincent Cross. Five years, and you still walk in like the building owes you money.', { shot: 'hold', to: 'VINCENT' });
           await w; face(P, saint); face(deke, P);
           await m.d('VINCENT', 'Marcus.', { shot: 'low', to: 'SAINT', gest: '', push: 0.1 });
@@ -750,13 +750,13 @@ export function defineAct1(S) {
       } else await exterior(m, lp, ['Midtown', 'The Valencia Ledger'], { r: 40, h: 22, r1: 16, h1: 3, lookY: 6 });
       // the city desk: phones, paper, one reporter who has not slept
       await onSet(m, 'newsroom', lp, async (I, X, Z) => {
-        const desk = out || cast(m, 'elena', X + 6.8, Z + 3.4, 0);
-        if (out) { m.put(out, X + 6.8, Z + 3.4, 0); m.pose(out, 'idle'); }
-        m.put(P, X + 7, Z + 8.2, Math.PI);
+        const desk = out || cast(m, 'elena', ...I.at(6.8, 3.4), I.yaw(0));
+        if (out) { m.put(out, ...I.at(6.8, 3.4), I.yaw(0)); m.pose(out, 'idle'); }
+        m.put(P, ...I.at(7, 8.2), I.yaw(Math.PI));
         desk.ch.weapon = out ? 'none' : 'phone';
-        m.shot({ x: X + 12.4, y: 2.0, z: Z + 8.6 }, { x: X + 6.8, y: 1.3, z: Z + 3.4 }, { to: { x: X + 11.4, y: 1.8, z: Z + 7.6 }, dur: 9, fov: 42, sway: 0.3, light: desk });
+        m.shot(I.p3(12.4, 2.0, 8.6), I.p3(6.8, 1.3, 3.4), { to: I.p3(11.4, 1.8, 7.6), dur: 9, fov: 42, sway: 0.3, light: desk });
         await m.fade(0, 0.6);
-        const w = m.walk(P, X + 8.9, Z + 4.4, { timeout: 8 });
+        const w = m.walk(P, ...I.at(8.9, 4.4), { timeout: 8 });
         m.stage({ VINCENT: P, ELENA: desk }, { noMaster: true });
         if (!out) await m.d('ELENA', 'If you\'re from Meridian legal, the answer is still no. If you\'re here to break my fingers, the line starts by the copier.', { shot: 'hold' });
         else await m.d('ELENA', 'Sit anywhere that isn\'t paper. So, nowhere. Stand.', { shot: 'hold', gest: 'shrug' });
@@ -823,14 +823,14 @@ export function defineAct1(S) {
       await toDoor(m, rp, [elena]);
       await onSet(m, 'diner', rp, async (I, X, Z) => {
         G.peds.remove(elena);
-        const rosa = cast(m, 'rosa', X + 10.6, Z + 6.1, Math.PI / 2), el = cast(m, 'elena', X + 12.6, Z + 5.25, 0, { fresh: true });
-        m.seat(el, X + 12.6, Z + 5.25, 0); m.put(P, X + 10.9, Z + 7.6, 2.2);
-        m.shot({ x: X + 7.6, y: 1.7, z: Z + 8.6 }, { x: X + 12, y: 1.1, z: Z + 6 }, { to: { x: X + 8.4, y: 1.5, z: Z + 7.8 }, dur: 8, fov: 42, sway: 0.3 });
+        const rosa = cast(m, 'rosa', ...I.at(10.6, 6.1), I.yaw(Math.PI / 2)), el = cast(m, 'elena', ...I.at(12.6, 5.25), I.yaw(0), { fresh: true });
+        m.seat(el, ...I.at(12.6, 5.25), I.yaw(0)); m.put(P, ...I.at(10.9, 7.6), I.yaw(2.2));
+        m.shot(I.p3(7.6, 1.7, 8.6), I.p3(12, 1.1, 6), { to: I.p3(8.4, 1.5, 7.8), dur: 8, fov: 42, sway: 0.3 });
         await m.fade(0, 0.6);
         await m.talk({ ELENA: el, VINCENT: P, ROSA: rosa }, [
           ['ROSA', 'Another stray. Does this one eat?', { shot: 'cu', to: 'VINCENT' }],
           ['ELENA', 'Ma\'am, I have not eaten since Tuesday.', { shot: 'cu', to: 'ROSA' }],
-          ['ROSA', 'Then you sit. He can stand. He\'s used to it.', { shot: 'two', to: 'ELENA', gest: 'point', after: () => { m.walk(rosa, X + 8.2, Z + 4.4, { wait: false }); } }],
+          ['ROSA', 'Then you sit. He can stand. He\'s used to it.', { shot: 'two', to: 'ELENA', gest: 'point', after: () => { m.walk(rosa, ...I.at(8.2, 4.4), { wait: false }); } }],
           ['ELENA', 'Danny talked about you. Constantly. Like you hung the moon and then crashed it.', { shot: 'cu', to: 'VINCENT', expr: 'smile' }],
           ['ELENA', 'But he would never talk about the night you went away. I\'m a reporter. I notice the hole in a story.', { shot: 'ecu', to: 'VINCENT', expr: 'neutral', gest: '' }],
           ['VINCENT', 'There\'s no hole. A job went bad.', { shot: 'cu', to: 'ELENA' }],
