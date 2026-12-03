@@ -38,6 +38,7 @@
 import { G } from '../g.js';
 import { clamp, lerp, TAU, wrapAngle, smoothstep as sm } from '../util.js';
 import { skel } from './charmesh.js';
+import { babble } from '../engine/lipsync.js';
 import { CHN, NPOSE, XCH, CI, MIRROR, MSIGN, POSE, CLIPS, DEATH, GESTURES, GEST_ALIAS, TALK_SET, FIDGETS, WCLASS, RELOAD_TIME, STYLE_PRESETS, STYLE_FIELDS } from './animclips.js';
 export { NPOSE, STYLE_PRESETS, STYLE_FIELDS, GESTURES };
 
@@ -1054,7 +1055,12 @@ function lookLayer(ch, a, t, dt, an, T) {
       const want = -Math.atan2(dy, d); t[HPITCH] = lerp(t[HPITCH], clamp(want * 0.85, -0.55, 0.6) - t[SPITCH] * 0.7, w); eyeY = clamp(-(want - t[HPITCH] - t[SPITCH]) * 0.5, -0.25, 0.25) * w;
     }
   }
-  if (!L) { const sac = Math.sin(T * 0.37) * Math.sin(T * 0.21 + a.r[2] * 7); eyeX = (Math.abs(sac) > 0.6 ? Math.sign(sac) * 0.12 : 0) + a.eyeLead; }
+  const gl = !L && ch.glance && ch.glance.f >= G.frame - 2 ? ch.glance : null; // eyes dart to whoever is talking (lipsync.js)
+  if (gl) {
+    const hn = ch._headNode, e = hn ? hn.matrix.elements : null, ex = e ? e[12] : ch.x, ez = e ? e[14] : ch.z, ey = e ? e[13] + e[5] * 0.085 : ch.y + 1.6 * (ch.look.height || 1);
+    const dx = gl.x - ex, dz = gl.z - ez; eyeX = clamp(wrapAngle(Math.atan2(dx, dz) - ch.yaw) - (t[PYAW] + t[SYAW] + t[HYAW]), -0.5, 0.5); eyeY = clamp(Math.atan2(gl.y - ey, Math.hypot(dx, dz) + 0.01) * 0.6, -0.25, 0.25);
+  }
+  else if (!L) { const sac = Math.sin(T * 0.37) * Math.sin(T * 0.21 + a.r[2] * 7); eyeX = (Math.abs(sac) > 0.6 ? Math.sign(sac) * 0.12 : 0) + a.eyeLead; }
   a.eyeX += (eyeX - a.eyeX) * (dt > 0 ? k1(16, dt) : 1); a.eyeY += (eyeY - a.eyeY) * (dt > 0 ? k1(16, dt) : 1);
   if (!(a.eyeX === a.eyeX && a.eyeY === a.eyeY)) { a.eyeX = a.eyeY = 0; }
   ch._eyeX = a.eyeX; ch._eyeY = a.eyeY;
@@ -1070,13 +1076,20 @@ function face(ch, a, t, dt, an, T) {
   const lidT = dead ? 0.06 : ch._blink > 0 ? 0.05 : ex[3] - 0.1 * (a.st.tired || 0);
   ch._lid += (lidT - ch._lid) * (dt > 0 ? k1(40, dt) : 1);
   ch._lidA = clamp((1 - ch._lid) * 0.64, -0.2, 0.66);
-  let talk = ch.talk || 0;
-  if (TALKY[an]) { const on = Math.sin(T * 0.6 + a.r[2] * 20) > -0.25 ? 1 : 0; talk = Math.max(talk, on * (0.25 + 0.75 * Math.abs(Math.sin(T * 11.3) * Math.sin(T * 4.1 + a.r[3] * 7)))); }
+  // the mouth: a lip-sync track (engine/lipsync.js: the voice that is playing) gives how open and which viseme; people
+  // chatting with no recording babble in syllables (not between the lines of a voiced exchange); silent mouths rest closed
+  const LS = ch.vis && ch.vis.f >= G.frame - 2 ? ch.vis : null;
+  let talk = ch.talk || 0, rnd = 0, wid = 0, fv = 0;
+  if (LS) { talk = LS.open; rnd = LS.O; wid = LS.E; fv = LS.FV; }
+  else if (TALKY[an] && !(ch.vis && G.frame - ch.vis.f < 240)) { const b = babble(T, a.r[2] * 20 + a.r[3] * 7); if (b.open > talk) { talk = b.open; rnd = b.shape === 'O' ? 1 : 0; wid = b.shape === 'E' ? 1 : 0; fv = b.shape === 'FV' ? 1 : 0; } }
   if (ch.expr === 'fear') talk = Math.max(talk, 0.3);
   if (a.exert > 0.5 && !dead) talk = Math.max(talk, (a.exert - 0.5) * 0.6 * (0.5 + 0.5 * Math.sin(a.breath)));
-  ch._mouth += (clamp(talk, 0, 1) - ch._mouth) * (dt > 0 ? k1(30, dt) : 1); a.mouthS = ch._mouth;
-  ch._jaw = ch._mouth * 0.17 + (ch.expr === 'fear' ? 0.04 : 0) + (dead ? 0.1 : 0) + (ch._smile > 0.5 ? 0.02 : 0);
-  if (ch._mouth > 0.15 && !ch.gest && !NO_GEST[an] && !TALKY[an] && !a.gn) { t[HPITCH] += 0.025 * Math.sin(T * 6.3); t[HROLL] += 0.02 * Math.sin(T * 2.9); }
+  const km = dt > 0 ? k1(30, dt) : 1;
+  ch._mouth += (clamp(talk, 0, 1) - ch._mouth) * km; a.mouthS = ch._mouth;
+  ch._lipR = (ch._lipR || 0) + (rnd - (ch._lipR || 0)) * km; ch._lipW = (ch._lipW || 0) + (wid - (ch._lipW || 0)) * km; ch._lipF = (ch._lipF || 0) + (fv - (ch._lipF || 0)) * km;
+  ch._jaw = ch._mouth * (0.19 - 0.07 * ch._lipW - 0.04 * ch._lipR) + 0.025 * ch._lipF + (ch.expr === 'fear' ? 0.04 : 0) + (dead ? 0.1 : 0) + (ch._smile > 0.5 ? 0.02 : 0);
+  if (LS && LS.emph > 0.02) t[HPITCH] += 0.045 * LS.emph; // a nod on the stressed syllable
+  else if (ch._mouth > 0.15 && !LS && !ch.gest && !NO_GEST[an] && !TALKY[an] && !a.gn) { t[HPITCH] += 0.025 * Math.sin(T * 6.3); t[HROLL] += 0.02 * Math.sin(T * 2.9); }
 }
 
 // =====================================================================================================

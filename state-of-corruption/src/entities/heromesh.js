@@ -121,6 +121,9 @@ export function buildHero(P) {
     for (let r = 0; r < s.rows - 1; r++) for (let c = 0; c < nc - 1; c++) { const a = s.base + r * nc + c, b = a + 1, cc = a + nc, d = cc + 1; idxLash.push(a, b, cc, b, d, cc); }
   }
 
+  // ---- the mouth parts' placement: on the real stomion (the slit row sits below L.mouthY), pushed back so that no
+  // tooth or the tongue reaches within GAP of the front of the skin above / below it when the lips are closed
+  const MO = fitMouth(rest, I.idx, mouthLower, TEETH, TONGUE);
   // ---- positions for a shape
   const lidPos = (S) => buildSkin(T, S, rest);
   const fill = (skin) => {
@@ -153,10 +156,11 @@ export function buildHero(P) {
     // ears
     for (let side = 0; side < 2; side++) { const base = earBase + side * EAR.n, sg = side === 0 ? 1 : -1; for (let v = 0; v < EAR.n; v++) { pos[(base + v) * 3] = EAR.pos[v * 3] * sg; pos[(base + v) * 3 + 1] = EAR.pos[v * 3 + 1]; pos[(base + v) * 3 + 2] = EAR.pos[v * 3 + 2]; } }
     // mouth parts
-    const mo = [0, L.mouthY, L.mouthZ];
-    for (let v = 0; v < BAG.n; v++) { const g = bagBase + v; pos[g * 3] = BAG.pos[v * 3]; pos[g * 3 + 1] = BAG.pos[v * 3 + 1] + mo[1]; pos[g * 3 + 2] = BAG.pos[v * 3 + 2] + mo[2]; }
-    for (let v = 0; v < TEETH.n; v++) { const g = teethBase + v; pos[g * 3] = TEETH.pos[v * 3]; pos[g * 3 + 1] = TEETH.pos[v * 3 + 1] + mo[1]; pos[g * 3 + 2] = TEETH.pos[v * 3 + 2] + mo[2]; }
-    for (let v = 0; v < TONGUE.n; v++) { const g = tongueBase + v; pos[g * 3] = TONGUE.pos[v * 3]; pos[g * 3 + 1] = TONGUE.pos[v * 3 + 1] + mo[1]; pos[g * 3 + 2] = TONGUE.pos[v * 3 + 2] + mo[2]; }
+    // relative to the stomion (where the lips actually meet), each part set back until it is behind the closed lips
+    const my0 = MO.y;
+    for (let v = 0; v < BAG.n; v++) { const g = bagBase + v; pos[g * 3] = BAG.pos[v * 3]; pos[g * 3 + 1] = BAG.pos[v * 3 + 1] + my0; pos[g * 3 + 2] = BAG.pos[v * 3 + 2] + MO.bag; }
+    for (let v = 0; v < TEETH.n; v++) { const g = teethBase + v; pos[g * 3] = TEETH.pos[v * 3]; pos[g * 3 + 1] = TEETH.pos[v * 3 + 1] + my0; pos[g * 3 + 2] = TEETH.pos[v * 3 + 2] + (TEETH.lower[v] ? MO.lo : MO.up); }
+    for (let v = 0; v < TONGUE.n; v++) { const g = tongueBase + v; pos[g * 3] = TONGUE.pos[v * 3]; pos[g * 3 + 1] = TONGUE.pos[v * 3 + 1] + my0; pos[g * 3 + 2] = TONGUE.pos[v * 3 + 2] + MO.tongue; }
     // lashes: rooted on the lid edge, sweeping out from the eye and curling away from the opening
     for (const s of lashStrips) {
       const nc = s.cols.length, Ec = [E[0] * s.sg, E[1], E[2]];
@@ -225,6 +229,37 @@ function restMeshNormals(tmp, restPos) {
   return _rn;
 }
 function theta(T, i) { return T.theta[i]; }
+
+// Teeth, tongue and mouth bag placement. The skin's front surface around the mouth is rasterised into a depth map (the
+// frontmost z at each x, y); each part's template (built relative to the stomion) is then moved forward or back so its
+// nearest vertex stays GAP behind the skin, upper and lower arches separately (the lower lip recedes faster).
+const GAP = 0.0028;
+function fitMouth(skin, idx, slitLower, TEETH, TONGUE) {
+  let sv = slitLower[0]; for (const v of slitLower) if (Math.abs(skin[v * 3]) < Math.abs(skin[sv * 3])) sv = v;
+  const sy = skin[sv * 3 + 1], sz = skin[sv * 3 + 2];
+  const X0 = -0.05, Y0 = sy - 0.03, R = 0.0006, NX = Math.ceil(0.1 / R), NY = Math.ceil(0.055 / R), zb = new Float32Array(NX * NY).fill(-1);
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const ax = skin[a], ay = skin[a + 1], az = skin[a + 2], bx = skin[b], by = skin[b + 1], bz = skin[b + 2], cx = skin[c], cy = skin[c + 1], cz = skin[c + 2];
+    if (az < 0 && bz < 0 && cz < 0) continue;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - X0) / R)), i1 = Math.min(NX - 1, Math.ceil((Math.max(ax, bx, cx) - X0) / R));
+    const j0 = Math.max(0, Math.floor((Math.min(ay, by, cy) - Y0) / R)), j1 = Math.min(NY - 1, Math.ceil((Math.max(ay, by, cy) - Y0) / R));
+    if (i0 > i1 || j0 > j1) continue;
+    const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(d) < 1e-14) continue;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = X0 + (i + 0.5) * R, y = Y0 + (j + 0.5) * R;
+      const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d, l3 = 1 - l1 - l2;
+      if (l1 < -1e-4 || l2 < -1e-4 || l3 < -1e-4) continue;
+      const z = l1 * az + l2 * bz + l3 * cz, k = j * NX + i; if (z > zb[k]) zb[k] = z;
+    }
+  }
+  // the frontmost skin within a small neighbourhood (a part must clear the lips around it, not just straight ahead)
+  const skinZ = (x, y) => { const i = Math.round((x - X0) / R - 0.5), j = Math.round((y - Y0) / R - 0.5); let z = -1; for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= NX || jj >= NY) continue; const q = zb[jj * NX + ii]; if (q > -1 && (z === -1 || q < z)) z = q; } return z; };
+  const fit = (P, n, pick) => { let off = 0.01; for (let v = 0; v < n; v++) { if (pick && !pick(v)) continue; const x = P[v * 3], y = P[v * 3 + 1] + sy, z = P[v * 3 + 2] + sz, f = skinZ(x, y); if (f === -1) continue; off = Math.min(off, f - GAP - z); } return sz + Math.max(-0.02, Math.min(0.004, off)); };
+  const up = fit(TEETH.pos, TEETH.n, (v) => !TEETH.lower[v]), lo = Math.min(fit(TEETH.pos, TEETH.n, (v) => TEETH.lower[v]), up - 0.0012);
+  const tongue = Math.min(fit(TONGUE.pos, TONGUE.n), lo - 0.0105); // its tip behind the lower incisors
+  return { y: sy, up, lo, tongue, bag: Math.min(up, lo) + 0.003, stom: [0, sy, sz] };
+}
 
 // The skin grid's seam column (u = 0 / u = 1) and the slit copies get averaged normals so no crease shows.
 function smoothSkinNormals(geo, T, nSkin) {
@@ -341,10 +376,10 @@ function teethTemplate(P) {
       const arch = (q) => -0.0042 - 410 * q * q * q * 0 - 22 * q * q; // parabola behind the lips
       const z = arch(cxp) - (low ? 0.0012 : 0), yaw = Math.atan(44 * cxp);
       const h = (low ? [0.0095, 0.0095, 0.011, 0.0085, 0.008] : [0.0108, 0.0096, 0.0115, 0.0088, 0.0082])[k];
-      const top = low ? -0.0014 : 0.0006; // incisal edge heights relative to the stomion
+      const top = low ? -0.0034 : -0.0016; // incisal edge heights relative to the stomion: a few mm of the uppers show when the lips part
       const cy = low ? top - h / 2 : top + h / 2 - (k === 0 ? 0.0012 : k === 2 ? 0.0006 : 0);
       const d = k < 2 ? 0.0068 : 0.0085;
-      for (const s of [1, -1]) tooth(s * cxp, cy, z - (k > 2 ? 0.001 : 0), w * 0.94, h, d, s * yaw, low, k / 5);
+      for (const s of [1, -1]) tooth(s * cxp, cy, z - (k > 2 ? 0.001 : 0), w * 0.99, h, d, s * yaw, low, k / 5);
     }
   }
   return { n: pos.length / 3, pos, idx, uv, lower, depth };

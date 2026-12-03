@@ -2,7 +2,9 @@
 // Clips are MP3 slices packed as base64 in voice/<pack>.js beside the page and loaded with script tags, so they
 // work from file:// and inside sandboxed embeds alike. voice/index.js maps clip keys to packs and durations.
 // Everything degrades to silence (subtitles and lip movement still run) when the packs are missing.
+// Mouths: every line opens a lip-sync track (lipsync.js) on the speaker; an AnalyserNode on the playing clip drives it.
 import { G } from '../g.js';
+import { LipSync } from './lipsync.js';
 import { clamp } from '../util.js';
 import { vnorm, lineKey, barkKey } from './vkey.js';
 
@@ -18,6 +20,7 @@ const CACHE_MAX = 30;
 export class Voice {
   constructor() {
     this.index = null; this.packs = {}; this.cache = new Map(); this.cur = null; this.barks = []; this.rad = null; this.enabled = true; this._n = 0; this._want = [];
+    this.lip = G.lip = new LipSync();
     if (typeof window === 'undefined') return;
     window.__SOCV_PACK = (name, d) => this._onPack(name, d);
     this._script('index.js').then((ok) => {
@@ -86,6 +89,8 @@ export class Voice {
     if (this.cache.size > CACHE_MAX) this.cache.delete(this.cache.keys().next().value);
     return pr;
   }
+  // a clip's loudness envelope, when its pack is already loaded (no decoding needed)
+  _env(group, key) { const p = this.packs[group], m = p && p.map && p.map.get(key); return m ? m.env : null; }
   bus() {
     const A = G.audio; if (!A.voiceBus) { A.voiceBus = A.ctx.createGain(); A.voiceBus.connect(A.master); }
     A.voiceBus.gain.value = (G.settings.voice ?? 1) * 1.25; return A.voiceBus;
@@ -111,23 +116,32 @@ export class Voice {
   say(who, text, ch, opts) {
     this.stop();
     const ix = this.index, e = ix && this.enabled ? ix.keys[lineKey(who, text)] : null;
-    if (!e) { // no recording: still move the speaker's lips for a plausible time
-      if (ch) this.cur = { ch, t0: now(), dur: 0.5 + vnorm(text).split(' ').length * 0.3, env: null, src: null };
+    const fem = !!(ch && ch.look && ch.look.female);
+    if (!e) { // no recording: the lips follow the text for a plausible time
+      if (ch) { this.cur = { ch, t0: now(), dur: 0.5 + vnorm(text).split(' ').length * 0.3, env: null, src: null, acc: 0 }; this.lip.begin(ch, { text, dur: this.cur.dur, fem }); }
       return 0;
     }
+    const key = lineKey(who, text), group = ix.groups[e[0]];
     const dur = e[1] / 1000, tok = this.cur = { ch, t0: now(), dur, env: null, src: null, fx: (opts && opts.fx) || (ix.fx && ix.fx[who]) || null, vol: (opts && opts.vol) || 1 };
-    this._clip(ix.groups[e[0]], lineKey(who, text)).then((c) => {
+    if (ch) this.lip.begin(ch, { text, dur, env: this._env(group, key), fem });
+    this._clip(group, key).then((c) => {
+      if (c && ch && this.cur === tok) { const tr = this.lip.tracks.get(ch); if (tr && !tr.env && c.env) tr.setEnv(c.env); }
       const A = G.audio; if (!c || this.cur !== tok || !A || !A.ready || G.paused) return;
       const el = now() - tok.t0; if (el > dur - 0.3) return;
       tok.env = c.env;
-      try { const ctx = A.ctx, src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = c.buf; g.gain.value = tok.vol; src.connect(g); this._fx(g, tok.fx).connect(this.bus()); src.start(0, el > 0.05 ? el : 0); tok.src = src; } catch (err) { /* stay silent */ }
+      try {
+        const ctx = A.ctx, src = ctx.createBufferSource(), g = ctx.createGain(), an = ch ? this.lip.analyser(ctx) : null; src.buffer = c.buf; g.gain.value = tok.vol;
+        if (an) { src.connect(an); an.connect(g); } else src.connect(g); // the analyser taps the clip before the volume, so a muted voice still moves the lips
+        const off = el > 0.05 ? el : 0; this._fx(g, tok.fx).connect(this.bus()); src.start(0, off); tok.src = src; tok.ctx0 = ctx.currentTime; tok.off = off;
+        if (an) this.lip.attach(ch, an, c.env, off);
+      } catch (err) { /* stay silent */ }
     }, () => {});
     return dur;
   }
   stop() {
     const t = this.cur; if (!t) return;
     if (t.src) { try { t.src.stop(); } catch (e) { /* already ended */ } }
-    if (t.ch) t.ch.talk = 0;
+    if (t.ch) { t.ch.talk = 0; this.lip.end(t.ch); }
     this.cur = null;
   }
 
@@ -143,25 +157,29 @@ export class Voice {
   }
   // voices: optional list to use instead of the pedestrian's own (a conversation line is recorded by one voice only)
   bark(ped, text, voices = null) {
-    const ix = this.index, A = G.audio; if (!ix || !this.enabled || !ped || !A || !A.ready || G.paused) return false;
-    const t0 = now(); if (this.barks.length >= (voices ? 3 : 2)) return false;
+    // when the line cannot be heard (no recording, no audio yet, too many at once) the speaker's lips still follow the text
+    const mute = () => { if (ped && ped.ch && !G.paused && !this.lip.speaking(ped.ch)) this.lip.begin(ped.ch, { text, dur: 0.4 + vnorm(text).split(' ').length * 0.28, fem: !!(ped.ch.look && ped.ch.look.female) }); return false; };
+    const ix = this.index, A = G.audio; if (!ped) return false; if (!ix || !this.enabled || !A || !A.ready || G.paused) return mute();
+    const t0 = now(); if (this.barks.length >= (voices ? 3 : 2)) return mute();
     let key = null, e = null; for (const v of voices || this._voices(ped)) { const k = barkKey(v, text); if (ix.keys[k]) { key = k; e = ix.keys[k]; break; } }
     if (!key) { // each street line is recorded in a few voices only: take one of the same gender, then any
       const fem = !!(ped.ch && ped.ch.look && ped.ch.look.female);
       for (const pass of [0, 1]) { for (const v of STREET_VOICES) { if (pass === 0 && /^f|copf/.test(v) !== fem) continue; const k = barkKey(v, text); if (ix.keys[k]) { key = k; e = ix.keys[k]; break; } } if (key) break; }
     }
-    if (!key) return false;
+    if (!key) return mute();
     const loud = !!(ix.fxk && ix.fxk[key]), far = loud ? 4 : 1; // loudspeakers and the helicopter carry much further
-    const cam = G.camera.position, d = Math.hypot(ped.x - cam.x, ped.z - cam.z); if (d > 34 * far) return false;
+    const cam = G.camera.position, d = Math.hypot(ped.x - cam.x, ped.z - cam.z); if (d > 34 * far) return mute();
     // a bark heard again is never quite the same take: up to +-3% speed and pitch, lips follow at the same rate
     const rate = 1 + (Math.random() - 0.5) * 0.06, b = { ch: ped.ch, t0, dur: e[1] / 1000 / rate, env: null, rate }; this.barks.push(b);
-    this._clip(ix.groups[e[0]], key, true).then((c) => {
-      if (!c || G.paused || now() - b.t0 > 0.6) return;
+    const grp = ix.groups[e[0]];
+    if (ped.ch) this.lip.begin(ped.ch, { text, dur: e[1] / 1000, rate, wait: true, env: this._env(grp, key), fem: !!(ped.ch.look && ped.ch.look.female) }); // the lips wait for the sound (attach)
+    this._clip(grp, key, true).then((c) => {
+      if (!c || G.paused || now() - b.t0 > 0.6) { if (b.ch) this.lip.end(b.ch); return; }
       b.env = c.env;
       try {
-        const ctx = A.ctx, src = ctx.createBufferSource(), g = ctx.createGain(), dd = Math.hypot(ped.x - cam.x, ped.z - cam.z); src.buffer = c.buf;
+        const ctx = A.ctx, src = ctx.createBufferSource(), g = ctx.createGain(), dd = Math.hypot(ped.x - cam.x, ped.z - cam.z), an = b.ch ? this.lip.analyser(ctx) : null; src.buffer = c.buf;
         g.gain.value = clamp(1.2 / (1 + (dd / (10 * far)) ** 2), 0, 1) * (this.speaking ? 0.4 : 1) * (G.player && G.player.interior && !ped.interior ? 0.3 : 1);
-        src.playbackRate.value = rate; let out = g; src.connect(g);
+        src.playbackRate.value = rate; let out = g; if (an) { src.connect(an); an.connect(g); this.lip.attach(b.ch, an, c.env); } else src.connect(g); b.ctx0 = ctx.currentTime;
         if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(), yaw = G.cam ? G.cam.yaw : 0; p.pan.value = clamp(((ped.x - cam.x) * -Math.cos(yaw) + (ped.z - cam.z) * Math.sin(yaw)) / (dd + 4), -0.8, 0.8); g.connect(p); out = p; }
         this._fx(out, ix.fxk && ix.fxk[key]).connect(this.bus()); src.start();
       } catch (err) { /* stay silent */ }
@@ -195,23 +213,19 @@ export class Voice {
   }
   stopRadio() { const r = this.rad; if (!r) return; for (const s of r.srcs) { try { s.stop(); } catch (e) { /* ended */ } } this.rad = null; }
 
-  // lip movement from each clip's loudness envelope (30 values per second, hex digits)
-  _mouth(t, el, dt) {
-    if (!t.ch) return;
-    let a;
-    if (t.env) { const i = Math.floor(el * 30 * (t.rate || 1)); a = i < t.env.length ? parseInt(t.env[i], 16) / 15 : 0; }
-    else a = 0.18 + 0.5 * Math.abs(Math.sin(el * 12.5) * Math.sin(el * 4.3 + 1));
-    const cur = t.ch.talk || 0; t.ch.talk = cur + (a - cur) * Math.min(1, dt * 24);
-  }
+  // mouths are driven by the lip-sync tracks opened in say() / bark(): live analysis of the playing clip, else the
+  // clip's loudness envelope with the text's visemes, else the text alone (lipsync.js)
   update(dt) {
     const n = now(), t = this.cur;
     if (t) {
-      const el = n - t.t0;
+      const A = G.audio; if (t.acc !== undefined) t.acc += dt;
+      const el = t.src && A && A.ctx ? t.off + A.ctx.currentTime - t.ctx0 : t.acc !== undefined ? t.acc : n - t.t0; // a playing line on the audio clock, a silent one on frame time
       if (G.paused && t.src) this.stop();
-      else if (el >= t.dur + 0.05) { if (t.ch) t.ch.talk = 0; this.cur = null; }
-      else this._mouth(t, el, dt);
+      else if (el >= t.dur + 0.05) { if (t.ch) this.lip.end(t.ch); this.cur = null; }
     }
-    for (let i = this.barks.length - 1; i >= 0; i--) { const b = this.barks[i], el = n - b.t0; if (el >= b.dur) { if (b.ch) b.ch.talk = 0; this.barks.splice(i, 1); } else if (b.env) this._mouth(b, el, dt); }
+    const AC = G.audio && G.audio.ctx;
+    for (let i = this.barks.length - 1; i >= 0; i--) { const b = this.barks[i], el = b.ctx0 !== undefined && AC ? AC.currentTime - b.ctx0 : n - b.t0 - 0.6; if (el >= b.dur) { if (b.ch) this.lip.end(b.ch); this.barks.splice(i, 1); } }
     if (this.rad && (G.paused || n - this.rad.t0 > this.rad.dur + 0.5)) this.stopRadio();
+    this.lip.update(dt);
   }
 }

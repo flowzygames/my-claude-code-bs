@@ -76,7 +76,21 @@ export function hasAnim(name) {
 }
 export const animOr = (name, fallback) => (hasAnim(name) ? name : fallback);
 // one voiced line. Returns the clip length in seconds when a recording exists, else 0.
-function speak(who, text, ch, fx) { let d = 0; try { d = (G.voice && G.voice.say(who, text, ch || null, fx ? { fx } : undefined)) || 0; } catch (e) { d = 0; } return d > 0 ? d : 0; }
+function speak(who, text, ch, fx) { let d = 0; try { d = (G.voice && G.voice.say(who, text, ch || speakerCh(who, fx), fx ? { fx } : undefined)) || 0; } catch (e) { d = 0; } return d > 0 ? d : 0; }
+// whose mouth moves when a line names only its speaker: Vincent is the player; anyone else is the person nearby who goes
+// by that name (a scene actor, a giver, someone met in the street), preferring the running mission's own actors.
+// Radio, dispatch and the far end of a phone call have no face.
+export function speakerCh(who, fx) {
+  if (!who || fx === 'radio' || fx === 'phone' || fx === 'mega') return null;
+  const P = G.player; if (who === 'VINCENT') return P && P.ch ? P.ch : null;
+  const W = String(who).toLowerCase(), m = G.missions && G.missions.ctx, cand = [];
+  const named = (p) => p && !p.removed && !p.dead && p.ch && ((p.speaker && String(p.speaker).toLowerCase() === W) || (p.person && String(p.person).toLowerCase() === W) || (p.name && String(p.name).toLowerCase() === W) || (p.ch.look && p.ch.look.castId && String(p.ch.look.castId).toLowerCase().replace(/young$/, '') === W));
+  if (m && m.peds) for (const p of m.peds) if (named(p)) cand.push([p, 0]);
+  if (!cand.length && G.peds && G.peds.list) for (const p of G.peds.list) if (named(p)) cand.push([p, 1]);
+  let best = null, bd = 1e9;
+  for (const [p, pen] of cand) { const d = Math.hypot(p.x - P.x, p.z - P.z) + pen * 50; if (d < bd && d < 80) { bd = d; best = p; } }
+  return best ? best.ch : null;
+}
 function hush() { try { if (G.voice && G.voice.stop) G.voice.stop(); } catch (e) { /* optional */ } }
 function advancePressed() { const inp = G.input; return inp.hit('action') || inp.hit('skip') || inp.hit('jump') || inp.mouseHit[0] || inp.t.hit.action || inp.pad.hit.jump || inp.pad.hit.confirm; } // pad: A in any context, B (skip)
 // short musical punctuation, played through the game's synth
