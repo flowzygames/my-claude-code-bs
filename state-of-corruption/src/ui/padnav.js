@@ -107,8 +107,8 @@ function spatial(list, cur, dir, wrap) {
     let d, o;
     if (dir === 'down') { if (by <= ay + 2) continue; d = b.top - a.bottom; o = gap(a.left, a.right, b.left, b.right); }
     else if (dir === 'up') { if (by >= ay - 2) continue; d = a.top - b.bottom; o = gap(a.left, a.right, b.left, b.right); }
-    else if (dir === 'right') { if (bx <= ax + 2) continue; d = b.left - a.right; o = gap(a.top, a.bottom, b.top, b.bottom); }
-    else { if (bx >= ax - 2) continue; d = a.left - b.right; o = gap(a.top, a.bottom, b.top, b.bottom); }
+    else if (dir === 'right') { if (bx <= ax + 2) continue; d = b.left - a.right; o = gap(a.top, a.bottom, b.top, b.bottom); if (o > 0) continue; } // left / right stay on the row
+    else { if (bx >= ax - 2) continue; d = a.left - b.right; o = gap(a.top, a.bottom, b.top, b.bottom); if (o > 0) continue; }
     const s = Math.max(d, -20) + o * 3 + Math.abs(vert ? bx - ax : by - ay) * 0.12;
     if (s < bs) { bs = s; best = e; }
   }
