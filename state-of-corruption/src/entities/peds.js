@@ -633,7 +633,7 @@ export class Ped {
     let nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
     if (near) {
       const gh = M.groundHeight(nx, nz, this.y);
-      if (gh - this.y > 0.62 || gh < M.WATER_Y - 0.5) { nx = this.x; nz = this.z; this.avoidT = 0.7; this.avoidDir = chance(0.5) ? 1 : -1; }
+      if (gh - this.y > 0.62 || gh < M.waterAt(nx, nz) - 0.5) { nx = this.x; nz = this.z; this.avoidT = 0.7; this.avoidDir = chance(0.5) ? 1 : -1; }
       _p.x = nx; _p.z = nz;
       const hitW = G.col.resolveCircle(_p, this.radius, this.y + 0.4, this.y + 1.7);
       G.props.resolveCircle(_p, this.radius * 0.7);
@@ -696,19 +696,19 @@ export class Ped {
     if (this._phys) { this._phys = false; if (!this.dead && this.role === 'civ' && this.state !== 'attack') this.flee(P.x, P.z); }
     if (this.ch.ragdoll && (this.air || this.dead || this.downT > 0)) { const r = this.ch.ragdollPos(); if (r) { this.x = r.x; this.z = r.z; } }
     if (this.air && this.ch.ragdolling) { // the ragdoll carries the body; land when it does
-      this.x = this.ch._rag.x; this.z = this.ch._rag.z; this.y = Math.max(M.groundHeight(this.x, this.z, this.y), M.WATER_Y - 1.4);
+      this.x = this.ch._rag.x; this.z = this.ch._rag.z; this.y = Math.max(M.groundHeight(this.x, this.z, this.y), M.waterAt(this.x, this.z) - 1.4);
       if (this.ch._rag.t > 0.6 && (this.ch._rag.calm > 0.25 || this.ch._rag.t > 2.2)) { this.air = false; this.vx = this.vz = this.vy = 0; if (!this.dead) this.downT = 1.0; ch.anim = 'dead'; ch.deathDir = 1; }
       return;
     }
     if (this.air) {
       this.vy -= 19 * dt; this.x += this.vx * dt; this.z += this.vz * dt; this.y += this.vy * dt;
       _p.x = this.x; _p.z = this.z; if (G.col.resolveCircle(_p, this.radius, this.y + 0.3, this.y + 1.2)) { this.vx *= 0.3; this.vz *= 0.3; } this.x = _p.x; this.z = _p.z;
-      const gh = Math.max(M.groundHeight(this.x, this.z, this.y), M.WATER_Y - 1.4);
+      const gh = Math.max(M.groundHeight(this.x, this.z, this.y), M.waterAt(this.x, this.z) - 1.4);
       if (this.y <= gh) { this.y = gh; this.air = false; this.vy = 0; if (!this.dead) { this.downT = 1.2; ch.anim = 'dead'; ch.deathDir = 1; } else { ch.anim = 'dead'; } this.vx *= 0.3; this.vz *= 0.3; }
       this._syncCh(); return;
     }
-    if (this.dead && this.ch.ragdoll) { this.deadT += dt; this.vx = this.vz = 0; this.y = Math.max(M.groundHeight(this.x, this.z, this.y), M.WATER_Y - 1.2); return; }
-    if (this.dead) { this.deadT += dt; this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this.x += this.vx * dt; this.z += this.vz * dt; this.y = Math.max(M.groundHeight(this.x, this.z, this.y), M.WATER_Y - 1.2); this._syncCh(); return; }
+    if (this.dead && this.ch.ragdoll) { this.deadT += dt; this.vx = this.vz = 0; this.y = Math.max(M.groundHeight(this.x, this.z, this.y), M.waterAt(this.x, this.z) - 1.2); return; }
+    if (this.dead) { this.deadT += dt; this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this.x += this.vx * dt; this.z += this.vz * dt; this.y = Math.max(M.groundHeight(this.x, this.z, this.y), M.waterAt(this.x, this.z) - 1.2); this._syncCh(); return; }
     if (this.downT > 0) { this.downT -= dt; this.vx = this.vz = 0; if (this.downT <= 0) { if (ch.ragdoll) { const r = ch.ragdollPos(); this.x = r.x; this.z = r.z; this.y = M.groundHeight(this.x, this.z); ch.x = this.x; ch.z = this.z; ch.y = this.y; ch.stopRagdoll(0.4); } ch.anim = 'stagger'; ch.actionT = 0; this.stagT = 0.4; if (this.role === 'civ' && this.state !== 'attack') this.flee(P.x, P.z); } this._syncCh(); return; }
     if (this.stagT > 0) { this.stagT -= dt; this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this._integrate(dt, near); this._syncCh(); return; }
     if (this.evadeT > 0) { // diving clear

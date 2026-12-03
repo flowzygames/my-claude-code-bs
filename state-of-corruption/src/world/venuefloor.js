@@ -519,8 +519,8 @@ function annexRoom(L, x0, z0, x1, z1, H, floorMat, floorHex, wallHex, ceilHex = 
   const B = SI.B; B.flat(floorMat, X(x0), Z(z0), X(x1), Z(z1), 0, floorMat.startsWith('i') ? 3 : 4, C(floorHex, 1.2));
   B.quad('flat', X(x0), H, Z(z0), X(x1), H, Z(z0), X(x1), H, Z(z1), X(x0), H, Z(z1), 0, -1, 0, 0, 0, 1, 1, ...C(ceilHex, 0.9));
   const t = 0.25, hd = 2.25;
-  const wx = (a0, a1, b0, b1, g) => { if (!g) { SI.solid(a0, 0, b0, a1, H, b1, wallHex, wallMat, { noTop: true }); return; } SI.solid(a0, 0, b0, g[0], H, b1, wallHex, wallMat, { noTop: true }); SI.solid(g[1], 0, b0, a1, H, b1, wallHex, wallMat, { noTop: true }); SI.solid(g[0], hd, b0, g[1], H, b1, wallHex, wallMat, { noTop: true }); };
-  const wz = (a0, a1, b0, b1, g) => { if (!g) { SI.solid(a0, 0, b0, a1, H, b1, wallHex, wallMat, { noTop: true }); return; } SI.solid(a0, 0, b0, a1, H, g[0], wallHex, wallMat, { noTop: true }); SI.solid(a0, 0, g[1], a1, H, b1, wallHex, wallMat, { noTop: true }); SI.solid(a0, hd, g[0], a1, H, g[1], wallHex, wallMat, { noTop: true }); };
+  const wx = (a0, a1, b0, b1, g) => { if (!g) { SI.solid(a0, 0, b0, a1, H, b1, wallHex, wallMat, { noTop: true }); return; } SI.solid(a0, 0, b0, g[0], H, b1, wallHex, wallMat, { noTop: true }); SI.solid(g[1], 0, b0, a1, H, b1, wallHex, wallMat, { noTop: true }); if ((g[2] || hd) < H) SI.solid(g[0], g[2] || hd, b0, g[1], H, b1, wallHex, wallMat, { noTop: true }); };
+  const wz = (a0, a1, b0, b1, g) => { if (!g) { SI.solid(a0, 0, b0, a1, H, b1, wallHex, wallMat, { noTop: true }); return; } SI.solid(a0, 0, b0, a1, H, g[0], wallHex, wallMat, { noTop: true }); SI.solid(a0, 0, g[1], a1, H, b1, wallHex, wallMat, { noTop: true }); if ((g[2] || hd) < H) SI.solid(a0, g[2] || hd, g[0], a1, H, g[1], wallHex, wallMat, { noTop: true }); };
   wx(x0 - t, x1 + t, z0 - t, z0, gaps.n); wx(x0 - t, x1 + t, z1, z1 + t, gaps.s); wz(x0 - t, x0, z0, z1, gaps.w); wz(x1, x1 + t, z0, z1, gaps.e);
   SI.addCol(x0, z0, x1, z1, H, H + 1);
   L.rooms.push({ x0: X(x0), z0: Z(z0), x1: X(x1), z1: Z(z1), y1: H });
@@ -534,7 +534,7 @@ export function annex(kind, L, o) {
   if (kind === 'bank') {
     // the vault level: a stair landing, a barred gate, the deposit-box room, the round vault door and the vault itself
     const H = 3.0, ax = AX;
-    annexRoom(L, ax, 0, ax + 13, 10, H, 'concrete', 0x8a8a84, 0xc8c4b8, 0xd8d8d4, 'concrete', o.plan ? { n: [ax + 0.3, ax + 1.5] } : {});
+    annexRoom(L, ax, 0, ax + 13, 10, H, 'concrete', 0x8a8a84, 0xc8c4b8, 0xd8d8d4, 'concrete', o.plan ? { n: [ax + 0.3, ax + 1.5, H] } : {}); // in place the stair comes down through this gap: no lintel to hit your head on
     SI.solid(ax, 0, 3.9, ax + 1.2, H, 4.1, 0xc8c4b8, 'concrete'); SI.solid(ax + 2.8, 0, 3.9, ax + 8, H, 4.1, 0xc8c4b8, 'concrete'); // landing | boxes
     SI.solid(ax + 4, 0, 0, ax + 13, H, 4.1, 0x9a968c, 'concrete'); // solid rock beside the landing
     SI.solid(ax + 7.9, 0, 4.1, ax + 8.5, H, 6.0, 0x6a6e74, 'metal'); SI.solid(ax + 7.9, 0, 8.0, ax + 8.5, H, 10, 0x6a6e74, 'metal'); SI.solid(ax + 7.9, 2.4, 6.0, ax + 8.5, H, 8.0, 0x6a6e74, 'metal'); // the vault wall with its doorway

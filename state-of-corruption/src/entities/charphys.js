@@ -206,7 +206,7 @@ export function basePose(p) {
 // =====================================================================================================================
 const NONE = [];
 export const WORLD = {
-  ground(x, z, y) { const m = G.map; return m && m.groundHeight ? Math.max(m.groundHeight(x, z, y), m.WATER_Y !== undefined ? m.WATER_Y - 1.4 : -1e9) : 0; },
+  ground(x, z, y) { const m = G.map; return m && m.groundHeight ? Math.max(m.groundHeight(x, z, y), m.waterAt ? m.waterAt(x, z) - 1.4 : m.WATER_Y !== undefined ? m.WATER_Y - 1.4 : -1e9) : 0; },
   boxes(x0, z0, x1, z1) { return G.col ? G.col.query(x0, z0, x1, z1, this._bx || (this._bx = [])) : NONE; },
   props(x, z, r) { return G.props && G.props.near ? G.props.near(x, z, r, this._pr || (this._pr = [])) : NONE; },
   vehicles() { const ph = G.phys; if (ph && ph.vehicleList) return ph.vehicleList(); return G.vehicles && G.vehicles.list ? G.vehicles.list : NONE; },
@@ -685,7 +685,7 @@ function prepare(r, dt, world) {
   }
   r.fastVeh = fast;
   // deep water under the body: it floats
-  const wy = G.map && G.map.WATER_Y; r.waterY = wy !== undefined && G.map.groundHeight && G.map.groundHeight(S[0], S[2]) < wy - 0.6 ? wy - 0.05 : -1e9;
+  const wy = G.map && (G.map.waterAt ? G.map.waterAt(S[0], S[2]) : G.map.WATER_Y); r.waterY = wy !== undefined && wy > -1e8 && G.map.groundHeight && G.map.groundHeight(S[0], S[2], S[1]) < wy - 0.6 ? wy - 0.05 : -1e9;
   // ground slope under the pelvis (stairs read as their mean incline; walls of kerbs as flat)
   const px = S[0], pz = S[2], g0x = r.ground(px - 0.3, pz), g1x = r.ground(px + 0.3, pz), g0z = r.ground(px, pz - 0.3), g1z = r.ground(px, pz + 0.3);
   let gx = (g1x - g0x) / 0.6, gz = (g1z - g0z) / 0.6;

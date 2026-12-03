@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { G } from '../g.js';
 import { clamp, damp, dampAngle, lerp, rand, wrapAngle } from '../util.js';
-import { groundHeight, WATER_Y } from '../world/map.js';
+import { groundHeight, waterAt } from '../world/map.js';
 
 const _look = { x: 0, y: 0 }, _v = new THREE.Vector3(), _t = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _yq = new THREE.Quaternion(), _Y = new THREE.Vector3(0, 1, 0);
 // fan of parallel rays (right, up) so the near plane never pokes through a corner
@@ -314,7 +314,7 @@ export class Cam {
     }
     d = Math.max(0, d); void minD;
     // keep above ground and water
-    const gx = sx - fx * d, gz = sz - fz * d, gh = Math.max(groundHeight(gx, gz, sy - 1.2), WATER_Y) + 0.32, gy = sy - fy * d;
+    const gx = sx - fx * d, gz = sz - fz * d, gh = Math.max(groundHeight(gx, gz, sy - 1.2), waterAt(gx, gz)) + 0.32, gy = sy - fy * d;
     if (gy < gh && fy > 0.02) { const need = (sy - gh) / fy; if (need < d) d = Math.max(0.2, need); }
     // pull in at once, ease back out
     if (this.first) { this.curDist = d; this.distV.k = 0; }

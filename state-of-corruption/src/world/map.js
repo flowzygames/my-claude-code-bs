@@ -108,6 +108,8 @@ function interiorFloor(x, z, y) {
   if (!hole) { const g = baseGround(x, z); if (g <= yy + 0.7 && g > best) best = g; if (g < low) low = g; }
   return best > -Infinity ? best : low;
 }
+// the sea level where there is sea: inside a building's floors (a vault under the street) there is none
+export function waterAt(x, z) { if (IFLOORS.length) { const b = IFLOORS.box; if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) for (let k = 0; k < IFLOORS.length; k++) { const f = IFLOORS[k]; if (x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1) return -1e9; } } return WATER_Y; }
 export function groundHeight(x, z, y) {
   if (IFLOORS.length) { const b = IFLOORS.box; if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) { const h = interiorFloor(x, z, y); if (h !== null) return h; } }
   return baseGround(x, z);
