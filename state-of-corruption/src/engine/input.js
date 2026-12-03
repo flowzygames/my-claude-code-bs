@@ -327,6 +327,10 @@ export class Input {
     s += this.t.jx * 1.15 + this.pad.mx;
     return clamp(s, -1, 1);
   }
+  // did this frame's steering / throttle come from keys or buttons (all or nothing) rather than a stick or a trigger?
+  // The car shapes a key press into a ramp; an analog input keeps its travel (vehphys.js)
+  steerIsDigital() { return Math.abs(this.t.jx) < 0.04 && Math.abs(this.pad.mx) < 0.04; }
+  throttleIsDigital() { return !((this.pad.btn.gasV || 0) > 0.02 || (this.pad.btn.brakeV || 0) > 0.02); }
   throttleAxis() {
     if (!this.enabled) return 0;
     let t = 0; if (this.down('forward') || this.keys.has('ArrowUp')) t += 1; if (this.down('back') || this.keys.has('ArrowDown')) t -= 1;

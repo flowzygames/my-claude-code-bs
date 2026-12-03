@@ -5,7 +5,7 @@
 // v.tune, a set of multipliers that the vehicle physics reads (every field defaults to 1 when v.tune or the field is absent):
 //   power      engine drive force                      (engine stages, turbo)
 //   topSpeed   speed the drive force fades out at      (engine, turbo, transmission)
-//   gearShift  extra pull through the middle of the rev range, peaking at half top speed (transmission)
+//   gearShift  closer ratios: extra pull through the middle of the range, and quicker shifts (transmission)
 //   brake      brake force                             (brakes)
 //   grip       tyre grip                               (suspension: lower centre of gravity, stiffer)
 //   susp       weight transfer and body roll divisor   (suspension)
@@ -13,6 +13,7 @@
 //   bulletproofTyres  0 or 1: tyres ignore gunfire and spike strips (explosions still shred them)
 //   ride       metres the body sits lower (visual)     (suspension)
 import { VT, MOD_SLOTS, RIMS } from '../entities/vehicleTypes.js';
+import { specOf } from '../entities/vehphys.js';
 
 // ---- fictional parts makers (shown in the shop)
 export const MAKERS = { engine: 'Vantor', trans: 'Gearhaus', brakes: 'Clampco', susp: 'Lowrise', turbo: 'Spoolwright', armour: 'Plateline', bpt: 'Tredda', rim: 'Orbital', paint: 'Lustra', neon: 'Halo-Glo', tint: 'Duskline', light: 'Beamwell', body: 'Kinetik' };
@@ -67,21 +68,35 @@ export function applyPerf(v, perf) {
   return v;
 }
 
-// ---- what a tune does on the road, worked out from the same longitudinal model the car drives on (vehicles.js _drive)
+// ---- what a tune does on the road, worked out from the same car the physics drives (vehphys.js specOf): engine power
+// through the gearbox (with its shift pauses), limited by what the driven tyres can put down, against drag and rolling
+// resistance; brakes and cornering limited by the tyres' grip
 export function perfStats(type, tune) {
-  const s = VT[type], T = tune || {}, P = T.power || 1, Tt = T.topSpeed || 1, Gs = T.gearShift || 1, Br = T.brake || 1, Gr = T.grip || 1;
-  const top = s.top * Tt; let v = 0, t = 0, t100 = 0;
-  const h = 0.02;
-  while (t < 40) {
-    const r = Math.min(1.2, v / top); let acc = s.accel * P * Math.max(0, 1 - r * r * 0.92) * (1 + (Gs - 1) * 4 * Math.min(1, r) * (1 - Math.min(1, r)));
-    if (v < 6) acc *= 0.82 + 0.18 * (v / 6);
-    acc -= v * v * s.drag + 0.25 * Math.min(1, v);
-    v += acc * h; t += h;
+  const s = VT[type], S = specOf(s), T = tune || {}, P = T.power || 1, Tt = T.topSpeed || 1, Gs = T.gearShift || 1, Br = T.brake || 1, Gr = T.grip || 1;
+  const top = s.top * Tt, pw = S.P * P * Tt, G0 = S.gears, m = S.m, g = 9.81, mu = S.muLong * Gr;
+  const share = S.bike ? 0.5 : S.drive === 'a' ? 1 : S.drive === 'f' ? S.wf : 1 - S.wf, tr = S.drive === 'r' ? 1 : S.drive === 'f' ? -1 : 0;
+  const torque = (x) => (x < 0.15 ? 0.55 : x < 0.55 ? 0.55 + 0.45 * (x - 0.15) / 0.4 : x < 0.86 ? 1 : 1 - (x - 0.86) * 1.3);
+  let v = 0, t = 0, t100 = 0, gear = 1, shiftT = 0, a = 0, best = 0, bestT = 0;
+  const h = 0.01;
+  while (t < 60) {
+    const x = v / (G0[gear - 1] * top);
+    if (gear < G0.length && x > 0.96 && shiftT <= 0) { gear++; shiftT = S.shiftT / Gs; }
+    let F = 0;
+    if (shiftT > 0) shiftT -= h;
+    else if (x < 1) {
+      const r = Math.min(1, v / top); F = pw / (0.85 * G0[gear - 1] * top) * torque(Math.max(x, gear === 1 ? 0.6 : 0.15)) * (1 + (Gs - 1) * 4 * r * (1 - r));
+      // (the traction help holds the tyre a little past its peak, and a loaded tyre grips a little less; a bike is held
+      // back by its wheelie control)
+      const load = Math.min(1, Math.max(0.2, share + tr * a / g * S.cgH / S.wb)), grip = S.bike ? 0.85 * m * g : mu * m * g * load * (S.drive === 'r' ? 0.97 : S.drive === 'a' ? 0.9 : 0.86);
+      if (F > grip) F = grip;
+    }
+    F -= S.cd * v * v + S.rr * m * g * Math.min(1, v);
+    a = F / (m * 1.08); v = Math.max(0, v + a * h); t += h; // (the wheels and drivetrain spin up too)
     if (!t100 && v >= 27.78) t100 = t;
-    if (acc < 0.02 && t > 4) break;
+    if (v > best + 0.05) { best = v; bestT = t; } else if (t - bestT > 4) break;
   }
-  const brakeDec = s.brake * Br, stop = 27.78 * 27.78 / (2 * brakeDec);
-  return { top: v * 3.6, t100: t100 || 99, stop, grip: s.gripG * Gr / 9.81, armour: T.armour || 1 };
+  const dec = Math.min(S.brakeF * Br / m, mu * g * 0.95) * (S.bike ? 0.82 : 1), stop = 27.78 * 27.78 / (2 * dec);
+  return { top: best * 3.6, t100: t100 || 99, stop, grip: S.muLat * Gr * 0.9, armour: T.armour || 1 };
 }
 // 0..1 bars for the shop's stat block
 export function statBars(type, tune) {

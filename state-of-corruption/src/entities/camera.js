@@ -227,19 +227,24 @@ export class Cam {
     this._follow(v.x, ty, v.z, v.vx, v.vy || 0, v.vz, 0.085 + spK * 0.03, 0.16, dt, false);
     if (back) { this.yaw = v.yaw + Math.PI; this.pitch = 0.14; }
     else if ((this.idleT > 1.0 || G.isTouch && this.idleT > 0.5) && (sp > 1.2 || this.idleT > 3)) {
-      // follow the direction of travel: in a slide the camera looks along the velocity, so you see the car sideways
+      // follow the direction of travel: in a slide the camera swings toward the velocity, so you see the car sideways;
+      // into a turn it looks a little ahead (by the yaw rate), so you see where you are going
       const velYaw = sp > 2 ? Math.atan2(v.vx, v.vz) : v.yaw, fwd = v.vf >= -1;
-      const slideW = clamp((sp - 4) / 14, 0, 0.72) * (fwd ? 1 : 0);
-      let want = v.yaw + wrapAngle(velYaw - v.yaw) * slideW + clamp(v.angVel, -2, 2) * 0.1;
+      const slideW = clamp((sp - 4) / 14, 0, 0.78) * (fwd ? 1 : 0), slip = Math.abs(wrapAngle(velYaw - v.yaw));
+      const look = clamp(v.angVel * 0.14, -0.28, 0.28) * clamp(sp / 10, 0, 1);
+      let want = v.yaw + wrapAngle(velYaw - v.yaw) * slideW + look;
       const hb = v.handbrake && Math.abs(v.vl || 0) > 1.5;
-      const rate = (hb ? 2.2 : 3.4) + Math.min(2.6, sp * 0.06);
+      // a big slide swings the view more gently (it should not whip round with the car)
+      const rate = ((hb ? 2.2 : 3.4) + Math.min(2.6, sp * 0.06)) * (slip > 0.45 ? 0.7 : 1);
       this.yaw = dampAngle(this.yaw, want, rate, dt);
       this.pitch = damp(this.pitch, (view === 1 ? 0.22 : 0.15) + (v.onGround ? 0 : 0.08) - spK * 0.03, 2, dt);
     }
-    // distance and lens breathe with speed; reversing pulls in a little
+    // distance and lens breathe with speed (a progressive widening, most of it by motorway speeds); hard acceleration
+    // lets the car pull away a little and hard braking lets the camera close in
     const base = view === 1 ? s.L * 1.5 + 6.5 : s.L * 0.9 + (bike ? 2.5 : 2.9);
-    const wantDist = base + spK * (view === 1 ? 2.2 : 1.1) + (v.handbrake && sp > 6 ? 0.5 : 0);
-    const wantFov = (G.settings.fov || 60) + spK * 13 + clamp((v.throttle > 0.5 && v.rpm > 0.8 ? 1 : 0) * spK * 3, 0, 3);
+    this.axS = damp(this.axS || 0, clamp(v.ax || 0, -12, 10), 3, dt);
+    const wantDist = base + spK * (view === 1 ? 2.2 : 1.1) + (v.handbrake && sp > 6 ? 0.5 : 0) + clamp(this.axS * 0.05, -0.45, 0.45);
+    const wantFov = (G.settings.fov || 60) + 16 * (1 - Math.exp(-sp / 38)) + clamp(this.axS * 0.35, 0, 3);
     this.fov = sd(this.fov, wantFov, this.fovV, 'k', 0.4, dt);
     // drift lean: the horizon banks into the turn (more on a bike, which leans for real)
     const lat = clamp(v.vf * v.angVel, -40, 40);

@@ -37,6 +37,9 @@ export class Body {
     this.touchT = 0; this.groundT = 0; this.lastJ = 0;
     this.bound = 1; this.Ix = 1; this.Iy = 1; this.Iz = 1;
     this.hitRec = null; this.inWorld = false; this.onImpact = null; this.onWake = null; this.onSleep = null; this.noCollide = null;
+    // against the static world: friction and restitution (null = derived from mu / e), and the most separation speed a
+    // penetration may be pushed out with (vehicles keep it low so overlap is not turned into a launch)
+    this.muW = o.muW ?? null; this.eW = o.eW ?? null; this.maxPush = o.maxPush ?? MAXPUSH;
   }
   setBox(hx, hy, hz, ox = 0, oy = 0, oz = 0) { this.hx = hx; this.hy = hy; this.hz = hz; this.ox = ox; this.oy = oy; this.oz = oz; this.bound = Math.hypot(hx, hy, hz) + Math.hypot(ox, oy, oz); return this; }
   // mass (kg) and principal moments about the local axes (kg m^2); 0 mass = immovable
@@ -101,7 +104,7 @@ class Contact {
     this.a = null; this.b = null; this.px = 0; this.py = 0; this.pz = 0; this.nx = 0; this.ny = 1; this.nz = 0; this.depth = 0; this.mu = 0.5; this.e = 0;
     this.rax = 0; this.ray = 0; this.raz = 0; this.rbx = 0; this.rby = 0; this.rbz = 0;
     this.t1x = 0; this.t1y = 0; this.t1z = 0; this.t2x = 0; this.t2y = 0; this.t2z = 0;
-    this.kn = 0; this.kt1 = 0; this.kt2 = 0; this.bias = 0; this.jn = 0; this.jt1 = 0; this.jt2 = 0; this.kind = 0; this.other = null; this.jmax = Infinity;
+    this.kn = 0; this.kt1 = 0; this.kt2 = 0; this.bias = 0; this.jn = 0; this.jt1 = 0; this.jt2 = 0; this.kind = 0; this.other = null; this.jmax = Infinity; this.mp = 2.5;
   }
 }
 const K_WORLD = 1, K_BODY = 2, K_TERRAIN = 3, K_KERB = 4;
@@ -256,6 +259,7 @@ export class PhysWorld {
   // add a contact between a and b (b null = static world). n points from b toward a.
   contact(a, b, px, py, pz, nx, ny, nz, depth, mu, e, kind, other = null) {
     const c = this._c(); c.a = a; c.b = b; c.px = px; c.py = py; c.pz = pz; c.nx = nx; c.ny = ny; c.nz = nz; c.depth = depth; c.mu = mu; c.e = e; c.kind = kind; c.other = other;
+    c.mp = b ? Math.max(a.maxPush, b.maxPush) : a.maxPush;
     return c;
   }
 
@@ -333,7 +337,7 @@ export class PhysWorld {
             if (!built) { bodyBox(a, BA); built = true; }
             aabbBox(s, BB);
             const n = boxBox(BA, BB, margin);
-            for (let q = 0; q < n; q++) { const c = this.contact(a, null, OUT[q * 4], OUT[q * 4 + 1], OUT[q * 4 + 2], _n.x, _n.y, _n.z, OUT[q * 4 + 3], a.mu * 0.8, a.e, K_WORLD, s); void c; }
+            for (let q = 0; q < n; q++) { const c = this.contact(a, null, OUT[q * 4], OUT[q * 4 + 1], OUT[q * 4 + 2], _n.x, _n.y, _n.z, OUT[q * 4 + 3], a.muW ?? a.mu * 0.8, a.eW ?? a.e, K_WORLD, s); void c; }
           }
         }
       }
@@ -410,7 +414,7 @@ export class PhysWorld {
       c.kn = kn > 1e-12 ? 1 / kn : 0; c.kt1 = k1 > 1e-12 ? 1 / k1 : 0; c.kt2 = k2 > 1e-12 ? 1 / k2 : 0;
       const d = c.depth;
       if (d < 0) c.bias = d / h; // speculative: may close the gap, no more
-      else { const push = Math.min(MAXPUSH, BETA * Math.max(0, d - SLOP) / h); c.bias = vn < -1.2 ? Math.max(-c.e * vn, push) : push; }
+      else { const push = Math.min(c.mp, BETA * Math.max(0, d - SLOP) / h); c.bias = vn < -1.2 ? Math.max(-c.e * vn, push) : push; }
       void l;
     }
   }
