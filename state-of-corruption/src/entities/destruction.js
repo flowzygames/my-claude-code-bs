@@ -133,7 +133,8 @@ export class Destruction {
   // ---- explosion response (Combat.explosion calls this). Returns nothing; everything happens to the world.
   explosion(x, y, z, radius, dmg, by, source) {
     const fall = (d) => clamp(1 - d / radius, 0, 1);
-    if (G.phys && G.phys.explode) { try { G.phys.explode(x, y, z, radius, dmg * 0.06); } catch (e) { /* physics is optional */ } }
+    // the blast's push: force is N s on a 1500 kg car at the centre (physapi.js); the exploding car launches itself in Vehicle.explode
+    if (G.phys && G.phys.explode) { try { G.phys.explode(x, y, z, radius, dmg * 92, { skip: source, peds: false }); } catch (e) { /* physics is optional */ } }
     for (const v of G.vehicles.list) {
       const d = Math.hypot(v.x - x, v.z - z); if (d > radius + v.hl) continue;
       const f = v === source ? 1 : fall(Math.max(0, d - v.hl * 0.5)); if (f <= 0) continue;
@@ -157,7 +158,7 @@ export class Destruction {
           const kick = (v === source ? rand(0.6, 1.1) : f) * 7.5 / m;
           this.startTumble(v, { wr: -ul * kick * rand(0.8, 1.25) + rand(-0.6, 0.6), wp: uf * kick * 0.55, vy: (v === source ? 6.5 : 4 + 8 * f) / m });
         } else if (f > 0.2) { v.vy = Math.max(v.vy, 3 * f / m); v.onGround = false; }
-      } else if (G.phys.impulse) { try { G.phys.impulse(v, (v.x - x) * f, f * 6, (v.z - z) * f, x, y, z); } catch (e) { /* optional */ } }
+      }
     }
     this.ignite(x, z, radius * 0.8);
     if (G.decals && y - groundHeight(x, z) < 2.5 && groundHeight(x, z) > WATER_Y + 0.05) G.decals.add(DK.scorch, x, groundHeight(x, z), z, 0, 1, 0, { size: radius * 0.95, life: 160, alpha: 0.9 });
@@ -287,14 +288,14 @@ export class Destruction {
       const S = wd.swerve;
       if (S && !v.tumble) {
         S.t += dt; const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), vl = v.vx * fz - v.vz * fx, vf = v.vx * fx + v.vz * fz;
-        if (!v.isPlayer) { const k = clamp(S.spd / 30, 0.5, 1.3) * Math.min(1, S.t / 0.18); v.yaw += S.side * 1.7 * k * dt; v.stunT = Math.max(v.stunT || 0, 0.9); v.steerIn = S.side * 0.4; }
+        if (!v.isPlayer) { const k = clamp(S.spd / 30, 0.5, 1.3) * Math.min(1, S.t / 0.18), b = v.ph && v.ph.on && G.phys ? G.phys.bodyOf(v) : null; if (b) { b.wake(); b.wy += (S.side * 1.7 * k - b.wy) * Math.min(1, dt * 6); } else v.yaw += S.side * 1.7 * k * dt; v.stunT = Math.max(v.stunT || 0, 0.9); v.steerIn = S.side * 0.4; }
         // AI cars at highway speed always go over once the nose has swung (a pursuit cruiser that loses a front tyre rolls);
         // the player's car trips when it is sliding sideways hard under steering
         const dev = Math.abs(Math.atan2(vl, Math.max(1, Math.abs(vf)))), spd2 = Math.hypot(vl, vf);
         const trip = v.onGround && (v.isPlayer ? Math.abs(vl) > 7 && spd2 > 12 && Math.abs(v.steerIn) > 0.35 : spd2 > 12 && (Math.abs(vl) > 5.5 || (S.spd > 19 && (dev > 0.38 || S.t > 0.62))));
         if (trip && v.s.kind !== 'bike') {
           wd.swerve = null; const sp = Math.max(Math.abs(vl), Math.min(9, 3 + spd2 * 0.16)), rs = Math.abs(vl) > 1.2 ? Math.sign(vl) : -S.side;
-          if (G.phys && G.phys.impulse) { const up = v.mass * clamp(sp * 0.9, 4, 10); try { G.phys.impulse(v, 0, up, 0, v.x + rs * fz * v.hw, v.y, v.z - rs * fx * v.hw); } catch (e) { /* optional */ } }
+          if (G.phys && G.phys.flip) { try { G.phys.flip(v, { side: rs, up: clamp(3.5 + sp * 0.3, 4, 7.5), push: clamp(sp * 0.4, 1.5, 4), turns: sp > 7 ? 2 : 1 }); } catch (e) { /* optional */ } } // physics lands the roll
           else this.startTumble(v, { wr: -rs * clamp(sp * 0.85, 4.5, 9.5), wp: rand(-0.4, 0.4), vy: 3.2 + sp * 0.22 });
           v.damage(v.maxHealth * 0.15, v.lastHitBy, false);
         } else if (S.t > S.dur) wd.swerve = null;
