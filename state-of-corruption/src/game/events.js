@@ -8,11 +8,16 @@ import * as M from '../world/map.js';
 import { NEWS } from './radio.js';
 import { EvFx } from './eventfx.js';
 import { Services } from './services.js';
-import { Ev, isAbort } from './eventkit.js';
+import { Ev, isAbort, unseen } from './eventkit.js';
 import { DEFS } from './eventdefs.js';
 import { EV_NEWS, EV_TICKER } from './eventdata.js';
 import { rand, pick, dist2, clamp } from '../util.js';
 
+// a car standing on the road anywhere but a kerbside parking spot: in a lane or a junction, in the traffic's way
+function inLane(v) {
+  if (!M.isRoad(v.x, v.z)) return false; const i = Math.round(v.x / M.PITCH), j = Math.round(v.z / M.PITCH), dv = Math.abs(v.x - i * M.PITCH), dh = Math.abs(v.z - j * M.PITCH);
+  const park = M.PARK_OFFSET[dv < dh ? M.V_CLASS[i] : M.H_CLASS[j]]; return !park || Math.abs(Math.min(dv, dh) - park) > 0.9;
+}
 const BUSY = { CROWN: 1, MIDTOWN: 1, NARROWS: 1, AZURE: 1, EASTBROOK: 0.75, IRONSIDE: 0.75, DOCKS: 0.7, VISTA: 0.6, AIRPORT: 0.5 };
 const NIGHT_LIVE = { AZURE: 1, NARROWS: 1, MIDTOWN: 0.9 };
 
@@ -90,7 +95,7 @@ export class Events {
     this.interiorT = 0;
     if (this.newsT > 0) this.newsT -= dt;
     // passengers of a car that has been removed are not released by the vehicle system: let ours go
-    this.sweepT = (this.sweepT || 0) - dt; if (this.sweepT <= 0) { this.sweepT = 2; for (const p of G.peds.list.slice()) if (p._ev && p.vehicle && p.vehicle.removed) G.peds.remove(p); for (const v of G.vehicles.list.slice()) if (v._ev && !v.persist && !v.isPlayer && v !== P.vehicle && (!v.driver || v.dead || v.driver.dead || v.driver._ev) && dist2(v.x, v.z, P.x, P.z) > 200) G.vehicles.removeVehicle(v); } // and wrecks we left behind
+    this.sweepT = (this.sweepT || 0) - dt; if (this.sweepT <= 0) { this.sweepT = 2; for (const p of G.peds.list.slice()) if (p._ev && p.vehicle && p.vehicle.removed) G.peds.remove(p); for (const v of G.vehicles.list.slice()) if (v._ev && !v.persist && !v.isPlayer && v !== P.vehicle && (!v.driver || v.dead || v.driver.dead || v.driver._ev)) { const d = dist2(v.x, v.z, P.x, P.z); if (d > 200 || (d > 40 && (!v.driver || v.driver.dead) && inLane(v) && unseen(v.x, v.z))) G.vehicles.removeVehicle(v); } } // and wrecks we left behind; a car left standing in a lane (nobody came for the road rage) is towed once nobody is looking
     this.svc.update(dt);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i];
