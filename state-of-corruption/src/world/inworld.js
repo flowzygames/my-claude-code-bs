@@ -120,9 +120,9 @@ export function buildingFor(r) {
   if (!RECTS) { RECTS = new Map(); for (const b of world.buildingRects || []) RECTS.set(b.x0.toFixed(2) + ',' + b.z0.toFixed(2) + ',' + b.x1.toFixed(2) + ',' + b.z1.toFixed(2), b); }
   return RECTS.get(r.x0.toFixed(2) + ',' + r.z0.toFixed(2) + ',' + r.x1.toFixed(2) + ',' + r.z1.toFixed(2)) || null;
 }
-// the building's collider minus the loaded rooms: an xz grid on the cut lines, solid cells kept (merged along x), and over
-// each room the solid part above its ceiling
-const CARVED = new Map(); // building record -> { cuts: [{x0,z0,x1,z1,y1}], boxes: [] }
+// the building's collider minus the loaded rooms: an xz grid on the cut lines; in each cell the solid height intervals left
+// once the cuts over it are taken out (a ground-floor room, a corridor upstairs, a lift shaft), merged along x
+const CARVED = new Map(); // building record -> { cuts: [{x0,z0,x1,z1,y0?,y1}], boxes: [] }
 export function carve(b, cut, on) {
   if (!b || !b.col) return;
   let c = CARVED.get(b); if (!c) { c = { cuts: [], boxes: [] }; CARVED.set(b, c); }
@@ -130,20 +130,32 @@ export function carve(b, cut, on) {
   if (c.boxes.length) { G.col.purge(c.boxes); c.boxes.length = 0; }
   if (!c.cuts.length) { b.col.dead = false; CARVED.delete(b); return; }
   b.col.dead = true;
-  const B = b.col, y1 = B.y1, xs = new Set([B.x0, B.x1]), zs = new Set([B.z0, B.z1]);
-  const cuts = c.cuts.map((q) => ({ x0: clamp(q.x0, B.x0, B.x1), z0: clamp(q.z0, B.z0, B.z1), x1: clamp(q.x1, B.x0, B.x1), z1: clamp(q.z1, B.z0, B.z1), y1: q.y1 }));
+  const B = b.col, xs = new Set([B.x0, B.x1]), zs = new Set([B.z0, B.z1]);
+  const cuts = c.cuts.map((q) => ({ x0: clamp(q.x0, B.x0, B.x1), z0: clamp(q.z0, B.z0, B.z1), x1: clamp(q.x1, B.x0, B.x1), z1: clamp(q.z1, B.z0, B.z1), y0: Math.max(B.y0, q.y0 ?? B.y0), y1: Math.min(B.y1, q.y1) }));
   for (const q of cuts) { xs.add(q.x0); xs.add(q.x1); zs.add(q.z0); zs.add(q.z1); }
   const X = [...xs].sort((a, b2) => a - b2), Z = [...zs].sort((a, b2) => a - b2);
-  for (let j = 0; j < Z.length - 1; j++) {
-    let run = null;
-    for (let i = 0; i < X.length - 1; i++) {
-      const mx = (X[i] + X[i + 1]) / 2, mz = (Z[j] + Z[j + 1]) / 2, inCut = cuts.some((q) => mx > q.x0 && mx < q.x1 && mz > q.z0 && mz < q.z1);
-      if (!inCut && X[i + 1] - X[i] > 1e-4) { if (run) run.x1 = X[i + 1]; else run = { x0: X[i], x1: X[i + 1] }; }
-      else if (run) { c.boxes.push(G.col.addBox(run.x0, Z[j], run.x1, Z[j + 1], B.y0, y1)); run = null; }
+  const solid = (mx, mz) => {
+    let iv = [[B.y0, B.y1]];
+    for (const q of cuts) {
+      if (!(mx > q.x0 && mx < q.x1 && mz > q.z0 && mz < q.z1) || q.y1 <= q.y0) continue;
+      const out = [];
+      for (const [a, b2] of iv) { if (q.y1 <= a || q.y0 >= b2) { out.push([a, b2]); continue; } if (q.y0 > a) out.push([a, q.y0]); if (q.y1 < b2) out.push([q.y1, b2]); }
+      iv = out;
     }
-    if (run) c.boxes.push(G.col.addBox(run.x0, Z[j], run.x1, Z[j + 1], B.y0, y1));
+    return iv;
+  };
+  for (let j = 0; j < Z.length - 1; j++) {
+    if (Z[j + 1] - Z[j] < 1e-4) continue;
+    const mz = (Z[j] + Z[j + 1]) / 2; let run = null;
+    const flush = () => { if (!run) return; for (const [a, b2] of run.iv) if (b2 - a > 0.01) c.boxes.push(G.col.addBox(run.x0, Z[j], run.x1, Z[j + 1], a, b2, a > B.y0 + 0.01 ? { noCam: false } : null)); run = null; };
+    for (let i = 0; i < X.length - 1; i++) {
+      if (X[i + 1] - X[i] < 1e-4) continue;
+      const iv = solid((X[i] + X[i + 1]) / 2, mz), key = iv.map((q) => q[0].toFixed(3) + '-' + q[1].toFixed(3)).join(',');
+      if (run !== null && run.key === key) run.x1 = X[i + 1];
+      else { flush(); run = { x0: X[i], x1: X[i + 1], iv, key }; }
+    }
+    flush();
   }
-  for (const q of cuts) if (q.y1 < y1 - 0.05) c.boxes.push(G.col.addBox(q.x0, q.z0, q.x1, q.z1, q.y1, y1, { noCam: false }));
 }
 
 // ================================================================ doors
@@ -188,6 +200,61 @@ export class Door {
   dispose() { G.col.purge([this.col]); if (this.root.parent) this.root.parent.remove(this.root); }
 }
 
+// ================================================================ the lift
+// One cab for every building: it closes round the player at a lift door, rides up or down the shaft to the other level and
+// opens there, with the camera riding inside it. No fade: the doors shut, the floor moves, the doors open. The cab has doors
+// front and back, so a floor upstairs can be laid either way round.
+const BOX = new THREE.BoxGeometry(1, 1, 1); BOX.userData.shared = true;
+export class Lift {
+  constructor(scene) {
+    const g = this.g = new THREE.Group(); g.name = 'lift cab'; g.visible = false; scene.add(g);
+    const wall = doorMat(0x9a9ea4, false), dark = doorMat(0x4a4e54, false), floor = doorMat(0x5a5048, false), light = new THREE.MeshBasicMaterial({ color: 0xfff0d8 });
+    const W = this.W = 1.7, H = 2.45;
+    const box = (m, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(BOX, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.castShadow = o.receiveShadow = false; g.add(o); return o; };
+    box(floor, 0, -0.03, 0, W, 0.06, W); box(wall, 0, H + 0.03, 0, W, 0.06, W); box(light, 0, H - 0.01, 0, 0.8, 0.02, 0.5);
+    box(wall, -W / 2, H / 2, 0, 0.05, H, W); box(wall, W / 2, H / 2, 0, 0.05, H, W);
+    box(doorMat(0xc8ccd0, false), -W / 2 + 0.06, 0.95, 0, 0.04, 0.04, W - 0.3);
+    this.doors = []; for (const z of [W / 2, -W / 2]) for (const sx of [-1, 1]) { const d = box(dark, sx * W / 4, H / 2, z, W / 2, H, 0.04); d.userData.sx = sx; d.userData.z = z; this.doors.push(d); }
+    this.lamp = new THREE.PointLight(0xfff0d8, 0, 4.5, 1.6); this.lamp.position.set(0, H - 0.25, 0); g.add(this.lamp);
+    this.ride = null; this._c = new THREE.Vector3(); this._l = new THREE.Vector3();
+  }
+  get busy() { return !!this.ride; }
+  // from / to: {x, z, y, yaw} (yaw: the way out of the cab at that end); done() when the doors are open at the other end
+  go(from, to, done = null) {
+    const P = G.player; if (this.ride || !P) return false;
+    P.controlLocked = true; P.vx = P.vz = 0; P.x = from.x; P.z = from.z; P.yaw = from.yaw + Math.PI;
+    this.ride = { from, to, done, t: 0, ph: 'close', y: from.y, T: Math.max(2.4, Math.abs(to.y - from.y) / 1.7) };
+    const r = 0.9; this.zone = addFloor({ x0: from.x - r, x1: from.x + r, z0: from.z - r, z1: from.z + r, h: from.y, ramp: { axis: 'x', a0: from.x - r, a1: from.x + r, h0: from.y, h1: from.y } });
+    this.g.visible = true; this.g.position.set(from.x, from.y, from.z); this.g.rotation.y = from.yaw; this.lamp.intensity = 2.2; this._doors(1, from.yaw, from.yaw);
+    if (G.audio) G.audio.play('door', 0.35);
+    return true;
+  }
+  // doors: k 0 open .. 1 shut, on the side facing yaw (relative to the cab's own turn)
+  _doors(k, yaw, cabYaw) {
+    const front = Math.cos(yaw - cabYaw) > 0; // +z side of the cab
+    for (const d of this.doors) { const mine = (d.userData.z > 0) === front, kk = mine ? k : 1; d.position.x = d.userData.sx * (this.W / 4 + (1 - kk) * this.W / 2 * 0.9); d.visible = kk > 0.02; }
+  }
+  tick(dt) {
+    const R = this.ride, P = G.player; if (!R) return;
+    R.t += dt; const f = R.from, t = R.to;
+    if (R.ph === 'close') { this._doors(Math.min(1, R.t / 0.6), f.yaw, f.yaw); if (R.t > 0.7) { R.ph = 'move'; R.t = 0; } }
+    else if (R.ph === 'move') { const k = Math.min(1, R.t / R.T), e = k * k * (3 - 2 * k); R.y = f.y + (t.y - f.y) * e; if (k >= 1) { R.ph = 'open'; R.t = 0; if (G.audio) G.audio.play('select', 0.3); } }
+    else if (R.ph === 'open') { this._doors(1 - Math.min(1, R.t / 0.6), t.yaw, f.yaw); if (R.t > 0.65) { this._end(); return; } }
+    this.g.position.set(f.x, R.y, f.z); this.zone.h = this.zone.ramp.h0 = this.zone.ramp.h1 = R.y;
+    P.x = f.x; P.z = f.z; P.y = R.y; P.vx = P.vz = 0; P.vy = 0; P.onGround = true; P.controlLocked = true;
+    // the camera rides in the back corner of the cab
+    const cam = G.cam; if (cam) { const y = this.g.rotation.y, c = Math.cos(y), s = Math.sin(y), bx = -0.55, bz = -0.6; this._c.set(f.x + c * bx + s * bz, R.y + 2.05, f.z - s * bx + c * bz); this._l.set(f.x + Math.sin(y) * 0.9, R.y + 1.35, f.z + Math.cos(y) * 0.9); cam.setCine(this._c, this._l, 70); }
+  }
+  _end() {
+    const R = this.ride, P = G.player; this.ride = null;
+    removeFloors([this.zone]); this.zone = null; this.g.visible = false; this.lamp.intensity = 0;
+    P.x = R.to.x; P.z = R.to.z; P.y = R.to.y; P.yaw = R.to.yaw; P.controlLocked = false; P.onGround = true;
+    if (G.cam) { G.cam.endCine(); G.cam.yaw = R.to.yaw; }
+    if (R.done) try { R.done(); } catch (e) { console.error(e); }
+  }
+  cancel() { if (this.ride) this._end(); }
+}
+
 // ================================================================ streaming
 const Q = { low: { r: 30, n: 6, ms: 3 }, phone: { r: 30, n: 6, ms: 3 }, medium: { r: 40, n: 10, ms: 4 }, high: { r: 48, n: 14, ms: 5 }, ultra: { r: 52, n: 16, ms: 6 } };
 export function budget() { const q = G.quality || {}; return q.phone ? Q.phone : Q[q.id] || Q.medium; }
@@ -203,7 +270,7 @@ export class InWorld {
     this.scene = scene; this.root = new THREE.Group(); this.root.name = 'interiors in place'; scene.add(this.root);
     this.providers = []; this.shells = new Map(); this.queue = []; this.cur = null; this.t = 0; this.scanT = 0; this.inside = null; this.k = 0; this.kT = 0;
     this.stats = { built: 0, unloaded: 0, maxSlice: 0, maxBuild: 0, slices: 0, aborted: 0 };
-    this.enabled = true; this._cand = [];
+    this.enabled = true; this._cand = []; this.lift = new Lift(scene);
   }
   provide(p) { this.providers.push(p); }
   shellFor(id) { return this.shells.get(id) || null; }
@@ -227,6 +294,7 @@ export class InWorld {
     if (this.scanT <= 0) { this.scanT = 0.4; this._scan(P); if (HOLES.length) setHoles(); }
     // ---- build in a slice of this frame
     this._work();
+    this.lift.tick(dt);
     // ---- doors
     for (const s of this.shells.values()) if (s.ready && s.doors.length) { const who = s.people ? s.people() : null; for (const d of s.doors) d.tick(dt, who); }
     // ---- where the player is

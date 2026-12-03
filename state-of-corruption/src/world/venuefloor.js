@@ -313,7 +313,7 @@ function hotelFloor(L, A, wN, wO, wC, c) {
   SI.cyl('shiny', (cx0 + cx1) / 2 + 0.6, cz1 - 0.15, 0.05, 0.06, 1.06, 1.12, 8, [1.2, 1.0, 0.5]);
   SI.wq('venueGlow', 'x', (cx0 + cx1) / 2 - 1.0, (cx0 + cx1) / 2 + 1.0, 1.15, 1.55, cz1 + 0.07, 1, VUV.vs_reception, [1, 1, 1]);
   // the elevators on the far wall
-  if (wO.axis === 'z') { const n = wO.n, at = wO.at, zm = (wO.a0 + wO.a1) / 2; for (const e of [-1, 1]) elevatorDoor('z', zm + e * 1.2, at, n); vq(true, 'z', zm - 1.0, zm + 1.0, 2.85, 3.25, at + n * 0.02, n, VUV.vs_lift); V.marks.push({ type: 'elevator', x: X(at + n * 1.2), z: Z(zm), r: 1.4 }); SI.light(at + n * 0.8, 2.6, zm, [1, 0.85, 0.65], 0.3, 2.2); }
+  if (wO.axis === 'z') { const n = wO.n, at = wO.at, zm = (wO.a0 + wO.a1) / 2; for (const e of [-1, 1]) elevatorDoor('z', zm + e * 1.2, at, n); vq(true, 'z', zm - 1.0, zm + 1.0, 2.85, 3.25, at + n * 0.02, n, VUV.vs_lift); V.marks.push({ type: 'elevator', x: X(at + n * 1.2), z: Z(zm), r: 1.4, yaw: n > 0 ? Math.PI / 2 : -Math.PI / 2 }); SI.light(at + n * 0.8, 2.6, zm, [1, 0.85, 0.65], 0.3, 2.2); }
   // a sitting area: two sofas facing over a coffee table on a big rug, floor lamps, plants
   const sx = (A.x0 + A.x1) / 2 + (wO.n > 0 ? 1.2 : -1.2), sz = (A.z0 + A.z1) / 2;
   rug(sx - 2.2, sz - 1.8, sx + 2.2, sz + 1.8, 0x7a2a2a, 0xb8905a);
@@ -344,7 +344,7 @@ function towerLobby(L, A, wN, wO, wC, c) {
   for (const [a, b] of inward > 0 ? [[0, ta], [tb, W]] : [[0, ta], [tb, W]]) if (b - a > 0.05) { SI.box('shopGlass', a, 0, tz - 0.03, b, 1.3, tz + 0.03, WHITE); SI.deco(a, 1.3, tz - 0.04, b, 1.34, tz + 0.04, 0x3a3e44, 'metal'); SI.addCol(a, tz - 0.05, b, tz + 0.05, 0, 1.6); }
   // elevators on the partition, behind the barrier
   const em = (wN.a0 + wN.a1) / 2; for (const e of [-1.6, 0, 1.6]) if (em + e > wN.a0 + 0.8 && em + e < wN.a1 - 0.8) elevatorDoor('x', em + e, S0, 1);
-  vq(true, 'x', em - 1.0, em + 1.0, 2.9, 3.3, S0 + 0.02, 1, VUV.vs_lift); V.marks.push({ type: 'elevator', x: X(em), z: Z(S0 + 1.3), r: 1.6 });
+  vq(true, 'x', em - 1.0, em + 1.0, 2.9, 3.3, S0 + 0.02, 1, VUV.vs_lift); V.marks.push({ type: 'elevator', x: X(em), z: Z(S0 + 1.3), r: 1.6, yaw: 0 });
   // the desk: screens and a sign-in book
   for (let k = 0; k < 2; k++) { const z = (cz0 + cz1) / 2 - 0.5 + k; SI.B.rbox('flat', X(sideX + inward * 1.55), Z(z), 0.22, 0.02, 1.1, 1.42, Math.PI / 2, C(0x16171a)); SI.B.rbox('venueGlow', X(sideX + inward * 1.53), Z(z), 0.2, 0.004, 1.12, 1.4, Math.PI / 2, [0.3, 0.6, 0.4]); }
   SI.wq('venueGlow', 'z', (cz0 + cz1) / 2 - 1.0, (cz0 + cz1) / 2 + 1.0, 1.15, 1.5, Math.max(cx0, cx1) * (inward > 0 ? 1 : 0) + Math.min(cx0, cx1) * (inward > 0 ? 0 : 1) + inward * 0.01, inward, VUV.vs_security, [1, 1, 1]);
@@ -366,7 +366,7 @@ function cinemaLobby(L, A, wN, wO, wC, c) {
   // lightbox posters along both long walls
   for (const w of [wO, wC]) for (let a = w.a0 + 0.3, k = 0; a < w.a1 - 1.0; a += 1.6, k++) { SI.wbox(w.axis, a - 0.05, a + 0.95, 1.05, 2.65, w.at, w.n, 0.08, 0x1c1c1c, 'flat', { collide: false }); SI.wq('venueGlow', w.axis, a, a + 0.9, 1.1, 2.6, w.at + w.n * 0.085, w.n, VUV['mv' + (k % 4)], [0.95, 0.95, 0.95]); }
   // the doors to the auditorium on the partition, ropes leading there
-  if (wN.a1 - wN.a0 > 2.4) { const dx = wN.a1 - 1.3; doorLeaf('x', dx - 0.95, dx - 0.02, S0, 1, 0x5a1a1a, 2.3); doorLeaf('x', dx + 0.02, dx + 0.95, S0, 1, 0x5a1a1a, 2.3); vq(true, 'x', dx - 0.8, dx + 0.8, 2.5, 2.85, S0 + 0.05, 1, VUV.vs_screen); V.marks.push({ type: 'screen', x: X(dx), z: Z(S0 + 0.9), r: 1.2 }); stanchions(dx - 1.2, S0 + 1.2, dx - 1.2, S0 + 3.8); }
+  if (wN.a1 - wN.a0 > 2.4) { const dx = wN.a1 - 1.3; doorLeaf('x', dx - 0.95, dx - 0.02, S0, 1, 0x5a1a1a, 2.3); doorLeaf('x', dx + 0.02, dx + 0.95, S0, 1, 0x5a1a1a, 2.3); vq(true, 'x', dx - 0.8, dx + 0.8, 2.5, 2.85, S0 + 0.05, 1, VUV.vs_screen); V.marks.push({ type: 'screen', x: X(dx), z: Z(S0 + 0.9), r: 1.2, yaw: 0 }); stanchions(dx - 1.2, S0 + 1.2, dx - 1.2, S0 + 3.8); }
   // a cardboard standee and a bench
   { const x = fdx + (fdx > W / 2 ? -2.4 : 2.4), z = D - 2.4; if (x > 1 && x < W - 1) { SI.deco(x - 0.5, 0, z - 0.05, x + 0.5, 1.9, z + 0.05, 0x1c1c1c); SI.qz('venueAtlas', x - 0.48, x + 0.48, 0.05, 1.85, z + 0.055, 1, VUV['mv' + R.int(0, 3)]); SI.addCol(x - 0.5, z - 0.1, x + 0.5, z + 0.1, 0, 1.9); } }
   for (let x = 1.8; x < W - 1; x += 3.2) for (let z = S0 + 2.0; z < D - 1; z += 3.0) SI.light(x, H - 0.4, z, [1, 0.5, 0.45], 0.3, 3.4);
@@ -497,9 +497,10 @@ export function back(kind, L, o) {
     case 'bank': {
       // the staff side: lockers, a break table, the stairwell down to the vault level
       const segs = northFree(); if (segs[0]) lockerRow('x', segs[0][0], segs[0][1], 0, 1, 0x3a4a5a);
-      const tm = (s0 + s1) / 2; SI.cyl('flat', tm, BD * 0.5, 0.45, 0.45, 0.72, 0.75, 12, 0xd8d8d0); SI.cyl('flat', tm, BD * 0.5, 0.05, 0.05, 0, 0.72, 6, 0x2a2a2e); SI.addCol(tm - 0.4, BD * 0.5 - 0.4, tm + 0.4, BD * 0.5 + 0.4, 0, 0.75); for (let k = 0; k < 3; k++) { const a = k * 2.1; SI.chair(tm + Math.sin(a) * 0.75, BD * 0.5 + Math.cos(a) * 0.75, a + Math.PI, 0x3a3a40); }
+      const tm = (s0 + s1) / 2; if (!(o.plan && o.plan.stair)) { SI.cyl('flat', tm, BD * 0.5, 0.45, 0.45, 0.72, 0.75, 12, 0xd8d8d0); SI.cyl('flat', tm, BD * 0.5, 0.05, 0.05, 0, 0.72, 6, 0x2a2a2e); SI.addCol(tm - 0.4, BD * 0.5 - 0.4, tm + 0.4, BD * 0.5 + 0.4, 0, 0.75); for (let k = 0; k < 3; k++) { const a = k * 2.1; SI.chair(tm + Math.sin(a) * 0.75, BD * 0.5 + Math.cos(a) * 0.75, a + Math.PI, 0x3a3a40); } } // in place the stair to the vault takes this room
       // the stair door on the outer wall, clear of a side back door
       let sz = BD - 1.6; if (!backNorth && Math.abs(sz - bdz) < 2.2) sz = bdz > BD / 2 ? bdz - 2.4 : bdz + 2.4; sz = clamp(sz, 1.0, BD - 1.2);
+      if (o.plan && o.plan.stair) { const st = o.plan.stair; SI.wq('venueGlow', 'x', st.x0 + 0.1, st.x1 - 0.1, 2.35, 2.6, BD - 0.02, -1, VUV.vs_stairs, [1, 1, 1]); V.spots.stairsTop = { x: X((st.x0 + st.x1) / 2), z: Z(st.zt + 0.5), yaw: Math.PI }; return true; }
       doorLeaf('z', sz - 0.55, sz + 0.55, outerX, outN, 0x5a5e64); SI.wq('venueGlow', 'z', sz - 0.6, sz + 0.6, 2.35, 2.6, outerX + outN * 0.06, outN, VUV.vs_stairs, [1, 1, 1]);
       V.spots.stairsTop = { x: X(outerX + outN * 0.8), z: Z(sz), yaw: outN > 0 ? -Math.PI / 2 : Math.PI / 2 };
       return true;
@@ -514,10 +515,13 @@ export function back(kind, L, o) {
 }
 
 // ---------------------------------------------------------------- annexes (built beside the shop, reached by stairs, elevator or doors)
-function annexRoom(L, x0, z0, x1, z1, H, floorMat, floorHex, wallHex, ceilHex = 0xe8e8e4, wallMat = 'flat') {
+function annexRoom(L, x0, z0, x1, z1, H, floorMat, floorHex, wallHex, ceilHex = 0xe8e8e4, wallMat = 'flat', gaps = {}) {
   const B = SI.B; B.flat(floorMat, X(x0), Z(z0), X(x1), Z(z1), 0, floorMat.startsWith('i') ? 3 : 4, C(floorHex, 1.2));
   B.quad('flat', X(x0), H, Z(z0), X(x1), H, Z(z0), X(x1), H, Z(z1), X(x0), H, Z(z1), 0, -1, 0, 0, 0, 1, 1, ...C(ceilHex, 0.9));
-  const t = 0.25; SI.solid(x0 - t, 0, z0 - t, x1 + t, H, z0, wallHex, wallMat, { noTop: true }); SI.solid(x0 - t, 0, z1, x1 + t, H, z1 + t, wallHex, wallMat, { noTop: true }); SI.solid(x0 - t, 0, z0, x0, H, z1, wallHex, wallMat, { noTop: true }); SI.solid(x1, 0, z0, x1 + t, H, z1, wallHex, wallMat, { noTop: true });
+  const t = 0.25, hd = 2.25;
+  const wx = (a0, a1, b0, b1, g) => { if (!g) { SI.solid(a0, 0, b0, a1, H, b1, wallHex, wallMat, { noTop: true }); return; } SI.solid(a0, 0, b0, g[0], H, b1, wallHex, wallMat, { noTop: true }); SI.solid(g[1], 0, b0, a1, H, b1, wallHex, wallMat, { noTop: true }); SI.solid(g[0], hd, b0, g[1], H, b1, wallHex, wallMat, { noTop: true }); };
+  const wz = (a0, a1, b0, b1, g) => { if (!g) { SI.solid(a0, 0, b0, a1, H, b1, wallHex, wallMat, { noTop: true }); return; } SI.solid(a0, 0, b0, a1, H, g[0], wallHex, wallMat, { noTop: true }); SI.solid(a0, 0, g[1], a1, H, b1, wallHex, wallMat, { noTop: true }); SI.solid(a0, hd, g[0], a1, H, g[1], wallHex, wallMat, { noTop: true }); };
+  wx(x0 - t, x1 + t, z0 - t, z0, gaps.n); wx(x0 - t, x1 + t, z1, z1 + t, gaps.s); wz(x0 - t, x0, z0, z1, gaps.w); wz(x1, x1 + t, z0, z1, gaps.e);
   SI.addCol(x0, z0, x1, z1, H, H + 1);
   L.rooms.push({ x0: X(x0), z0: Z(z0), x1: X(x1), z1: Z(z1), y1: H });
   const b = L.bounds; b.x0 = Math.min(b.x0, X(x0) - 1); b.z0 = Math.min(b.z0, Z(z0) - 1); b.x1 = Math.max(b.x1, X(x1) + 1); b.z1 = Math.max(b.z1, Z(z1) + 1); b.y1 = Math.max(b.y1, H);
@@ -530,11 +534,11 @@ export function annex(kind, L, o) {
   if (kind === 'bank') {
     // the vault level: a stair landing, a barred gate, the deposit-box room, the round vault door and the vault itself
     const H = 3.0, ax = AX;
-    annexRoom(L, ax, 0, ax + 13, 10, H, 'concrete', 0x8a8a84, 0xc8c4b8, 0xd8d8d4, 'concrete');
+    annexRoom(L, ax, 0, ax + 13, 10, H, 'concrete', 0x8a8a84, 0xc8c4b8, 0xd8d8d4, 'concrete', o.plan ? { n: [ax + 0.3, ax + 1.5] } : {});
     SI.solid(ax, 0, 3.9, ax + 1.2, H, 4.1, 0xc8c4b8, 'concrete'); SI.solid(ax + 2.8, 0, 3.9, ax + 8, H, 4.1, 0xc8c4b8, 'concrete'); // landing | boxes
     SI.solid(ax + 4, 0, 0, ax + 13, H, 4.1, 0x9a968c, 'concrete'); // solid rock beside the landing
     SI.solid(ax + 7.9, 0, 4.1, ax + 8.5, H, 6.0, 0x6a6e74, 'metal'); SI.solid(ax + 7.9, 0, 8.0, ax + 8.5, H, 10, 0x6a6e74, 'metal'); SI.solid(ax + 7.9, 2.4, 6.0, ax + 8.5, H, 8.0, 0x6a6e74, 'metal'); // the vault wall with its doorway
-    for (let k = 0; k < 6; k++) SI.deco(ax + 0.3, k * 0.42, 0.2 + k * 0.5, ax + 1.6, k * 0.42 + 0.06, 0.7 + k * 0.5, 0x8a8a84, 'concrete');
+    if (!o.plan) for (let k = 0; k < 6; k++) SI.deco(ax + 0.3, k * 0.42, 0.2 + k * 0.5, ax + 1.6, k * 0.42 + 0.06, 0.7 + k * 0.5, 0x8a8a84, 'concrete');
     // deposit boxes on three walls of the box room and the back of the vault
     for (const [axis, a0, a1, at, n] of [['x', ax + 0.2, ax + 7.8, 9.98, -1], ['z', 4.3, 9.8, ax + 0.02, 1], ['x', ax + 3.0, ax + 7.8, 4.12, 1], ['z', 4.8, 9.6, ax + 12.98, -1]]) { SI.wbox(axis, a0, a1, 0.3, 2.5, at, n, 0.06, 0x6a5a3a, 'metal', { collide: false }); for (let a = a0; a < a1 - 0.2; a += 1.4) SI.wq('venueAtlas', axis, a, Math.min(a1, a + 1.4), 0.32, 2.48, at + n * 0.065, n, VUV.boxes); }
     SI.solid(ax + 3.2, 0, 6.4, ax + 5.6, 0.92, 7.4, [0.7, 0.72, 0.76], 'metal'); SI.lamp(ax + 4, 7, H, 'panel', [0.95, 0.97, 1.0]); SI.lamp(ax + 2, 2, H, 'panel', [0.95, 0.97, 1.0]); SI.lamp(ax + 10.5, 7, H, 'panel', [1, 0.95, 0.85]);
@@ -552,18 +556,19 @@ export function annex(kind, L, o) {
   if (kind === 'hotel') {
     // the corridor upstairs and the room you rent
     const H = 2.8, cx = AX, cz1 = 22; const fl = 2 + R.int(1, 6);
-    annexRoom(L, cx, 0, cx + 3, cz1, H, 'icarpet', 0x6a2a3a, 0xe8dcc4, 0xf0ece4, 'ipaper');
+    const mineK = o.plan ? 2 * (R.int(0, Math.floor((cz1 - 1.5 - 3.2) / 3.2))) + 1 : -1, mineZ = 3.2 + Math.floor(mineK / 2) * 3.2; // in place: an east-side door, so the room can open off it
+    annexRoom(L, cx, 0, cx + 3, cz1, H, 'icarpet', 0x6a2a3a, 0xe8dcc4, 0xf0ece4, 'ipaper', o.plan ? { e: [mineZ - 0.48, mineZ + 0.48] } : {});
     SI.B.flat('paint', X(cx + 0.7), Z(0.2), X(cx + 2.3), Z(cz1 - 0.2), 0.006, 1, C(0x9a3a2a, 1));
-    elevatorDoor('x', cx + 1.5, 0, 1); V.marks.push({ type: 'elevator', x: X(cx + 1.5), z: Z(1.3), r: 1.3, area: 'corridor' });
-    const doors = []; let k = 0; for (let z = 3.2; z < cz1 - 1.5; z += 3.2) for (const [at, n] of [[cx, 1], [cx + 3, -1]]) { k++; const num = fl * 100 + k; doorLeaf('z', z - 0.48, z + 0.48, at, n, 0x5a3a24); plateNum('z', z, at + n * 0.03, n, 1.65, num); doors.push({ x: X(at + n * 0.7), z: Z(z), num, yaw: n > 0 ? -Math.PI / 2 : Math.PI / 2 }); SI.cyl('neon', at + n * 0.06, z + 0.85, 0.05, 0.04, 2.0, 2.2, 6, [2.4, 1.9, 1.2]); SI.light(at + n * 0.3, 2.1, z + 0.85, [1, 0.8, 0.55], 0.28, 1.8); }
+    elevatorDoor('x', cx + 1.5, 0, 1); V.marks.push({ type: 'elevator', x: X(cx + 1.5), z: Z(1.3), r: 1.3, area: 'corridor', yaw: 0 });
+    const doors = []; let k = 0; for (let z = 3.2; z < cz1 - 1.5; z += 3.2) for (const [at, n] of [[cx, 1], [cx + 3, -1]]) { k++; const num = fl * 100 + k; if (!(o.plan && k - 1 === mineK)) doorLeaf('z', z - 0.48, z + 0.48, at, n, 0x5a3a24); plateNum('z', z, at + n * 0.03, n, 1.65, num); doors.push({ x: X(at + n * 0.7), z: Z(z), num, yaw: n > 0 ? -Math.PI / 2 : Math.PI / 2 }); SI.cyl('neon', at + n * 0.06, z + 0.85, 0.05, 0.04, 2.0, 2.2, 6, [2.4, 1.9, 1.2]); SI.light(at + n * 0.3, 2.1, z + 0.85, [1, 0.8, 0.55], 0.28, 1.8); }
     windowView('x', cx + 0.5, cx + 2.5, 0.9, 2.4, cz1, -1);
     SI.solid(cx + 2.3, 0, cz1 - 3.0, cx + 3, 1.2, cz1 - 2.2, 0xd8d8dc, 'metal'); SI.wq('neon', 'z', cz1 - 2.9, cz1 - 2.3, 0.9, 1.1, cx + 2.29, -1, [0, 0, 1, 1], [0.4, 0.8, 1.2]);
-    const mine = doors[R.int(0, doors.length - 1)]; V.hotel = { floor: fl, doors, mine };
+    const mine = o.plan ? doors[mineK] : doors[R.int(0, doors.length - 1)]; V.hotel = { floor: fl, doors, mine };
     V.areas.corridor = area(cx, 0, cx + 3, cz1, { spawn: { x: X(cx + 1.5), z: Z(1.8), yaw: 0 }, tint: 0xffe8cc, level: 0.9, lights: [[X(cx + 1.5), H - 0.3, Z(5), 0xffd8a8, 9], [X(cx + 1.5), H - 0.3, Z(13), 0xffd8a8, 9], [X(cx + 1.5), H - 0.3, Z(20), 0xffd8a8, 8]] });
     // the room
     const rx = AX + 8, rw = 6, rd = 7;
-    annexRoom(L, rx, 0, rx + rw, rd, H, 'icarpet', 0xb8a890, 0xece4d4, 0xf4f0e8, 'ipaper');
-    doorLeaf('x', rx + 0.6, rx + 1.5, 0, 1, 0x5a3a24); V.marks.push({ type: 'roomdoor', x: X(rx + 1.05), z: Z(0.9), r: 1.0, area: 'room' });
+    annexRoom(L, rx, 0, rx + rw, rd, H, 'icarpet', 0xb8a890, 0xece4d4, 0xf4f0e8, 'ipaper', o.plan ? { n: [rx + 0.57, rx + 1.53] } : {});
+    if (o.plan) V.hotel.roomDoor = { x: X(rx + 0.6), z: Z(-0.12), corr: { x: X(cx + 3), z: Z(mineZ) } }; else doorLeaf('x', rx + 0.6, rx + 1.5, 0, 1, 0x5a3a24); V.marks.push({ type: 'roomdoor', x: X(rx + 1.05), z: Z(0.9), r: 1.0, area: 'room' });
     const bx0 = rx + rw - 2.3; SI.solid(bx0 - 0.08, 0, 0, bx0 + 0.08, H, 1.6, 0xe8e8e4); SI.solid(bx0 - 0.08, 0, 2.5, bx0 + 0.08, H, 2.6, 0xe8e8e4); SI.solid(bx0, 0, 2.5, rx + rw, H, 2.6, 0xe8e8e4); // bathroom walls, doorway at z 1.6-2.5
     SI.B.flat('paint', X(bx0 + 0.1), Z(0.05), X(rx + rw - 0.05), Z(2.45), 0.006, 1, C(0xe8eef0, 1)); SI.solid(rx + rw - 1.0, 0, 0.1, rx + rw - 0.1, 0.55, 1.6, 0xf4f4f4); SI.cyl('flat', bx0 + 0.55, 0.45, 0.2, 0.22, 0, 0.42, 10, 0xf4f4f4); SI.deco(bx0 + 0.15, 0.85, 1.9, bx0 + 0.7, 0.92, 2.42, 0xf4f4f4); SI.picture('z', 1.95, 2.4, 1.2, 1.9, bx0 + 0.09, 1, UV.mirror); SI.light(bx0 + 1.1, 2.4, 1.2, [0.95, 0.97, 1], 0.35, 1.8);
     L.rooms.push({ x0: X(bx0), z0: Z(0), x1: X(rx + rw), z1: Z(2.5), y1: H });
@@ -583,7 +588,7 @@ export function annex(kind, L, o) {
     annexRoom(L, ox, 0, ox + w, d, H, 'icarpet', 0x5a6068, 0xe8e8e4, 0xf0f0ee);
     for (let x = ox + 0.6; x < ox + w - 0.6; x += 4) windowView('x', x, Math.min(ox + w - 0.6, x + 3.6), 0.9, 2.8, d, -1);
     for (let z = 0.8; z < d - 0.6; z += 4) windowView('z', z, Math.min(d - 0.6, z + 3.6), 0.9, 2.8, ox + w, -1);
-    elevatorDoor('x', ox + 1.6, 0, 1); elevatorDoor('x', ox + 3.4, 0, 1); V.marks.push({ type: 'elevator', x: X(ox + 2.5), z: Z(1.4), r: 1.5, area: 'floor' });
+    elevatorDoor('x', ox + 1.6, 0, 1); elevatorDoor('x', ox + 3.4, 0, 1); V.marks.push({ type: 'elevator', x: X(ox + 2.5), z: Z(1.4), r: 1.5, area: 'floor', yaw: 0 });
     SI.solid(ox + 0.6, 0, 4.0, ox + 3.6, 1.05, 4.6, 0xe8e8ec); SI.wq('venueGlow', 'x', ox + 0.8, ox + 3.4, 1.4, 2.3, 0.02, 1, VUV.screen, [0.8, 0.8, 0.8]);
     // pods of four desks with low partitions
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const px = ox + 7 + i * 4.2, pz = 4.5 + j * 6.0; SI.solid(px - 1.5, 0, pz - 0.03, px + 1.5, 1.25, pz + 0.03, 0x8a96a0); SI.solid(px - 0.03, 0, pz - 1.5, px + 0.03, 1.25, pz + 1.5, 0x8a96a0); for (const [dx, dz, yaw] of [[-0.75, -0.75, 0], [0.75, -0.75, 0], [-0.75, 0.75, Math.PI], [0.75, 0.75, Math.PI]]) screenDesk(L, px + dx, pz + dz * 0.75, yaw === 0 ? Math.PI : 0, 'worker', 0xd8d8d4); SI.lamp(px, pz, H, 'panel', [0.95, 0.97, 1.0]); }
@@ -616,7 +621,7 @@ export function annex(kind, L, o) {
     for (let r = 0; r < 8; r++) { const z = 6.0 + r * 1.3; for (let s = 0; s < 10; s++) { const x = ax + 1.6 + s * 0.6 + (s >= 5 ? 1.6 : 0); SI.deco(x - 0.25, 0.4, z - 0.25, x + 0.25, 0.48, z + 0.25, 0x8a1a24); SI.deco(x - 0.25, 0.48, z + 0.2, x + 0.25, 1.05, z + 0.3, 0x8a1a24); SI.deco(x - 0.3, 0, z - 0.2, x - 0.26, 0.7, z + 0.25, 0x1c1c1c); V.seatsFilm.push({ x: X(x), z: Z(z - 0.02), yaw: Math.PI, y: 0.15, anim: 'sit', who: 'film' }); } SI.addCol(ax + 1.3, z - 0.3, ax + 4.3, z + 0.32, 0, 1.0); SI.addCol(ax + 5.9, z - 0.3, ax + 8.9 + 1.6, z + 0.32, 0, 1.0); SI.glow(ax + 4.5, 0.01, z + 0.4, ax + 5.7, 0.02, z + 0.45, [0.6, 0.4, 0.2]); }
     for (const x of [ax + 0.08, ax + w - 0.08]) for (let z = 4; z < d - 1; z += 4) { SI.cyl('neon', x, z, 0.08, 0.06, 2.6, 2.8, 6, [1.4, 0.8, 0.5]); SI.light(x + (x < ax + 1 ? 0.3 : -0.3), 2.7, z, [1, 0.6, 0.4], 0.22, 1.8); }
     SI.wq('neon', 'x', ax + w / 2 - 0.4, ax + w / 2 + 0.4, 2.3, 2.5, d - 0.02, -1, [0, 0, 1, 1], [0.3, 1.4, 0.5]);
-    V.marks.push({ type: 'exitscreen', x: X(ax + w / 2), z: Z(d - 0.9), r: 1.0, area: 'screen' });
+    V.marks.push({ type: 'exitscreen', x: X(ax + w / 2), z: Z(d - 0.9), r: 1.0, area: 'screen', yaw: Math.PI });
     V.areas.screen = area(ax, 0, ax + w, d, { spawn: { x: X(ax + w / 2), z: Z(d - 1.6), yaw: Math.PI }, tint: 0x8a90a8, level: 0.3, lights: [[X(ax + w / 2), 4, Z(3), 0x8aa0ff, 14], [X(ax + w / 2), 3, Z(10), 0x604040, 6], [X(ax + w / 2), 2.5, Z(d - 2), 0x604030, 5]] });
     return;
   }
@@ -665,13 +670,13 @@ export function placeProps(si, L) {
   if (!VP.made) return; hideProps(); const V = L.v; VP.on = { kind: L.kind, L };
   if (V.dance) { const d = V.dance, nx = Math.floor((d.x1 - d.x0) / 0.9), nz = Math.floor((d.z1 - d.z0) / 0.9), m = new THREE.Matrix4(); let n = 0; VP.tileGrid = { nx, nz }; for (let j = 0; j < nz; j++) for (let i = 0; i < nx && n < 120; i++) { m.makeTranslation(d.x0 + 0.45 + i * 0.9 + ((d.x1 - d.x0) - nx * 0.9) / 2, 0, d.z0 + 0.45 + j * 0.9 + ((d.z1 - d.z0) - nz * 0.9) / 2); VP.tiles.setMatrixAt(n++, m); } VP.tiles.count = n; VP.tiles.instanceMatrix.needsUpdate = true; VP.tiles.visible = true;
     V.heads.forEach((h, k) => { const b = VP.beams[k]; if (!b) return; b.position.set(h.x, h.y, h.z); b.scale.set(0.9, 4.2, 0.9); b.visible = true; });
-    for (const l of VP.lasers) { l.position.set(V.spots.dj.x, 2.3, V.spots.dj.z + 1.2); l.visible = true; l.scale.z = 9; }
+    const rt = L.frot || 0; for (const l of VP.lasers) { l.position.set(V.spots.dj.x + Math.sin(rt) * 1.2, 2.3, V.spots.dj.z + Math.cos(rt) * 1.2); l.visible = true; l.scale.z = 9; }
     VP.ball.position.set((d.x0 + d.x1) / 2, L.H - 1.1, (d.z0 + d.z1) / 2); VP.ball.visible = true;
     VP.fog.forEach((f, k) => { f.position.set(d.x0 + (d.x1 - d.x0) * ((k % 3) + 0.5) / 3, 0.6, d.z0 + (d.z1 - d.z0) * (k < 3 ? 0.3 : 0.75)); f.scale.set(5, 2.2, 1); f.visible = true; });
-    VP.led.position.set(V.led.x, V.led.y + 0.4, V.led.z); VP.led.scale.set(V.led.w, V.led.h, 1); VP.led.visible = true; }
-  if (V.vault) { const g = V.vault.gate; VP.gate.position.set((g.x0 + g.x1) / 2, 0, g.z); VP.gate.rotation.set(0, 0, 0); VP.gate.visible = true; const d = V.vault.door; VP.vdoor.position.set(d.hx, 0, d.hz); VP.vdoor.rotation.set(0, 0, 0); VP.vdoor.visible = true; V.vault.carts.forEach((c, k) => { const grp = VP.cash[k]; grp.position.set(c.x, 0, c.z); grp.visible = true; for (const m of grp.children) m.visible = true; }); VP.gold.position.set(V.vault.gold.x, 1.6, V.vault.gold.z); VP.gold.visible = true; }
-  if (V.turn) V.turn.forEach((t, k) => { const f = VP.flaps[k]; if (!f) return; f.position.set(t.x, 0.75, t.z); f.scale.set(t.w, 1, 1); f.rotation.set(0, 0, 0); f.visible = true; t.flap = f; });
-  if (V.screen) { const s = V.screen; VP.film.position.set(s.x, s.y, s.z + 0.02); VP.film.scale.set(s.w, s.h, 1); VP.film.visible = true; }
+    VP.led.position.set(V.led.x, V.led.y + 0.4, V.led.z); VP.led.rotation.set(0, L.frot || 0, 0); VP.led.scale.set(V.led.w, V.led.h, 1); VP.led.visible = true; }
+  if (V.vault) { const g = V.vault.gate; VP.gate.position.set(g.x, g.y || 0, g.z); VP.gate.rotation.set(0, g.frot || 0, 0); VP.gate.visible = true; const d = V.vault.door; VP.vdoor.position.set(d.hx, d.y || 0, d.hz); VP.vdoor.rotation.set(0, d.frot || 0, 0); VP.vdoor.visible = true; V.vault.carts.forEach((c, k) => { const grp = VP.cash[k]; grp.position.set(c.x, c.y || 0, c.z); grp.rotation.set(0, c.frot || 0, 0); grp.visible = true; for (const m of grp.children) m.visible = true; }); const gd = V.vault.gold; VP.gold.position.set(gd.x, (gd.y || 0) + 1.6, gd.z); VP.gold.rotation.set(0, gd.frot || 0, 0); VP.gold.visible = true; }
+  if (V.turn) V.turn.forEach((t, k) => { const f = VP.flaps[k]; if (!f) return; f.position.set(t.x, 0.75, t.z); f.scale.set(t.w, 1, 1); f.rotation.set(0, t.frot || 0, 0); f.visible = true; t.flap = f; });
+  if (V.screen) { const s = V.screen, rt = s.frot || 0; VP.film.position.set(s.x + Math.sin(rt) * 0.02, s.y, s.z + Math.cos(rt) * 0.02); VP.film.rotation.set(0, rt, 0); VP.film.scale.set(s.w, s.h, 1); VP.film.visible = true; }
   void si;
 }
 export function props() { return VP; }

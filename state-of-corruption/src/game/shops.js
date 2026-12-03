@@ -904,7 +904,7 @@ export class Shops {
   _power(I, off) {
     I.powerOff = off; SFX.gate(); const lights = G.interiors.lights;
     lights.forEach((l, i) => { l.intensity = off ? (i === 2 ? 0.8 : 0.4) : l.userData.base; if (off) l.color.setHex(0xff3020); else l.color.setHex(I.L.lights[i][3]); });
-    G.sky.setInterior(true, off ? 0x401818 : I.L.tint, off ? 0.18 : I.L.level * (I.night ? 0.5 : 1));
+    if (I.shell) I.shell.look = { tint: off ? 0x401818 : I.L.tint, level: off ? 0.18 : I.L.level * (I.night ? 0.5 : 1) }; else G.sky.setInterior(true, off ? 0x401818 : I.L.tint, off ? 0.18 : I.L.level * (I.night ? 0.5 : 1));
     for (const c of I.cams) if (c.obj) c.obj.ledMat.color.setHex(off || !c.alive ? 0x200808 : 0xff2020);
     help(off ? 'Lights out. <b>The cameras are dead</b>; the alarm runs on its battery.' : 'Power back on.', 4);
     if (off && I.open) { I.crime = true; for (const c of I.cust) { c.setState('scripted'); c.idleAnim = 'cower'; } if (I.clerk && !I.clerk.dead && !I.rob) { I.clerk.say('clerkTrespass'); I.trespT = Math.max(I.trespT, 6); } }

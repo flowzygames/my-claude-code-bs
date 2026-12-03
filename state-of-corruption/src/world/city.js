@@ -194,9 +194,13 @@ function awning(b, g, t0, t1, y0, col, dr) {
 function entrance(b, g, tc, cellW, cellH, y0, tint, dr, grand, u0 = 0) {
   const dw = Math.min(cellW - 0.5, grand ? 2.8 : 1.9) / 2, ph = Math.min(cellH, 3.4);
   const sc = mulc(tint, 0.8, 0.1);
-  obox(b, 'concrete', g, tc - cellW / 2 + 0.05, tc + cellW / 2 - 0.05, 0, u0 + 0.16, y0, y0 + ph, sc, false, 3);
-  oquad(b, 'flat', g, tc - dw, tc + dw, u0 + 0.17, y0, y0 + 2.5, DARK);
-  for (const sg of [-1, 1]) { oquad(b, 'shiny', g, tc + (sg < 0 ? -dw + 0.08 : 0.04), tc + (sg < 0 ? -0.04 : dw - 0.08), u0 + 0.18, y0 + 0.12, y0 + 2.36, [0.1, 0.13, 0.16]); obox(b, 'shiny', g, tc + sg * 0.16 - 0.02, tc + sg * 0.16 + 0.02, u0 + 0.18, u0 + 0.24, y0 + 0.9, y0 + 1.5, [1.2, 1.1, 0.8]); }
+  // the surround is two jambs and a lintel, so the doorway itself is open: the door is a pane of the glass facade material,
+  // which gives way to the lobby behind it when that room is built in place (world/inworld.js facade holes)
+  obox(b, 'concrete', g, tc - cellW / 2 + 0.05, tc - dw, 0, u0 + 0.16, y0, y0 + ph, sc, false, 3);
+  obox(b, 'concrete', g, tc + dw, tc + cellW / 2 - 0.05, 0, u0 + 0.16, y0, y0 + ph, sc, false, 3);
+  obox(b, 'concrete', g, tc - dw, tc + dw, 0, u0 + 0.16, y0 + 2.5, y0 + ph, sc, false, 3, { sides: FRONT3(g).sides, bottom: true });
+  b.setAux(0.37, dw * 2, 2.5, 1); oquad(b, 'glass', g, tc - dw, tc + dw, u0 + 0.1, y0, y0 + 2.5, lin(0x3a4a58, 1.1), [0, 0, 1 / 8, 1 / 8]); b.clearAux();
+  for (const sg of [-1, 1]) obox(b, 'shiny', g, tc + sg * 0.16 - 0.02, tc + sg * 0.16 + 0.02, u0 + 0.1, u0 + 0.16, y0 + 0.9, y0 + 1.5, [1.2, 1.1, 0.8]);
   oquad(b, 'nightglow', g, tc - dw, tc + dw, u0 + 0.18, y0 + 2.5, y0 + 2.7, [2.2, 1.9, 1.3]);
   const cw = grand ? Math.min(cellW * 0.7, 4.6) : dw + 0.5, out = grand ? 3.0 : 1.3, cy = y0 + (grand ? 3.3 : 2.85);
   obox(b, grand ? 'shiny' : 'flat', g, tc - cw, tc + cw, 0, u0 + out, cy, cy + 0.16, grand ? [0.3, 0.32, 0.36] : DARK, true);

@@ -266,7 +266,7 @@ export class ShopInterior {
     const Ws = plan ? plan.Ws : Math.round(W * R.range(0.54, 0.62) * 2) / 2;
     const stock = left ? { x0: 0, x1: Ws } : { x0: W - Ws, x1: W }, office = left ? { x0: Ws + PT, x1: W } : { x0: 0, x1: W - Ws - PT }, px = left ? Ws : W - Ws - PT;
     const sideX = left ? 0 : W, inward = left ? 1 : -1; // the counter-side wall and the direction into the room from it
-    const cType = plan && plan.cType ? plan.cType : K.counter; const L = this.L = shell ? { shell } : {}; Object.assign(L, { kind, shop, W, D, BD, S0, H, left, browse: [], seats: [], queue: [], cams: [], pirs: [], cases: [], racks: [], spots: {}, zones: {}, lights: [], fixtures: [], rooms: [], v: { seats: [], spots: {}, marks: [], areas: {} }, inworld: !!plan });
+    const cType = plan && plan.cType ? plan.cType : K.counter; const L = this.L = shell ? { shell } : {}; Object.assign(L, { kind, shop, W, D, BD, S0, H, left, browse: [], seats: [], queue: [], cams: [], pirs: [], cases: [], racks: [], spots: {}, zones: {}, lights: [], fixtures: [], rooms: [], v: { seats: [], spots: {}, marks: [], areas: {} }, inworld: !!plan, noHeater: !!(plan && plan.stair) });
     L.stock = stock; L.office = office;
     L.world = plan ? (x, z) => { const f = plan.regs.main; return { x: f.X(OX + x, OZ + z), z: f.Z(OX + x, OZ + z) }; } : (x, z) => ({ x: OX + x, z: OZ + z });
     // ---- palette by kind
@@ -289,7 +289,7 @@ export class ShopInterior {
       else if (mat === 'carpet') { B.flat('flat', OX + x0, OZ + z0, OX + x1, OZ + z1, 0, 4, C(0x2a1a3a, 1)); B.flat('paint', OX + x0 + 0.4, OZ + z0 + 0.4, OX + x1 - 0.4, OZ + z1 - 0.4, 0.006, 1, C(0x5a1a2a, 1)); }
       else B.flat(mat, OX + x0, OZ + z0, OX + x1, OZ + z1, 0, mat === 'wood' ? 3 : 4, C(hex, 1.2));
     };
-    const hole = plan && plan.floorHole; // a stairwell through the back-room floor
+    const hole = plan && plan.floorHole; // a stairwell through the back-room floor (venues in place: the bank's stair to the vault)
     const flc = (x0, z0, x1, z1, hex, mat) => { if (!hole || hole.x1 <= x0 || hole.x0 >= x1 || hole.z1 <= z0 || hole.z0 >= z1) return fl(x0, z0, x1, z1, hex, mat); if (hole.z0 > z0) fl(x0, z0, x1, hole.z0, hex, mat); if (hole.z1 < z1) fl(x0, hole.z1, x1, z1, hex, mat); if (hole.x0 > x0) fl(x0, Math.max(z0, hole.z0), hole.x0, Math.min(z1, hole.z1), hex, mat); if (hole.x1 < x1) fl(hole.x1, Math.max(z0, hole.z0), x1, Math.min(z1, hole.z1), hex, mat); };
     flc(0, S0, W, D, floorC, floorM); flc(stock.x0, 0, stock.x1, BD, 0x8a8a84, 'concrete'); flc(office.x0, 0, office.x1, BD, 0x6a5a48, 'wood');
     const ceil = lightStyle === 'neon' ? 0x1c1c20 : kind === 'bar' ? 0x2a1c14 : 0xe4e2dc; B.quad('flat', OX, H, OZ, OX + W, H, OZ, OX + W, H, OZ + D, OX, H, OZ + D, 0, -1, 0, 0, 0, 1, 1, ...C(ceil, 0.9));
@@ -383,6 +383,7 @@ export class ShopInterior {
     // ---- extra floors and rooms some venues have (hotel corridor and room, office floor, auditorium...)
     L.bounds = { x0: OX - 1, z0: OZ - 1, x1: OX + W + 1, z1: OZ + D + 1, y1: H };
     VF.annex(kind, L, { W, D, H, S0, BD, left, fdx, stock, office, cType, plan });
+    if (plan && plan.annexFix) plan.annexFix(L);
     yield;
     // ---- people
     L.spots.guard = { x: OX + fdx + (fdx > W / 2 ? -1.6 : 1.6), z: OZ + D - 1.4, yaw: Math.PI };

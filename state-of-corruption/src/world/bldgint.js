@@ -8,18 +8,20 @@ import * as THREE from 'three';
 import { G } from '../g.js';
 import { Builder, lin, WHITE } from './geo.js';
 import { RNG } from '../util.js';
-import { ShopInterior, tessellate, bakeLight } from './shopint.js';
+import { ShopInterior, tessellateGen, bakeLightGen } from './shopint.js';
+import { xformBuilder, xformData, colBox } from './inworld.js';
 import { UV } from './shopatlas.js';
 import { VUV } from './venueatlas.js';
 
 export const BX = 16500, BZ = 600;
 const C = (hex, m = 1.15) => (Array.isArray(hex) ? hex : lin(hex, m));
 const TAU = Math.PI * 2;
-let B = null, COLS = null, R = null, BL = null, L = null;
+let B = null, COLS = null, R = null, BL = null, L = null, XF = null;
+const inBX = (x, z) => x > BX - 60 && x < BX + 200 && z > BZ - 60 && z < BZ + 200; // a point in the source window
 const X = (x) => BX + x, Z = (z) => BZ + z;
 // ---- builder helpers in the building's local frame
 function box(mat, x0, y0, z0, x1, y1, z1, col, o = {}) { if (x1 < x0) { const t = x0; x0 = x1; x1 = t; } if (z1 < z0) { const t = z0; z0 = z1; z1 = t; } B.box(mat, X(x0), y0, Z(z0), X(x1), y1, Z(z1), { col: C(col), tileW: o.tw || 2, tileH: o.th || 2, noTop: o.noTop, sides: o.sides, bottom: o.bottom }); }
-function col(x0, z0, x1, z1, y0 = 0, y1 = 2.5, flags = null) { const b = G.col.addBox(X(Math.min(x0, x1)), Z(Math.min(z0, z1)), X(Math.max(x0, x1)), Z(Math.max(z0, z1)), y0, y1, flags || { noCam: y1 < 1.7 }); COLS.push(b); return b; }
+function col(x0, z0, x1, z1, y0 = 0, y1 = 2.5, flags = null) { const a = X(Math.min(x0, x1)), c = Z(Math.min(z0, z1)), b2 = X(Math.max(x0, x1)), d = Z(Math.max(z0, z1)); const b = XF ? colBox(XF, a, c, b2, d, y0, y1, flags || { noCam: y1 < 1.7 }) : G.col.addBox(a, c, b2, d, y0, y1, flags || { noCam: y1 < 1.7 }); COLS.push(b); return b; }
 function solid(x0, y0, z0, x1, y1, z1, hex, mat = 'flat', o = {}) { box(mat, x0, y0, z0, x1, y1, z1, hex, o); if (o.collide !== false) col(x0, z0, x1, z1, y0, y1); }
 function deco(x0, y0, z0, x1, y1, z1, hex, mat = 'flat', o = {}) { box(mat, x0, y0, z0, x1, y1, z1, hex, o); }
 function cyl(mat, x, z, r0, r1, y0, y1, n, hex, cap = true) { B.cyl(mat, X(x), Z(z), r0, r1, y0, y1, n, C(hex), 6, 6, cap); }
@@ -74,14 +76,23 @@ export class BuildingInterior {
   _bake(b) { ShopInterior.prototype._bake.call(this, b); }
   clear() { if (this.cols.length) { G.col.purge(this.cols); this.cols.length = 0; } for (const s of this.slots.values()) s.mesh.visible = false; this.L = null; }
   // spec: {kind, id, seed, floors, floor, unit, big, rect, district, night}
-  build(spec) {
-    this.clear(); B = new Builder(); COLS = this.cols; BL = []; R = new RNG(spec.seed >>> 0);
-    L = this.L = { kind: spec.kind, spec, rooms: [], bounds: { x0: BX, z0: BZ, x1: BX + 1, z1: BZ + 1, y1: 3 }, areas: {}, spots: {}, loot: [], marks: [], people: [], doors: [], amb: [0.58, 0.57, 0.55] };
+  build(spec) { if (G.inworld) G.inworld.finish(); const it = this.gen(spec, null, null); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
+  // remote (pooled buffers) or, with a plan, moved into its building and baked into the shell's own meshes, in slices
+  *gen(spec, plan, shell) {
+    if (!shell) this.clear(); B = new Builder(); COLS = shell ? shell.cols : this.cols; BL = []; R = new RNG(spec.seed >>> 0); XF = plan ? plan.regs : null;
+    L = this.L = { kind: spec.kind, spec, rooms: [], bounds: { x0: BX, z0: BZ, x1: BX + 1, z1: BZ + 1, y1: 3 }, areas: {}, spots: {}, loot: [], marks: [], people: [], doors: [], amb: [0.58, 0.57, 0.55], inworld: !!plan };
     const fn = { apartment: buildApartment, house: buildHouse, warehouse: buildWarehouse, church: buildChurch, firestation: buildFireStation, garage: buildGarage }[spec.kind];
-    fn(spec);
-    tessellate(B, G.quality && G.quality.level < 1 ? 1.4 : 0.9); bakeLight(B, L.rooms, BL, L.amb);
-    const bb = L.bounds; this._sphere = new THREE.Sphere(new THREE.Vector3((bb.x0 + bb.x1) / 2, bb.y1 / 2, (bb.z0 + bb.z1) / 2), Math.hypot(bb.x1 - bb.x0, bb.z1 - bb.z0, bb.y1) / 2 + 1);
-    this._bake(B); B = null; BL = null; const out = L; L = null; return out;
+    fn(spec); yield;
+    yield* tessellateGen(B, G.quality && G.quality.level < 1 ? 1.4 : 0.9); yield* bakeLightGen(B, L.rooms, BL, L.amb);
+    if (!plan) {
+      const bb = L.bounds; this._sphere = new THREE.Sphere(new THREE.Vector3((bb.x0 + bb.x1) / 2, bb.y1 / 2, (bb.z0 + bb.z1) / 2), Math.hypot(bb.x1 - bb.x0, bb.z1 - bb.z0, bb.y1) / 2 + 1);
+      this._bake(B); B = null; BL = null; XF = null; const out = L; L = null; return out;
+    }
+    xformBuilder(B, plan.regs); yield;
+    const out = L; xformData(out, plan.regs, inBX); out.frame = plan.regs.main; out.frot = plan.regs.main.th;
+    const bk = B; B = null; BL = null; XF = null; L = null;
+    yield* ShopInterior.prototype._bakeShell.call(this, bk, shell);
+    return out;
   }
 }
 
@@ -106,12 +117,14 @@ function buildApartment(sp) {
   lampPanel(4.5, 3, H); lampPanel(4.5, 7.4, H); if (posh) { rug(2.2, 3.5, 6.8, 8.5, 0x7a2a2a, 0xb8905a); shade(4.5, 5.5, H, [1, 0.85, 0.6], 0xd8b040); }
   L.areas.lobby = area(0, 0, lw, ld, { spawn: L.spots.street, tint: 0xfff4e8, level: 1.0, lights: [[X(4.5), H - 0.3, Z(3), 0xfff4e8, 14], [X(4.5), H - 0.3, Z(7.4), 0xfff4e8, 14], [X(lw - 1), 2.0, Z(5), 0xffe8c8, 6]] });
   // ---- the corridor on floor `fl`: eight numbered doors, a window at the end
-  const cx = 14, cw = 3, cd = 22; room(cx, 0, cx + cw, cd, 2.8, { floor: 'icarpet', floorCol: worn ? 0x6a5a48 : 0x5a3a3a, wall: worn ? 0xd8ccb0 : 0xe8dcc8, wallMat: worn ? 'iplaster' : 'ipaper' });
+  const cx = 14, cw = 3, cd = 22, uj = sp.unit != null ? Math.floor((sp.unit - 1) / 2) : -1, uz = 3.6 + 4.4 * uj, uside = sp.unit != null && (sp.unit - 1) % 2 === 0 ? 'w' : 'e';
+  room(cx, 0, cx + cw, cd, 2.8, { floor: 'icarpet', floorCol: worn ? 0x6a5a48 : 0x5a3a3a, wall: worn ? 0xd8ccb0 : 0xe8dcc8, wallMat: worn ? 'iplaster' : 'ipaper', doors: sp.inworld && sp.unit != null ? [{ side: uside, a0: uz - 0.5, a1: uz + 0.5 }] : [] });
+  if (sp.inworld && sp.unit != null) L.unitDoor = { side: uside, z: uz, at: uside === 'w' ? cx : cx + cw };
   B.flat('paint', X(cx + 0.6), Z(0.3), X(cx + cw - 0.6), Z(cd - 0.3), 0.006, 1, C(worn ? 0x4a3a2a : 0x7a2a2a, 1));
   doorLeaf('x', cx + 0.5, cx + 1.5, 0, 1, 0x7a2a22); L.spots.hallStairs = spot(cx + 1.0, 0.9, 0); if (lift) { wbox('x', cx + 1.8, cx + 2.9, 0, 2.3, 0, 1, 0.06, 0x5a5e64, 'shiny', { collide: false }); wq('venueAtlas', 'x', cx + 1.85, cx + 2.85, 0.02, 2.25, 0.065, 1, VUV.elev); }
   windowView('x', cx + 0.6, cx + cw - 0.6, 0.9, 2.3, cd, -1);
   L.doors = []; let k = 0;
-  for (let z = 3.6; z < cd - 1.5; z += 4.4) for (const [at, n] of [[cx, 1], [cx + cw, -1]]) { k++; const num = fl * 100 + k; doorLeaf('z', z - 0.48, z + 0.48, at, n, R.pick([0x5a3a24, 0x2a4a6a, 0x7a2a22, 0x3a3a3a])); plateNum('z', z, at + n * 0.03, n, 1.62, num); deco(at + n * 0.05, 0.003, z - 0.4, at + n * 0.6, 0.012, z + 0.4, R.pick([0x5a3a24, 0x2a2a2a, 0x7a5a3a])); L.doors.push({ x: X(at + n * 0.7), z: Z(z), num, yaw: n > 0 ? -Math.PI / 2 : Math.PI / 2, k }); }
+  for (let z = 3.6; z < cd - 1.5; z += 4.4) for (const [at, n] of [[cx, 1], [cx + cw, -1]]) { k++; const num = fl * 100 + k; const lc = R.pick([0x5a3a24, 0x2a4a6a, 0x7a2a22, 0x3a3a3a]); if (!(sp.inworld && k === sp.unit)) doorLeaf('z', z - 0.48, z + 0.48, at, n, lc); plateNum('z', z, at + n * 0.03, n, 1.62, num); deco(at + n * 0.05, 0.003, z - 0.4, at + n * 0.6, 0.012, z + 0.4, R.pick([0x5a3a24, 0x2a2a2a, 0x7a5a3a])); L.doors.push({ x: X(at + n * 0.7), z: Z(z), num, yaw: n > 0 ? -Math.PI / 2 : Math.PI / 2, k }); }
   for (let z = 3; z < cd; z += 6) bulb(cx + cw / 2, z, 2.8, worn ? [1, 0.8, 0.5] : [1, 0.88, 0.7]);
   for (const [at, n] of [[cx, 1], [cx + cw, -1]]) { let a = 0.3; for (const d of L.doors.filter((q) => Math.abs(q.x - X(at + n * 0.7)) < 0.01)) { const z = d.z - BZ; if (z - 0.6 > a) wbox('z', a, z - 0.6, 0.09, 1.0, at, n, 0.02, worn ? 0x7a6a50 : 0x5a3a2a, 'wood', { collide: false }); a = z + 0.6; } if (cd - 0.3 > a) wbox('z', a, cd - 0.3, 0.09, 1.0, at, n, 0.02, worn ? 0x7a6a50 : 0x5a3a2a, 'wood', { collide: false }); }
   deco(cx + cw - 0.12, 1.0, 10.8, cx + cw - 0.02, 1.6, 11.1, 0xc81c1c); if (worn) { deco(cx + 0.1, 0, 18.4, cx + 0.6, 0.5, 18.9, 0x1c1c1c); }
