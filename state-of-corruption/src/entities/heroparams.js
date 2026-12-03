@@ -79,7 +79,7 @@ const CAST = {
   pruitt: { male: 1, age: 46, weight: 0.85, skin: 0xe4b294, melanin: 0.1, red: 0.75, hair: 0x5a3e24, iris: 0x5a4a3a,
     hooded: 0.5, eyeOpen: 0.88, noseW: 1.12, noseTipW: 0.9, lipU: 0.9, beard: 0.9, beardStyle: 'moustache', stubble: 0.35, hairStyle: 'short', rest: { blinkL: 0.16, blinkR: 0.16, frown: 0.12 } },
   kessler: { male: 1, age: 23, weight: 0.05, skin: 0xeac0a4, melanin: 0.06, red: 0.5, hair: 0xc8a868, iris: 0x5a7a6a, iris2: 0x9a9a6a,
-    noseLen: 1.05, noseW: 0.9, chinProj: 0.002, cheek: 0.6, jawW: 0.98, eyeOpen: 0.95, canthal: 0.6, browC: 0x8a7048, hairStyle: 'spiky', rest: { smile: 0.18, sneer: 0.14, squint: 0.1 } },
+    noseLen: 1.05, noseW: 0.9, chinProj: 0.002, cheek: 0.6, jawW: 0.98, eyeOpen: 0.95, canthal: 0.6, browC: 0x8a7048, hairStyle: 'spiky', rest: { smile: 0.18, sneer: 0.06, squint: 0.1 } },
 };
 export const CAST_IDS = new Set(Object.keys(CAST));
 // parameters for a cast member; the look supplies hats and glasses (and colours when the table has none)
