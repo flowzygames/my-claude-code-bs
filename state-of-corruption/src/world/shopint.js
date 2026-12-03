@@ -600,15 +600,23 @@ export class ShopInterior {
     // stock room: shelving, boxes, mop bucket, breaker box, water heater, lockers
     const sm = (s0 + s1) / 2;
     const kLeft = bdx - s0 > s1 - bdx, outerX = left ? 0 : W, outN = left ? 1 : -1;
+    // the way through the stock room, from the staff door to the back door, stays clear of crates and the water heater (a
+    // narrow room fitted to a real bay has little floor to spare)
+    const mid = backNorth ? BD / 2 : bdz, tx = backNorth ? bdx : outerX, lane = [[sdx, sdx, mid, BD], [Math.min(sdx, tx), Math.max(sdx, tx), mid, mid], backNorth ? [bdx, bdx, 0, mid] : [Math.min(sdx, tx), Math.max(sdx, tx), bdz, bdz]];
+    const inLane = (x0, z0, x1, z1) => lane.some(([a0, a1, b0, b1]) => x1 > a0 - 0.5 && x0 < a1 + 0.5 && z1 > b0 - 0.5 && z0 < b1 + 0.5);
+    const spot = (x, z, hw, hd) => { for (const [cx, cz] of [[x, z], [s0 + hw + 0.3, BD / 2], [s1 - hw - 0.3, BD / 2], [s0 + hw + 0.3, 0.3 + hd], [s1 - hw - 0.3, 0.3 + hd], [s0 + hw + 0.3, BD - 0.3 - hd], [s1 - hw - 0.3, BD - 0.3 - hd]]) if (cx - hw > s0 && cx + hw < s1 && !inLane(cx - hw, cz - hd, cx + hw, cz + hd)) return [cx, cz]; return null; };
     if (!VF.back(L.kind, L, { ...o, s0, s1, kLeft, outerX, outN })) {
     const freeNorth = backNorth ? (kLeft ? [[s0 + 0.3, bdx - 1.6], [bdx + 0.7, s1 - 0.3]] : [[s0 + 0.3, bdx - 0.9], [bdx + 1.6, s1 - 0.3]]) : [[s0 + 0.3, s1 - 0.3]];
     for (const [a, b] of freeNorth) if (b - a > 1) wallShelf(L, 'x', a, b, 0, 1, 2.2, 'cardboard', 4, 0x6a6e74, false);
     if (backNorth) wallShelf(L, 'z', 1.6, BD - 0.4, outerX, outN, 2.2, R.chance(0.5) ? 'cardboard' : 'detergent', 4, 0x6a6e74, false);
-    crates(sm + (left ? 0.6 : -0.6), BD / 2 + 0.2, R.int(2, 4)); crates(sm + (left ? -0.4 : 0.4), BD / 2 + 0.6, R.int(1, 3), 0.5);
+    const c1 = L.inworld ? spot(sm + (left ? 0.6 : -0.6), BD / 2 + 0.2, 0.4, 0.3) : [sm + (left ? 0.6 : -0.6), BD / 2 + 0.2], n1 = R.int(2, 4); if (c1) crates(c1[0], c1[1], n1);
+    const c2 = L.inworld ? spot(sm + (left ? -0.4 : 0.4), BD / 2 + 0.6, 0.35, 0.25) : [sm + (left ? -0.4 : 0.4), BD / 2 + 0.6], n2 = R.int(1, 3); if (c2 && !(c1 && L.inworld && Math.abs(c2[0] - c1[0]) < 0.8 && Math.abs(c2[1] - c1[1]) < 0.6)) crates(c2[0], c2[1], n2, 0.5);
     const mopx = sdx + (left ? 0.8 : -0.8); cyl('flat', mopx, BD - 0.45, 0.2, 0.2, 0, 0.32, 10, 0xd8b028); deco(mopx - 0.02, 0.3, BD - 0.47, mopx + 0.02, 1.4, BD - 0.43, 0x8a6a4a);
     }
     const brx = left ? s1 - 0.02 : s0 + 0.02, brn = left ? -1 : 1; wbox('z', 1.0, 1.5, 1.3, 1.9, brx, brn, 0.12, 0x8a8e94, 'metal', { collide: false }); L.spots.breaker = { x: OX + brx + brn * 0.13, y: 1.6, z: OZ + 1.25, stand: { x: OX + brx + brn * 0.75, z: OZ + 1.25 } };
-    const whx = left ? 0.5 : W - 0.5; if (!L.noHeater) { cyl('flat', whx, BD - 0.5, 0.32, 0.32, 0, 1.55, 12, 0xd8d8d0); cyl('shiny', whx, BD - 0.5, 0.04, 0.04, 1.55, H, 6, [0.7, 0.6, 0.4]); addCol(whx - 0.33, BD - 0.83, whx + 0.33, BD - 0.17, 0, 1.6); }
+    let whx = left ? 0.5 : W - 0.5, whz = BD - 0.5;
+    if (L.inworld) { const q = [[whx, BD - 0.5], [whx, 0.5], [left ? s1 - 0.5 : s0 + 0.5, BD - 0.5], [left ? s1 - 0.5 : s0 + 0.5, 0.5]].find(([x, z]) => !inLane(x - 0.33, z - 0.33, x + 0.33, z + 0.33) && !(backNorth && Math.abs(x - bdx) < 1.0 && z < 1)); if (q) [whx, whz] = q; else whz = null; }
+    if (!L.noHeater && whz !== null) { cyl('flat', whx, whz, 0.32, 0.32, 0, 1.55, 12, 0xd8d8d0); cyl('shiny', whx, whz, 0.04, 0.04, 1.55, H, 6, [0.7, 0.6, 0.4]); addCol(whx - 0.33, whz - 0.33, whx + 0.33, whz + 0.33, 0, 1.6); }
     // the motion sensor watching the back door
     L.pirs.push({ x: OX + (left ? s1 - 0.15 : s0 + 0.15), y: H - 0.2, z: OZ + BD - 0.15, zone: 'stock', yaw: Math.atan2((backNorth ? bdx : outerX) - (left ? s1 : s0), (backNorth ? 0 : bdz) - BD) });
     // office: desk with CCTV monitor and recorder, chair, safe in the far corner, filing cabinet, cork board, calendar
