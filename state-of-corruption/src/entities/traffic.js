@@ -791,7 +791,9 @@ export class Driver {
       let ax = tx + tvx * lead, az = tz + tvz * lead;
       if (lead > 0.2 && Math.hypot(tvx, tvz) > 4 && !this._clearLine(ax, az)) { ax = tx; az = tz; } // the lead point is round a corner: aim at the car itself
       this.maxSpeed = v.s.top;
-      if (d < 9 && (t.speed || 0) < 4) this.maxSpeed = Math.max(2, d - 5);
+      const tsp = tv ? tv.speed : (t.speed || 0);
+      if (tsp < 4 && this.noRam) { const stopAt = 8 + (this.slot || 0) * 5; this.maxSpeed = Math.min(this.maxSpeed, Math.max(d < stopAt ? 0.05 : 2, Math.sqrt(2 * 5 * Math.max(0, d - stopAt)))); } // pull up in a staggered ring round a stopped suspect, not on top of each other
+      else if (d < 9 && tsp < 4) this.maxSpeed = Math.max(2, d - 5);
       if (this.noRam && !tv) this.maxSpeed = Math.min(this.maxSpeed, d < 11 ? 0.05 : Math.max(2.5, Math.sqrt(11 * (d - 11)))); // police pull up short of someone on foot instead of running them down
       this.matchV = null; this.follow = null;
       if (tv && tv.speed > 6 && this.tactic && this.tactic !== 'ram') { const a = this._tactic(tv, dt); if (a) { ax = a.x; az = a.z; } }

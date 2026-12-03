@@ -548,7 +548,7 @@ export class Police {
         } else if (knows) { u.reachedAt = 0; if (u.searching) { u.searching = false; u.drv.cap = null; u.drv.pursue(P); } }
         else searchers.push(u);
         const slowTarget = !P.inVehicle || P.vehicle.speed < 5;
-        if (knows && d < 22 && slowTarget && v.speed < 9) { u.deployT += dt; if (u.deployT > 0.5 || d < 12) this._deploy(u); } else u.deployT = 0;
+        if (knows && d < 22 + (u.drv.slot || 0) * 5 && slowTarget && v.speed < 9) { u.deployT += dt; if (u.deployT > 0.5 || d < 12) this._deploy(u); } else u.deployT = 0;
         if (v.dead || v.inWater) this._deploy(u);
         // a PIT or box that is going nowhere: hand it to another car for a while
         if (u.drv.tactic === 'pit' && u.drv.pit && u.drv.pit.phase === 'line' && u.drv.pit.t > 9) { u.drv.pit.t = 0; u.failT = G.time + 6; }
