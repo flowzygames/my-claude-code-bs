@@ -559,7 +559,7 @@ export class Traffic {
         if (dd > 250 || (dd > 180 && d.blockedT > 6)) G.vehicles.removeVehicle(v); // releases this driver
       }
     }
-    if (!this.enabled || P.interior) return;
+    if (!this.enabled || P.remote) return;
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = 0.16;

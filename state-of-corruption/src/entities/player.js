@@ -53,6 +53,8 @@ export class Player {
     this.x = x; this.z = z; this.y = y ?? groundHeight(x, z); this.yaw = yaw; this.vx = this.vz = this.vy = 0; this.state = 'foot'; this.onGround = true;
     this.ch.visible = true; this.ch.stopRagdoll(0); this._sync(); if (G.cam) G.cam.snapBehind(yaw);
   }
+  // in a room far from the city (heist sets, the mod shop...), as opposed to a room inside a city building, where the street carries on outside
+  get remote() { return !!(this.interior && !this.interior.inworld); }
   _sync() { const c = this.ch; c.x = this.x; c.y = this.y; c.z = this.z; c.yaw = this.yaw; }
 
   // ---------------------------------------------------------------- damage
@@ -173,7 +175,7 @@ export class Player {
     if (this.invulnT > 0) this.invulnT -= dt;
     if (this.dead) {
       this.deadT += dt; this.vx = this.vz = 0; this._clearMoves();
-      if (this.y > groundHeight(this.x, this.z)) this.y = Math.max(groundHeight(this.x, this.z), this.y - 6 * dt);
+      if (this.y > groundHeight(this.x, this.z, this.y)) this.y = Math.max(groundHeight(this.x, this.z, this.y), this.y - 6 * dt);
       this._sync();
       if (this.deadT > 4.4) { const k = this.state; if (G.hud) G.hud.fade(1, 0.5, () => { this.respawn(k === 'busted' ? 'busted' : 'dead'); G.hud.fade(0, 0.9); }); this.deadT = -99; }
       return;
@@ -194,7 +196,7 @@ export class Player {
     if (this.state === 'ragdoll') {
       this._clearMoves();
       this.ragT -= dt; this.vy -= 18 * dt; this.x += this.vx * dt; this.z += this.vz * dt; this.y += this.vy * dt;
-      const gh = Math.max(groundHeight(this.x, this.z), WATER_Y - 1.3);
+      const gh = Math.max(groundHeight(this.x, this.z, this.y), WATER_Y - 1.3);
       if (this.y <= gh) { if (this.vy < -4 && G.cam) G.cam.punch(0, -0.12, 0); this.y = gh; this.vy = 0; this.vx *= Math.exp(-6 * dt); this.vz *= Math.exp(-6 * dt); if (ch.anim === 'ragdoll') { ch.anim = 'dead'; ch.deathDir = 1; } }
       _p.x = this.x; _p.z = this.z; G.col.resolveCircle(_p, this.radius, this.y + 0.3, this.y + 1.2); this.x = _p.x; this.z = _p.z;
       if (ch.ragdoll) { const r = ch.ragdollPos(); this.x = r.x; this.z = r.z; this.y = gh; }
@@ -209,7 +211,7 @@ export class Player {
       const dx = _d.x - this.x, dz = _d.z - this.z, d = Math.hypot(dx, dz);
       if (d < 0.55 || this.enterT > 1.5) { if (d < 3.5) this.enterVehicle(v); else this.state = 'foot'; return; }
       const sp = 5.2; this.x += dx / d * sp * dt; this.z += dz / d * sp * dt; this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 14, dt);
-      this.y = groundHeight(this.x, this.z); ch.anim = 'run'; ch.speed = sp;
+      this.y = groundHeight(this.x, this.z, this.y); ch.anim = 'run'; ch.speed = sp;
       if (inp.move(_mv) && (Math.abs(_mv.x) + Math.abs(_mv.y) > 0.5) && this.enterT > 0.3) this.state = 'foot';
       this._sync(); return;
     }
@@ -223,7 +225,7 @@ export class Player {
     let wx = fx * _mv.y + rx * _mv.x, wz = fz * _mv.y + rz * _mv.x;
     if (locked && this.autoMove) { wx = this.autoMove.x; wz = this.autoMove.z; } // cutscene blocking: walk to a mark
     const mag = Math.min(1, Math.hypot(wx, wz)); this.moveMag = mag;
-    const gh0 = groundHeight(this.x, this.z);
+    const gh0 = groundHeight(this.x, this.z, this.y);
     const deep = gh0 < WATER_Y - 1.05, wade = gh0 < WATER_Y - 0.15;
     const combat = G.combat, wdef = combat ? combat.current() : null;
     const ranged = wdef && wdef.ranged, meleeBusy = combat && combat.meleeT > 0;
@@ -300,9 +302,9 @@ export class Player {
     // ---- integrate with step-up check
     const ox = this.x, oz = this.z;
     const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
-    const ghn = groundHeight(nx, nz);
+    const ghn = groundHeight(nx, nz, this.y);
     if (ghn - this.y > 0.62 && this.onGround) { // too tall to step up: slide along axes
-      if (groundHeight(nx, this.z) - this.y <= 0.62) this.x = nx; else if (groundHeight(this.x, nz) - this.y <= 0.62) this.z = nz; else { this.vx = 0; this.vz = 0; this.gs = 0; }
+      if (groundHeight(nx, this.z, this.y) - this.y <= 0.62) this.x = nx; else if (groundHeight(this.x, nz, this.y) - this.y <= 0.62) this.z = nz; else { this.vx = 0; this.vz = 0; this.gs = 0; }
     } else { this.x = nx; this.z = nz; }
     _p.x = this.x; _p.z = this.z;
     G.col.resolveCircle(_p, this.radius, this.y + 0.4, this.y + 1.7);
@@ -324,7 +326,7 @@ export class Player {
     // blocked by a wall: lose the momentum we couldn't use
     if (dt > 0 && this.onGround && !this.aiming && !this.rolling) { const real = Math.hypot(this.x - ox, this.z - oz) / dt; if (real < this.gs * 0.5) this.gs = Math.max(real, this.gs * 0.85); }
     // vertical
-    const gh = groundHeight(this.x, this.z);
+    const gh = groundHeight(this.x, this.z, this.y);
     const isDeep = gh < WATER_Y - 1.05;
     if (isDeep) {
       const surf = WATER_Y - 0.2;
@@ -519,7 +521,7 @@ export class Player {
     this.x = C.px + ex; this.z = C.pz + ez;
     _p.x = this.x; _p.z = this.z; G.col.resolveCircle(_p, this.radius, this.y + 0.4, this.y + 1.7); G.props.resolveCircle(_p, this.radius * 0.8); G.vehicles.collideCircle(_p, this.radius, this.y); this.x = _p.x; this.z = _p.z;
     C.px = this.x - ex; C.pz = this.z - ez;
-    this.y = groundHeight(this.x, this.z); this.vx = tx * vAlong; this.vz = tz * vAlong; this.gs = 0;
+    this.y = groundHeight(this.x, this.z, this.y); this.vx = tx * vAlong; this.vz = tz * vAlong; this.gs = 0;
     this.aiming = aim; this.exposed = exposed || C.blindT > 0.3 && C.low; this.crouched = !exposed; this.peekT = exposed ? 1 : 0;
     // facing: into the cover while hidden, at the crosshair while exposed
     const into = Math.atan2(-C.nx, -C.nz);

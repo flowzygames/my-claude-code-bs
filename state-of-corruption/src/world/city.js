@@ -414,8 +414,8 @@ function building(o) {
   const roofCol = lin(o.roofTint ?? ROOF_COLS[hash2((o.x0 * 3) | 0, (o.z1 * 7) | 0) % ROOF_COLS.length], 1.3);
   const w = o.x1 - o.x0, d = o.z1 - o.z0;
   const F = facadeWalls(b, st, o.x0, o.z0, o.x1, o.z1, y0, y1, tint, seed, variant);
-  if (o.collide !== false) G.col.addBox(o.x0, o.z0, o.x1, o.z1, 0, y1);
-  if (o.rect !== false) world.buildingRects.push({ x0: o.x0, z0: o.z0, x1: o.x1, z1: o.z1, h: o.h, block: o.block });
+  const bcol = o.collide !== false ? G.col.addBox(o.x0, o.z0, o.x1, o.z1, 0, y1) : null;
+  if (o.rect !== false) world.buildingRects.push({ x0: o.x0, z0: o.z0, x1: o.x1, z1: o.z1, h: o.h, block: o.block, col: bcol, y1, style: o.style });
   const edge = o.edge ?? o.shop ?? '';
   // ground-floor shops
   if (o.shop) { r.int(0, 3); for (const s of o.shop) shopfront(b, o, st, s, y0, r, dr, tint); }

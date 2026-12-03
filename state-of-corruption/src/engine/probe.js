@@ -30,11 +30,11 @@ export class EnvProbe {
     if (S) {
       this.sun.color.copy(S.sun.color); this.sun.intensity = S.sun.intensity; this.sun.position.copy(S.sun.position); this.sunT.position.copy(S.sun.target.position); this.sunT.updateMatrixWorld();
       this.hemi.color.copy(S.hemi.color); this.hemi.groundColor.copy(S.hemi.groundColor); this.hemi.intensity = S.hemi.intensity; this.amb.color.copy(S.amb.color); this.amb.intensity = S.amb.intensity;
-      this.dome.visible = this.water.visible = !S.interior;
+      this.dome.visible = this.water.visible = !S.remoteInterior;
     }
   }
   update(cam, dt, city) {
-    const S = G.sky; if (!this.on || !S || S.interior || !city) return;
+    const S = G.sky; if (!this.on || !S || S.remoteInterior || (S.inK || 0) > 0.5 || !city) return;
     const P = G.player, v = P && P.vehicle, x = v ? v.x : P ? P.x : cam.position.x, z = v ? v.z : P ? P.z : cam.position.z, y = (v ? v.y : P ? P.y : 0) + 1.4;
     this.wait -= dt;
     if (this.face >= 6) {

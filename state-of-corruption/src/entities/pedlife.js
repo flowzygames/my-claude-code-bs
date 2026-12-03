@@ -431,7 +431,7 @@ export class PedLife {
       const d = Math.hypot(L.x - P.x, L.z - P.z); if (d > L.r + 80 || (L._lt || 0) > G.time) continue; L._lt = G.time + rand(40, 90); if (!chance(0.6) || !this._budget(2)) continue;
       const a = rand(0, TAU), r = rand(10, Math.min(L.r, 28)); let x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r;
       if (L.name === 'pier' || L.name === 'ferris') { x = rand(-150, -40); z = rand(944, 956); } if (L.name === 'lighthouse') { x = rand(-40, -20); z = rand(1850, 1880); }
-      if (G.col.pointBlocked(x, z, 0.5) || M.isRoad(x, z) || M.groundHeight(x, z) < M.WATER_Y || !this._hidden(x, z, fill)) continue;
+      if (G.col.pointBlocked(x, z, 0.5) || M.isRoad(x, z) || M.groundHeight(x, z) < M.WATER_Y || !this._hidden(x, z, fill) || (G.inworld && G.inworld.at(x, z))) continue;
       const toL = Math.atan2(L.x - x, L.z - z), cx = x - Math.sin(toL) * 2.6, cz = z - Math.cos(toL) * 2.6; if (G.col.pointBlocked(cx, cz, 0.4)) continue;
       const act = this._add(new Act('photo', { x, z, dur: rand(18, 35), talky: true }));
       const tour = this._spawn(cx + rand(-2, 2), cz + rand(-2, 2), chance(0.8) ? 'tourist' : 'influencer'), pose = this._spawn(x + rand(-2, 2), z + rand(-2, 2), 'tourist');
@@ -544,7 +544,7 @@ export class PedLife {
   _endConvo() { const v = this.convo; this.convo = null; this.convoT = rand(4, 9); if (v) for (const p of [v.A, v.B]) if (p && p.ch && (p.ch.gest === 'talk' || p.ch.gest === 'nod')) p.ch.gest = ''; }
   // ------------------------------------------------------------------ reactions to the player
   _react() {
-    const P = G.player; if (P.dead || P.interior) return;
+    const P = G.player; if (P.dead || P.remote) return;
     const v = P.inVehicle ? P.vehicle : null, now = G.time, police = G.police;
     const nice = v && (v.s.cls === 'Super' || v.s.cls === 'Sports' || v.s.cls === 'Luxury') && v.health > v.maxHealth * 0.6 && !v.dead;
     const wreck = v && (v.health < v.maxHealth * 0.4 || v.burning > 0) && !v.exploded;
@@ -572,7 +572,7 @@ export class PedLife {
   _film(p, x, z, t) { p.gawk(x, z, t, 'idle', Math.max(6, Math.hypot(p.x - x, p.z - z))); p.ch.hold = 'film'; p._filmT = t; if (chance(0.5)) p.say('record'); }
   // nosy people film trouble from a safe distance; crowds gather round burning wrecks, then drift off
   _crowds(dt) {
-    const P = G.player; if (P.interior) return;
+    const P = G.player; if (P.remote) return;
     if ((G.police && G.police.level >= 2) || this.acts.some((a) => a.type === 'fight' && !a.done) || (G.police && G.police.level >= 1 && G.time - (G.combat && G.combat.lastShotT || -99) < 8)) {
       let n = 0; for (const p of G.peds.list) if (p._filmT > 0) n++;
       if (n < 3) { const q = this.recruit(P.x, P.z, 38, (p) => p.temper === 'nosy' && Math.hypot(p.x - P.x, p.z - P.z) > 14); if (q) this._film(q, P.x, P.z, rand(5, 9)); }
@@ -615,7 +615,7 @@ export class PedLife {
   update(dt) {
     const P = G.player; if (!P || !G.peds) return;
     for (let i = this.acts.length - 1; i >= 0; i--) { const a = this.acts[i]; if (!a.done) a.update(dt); if (a.done) this.acts.splice(i, 1); }
-    if (P.interior || !G.peds.enabled) { if (this.convo) this._endConvo(); return; }
+    if (P.remote || !G.peds.enabled) { if (this.convo) this._endConvo(); return; }
     // gestures that were started for a line of dialogue
     for (const p of G.peds.list) { if (p._gestT > 0) { p._gestT -= dt; if (p._gestT <= 0 && p.ch && (p.ch.gest === 'talk' || p.ch.gest === 'nod')) p.ch.gest = ''; } if (p._filmT > 0) { p._filmT -= dt; if (p._filmT <= 0 || p.state !== 'gawk') { p._filmT = 0; if (p.ch.hold === 'film') p.ch.hold = p.baseHold; } } }
     this.reactT -= dt; if (this.reactT <= 0) { this.reactT = 0.35; this._react(); this._crowds(0.35); }

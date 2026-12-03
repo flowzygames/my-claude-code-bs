@@ -206,7 +206,7 @@ export function basePose(p) {
 // =====================================================================================================================
 const NONE = [];
 export const WORLD = {
-  ground(x, z) { const m = G.map; return m && m.groundHeight ? Math.max(m.groundHeight(x, z), m.WATER_Y !== undefined ? m.WATER_Y - 1.4 : -1e9) : 0; },
+  ground(x, z, y) { const m = G.map; return m && m.groundHeight ? Math.max(m.groundHeight(x, z, y), m.WATER_Y !== undefined ? m.WATER_Y - 1.4 : -1e9) : 0; },
   boxes(x0, z0, x1, z1) { return G.col ? G.col.query(x0, z0, x1, z1, this._bx || (this._bx = [])) : NONE; },
   props(x, z, r) { return G.props && G.props.near ? G.props.near(x, z, r, this._pr || (this._pr = [])) : NONE; },
   vehicles() { const ph = G.phys; if (ph && ph.vehicleList) return ph.vehicleList(); return G.vehicles && G.vehicles.list ? G.vehicles.list : NONE; },
@@ -335,7 +335,7 @@ const _jt = new Float64Array(NJ * 4), _pose = new Float32Array(NPOSE);
 // a small deterministic random stream per body
 function rnd(r) { r.rs = (Math.imul(r.rs ^ (r.rs >>> 15), 2246822519) + 0x9e3779b9) | 0; return ((r.rs >>> 0) % 100000) / 100000; }
 function newRec(c) {
-  return {
+  const rec = {
     c, mode: 'react', S: new Float64Array(NBD * ST), K: new Float64Array(NBD * 14), JA: new Float64Array(NJ * 6), JT: new Float64Array(NJ * 4),
     js: new Float32Array(NJ), jd: new Float32Array(NJ), kick: new Float64Array(NJ * 3), kickT: 0,
     PT: null, PR: null, gy: null, gyAt: null, h: 1, mass: 75, init: false, W: null, frozen: false, fade: 0, fadeT: 0,
@@ -344,6 +344,9 @@ function newRec(c) {
     st: null, getup: null, lod: 0, drawnF: -1, budgetMs: 0, veh: [], vehHit: new Map(), lastGood: null, resets: 0, cheap: false, wantUp: false, upAt: 0, noUp: false, downT: 0,
     nOth: 0, oth: null, waterY: -1e9, mu: 0.75, linDamp: 0.05, angDamp: 0.6, gn: new Float64Array([0, 1, 0]), gHit: new Uint8Array(NBD), wHit: 0, boxes: null, props: new Float64Array(32), nprops: 0, ground: WORLD.ground,
   };
+  // inside a building with more than one level (world/inworld.js floor zones) the body lands on the level it fell from
+  rec.ground = (x, z) => WORLD.ground(x, z, rec.c.y);
+  return rec;
 }
 
 // body masses, inertia, joint anchors and contact spheres for this character's size and build

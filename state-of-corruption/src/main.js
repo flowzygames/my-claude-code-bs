@@ -99,6 +99,7 @@ function step(dt) {
   if (G.events) G.events.update(dt); // random world events and emergency services (game/events.js)
   if (G.economy) G.economy.update(dt);
   if (G.interiors) G.interiors.update(dt);
+  if (G.inworld) G.inworld.update(dt); // interiors in place: streaming, doors, the threshold (world/inworld.js)
   if (G.shops) G.shops.update(dt);
   if (G.modshops) G.modshops.update(dt); // mod shops (game/modshop.js)
   if (G.garage) G.garage.update(dt); // personal vehicles and safehouse garages (game/garage.js)

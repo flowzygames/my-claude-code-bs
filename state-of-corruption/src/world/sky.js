@@ -236,7 +236,7 @@ export class Sky {
     this.sunDir = new THREE.Vector3(0, 1, 0); this.moonDir = new THREE.Vector3(0, -1, 0);
     this.night = 0; this.lampsOn = 0; this.daylight = 1; this.wetness = 0; this.dusk = 0;
     this.weather = 'clear'; this.w = { ...WEATHERS.clear }; this.wt = { ...WEATHERS.clear };
-    this.weatherTimer = rand(200, 420); this.locked = false; this.interior = false; this.flash = 0; this.flashT = rand(4, 12);
+    this.weatherTimer = rand(200, 420); this.locked = false; this.interior = false; this.remoteInterior = false; this.inK = 0; this.flash = 0; this.flashT = rand(4, 12);
     this.fogColor = new THREE.Color(); this.horizon = new THREE.Color(); this.top = new THREE.Color(); this.sunColor = new THREE.Color();
     this.t = 0; this.fogMul = 1; this.baseFog = q.fog;
     this.wind = new THREE.Vector2(2.5, 1.0); this.windOff = new THREE.Vector2(); this.rainDrift = new THREE.Vector2(); this.gust = 0;
@@ -328,12 +328,21 @@ export class Sky {
   get clock() { const h = Math.floor(this.hour), m = Math.floor((this.hour - h) * 60); return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; }
   get isNight() { return this.night > 0.5; }
 
+  // a room far from the city (heist sets, the mod shop): the sky and the sea go away and the room's light takes over
   setInterior(on, tint = 0xfff0dc, level = 1.0) {
-    this.interior = on;
+    this.remoteInterior = on; this.interior = on || this.inK > 0.5;
     this.rain.visible = false; this.bolt.visible = false;
     this.dome.visible = !on; this.water.visible = !on;
     if (on) { this.amb.color.set(tint); this._inLevel = level; this.amb.intensity = level * 0.62 + 0.3; this._inTint = this.amb.color.clone(); } // +0.3: even a nightclub needs readable faces
-    else this.amb.intensity = 0;
+    else this.amb.intensity = this.inK * ((this._inLevel ?? 1) * 0.62 + 0.3);
+  }
+  // a room inside a city building (world/inworld.js): k is how far inside the camera is, 0 on the street, 1 well inside.
+  // The street stays lit and visible through the windows; room light, fog and grade blend in with k.
+  setBlend(k, tint = 0xfff0dc, level = 1.0) {
+    if (this.remoteInterior) return;
+    this.inK = k; this.interior = k > 0.5;
+    if (k > 0) { if (tint !== this._bt) { this._bt = tint; this._inTint = (this._inTint || new THREE.Color()).set(tint); } this._inLevel = level; this.amb.color.copy(this._inTint); }
+    this.amb.intensity = k * (level * 0.62 + 0.3);
   }
 
   _applyTime(dt, force) {
@@ -368,13 +377,20 @@ export class Sky {
     u.uFlash.value = this.flash;
     // lights
     const lightDir = sunUp > 0.01 ? this.sunDir : this.moonDir;
-    if (!this.interior) {
+    const ik = this.remoteInterior ? 0 : (this.inK || 0);
+    if (!this.remoteInterior) {
       this.sun.color.copy(sunUp > 0.01 ? this.sunColor : K.moon);
       this.sun.intensity = (sunUp > 0.01 ? lerp(0.0, 3.3, sunUp) * (1 + 0.4 * dusk * (1 - cl2)) * (1 - cl2 * 0.7) * (1 - dark * 0.35) : 0.55 * (1 - w.cloud * 0.5)) + this.flash * 2.5;
       // sky fill: blue from above by day (cool shadows against warm sun), warm bounce from the ground
       this.hemi.color.copy(top).lerp(hor, 0.45).lerp(_c1.setRGB(0.78, 0.87, 1.0), 0.55 * this.daylight * (1 - cl2 * 0.6)).lerp(_c1.setRGB(0.92, 0.92, 0.92), 0.5 * cl2 * this.daylight).lerp(_c1.setRGB(0.42, 0.5, 0.72), this.night * 0.65);
       this.hemi.groundColor.setRGB(0.36, 0.31, 0.25).multiplyScalar(0.3 + 0.7 * this.daylight).lerp(_c1.copy(K.city).multiplyScalar(0.16), this.night * 0.7);
       this.hemi.intensity = (lerp(1.0, 1.7, this.daylight) * (1 - dark * 0.2) * (1 - 0.2 * dusk * sunUp * (1 - cl2)) + w.cloud * 0.6 * this.daylight) * (G.quality.env ? 1 : 1.3) + this.night * w.cloud * 0.4 + this.flash * 2;
+      if (ik > 0) { // inside a building in the city: the sun is the building's business, the room's own light takes over
+        const lv = this._inLevel ?? 1;
+        this.sun.intensity *= 1 - 0.85 * ik;
+        this.hemi.color.lerp(this._inTint || _c1.set(0xfff0dc), ik); this.hemi.groundColor.lerp(_c1.setRGB(0.44, 0.39, 0.34), ik);
+        this.hemi.intensity = lerp(this.hemi.intensity, 0.95 * lv + 0.45, ik);
+      }
     } else {
       // rooms: light falls from the ceiling, floors and undersides fall off, so furniture and people read as solid
       const lv = this._inLevel ?? 1;
@@ -385,8 +401,8 @@ export class Sky {
     // fog
     this.fogColor.copy(hor).lerp(top, 0.22).multiplyScalar((1 - this.night * 0.2) * (1 - 0.08 * this.daylight * (1 - w.fog))).lerp(_c1.copy(this.sunColor).multiplyScalar(0.85), dusk * sunUp * 0.14 * (1 - cl2)).lerp(_c1.setRGB(0.05, 0.06, 0.09), this.night * 0.3).lerp(_c1.copy(K.city).multiplyScalar(0.07), this.night * (0.25 + 0.5 * w.fog));
     if (this.flash > 0) this.fogColor.lerp(_c1.setRGB(0.6, 0.65, 0.8), this.flash * 0.5);
-    const dens = this.interior ? 0.0004 : (this.baseFog * (1 + dusk * 0.1) + w.fog * 0.0056 + w.rain * 0.0016 + this.night * 0.0002) * this.fogMul;
-    this.scene.fog.color.copy(this.interior ? _c1.setRGB(0.02, 0.02, 0.025) : this.fogColor); this.scene.fog.density = dens;
+    const dens = this.remoteInterior ? 0.0004 : lerp((this.baseFog * (1 + dusk * 0.1) + w.fog * 0.0056 + w.rain * 0.0016 + this.night * 0.0002) * this.fogMul, 0.0004, ik);
+    this.scene.fog.color.copy(this.remoteInterior ? _c1.setRGB(0.02, 0.02, 0.025) : this.fogColor); this.scene.fog.density = dens;
     u.uHaze.value = 0.028 + w.fog * 0.3 + w.rain * 0.08 + dusk * 0.012; u.uFogAmt.value = clamp(w.fog * 0.72 + w.rain * 0.12, 0, 0.9);
     const wu = this.wu;
     wu.uFogDensity.value = dens;
@@ -396,7 +412,7 @@ export class Sky {
     wu.uChop.value = 1 + w.rain * 0.9 + this.gust * 0.3; wu.uRain.value = w.rain;
     // exposure and grade: a little lift at night, cooler shadows, warm highlights, greyer in the rain
     const g = this.grade, n = this.night;
-    if (this.interior) { g.exposure = 1.3; g.sat = 1.02; g.contrast = 0.04; g.vignette = 0.18; g.grain = 0.012; g.ao = 1.0; g.shadowTint.setRGB(0.004, 0.0, -0.004); g.highTint.setRGB(0.012, 0.006, -0.006); g.lift.set(0.004, 0.002, 0); g.gamma.set(1, 1, 1); g.gain.set(1.02, 1, 0.97); }
+    if (this.remoteInterior) { g.exposure = 1.3; g.sat = 1.02; g.contrast = 0.04; g.vignette = 0.18; g.grain = 0.012; g.ao = 1.0; g.shadowTint.setRGB(0.004, 0.0, -0.004); g.highTint.setRGB(0.012, 0.006, -0.006); g.lift.set(0.004, 0.002, 0); g.gamma.set(1, 1, 1); g.gain.set(1.02, 1, 0.97); }
     else {
       g.exposure = (1.12 + n * 0.36 + dusk * 0.05) * (1 + dark * 0.08 * this.daylight);
       g.sat = 1.06 - w.cloud * 0.08 - w.rain * 0.1 + dusk * 0.03 * (1 - cl2) - n * 0.04;
@@ -416,6 +432,10 @@ export class Sky {
       const gw = dayK + gold + blue + n; if (gw > 1e-3) Gn.multiplyScalar(1 / gw); else Gn.set(1, 1, 1);
       Gn.lerp(_v.set(0.97, 1.0, 1.02), rain * 0.6).lerp(_v.set(0.98, 0.99, 1.0), fog * 0.5);
       Ga.set(1, 1, 1).multiplyScalar(1 + 0.04 * gold - 0.02 * n + 0.03 * fog);
+    }
+    if (ik > 0) { // blend the grade towards the room's
+      g.exposure = lerp(g.exposure, 1.3, ik); g.sat = lerp(g.sat, 1.02, ik); g.contrast = lerp(g.contrast, 0.04, ik); g.vignette = lerp(g.vignette, 0.18, ik); g.grain = lerp(g.grain, 0.012, ik); g.ao = lerp(g.ao, 1.0, ik);
+      g.shadowTint.lerp(_c1.setRGB(0.004, 0.0, -0.004), ik); g.highTint.lerp(_c1.setRGB(0.012, 0.006, -0.006), ik); g.lift.lerp(_v.set(0.004, 0.002, 0), ik); g.gamma.lerp(_v.set(1, 1, 1), ik); g.gain.lerp(_v.set(1.02, 1, 0.97), ik);
     }
     if (this.scene.background !== null) this.scene.background = null;
     void force; void dt;
@@ -476,7 +496,7 @@ export class Sky {
     this._applyTime(dt, false);
     // follow camera
     this.dome.position.copy(cam.position);
-    const rainOn = w.rain > 0.03 && !this.interior;
+    const rainOn = w.rain > 0.03 && !this.remoteInterior && !((this.inK || 0) > 0.3);
     this.rain.visible = rainOn;
     if (rainOn) { this.ru.uCam.value.copy(cam.position); this.ru.uAmount.value = clamp(w.rain * 1.15, 0, 1); this.ru.uColor.value.setRGB(0.7, 0.76, 0.84).multiplyScalar(0.22 + 0.7 * this.daylight + this.night * 0.2 * this.lampsOn + this.flash * 1.5); }
     // sun and shadow box: centred ahead of the camera, snapped to shadow texels in light space so edges do not swim
@@ -492,7 +512,7 @@ export class Sky {
       cx += _r.x * ox + _u.x * oy; cz += _r.z * ox + _u.z * oy; const ty = cy + _r.y * ox + _u.y * oy;
       this.sun.target.position.set(cx, ty, cz);
       this.sun.position.set(cx + _sd.x * 420, ty + _sd.y * 420, cz + _sd.z * 420);
-      this.sun.castShadow = !this.interior && this.sun.intensity > 0.15;
+      this.sun.castShadow = !this.remoteInterior && this.sun.intensity > 0.15;
       const c2 = this.sun2;
       if (c2) {
         const on = this.sun.castShadow && !q.cascadeOff;
@@ -542,7 +562,7 @@ export class Sky {
         if (this.envRT) this.envRT.dispose();
         this.envRT = rt; this.scene.environment = rt.texture;
       }
-      this.scene.environmentIntensity = this.interior ? 0.3 : 0.34 + 0.6 * this.daylight + 0.5 * this.night * this.wetness;
+      this.scene.environmentIntensity = this.remoteInterior ? 0.3 : lerp(0.34 + 0.6 * this.daylight + 0.5 * this.night * this.wetness, 0.3, this.inK || 0);
     }
   }
 }

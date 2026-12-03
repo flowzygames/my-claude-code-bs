@@ -12,6 +12,7 @@ import { RNG, hash2, clamp } from '../util.js';
 import { KINDS } from '../game/shopdata.js';
 import { getAtlas, getDyn, UV, STRIPS, DUV } from './shopatlas.js';
 import * as VF from './venuefloor.js';
+import { xformBuilder, xformData, colBox } from './inworld.js';
 
 export const OX = 9100, OZ = 600;
 const C = (hex, m = 1.15) => lin(hex, m);
@@ -19,12 +20,13 @@ const P2 = (n) => { let v = 64; while (v < n) v *= 2; return v; };
 export function seedOf(id) { let h = 2166136261; for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
 // ---- builder context (module state while one interior is being built). BL collects light pools for the bake.
-let B = null, COLS = null, R = null, BL = null;
+let B = null, COLS = null, R = null, BL = null, XF = null;
+const inOX = (x, z) => x > OX - 60 && x < OX + 160 && z > OZ - 60 && z < OZ + 160; // a point in the source window
 function box(mat, x0, y0, z0, x1, y1, z1, col, o = {}) {
   if (x1 < x0) { const t = x0; x0 = x1; x1 = t; } if (z1 < z0) { const t = z0; z0 = z1; z1 = t; }
   B.box(mat, OX + x0, y0, OZ + z0, OX + x1, y1, OZ + z1, { col, tileW: o.tw || 2, tileH: o.th || 2, noTop: o.noTop, sides: o.sides, bottom: o.bottom, top: o.top });
 }
-function addCol(x0, z0, x1, z1, y0, y1, flags = null) { const b = G.col.addBox(OX + Math.min(x0, x1), OZ + Math.min(z0, z1), OX + Math.max(x0, x1), OZ + Math.max(z0, z1), y0, y1, flags || { noCam: y1 < 1.7 }); COLS.push(b); return b; }
+function addCol(x0, z0, x1, z1, y0, y1, flags = null) { const a = OX + Math.min(x0, x1), c = OZ + Math.min(z0, z1), b2 = OX + Math.max(x0, x1), d = OZ + Math.max(z0, z1); const b = XF ? colBox(XF, a, c, b2, d, y0, y1, flags || { noCam: y1 < 1.7 }) : G.col.addBox(a, c, b2, d, y0, y1, flags || { noCam: y1 < 1.7 }); COLS.push(b); return b; }
 function solid(x0, y0, z0, x1, y1, z1, hex, mat = 'flat', o = {}) { box(mat, x0, y0, z0, x1, y1, z1, Array.isArray(hex) ? hex : C(hex, o.mul ?? 1.15), o); if (o.collide !== false) addCol(x0, z0, x1, z1, y0, y1, o.flags); }
 function deco(x0, y0, z0, x1, y1, z1, hex, mat = 'flat', o = {}) { solid(x0, y0, z0, x1, y1, z1, hex, mat, { ...o, collide: false }); }
 function qz(mat, x0, x1, y0, y1, z, n, uv, col = WHITE) { const Z = OZ + z, a = OX + x0, b = OX + x1; if (n > 0) B.quad(mat, a, y0, Z, b, y0, Z, b, y1, Z, a, y1, Z, 0, 0, 1, uv[0], uv[1], uv[2], uv[3], col[0], col[1], col[2]); else B.quad(mat, b, y0, Z, a, y0, Z, a, y1, Z, b, y1, Z, 0, 0, -1, uv[0], uv[1], uv[2], uv[3], col[0], col[1], col[2]); }
@@ -113,9 +115,12 @@ export const SI = { box, addCol, solid, deco, qz, qx, qy, wq, wbox, cyl, glow, p
 // ---------------------------------------------------------------- baked light
 const EMIT = new Set(['neon', 'shopGlow', 'shopDyn', 'shopGlass', 'winlight', 'winview', 'winsea', 'nightglow', 'signs', 'venueGlow', 'venueAdd']);
 // split big quads into a grid so light pools and contact shadows can vary across floors, walls and ceilings
-export function tessellate(bd, maxE) {
+export function tessellate(bd, maxE) { const it = tessellateGen(bd, maxE); while (!it.next().done); }
+// the same, a bucket at a time (rooms built in place are tessellated over several frames)
+export function* tessellateGen(bd, maxE) {
   for (const [name, k] of bd.buckets) {
     if (EMIT.has(name) || !k.v) continue;
+    yield;
     const I = k.i, P = k.p, N = k.n, U = k.uv, Cc = k.c, out = [];
     const len = (a, b) => Math.hypot(P[b * 3] - P[a * 3], P[b * 3 + 1] - P[a * 3 + 1], P[b * 3 + 2] - P[a * 3 + 2]);
     for (let j = 0; j < I.length;) {
@@ -141,13 +146,13 @@ export function tessellate(bd, maxE) {
 }
 const sst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // ambient + light pools from the fixtures (each light only reaches the room it hangs in) + contact shadows where surfaces meet
-export function bakeLight(bd, rooms, lights, amb = [0.6, 0.6, 0.58]) {
+export function bakeLight(bd, rooms, lights, amb = [0.6, 0.6, 0.58], only = null, v0 = 0, v1 = -1) {
   const roomOf = (x, y, z) => { for (let i = 0; i < rooms.length; i++) { const r = rooms[i]; if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && y <= (r.y1 || 9) + 0.05) return i; } return -1; };
   const Ls = lights.map(([x, y, z, c, k = 0.5, rad = 4]) => ({ x, y, z, r: c[0] * k, g: c[1] * k, b: c[2] * k, R2: rad * rad, room: roomOf(x, y - 0.05, z) }));
   for (const [name, k] of bd.buckets) {
-    if (EMIT.has(name)) continue;
-    const p = k.p, n = k.n, c = k.c, nv = k.v;
-    for (let i = 0; i < nv; i++) {
+    if (EMIT.has(name) || (only && name !== only)) continue;
+    const p = k.p, n = k.n, c = k.c, nv = only ? v1 : k.v;
+    for (let i = only ? v0 : 0; i < nv; i++) {
       const px = p[i * 3], py = p[i * 3 + 1], pz = p[i * 3 + 2], nx = n[i * 3], ny = n[i * 3 + 1], nz = n[i * 3 + 2];
       const ri = roomOf(px + nx * 0.06, py + ny * 0.06, pz + nz * 0.06), R0 = rooms[ri];
       let lr = amb[0], lg = amb[1], lb = amb[2];
@@ -169,6 +174,13 @@ export function bakeLight(bd, rooms, lights, amb = [0.6, 0.6, 0.58]) {
   }
 }
 
+// the same, in slices of a few thousand vertices (rooms built in place are baked over several frames)
+export function* bakeLightGen(bd, rooms, lights, amb = [0.6, 0.6, 0.58], chunk = 2500) {
+  for (const [name, k] of bd.buckets) {
+    if (EMIT.has(name) || !k.v) continue;
+    for (let i0 = 0; i0 < k.v; i0 += chunk) { bakeLight(bd, rooms, lights, amb, name, i0, Math.min(k.v, i0 + chunk)); yield; }
+  }
+}
 // ---------------------------------------------------------------- pooled dynamic props
 const UNIT = new THREE.BoxGeometry(1, 1, 1); UNIT.translate(0, 0.5, 0);
 const UNITC = new THREE.BoxGeometry(1, 1, 1);
@@ -224,6 +236,9 @@ export class ShopInterior {
       s.mesh.visible = true;
     }
   }
+  // the pooled props (cameras, safe, keypad, registers...) for a room in place, and putting them away again
+  placeActive(L, st, shop) { this._hideProps(); VF.hideProps(); this._placeProps(L, st, shop); }
+  hideActive() { this._hideProps(); VF.hideProps(); }
   clear() {
     if (this.cols.length) { G.col.purge(this.cols); this.cols.length = 0; }
     for (const s of this.slots.values()) s.mesh.visible = false;
@@ -231,20 +246,29 @@ export class ShopInterior {
   }
 
   // ================================================================ build
+  // the room on its own (remote, pooled buffers and props): the old way in, still used when a door has no room in place
   build(shop, st) {
-    this.clear();
+    if (G.inworld) G.inworld.finish();
+    const it = this.gen(shop, st, null, null); let r = it.next(); while (!r.done) r = it.next(); return r.value;
+  }
+  // Lay the room out, bake its light and either keep it here (remote) or, with a plan, move it into its building and bake it
+  // into the shell's own meshes. A generator: it yields between steps so a room can be built over a few frames.
+  *gen(shop, st, plan, shell) {
+    if (!shell) this.clear();
     const kind = KINDS[shop.kind] ? shop.kind : 'bodega', K = KINDS[kind];
-    R = new RNG(seedOf(shop.id) ^ 0x5bd1e995); B = new Builder(); COLS = this.cols; BL = [];
+    R = new RNG(seedOf(shop.id) ^ 0x5bd1e995); B = new Builder(); COLS = shell ? shell.cols : this.cols; BL = []; XF = plan ? plan.regs : null;
     const bdr = K.bd || [4.6, 5.4];
-    const W = Math.round(R.range(K.w[0], K.w[1]) * 2) / 2, SD = Math.round(R.range(K.sales[0], K.sales[1]) * 2) / 2, BD = Math.round(R.range(bdr[0], bdr[1]) * 2) / 2, PT = 0.2;
-    const S0 = BD + PT, D = S0 + SD, H = K.H || (kind === 'bar' || kind === 'jeweller' ? 3.6 : 3.35);
-    const left = R.chance(0.5); // stock room (and counter side) on the west
-    const Ws = Math.round(W * R.range(0.54, 0.62) * 2) / 2;
+    let W = Math.round(R.range(K.w[0], K.w[1]) * 2) / 2, SD = Math.round(R.range(K.sales[0], K.sales[1]) * 2) / 2, BD = Math.round(R.range(bdr[0], bdr[1]) * 2) / 2; const PT = 0.2;
+    if (plan) { W = plan.W; SD = plan.SD; BD = plan.BD; }
+    const S0 = BD + PT, D = S0 + SD; let H = K.H || (kind === 'bar' || kind === 'jeweller' ? 3.6 : 3.35); if (plan) H = plan.H;
+    let left = R.chance(0.5); // stock room (and counter side) on the west
+    if (plan) left = plan.left;
+    const Ws = plan ? plan.Ws : Math.round(W * R.range(0.54, 0.62) * 2) / 2;
     const stock = left ? { x0: 0, x1: Ws } : { x0: W - Ws, x1: W }, office = left ? { x0: Ws + PT, x1: W } : { x0: 0, x1: W - Ws - PT }, px = left ? Ws : W - Ws - PT;
     const sideX = left ? 0 : W, inward = left ? 1 : -1; // the counter-side wall and the direction into the room from it
-    const cType = K.counter; const L = this.L = { kind, shop, W, D, BD, S0, H, left, browse: [], seats: [], queue: [], cams: [], pirs: [], cases: [], racks: [], spots: {}, zones: {}, lights: [], fixtures: [], rooms: [], v: { seats: [], spots: {}, marks: [], areas: {} } };
+    const cType = plan && plan.cType ? plan.cType : K.counter; const L = this.L = shell ? { shell } : {}; Object.assign(L, { kind, shop, W, D, BD, S0, H, left, browse: [], seats: [], queue: [], cams: [], pirs: [], cases: [], racks: [], spots: {}, zones: {}, lights: [], fixtures: [], rooms: [], v: { seats: [], spots: {}, marks: [], areas: {} }, inworld: !!plan });
     L.stock = stock; L.office = office;
-    L.world = (x, z) => ({ x: OX + x, z: OZ + z });
+    L.world = plan ? (x, z) => { const f = plan.regs.main; return { x: f.X(OX + x, OZ + z), z: f.Z(OX + x, OZ + z) }; } : (x, z) => ({ x: OX + x, z: OZ + z });
     // ---- palette by kind
     const PAL = {
       store: [0xe8e8e0, 0xd8d8d0, 'concrete', 0x2f8f5a], bodega: [0xe8dcc0, 0xc8c0b0, 'concrete', 0xd8a028], liquor: [0xd8d4c8, 0xa8a49c, 'concrete', 0x5a2a6a], diner: [0xe8d8b0, 0xe8e0d0, 'tile', 0xb8322e],
@@ -256,23 +280,39 @@ export class ShopInterior {
     const wallC = PAL[0], floorC = PAL[1], floorM = PAL[2], accent = PAL[3];
     const lightStyle = K.light, LC = lightStyle === 'warm' ? [1.0, 0.86, 0.66] : lightStyle === 'neon' ? [1.0, 0.5, 0.9] : [0.92, 0.97, 1.0];
     // ---- shell: floor, ceiling, outer walls with the front and back doors
-    const fdx = cType === 'front' || cType === 'side' ? W / 2 + inward * 0.9 : W / 2;
-    const backNorth = R.chance(0.72), bdx = backNorth ? clamp((stock.x0 + stock.x1) / 2 + (left ? -0.8 : 0.8), stock.x0 + 1.2, stock.x1 - 1.4) : 0, bdz = backNorth ? 0 : BD * 0.42;
+    const fdx = plan ? plan.fdx : cType === 'front' || cType === 'side' ? W / 2 + inward * 0.9 : W / 2;
+    let backNorth = R.chance(0.72), bdx = backNorth ? clamp((stock.x0 + stock.x1) / 2 + (left ? -0.8 : 0.8), stock.x0 + 1.2, stock.x1 - 1.4) : 0, bdz = backNorth ? 0 : BD * 0.42;
+    if (plan) { backNorth = plan.backNorth; bdx = plan.bdx; bdz = plan.bdz; }
     const t = 0.3, hd = 2.25;
     const fl = (x0, z0, x1, z1, hex, mat) => {
       if (mat === 'tile') { B.flat('concrete', OX + x0, OZ + z0, OX + x1, OZ + z1, 0, 4, C(hex)); for (let i = Math.floor(x0); i < x1; i++) for (let j = Math.floor(z0); j < z1; j++) if ((i + j) % 2) B.flat('paint', OX + Math.max(x0, i), OZ + Math.max(z0, j), OX + Math.min(x1, i + 1), OZ + Math.min(z1, j + 1), 0.006, 1, C(kind === 'diner' ? 0x1c1c22 : kind === 'barber' ? 0x2a2a2e : 0x7ab0c0)); }
       else if (mat === 'carpet') { B.flat('flat', OX + x0, OZ + z0, OX + x1, OZ + z1, 0, 4, C(0x2a1a3a, 1)); B.flat('paint', OX + x0 + 0.4, OZ + z0 + 0.4, OX + x1 - 0.4, OZ + z1 - 0.4, 0.006, 1, C(0x5a1a2a, 1)); }
       else B.flat(mat, OX + x0, OZ + z0, OX + x1, OZ + z1, 0, mat === 'wood' ? 3 : 4, C(hex, 1.2));
     };
-    fl(0, S0, W, D, floorC, floorM); fl(stock.x0, 0, stock.x1, BD, 0x8a8a84, 'concrete'); fl(office.x0, 0, office.x1, BD, 0x6a5a48, 'wood');
+    const hole = plan && plan.floorHole; // a stairwell through the back-room floor
+    const flc = (x0, z0, x1, z1, hex, mat) => { if (!hole || hole.x1 <= x0 || hole.x0 >= x1 || hole.z1 <= z0 || hole.z0 >= z1) return fl(x0, z0, x1, z1, hex, mat); if (hole.z0 > z0) fl(x0, z0, x1, hole.z0, hex, mat); if (hole.z1 < z1) fl(x0, hole.z1, x1, z1, hex, mat); if (hole.x0 > x0) fl(x0, Math.max(z0, hole.z0), hole.x0, Math.min(z1, hole.z1), hex, mat); if (hole.x1 < x1) fl(hole.x1, Math.max(z0, hole.z0), x1, Math.min(z1, hole.z1), hex, mat); };
+    flc(0, S0, W, D, floorC, floorM); flc(stock.x0, 0, stock.x1, BD, 0x8a8a84, 'concrete'); flc(office.x0, 0, office.x1, BD, 0x6a5a48, 'wood');
     const ceil = lightStyle === 'neon' ? 0x1c1c20 : kind === 'bar' ? 0x2a1c14 : 0xe4e2dc; B.quad('flat', OX, H, OZ, OX + W, H, OZ, OX + W, H, OZ + D, OX, H, OZ + D, 0, -1, 0, 0, 0, 1, 1, ...C(ceil, 0.9));
     if (lightStyle === 'fluoro') { const gc = C(0xa8a8a4, 0.9); for (let x = 0.6; x < W; x += 0.6) qy('flat', x - 0.015, x + 0.015, S0, D, H - 0.004, [0, 0, 1, 1], gc, true); for (let z = S0 + 0.6; z < D; z += 1.2) qy('flat', 0, W, z - 0.015, z + 0.015, H - 0.004, [0, 0, 1, 1], gc, true); }
     // outer walls (colliders run the full height; the doorways are filled by door colliders)
     let wmat = 'flat'; const wallBox = (x0, z0, x1, z1, hex, y0 = 0, y1 = H, col = true) => solid(x0, y0, z0, x1, y1, z1, hex, wmat, { collide: col, tw: 3, th: 3, noTop: y1 >= H, flags: { noCam: false }, mul: 1.05 });
-    const zWall = (x0, x1, z0, z1, gaps, hex) => { let a = x0; for (const [g0, g1, gh, sill] of gaps.sort((p, q) => p[0] - q[0])) { if (g0 > a) wallBox(a, z0, g0, z1, hex); wallBox(g0, z0, g1, z1, hex, gh, H, false); addCol(g0, z0, g1, z1, gh, H, { noCam: false }); if (sill) wallBox(g0, z0, g1, z1, hex, 0, sill); a = g1; } if (a < x1) wallBox(a, z0, x1, z1, hex); };
+    const zWall = (x0, x1, z0, z1, gaps, hex) => { let a = x0; for (const [g0, g1, gh, sill, glass] of gaps.sort((p, q) => p[0] - q[0])) { if (g0 > a) wallBox(a, z0, g0, z1, hex); if (gh < H) { wallBox(g0, z0, g1, z1, hex, gh, H, false); addCol(g0, z0, g1, z1, gh, H, { noCam: false }); } if (sill) wallBox(g0, z0, g1, z1, hex, 0, sill); if (glass) addCol(g0, z0, g1, z1, sill || 0, gh, { noCam: false }); a = g1; } if (a < x1) wallBox(a, z0, x1, z1, hex); };
     const xWall = (z0, z1, x0, x1, gaps, hex) => { let a = z0; for (const [g0, g1, gh] of gaps.sort((p, q) => p[0] - q[0])) { if (g0 > a) wallBox(x0, a, x1, g0, hex); wallBox(x0, g0, x1, g1, hex, gh, H, false); addCol(x0, g0, x1, g1, gh, H, { noCam: false }); a = g1; } if (a < z1) wallBox(x0, a, x1, z1, hex); };
     wmat = 'concrete'; zWall(-t, W + t, -t, 0, backNorth ? [[bdx - 0.55, bdx + 0.55, hd]] : [], 0xb8b4a8); wmat = 'flat'; // north: the back rooms' block wall
-    zWall(-t, W + t, D, D + t, [[fdx - 0.95, fdx + 0.95, 2.45]], wallC); // front
+    if (!plan) zWall(-t, W + t, D, D + t, [[fdx - 0.95, fdx + 0.95, 2.45]], wallC); // front
+    else { // the shop front itself: the door and the window, open to the street (glass in the window, a real door in the doorway)
+      const gaps = [[fdx - 0.55, fdx + 0.55, 2.55, 0, false]]; for (const [a0, a1] of plan.win) gaps.push([a0, a1, plan.head, plan.sill, true]);
+      zWall(-t, W + t, D, D + t, gaps, wallC);
+      for (const [a0, a1] of plan.win) {
+        box('shopGlass', a0, plan.sill, D + t - 0.07, a1, plan.head, D + t - 0.05, WHITE);
+        deco(a0 - 0.04, plan.sill - 0.06, D + 0.02, a1 + 0.04, plan.sill, D + t, 0x2a2c30); deco(a0 - 0.04, plan.head, D + 0.02, a1 + 0.04, plan.head + 0.06, D + t, 0x2a2c30);
+        for (const u of [a0, a1 - 0.05]) deco(u, plan.sill, D + t - 0.1, u + 0.05, plan.head, D + t - 0.02, 0x1c1e22);
+        if (a1 - a0 > 2.6) { const n = Math.round((a1 - a0) / 1.8); for (let k = 1; k < n; k++) { const u = a0 + (a1 - a0) * k / n; deco(u - 0.025, plan.sill, D + t - 0.1, u + 0.025, plan.head, D + t - 0.02, 0x1c1e22); } }
+      }
+      // door frame and a worn threshold strip
+      deco(fdx - 0.62, 0, D - 0.02, fdx - 0.55, 2.6, D + t, 0x1c1e22); deco(fdx + 0.55, 0, D - 0.02, fdx + 0.62, 2.6, D + t, 0x1c1e22); deco(fdx - 0.62, 2.55, D - 0.02, fdx + 0.62, 2.62, D + t, 0x1c1e22);
+      B.flat('shiny', OX + fdx - 0.55, OZ + D - 0.02, OX + fdx + 0.55, OZ + D + t + 0.02, 0.012, 1, [0.55, 0.56, 0.58]);
+    }
     xWall(0, D, -t, 0, !backNorth && left ? [[bdz - 0.55, bdz + 0.55, hd]] : [], left ? 0xb8b4a8 : wallC); // west
     xWall(0, D, W, W + t, !backNorth && !left ? [[bdz - 0.55, bdz + 0.55, hd]] : [], !left ? 0xb8b4a8 : wallC); // east
     // partitions: sales | back, stock | office. Staff door behind the counter, office door near the sales side
@@ -283,12 +323,17 @@ export class ShopInterior {
     const wc = C(kind === 'bar' || kind === 'tattoo' ? 0x1c120c : kind === 'diner' ? 0xa8322a : 0x5a5448, 1.1);
     for (const [ax, a0, a1, at, n] of [['x', 0, W, S0, 1], ['z', S0, D, 0, 1], ['z', S0, D, W, -1]]) { wbox(ax, a0, a1, 0, 0.1, at, n, 0.03, wc, 'flat', { collide: false }); if (kind === 'diner' || kind === 'bar' || kind === 'barber' || kind === 'cafe' || kind === 'restaurant' || kind === 'hotel' || kind === 'books' || kind === 'bank') wbox(ax, a0, a1, 0.1, 1.0, at, n, 0.02, kind === 'bank' || kind === 'hotel' ? C(0x3a2414, 1.1) : wc, 'flat', { collide: false }); wbox(ax, a0, a1, H - 0.12, H, at, n, 0.04, C(0xe8e4dc, 1), 'flat', { collide: false }); }
     // front windows either side of the door, with the street glow behind them, a door, and an OPEN sign
-    for (const [a0, a1] of VF.noWindows(kind) ? [] : [[0.5, fdx - 1.3], [fdx + 1.3, W - 0.5]]) { if (a1 - a0 < 0.8) continue; qz('winlight', a0, a1, 0.75, 2.75, D - 0.01, -1, [0, 0, 1, 1], WHITE); deco(a0 - 0.06, 0.7, D - 0.08, a1 + 0.06, 0.78, D, 0x2a2c30); deco(a0 - 0.06, 2.75, D - 0.08, a1 + 0.06, 2.82, D, 0x2a2c30); for (let u = a0 + 1.6; u < a1 - 0.3; u += 1.6) deco(u - 0.03, 0.75, D - 0.07, u + 0.03, 2.75, D, 0x2a2c30); }
-    qz('winlight', fdx - 0.9, fdx + 0.9, 0.08, 2.35, D - 0.01, -1, [0, 0, 1, 1], [0.7, 0.72, 0.76]); for (const u of [fdx - 0.9, fdx - 0.03, fdx + 0.86]) deco(u, 0, D - 0.09, u + 0.06, 2.38, D, 0x1c1e22); deco(fdx - 0.92, 2.35, D - 0.09, fdx + 0.92, 2.45, D, 0x1c1e22);
-    for (const u of [fdx - 0.35, fdx + 0.29]) deco(u, 0.95, D - 0.14, u + 0.06, 1.05, D - 0.08, [0.85, 0.85, 0.9], 'shiny');
-    const owx = fdx + (fdx > W / 2 ? -2.6 : 2.6); if (owx > 0.6 && owx < W - 0.6) qz('shopGlow', owx - 0.45, owx + 0.45, 1.9, 2.32, D - 0.03, -1, UV.neon_open, [1, 1, 1]);
-    qz('shopDyn', fdx + 0.15, fdx + 0.75, 1.1, 1.6, D - 0.1, -1, DUV.hours, [0.9, 0.9, 0.9]);
+    if (!plan) {
+      for (const [a0, a1] of VF.noWindows(kind) ? [] : [[0.5, fdx - 1.3], [fdx + 1.3, W - 0.5]]) { if (a1 - a0 < 0.8) continue; qz('winlight', a0, a1, 0.75, 2.75, D - 0.01, -1, [0, 0, 1, 1], WHITE); deco(a0 - 0.06, 0.7, D - 0.08, a1 + 0.06, 0.78, D, 0x2a2c30); deco(a0 - 0.06, 2.75, D - 0.08, a1 + 0.06, 2.82, D, 0x2a2c30); for (let u = a0 + 1.6; u < a1 - 0.3; u += 1.6) deco(u - 0.03, 0.75, D - 0.07, u + 0.03, 2.75, D, 0x2a2c30); }
+      qz('winlight', fdx - 0.9, fdx + 0.9, 0.08, 2.35, D - 0.01, -1, [0, 0, 1, 1], [0.7, 0.72, 0.76]); for (const u of [fdx - 0.9, fdx - 0.03, fdx + 0.86]) deco(u, 0, D - 0.09, u + 0.06, 2.38, D, 0x1c1e22); deco(fdx - 0.92, 2.35, D - 0.09, fdx + 0.92, 2.45, D, 0x1c1e22);
+      for (const u of [fdx - 0.35, fdx + 0.29]) deco(u, 0.95, D - 0.14, u + 0.06, 1.05, D - 0.08, [0.85, 0.85, 0.9], 'shiny');
+      const owx = fdx + (fdx > W / 2 ? -2.6 : 2.6); if (owx > 0.6 && owx < W - 0.6) qz('shopGlow', owx - 0.45, owx + 0.45, 1.9, 2.32, D - 0.03, -1, UV.neon_open, [1, 1, 1]);
+      qz('shopDyn', fdx + 0.15, fdx + 0.75, 1.1, 1.6, D - 0.1, -1, DUV.hours, [0.9, 0.9, 0.9]);
+    } else if (plan.win.length && !VF.noWindows(kind)) { // the OPEN sign hangs in the window, readable from the street
+      const w0 = plan.win[0], owx = (w0[0] + w0[1]) / 2; if (w0[1] - w0[0] > 1.1) { qz('shopGlow', owx - 0.45, owx + 0.45, 1.9, 2.32, D + t - 0.12, 1, UV.neon_open, [1, 1, 1]); deco(owx - 0.005, 2.32, D + t - 0.13, owx + 0.005, plan.head, D + t - 0.11, 0x101010); }
+    }
     L.spots.front = { x: OX + fdx, z: OZ + D - 2.1, yaw: Math.PI }; L.spots.frontExit = { x: OX + fdx, z: OZ + D - 0.35 };
+    yield;
     // ---- the counter, clerk posts and registers
     let cx0, cz0, cx1, cz1, clerk, clerk2, regs = [], cust, faceYaw;
     const CL = K.CL ? Math.min(K.CL, cType === 'back' ? W - 2.4 : SD - 3) : cType === 'back' ? clamp(W * 0.42, 3.4, 5.4) : cType === 'front' ? clamp(SD * 0.45, 3.2, 4.4) : 3.4;
@@ -317,23 +362,28 @@ export class ShopInterior {
     // the shop's name over the counter, CCTV warning by the door
     if (cType === 'back') qz('shopDyn', (cx0 + cx1) / 2 - 1.5, (cx0 + cx1) / 2 + 1.5, H - 0.75, H - 0.2, S0 + 0.02, 1, DUV.name, [0.9, 0.9, 0.9]);
     else qx('shopDyn', (cz0 + cz1) / 2 - 1.4, (cz0 + cz1) / 2 + 1.4, H - 0.75, H - 0.2, sideX + inward * 0.02, inward, DUV.name, [0.9, 0.9, 0.9]);
-    qz('shopAtlas', fdx + (fdx > W / 2 ? -2.0 : 1.1), fdx + (fdx > W / 2 ? -1.1 : 2.0), 2.55, 2.78, D - 0.04, -1, UV.sign_cctv);
+    if (!plan) qz('shopAtlas', fdx + (fdx > W / 2 ? -2.0 : 1.1), fdx + (fdx > W / 2 ? -1.1 : 2.0), 2.55, 2.78, D - 0.04, -1, UV.sign_cctv);
+    else { const u = fdx + (fdx > W / 2 ? -1.35 : 0.65); if (u > 0.2 && u + 0.7 < W - 0.2) qz('shopAtlas', u, u + 0.7, 2.62, 2.84, D - 0.01, -1, UV.sign_cctv); }
     // ---- free floor for fixtures (rectangle in front of / beside the counter, clear of the entrance)
     const A = cType === 'back' ? { x0: 0.5, x1: W - 0.5, z0: cz1 + 1.7, z1: D - 2.3 } : { x0: left ? maxX + 1.5 : 0.5, x1: left ? W - 0.5 : minX - 1.5, z0: S0 + 0.6, z1: D - 2.3 };
     L.A = A;
     const wallN = { axis: 'x', at: S0, n: 1, a0: cType === 'back' ? (left ? maxX + 1.3 : 0.4) : (left ? 2.6 : 0.4), a1: cType === 'back' ? (left ? W - 0.4 : minX - 1.3) : (left ? W - 0.4 : W - 2.6) }; // partition, sales side
     const wallO = { axis: 'z', at: left ? W : 0, n: left ? -1 : 1, a0: S0 + 0.95, a1: D - 1.6 }; // the long wall away from the counter
     const wallS = { axis: 'z', at: sideX, n: inward, a0: cz1 + 0.6, a1: D - 1.6 }; // the counter-side wall, in front of the counter
+    yield;
     this._salesFloor(L, kind, A, wallN, wallO, wallS, { cx0: minX, cx1: maxX, cz0, cz1, sideX, inward, left, accent, H, fdx, cType, S0, D, W });
+    yield;
     // ---- ceiling lights
     if (!VF.ownLights(kind)) for (let x = 1.6; x < W - 1; x += 3.2) for (let z = S0 + 1.6; z < D - 0.8; z += 2.8) lamp(x, z, H, lightStyle === 'warm' ? 'warm' : 'panel', LC);
     lamp((stock.x0 + stock.x1) / 2, BD / 2, H, 'panel', [0.92, 0.95, 1]); lamp((office.x0 + office.x1) / 2, BD / 2, H, 'warm', [1, 0.88, 0.7]);
-    if (lightStyle === 'neon') { const nc = R.pick([[3, 0.4, 2.4], [0.4, 2.4, 3], [3, 1.2, 0.3]]); glow(0.02, H - 0.25, S0 + 0.4, 0.06, H - 0.2, D - 0.4, nc); glow(W - 0.06, H - 0.25, S0 + 0.4, W - 0.02, H - 0.2, D - 0.4, nc); glow(0.4, H - 0.25, D - 0.06, W - 0.4, H - 0.2, D - 0.02, nc); }
+    if (lightStyle === 'neon') { const nc = R.pick([[3, 0.4, 2.4], [0.4, 2.4, 3], [3, 1.2, 0.3]]); glow(0.02, H - 0.25, S0 + 0.4, 0.06, H - 0.2, D - 0.4, nc); glow(W - 0.06, H - 0.25, S0 + 0.4, W - 0.02, H - 0.2, D - 0.4, nc); if (!plan) glow(0.4, H - 0.25, D - 0.06, W - 0.4, H - 0.2, D - 0.02, nc); }
     // ---- back room and office
-    this._backRoom(L, { stock, office, BD, H, left, backNorth, bdx, bdz, sdx, px, PT, odz, S0, W });
+    this._backRoom(L, { stock, office, BD, H, left, backNorth, bdx, bdz, sdx, px, PT, odz, S0, W, plan });
+    yield;
     // ---- extra floors and rooms some venues have (hotel corridor and room, office floor, auditorium...)
     L.bounds = { x0: OX - 1, z0: OZ - 1, x1: OX + W + 1, z1: OZ + D + 1, y1: H };
-    VF.annex(kind, L, { W, D, H, S0, BD, left, fdx, stock, office, cType });
+    VF.annex(kind, L, { W, D, H, S0, BD, left, fdx, stock, office, cType, plan });
+    yield;
     // ---- people
     L.spots.guard = { x: OX + fdx + (fdx > W / 2 ? -1.6 : 1.6), z: OZ + D - 1.4, yaw: Math.PI };
     L.zones.sales = { x0: OX, z0: OZ + S0, x1: OX + W, z1: OZ + D }; L.zones.stock = { x0: OX + stock.x0, z0: OZ, x1: OX + stock.x1, z1: OZ + BD }; L.zones.office = { x0: OX + office.x0, z0: OZ, x1: OX + office.x1, z1: OZ + BD };
@@ -344,12 +394,39 @@ export class ShopInterior {
     L.tint = lightStyle === 'warm' ? 0xffe2c0 : lightStyle === 'neon' ? 0xc8a0ff : 0xf4f8ff; L.level = lightStyle === 'neon' ? 0.55 : lightStyle === 'warm' ? 1.0 : 1.2;
     // ---- bake
     L.rooms.unshift({ x0: OX, z0: OZ + S0, x1: OX + W, z1: OZ + D, y1: H }, { x0: OX + stock.x0, z0: OZ, x1: OX + stock.x1, z1: OZ + BD, y1: H }, { x0: OX + office.x0, z0: OZ, x1: OX + office.x1, z1: OZ + BD, y1: H });
-    tessellate(B, G.quality && G.quality.level < 1 ? 1.4 : 0.9); bakeLight(B, L.rooms, BL, L.amb || [0.6, 0.6, 0.58]);
-    const bb = L.bounds; this._sphere = new THREE.Sphere(new THREE.Vector3((bb.x0 + bb.x1) / 2, bb.y1 / 2, (bb.z0 + bb.z1) / 2), Math.hypot(bb.x1 - bb.x0, bb.z1 - bb.z0, bb.y1) / 2 + 1);
+    if (plan && plan.extra) { yield; plan.extra(L, SI, { OX, OZ }); }
+    yield* tessellateGen(B, G.quality && G.quality.level < 1 ? 1.4 : 0.9); yield;
+    yield* bakeLightGen(B, L.rooms, BL, L.amb || [0.6, 0.6, 0.58]);
     this.tess = 0; for (const k of B.buckets.values()) this.tess += k.i.length / 3;
-    this._bake(B); B = null; BL = null;
-    this._placeProps(L, st, shop);
+    if (!plan) {
+      const bb = L.bounds; this._sphere = new THREE.Sphere(new THREE.Vector3((bb.x0 + bb.x1) / 2, bb.y1 / 2, (bb.z0 + bb.z1) / 2), Math.hypot(bb.x1 - bb.x0, bb.z1 - bb.z0, bb.y1) / 2 + 1);
+      this._bake(B); B = null; BL = null; XF = null;
+      this._placeProps(L, st, shop);
+      return L;
+    }
+    // ---- into the building: move the geometry and the layout, then bake into the shell's own meshes
+    xformBuilder(B, plan.regs); yield;
+    xformData(L, plan.regs, inOX);
+    L.frot = plan.regs.main.th; L.frame = plan.regs.main;
+    const bk = B; B = null; BL = null; XF = null;
+    yield* this._bakeShell(bk, shell);
     return L;
+  }
+  // the shell's own meshes (one per material, sized to fit, disposed when the room unloads)
+  *_bakeShell(builder, shell) {
+    for (const [name, k] of builder.buckets) {
+      if (!k.v) continue; const mat = this.mats[name]; if (!mat) continue;
+      const g = new THREE.BufferGeometry(), nv = k.v;
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(k.p), 3));
+      const nn = new Int8Array(nv * 3); for (let i = 0; i < nn.length; i++) nn[i] = Math.round(k.n[i] * 127); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3, true));
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(k.uv), 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(k.c), 3));
+      g.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(k.i) : new Uint16Array(k.i), 1));
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = !mat.userData.noReceive; if (mat.userData.renderOrder) m.renderOrder = mat.userData.renderOrder; m.name = name;
+      if (name === 'shopDyn') m.visible = false; // the dynamic sign shows the active shop's name only
+      shell.group.add(m); shell.meshes.push(m);
+      yield;
+    }
   }
 
   // ================================================================ sales floor by kind
@@ -412,8 +489,8 @@ export class ShopInterior {
       case 'gunshop': {
         // pegboard of long guns behind the counter (a pooled panel that empties when looted), ammo shelves, targets, the range door
         const gx = c.cType === 'back' ? (c.cx0 + c.cx1) / 2 : c.sideX;
-        if (c.cType === 'back') { wbox('x', c.cx0 + 0.1, c.cx1 - 0.1, 1.15, 2.85, c.S0, 1, 0.02, 0x6a5a48, 'flat', { collide: false }); L.racks.push({ axis: 'x', a0: c.cx0 + 0.2, a1: c.cx1 - 0.2, y0: 1.25, y1: 2.75, at: c.S0 + 0.05, n: 1, x: OX + gx, z: OZ + c.S0 + 0.6 }); }
-        else { wbox('z', c.cz0, c.cz1, 1.15, 2.85, c.sideX, c.inward, 0.02, 0x6a5a48, 'flat', { collide: false }); L.racks.push({ axis: 'z', a0: c.cz0 + 0.1, a1: c.cz1 - 0.1, y0: 1.25, y1: 2.75, at: c.sideX + c.inward * 0.05, n: c.inward, x: OX + c.sideX + c.inward * 0.6, z: OZ + (c.cz0 + c.cz1) / 2 }); }
+        if (c.cType === 'back') { wbox('x', c.cx0 + 0.1, c.cx1 - 0.1, 1.15, 2.85, c.S0, 1, 0.02, 0x6a5a48, 'flat', { collide: false }); L.racks.push({ axis: 'x', a0: c.cx0 + 0.2, a1: c.cx1 - 0.2, y0: 1.25, y1: 2.75, at: c.S0 + 0.05, n: 1, x: OX + gx, z: OZ + c.S0 + 0.6, c: { x: OX + (c.cx0 + c.cx1) / 2, z: OZ + c.S0 + 0.05, yaw: 0 } }); }
+        else { wbox('z', c.cz0, c.cz1, 1.15, 2.85, c.sideX, c.inward, 0.02, 0x6a5a48, 'flat', { collide: false }); L.racks.push({ axis: 'z', a0: c.cz0 + 0.1, a1: c.cz1 - 0.1, y0: 1.25, y1: 2.75, at: c.sideX + c.inward * 0.05, n: c.inward, x: OX + c.sideX + c.inward * 0.6, z: OZ + (c.cz0 + c.cz1) / 2, c: { x: OX + c.sideX + c.inward * 0.05, z: OZ + (c.cz0 + c.cz1) / 2, yaw: c.inward > 0 ? Math.PI / 2 : -Math.PI / 2 } }); }
         aisles('ammo', 1.4, Math.max(1, Math.floor(ad / 2.6)), 'tools');
         wallRun(wO, 'ammo', 1.8, 5);
         if (wN.a1 - wN.a0 > 2.2) { const a = (wN.a0 + wN.a1) / 2; deco(a - 0.5, 0, wN.at, a + 0.5, 2.2, wN.at + 0.06, 0x3a4030); sign('x', a - 0.6, a + 0.6, 2.25, 2.55, wN.at + 0.07, 1, 'range'); deco(a + 0.32, 1.0, wN.at + 0.06, a + 0.42, 1.08, wN.at + 0.12, [0.85, 0.85, 0.9], 'shiny'); picture('x', wN.a0 + 0.2, wN.a0 + 0.9, 1.3, 2.3, wN.at, 1, UV.poster); }
@@ -606,7 +683,7 @@ export class ShopInterior {
     this.rack = plane(UV.guns, atlasMat); this.rack.visible = false; g.add(this.rack);
     this.note = plane(DUV.note, this.pm.dynL); this.note.scale.set(0.09, 0.09, 1); this.note.visible = false; g.add(this.note);
     // exterior kits: back door with bell box and camera; roll-down shutter, police tape and a closed sign for the front
-    this.backKits = []; for (let k = 0; k < 2; k++) { const root = new THREE.Group(); root.visible = false; scene.add(root); mk(root, UNIT, lam(0x2a3a2e), 1.1, 2.2, 0.06, 0, 0, 0.03); mk(root, UNIT, lam(0x1c1c1e), 1.3, 0.12, 0.1, 0, 2.2, 0.05); for (const s of [-1, 1]) mk(root, UNIT, lam(0x1c1c1e), 0.1, 2.3, 0.1, s * 0.6, 0, 0.05); const sg = plane(UV.sign_emergency, atlasMat); sg.scale.set(0.8, 0.2, 1); sg.position.set(0, 1.62, 0.07); root.add(sg); mk(root, UNITC, lam(0xb8bcc2), 0.08, 0.04, 0.06, 0.4, 1.0, 0.09); const bell = plane(UV.bell, atlasMat); bell.scale.set(0.36, 0.36, 1); bell.position.set(-1.1, 2.6, 0.08); root.add(bell); mk(root, UNITC, lam(0xb81c1c), 0.38, 0.38, 0.12, -1.1, 2.6, 0.02); const lampM = mk(root, UNITC, bas(0xffe8b0), 0.3, 0.08, 0.12, 0, 2.5, 0.08); this.backKits.push({ root, lamp: lampM, bell }); }
+    this.backKits = []; for (let k = 0; k < 2; k++) { const root = new THREE.Group(); root.visible = false; scene.add(root); const slab = mk(root, UNIT, lam(0x2a3a2e), 1.1, 2.2, 0.06, 0, 0, 0.03); mk(root, UNIT, lam(0x1c1c1e), 1.3, 0.12, 0.1, 0, 2.2, 0.05); for (const s of [-1, 1]) mk(root, UNIT, lam(0x1c1c1e), 0.1, 2.3, 0.1, s * 0.6, 0, 0.05); const sg = plane(UV.sign_emergency, atlasMat); sg.scale.set(0.8, 0.2, 1); sg.position.set(0, 1.62, 0.07); root.add(sg); mk(root, UNITC, lam(0xb8bcc2), 0.08, 0.04, 0.06, 0.4, 1.0, 0.09); const bell = plane(UV.bell, atlasMat); bell.scale.set(0.36, 0.36, 1); bell.position.set(-1.1, 2.6, 0.08); root.add(bell); mk(root, UNITC, lam(0xb81c1c), 0.38, 0.38, 0.12, -1.1, 2.6, 0.02); const lampM = mk(root, UNITC, bas(0xffe8b0), 0.3, 0.08, 0.12, 0, 2.5, 0.08); this.backKits.push({ root, lamp: lampM, bell, slab, handle: root.children[5] }); }
     this.frontKits = []; for (let k = 0; k < 3; k++) { const root = new THREE.Group(); root.visible = false; scene.add(root); const sh = plane(UV.shutter, atlasMat); sh.position.set(0, 1.5, 0.22); sh.scale.set(3.4, 3.0, 1); root.add(sh); mk(root, UNITC, lam(0x6a6e72), 3.6, 0.3, 0.3, 0, 3.05, 0.2); const sign = plane(DUV.closedSign, dynMat); sign.scale.set(1.5, 0.33, 1); sign.position.set(0, 1.65, 0.25); root.add(sign); const tape = new THREE.Group(); root.add(tape); for (const s of [-1, 1]) { const t = plane(UV.tape, atlasMat); t.scale.set(4.2, 0.12, 1); t.position.set(0, 1.2, 0.5); t.rotation.z = s * 0.32; tape.add(t); } this.frontKits.push({ root, shutter: sh, sign, tape }); }
     this.extCams = []; for (let k = 0; k < 2; k++) { const root = new THREE.Group(); root.visible = false; scene.add(root); mk(root, UNITC, lam(0xe8e8e4), 0.12, 0.11, 0.26, 0, 0, 0.1); mk(root, UNITC, lam(0x14161a), 0.08, 0.08, 0.02, 0, 0, 0.235); mk(root, UNITC, lam(0x8a8e94), 0.04, 0.04, 0.12, 0, 0.06, -0.04); const led = mk(root, new THREE.SphereGeometry(0.015, 6, 4), bas(0xff2020), 1, 1, 1, 0.05, -0.04, 0.2); this.extCams.push({ root, led }); }
   }
@@ -639,18 +716,19 @@ export class ShopInterior {
   // ---- per-shop placement of every pooled prop
   _placeProps(L, st, shop) {
     const back = L.doors.back, staff = L.doors.staff, off = L.doors.office;
-    L.doorObjs = { staff: this._door(0, staff, 0x8a8e94, 'staff'), office: this._door(1, off, 0x7a5a3a, 'office'), back: this._door(2, back, 0x4a5a4a, 'exit') };
+    if (!L.inworld) L.doorObjs = { staff: this._door(0, staff, 0x8a8e94, 'staff'), office: this._door(1, off, 0x7a5a3a, 'office'), back: this._door(2, back, 0x4a5a4a, 'exit') };
+    else { for (const d of this.doors) d.pivot.visible = false; L.doorObjs = L.shell ? L.shell.doorObjs : {}; }
     const nc = L.camsUsed = Math.min(L.cams.length, clamp(st.camN, 1, 6));
     for (let i = 0; i < 6; i++) { const c = this.cams[i]; if (i >= nc) { c.root.visible = false; continue; } const d = L.cams[i]; c.root.visible = true; c.root.position.set(d.x, d.y, d.z); c.root.lookAt(d.look.x, d.look.y, d.look.z); if (d.type === 'dome') { c.dome.visible = true; c.boxc.visible = false; c.dome.quaternion.copy(c.root.quaternion).invert(); } else { c.dome.visible = false; c.boxc.visible = true; c.dome.quaternion.identity(); } c.root.rotation.z = 0; c.ledMat.color.setHex(0xff2020); const range = 9, fov = d.type === 'dome' ? 0.85 : 0.62; c.cone.scale.set(Math.tan(fov) * range, Math.tan(fov) * range, range); d.fov = fov; d.range = range; d.obj = c; }
     for (let i = 0; i < 3; i++) { const p = this.pirs[i], d = L.pirs[i]; if (!d) { p.root.visible = false; continue; } p.root.visible = true; p.root.position.set(d.x, d.y, d.z); p.root.rotation.set(0.5, d.yaw, 0, 'YXZ'); d.obj = p; }
     const kp = L.spots.keypad; this.keypad.visible = true; this.keypad.position.set(kp.x, kp.y, kp.z); this.keypad.rotation.set(0, kp.yaw, 0); this.kCover.visible = false; this.kWires.visible = false;
     const sf = L.spots.safe; this.safe.visible = true; this.safe.position.set(sf.x, 0, sf.z); this.safe.rotation.set(0, sf.yaw, 0); this.safeDoor.rotation.set(0, 0, 0); this.safeDoor.position.set(-0.42, 0, 0.39); this.scorch.visible = false; this.safeMat.color.setHex(st.sec >= 2 ? 0x2a2e34 : 0x3a3e44);
-    const dv = L.spots.dvr; this.dvr.visible = true; this.dvr.position.set(dv.x, dv.y, dv.z); this.dvr.rotation.set(0, 0, 0); this.dvr.scale.set(1, 1, 1);
+    const dv = L.spots.dvr; this.dvr.visible = true; this.dvr.position.set(dv.x, dv.y, dv.z); this.dvr.rotation.set(0, dv.frot || 0, 0); this.dvr.scale.set(1, 1, 1);
     for (const sc of this.screens) { sc.userData.mode = 'grid'; sc.material.map = this.pm.glow.map; setUV(sc.geometry, UV.cctvgrid); sc.material.needsUpdate = true; }
     const mo = L.spots.monitor; this.monitor.visible = true; this.monitor.position.set(mo.x, mo.y, mo.z); this.monitor.rotation.set(0, mo.yaw, 0);
     L.regs.forEach((r, k) => { const d = this.drawers[k]; d.visible = true; d.position.set(r.x, 1.1, r.z); d.rotation.y = r.yaw; d.userData.yaw = r.yaw; this.bags[k].visible = false; });
     L.cases.forEach((c, k) => { const o = this.cases[k]; if (!o) return; const top = c.glassTop || 1.05, y0 = c.glassTop ? 0.45 : 0.53; o.glass.visible = true; o.glass.position.set(c.x, y0, c.z); o.glass.scale.set(c.x1 - c.x0, top - y0, c.z1 - c.z0); o.tray.visible = true; o.tray.position.set(c.x, y0 + 0.03, c.z); o.tray.scale.set(c.x1 - c.x0 - 0.1, c.z1 - c.z0 - 0.1, 1); c.obj = o; });
-    const rk = L.racks[0]; if (rk) { const r = this.rack; r.visible = true; const w = rk.a1 - rk.a0, h = rk.y1 - rk.y0; r.scale.set(w, h, 1); if (rk.axis === 'x') { r.position.set(OX + (rk.a0 + rk.a1) / 2, (rk.y0 + rk.y1) / 2, OZ + rk.at); r.rotation.set(0, rk.n > 0 ? 0 : Math.PI, 0); } else { r.position.set(OX + rk.at, (rk.y0 + rk.y1) / 2, OZ + (rk.a0 + rk.a1) / 2); r.rotation.set(0, rk.n > 0 ? Math.PI / 2 : -Math.PI / 2, 0); } rk.obj = r; }
+    const rk = L.racks[0]; if (rk) { const r = this.rack; r.visible = true; const w = rk.a1 - rk.a0, h = rk.y1 - rk.y0; r.scale.set(w, h, 1); r.position.set(rk.c.x, (rk.y0 + rk.y1) / 2, rk.c.z); r.rotation.set(0, rk.c.yaw, 0); rk.obj = r; }
     const nt = L.spots.note; this.note.position.set(nt.x, nt.y, nt.z); this.note.rotation.set(0, nt.yaw, 0.08); this.note.visible = false;
     VF.placeProps(this, L);
     void shop;

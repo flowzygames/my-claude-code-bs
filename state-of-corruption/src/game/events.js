@@ -86,7 +86,7 @@ export class Events {
     // missions own the streets: everything stands down, cleanly
     if (G.missions && G.missions.active) { if (this.list.length || this.svc.units.length || this.svc.pending.length) this.abortAll(false); this.fx.update(dt); return; }
     if (G.mode !== 'play' || G.paused || P.dead) { this.fx.update(0); return; }
-    if (P.interior) { this.interiorT += dt; if (this.interiorT > 90 && this.list.length) this.abortAll(false); this.fx.update(0); return; }
+    if (P.remote) { this.interiorT += dt; if (this.interiorT > 90 && this.list.length) this.abortAll(false); this.fx.update(0); return; }
     this.interiorT = 0;
     if (this.newsT > 0) this.newsT -= dt;
     // passengers of a car that has been removed are not released by the vehicle system: let ours go

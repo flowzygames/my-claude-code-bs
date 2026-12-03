@@ -143,7 +143,7 @@ export class People {
     for (let i = this.linger.length - 1; i >= 0; i--) {
       const L = this.linger[i], o = L.o;
       if (L.kind === 'gulls') o.gulls.update(dt, (q) => dist2(q.x, q.z, P.x, P.z) < (P.inVehicle ? 9 : 3.6));
-      if ((o.removed) || P.interior || dist2(o.x, o.z, P.x, P.z) > 95) { this.linger.splice(i, 1); if (!o.removed) { if (L.kind === 'ped') G.peds.remove(o); else if (L.kind === 'veh') G.vehicles.removeVehicle(o); else o.dispose(); } }
+      if ((o.removed) || P.remote || dist2(o.x, o.z, P.x, P.z) > 95) { this.linger.splice(i, 1); if (!o.removed) { if (L.kind === 'ped') G.peds.remove(o); else if (L.kind === 'veh') G.vehicles.removeVehicle(o); else o.dispose(); } }
     }
   }
   clear() { for (const s of this.slots) { this._clearScene(s, true); s.handed = false; } for (const c of this.cast) { this._clearScene(c, true); c.talking = false; if (c.rec) { G.markers.remove(c.rec); c.rec = null; } } for (const o of this.orphans) if (!o.ped.removed) G.peds.remove(o.ped); this.orphans.length = 0; for (const L of this.linger) { const o = L.o; if (o.removed) continue; if (L.kind === 'ped') G.peds.remove(o); else if (L.kind === 'veh') G.vehicles.removeVehicle(o); else o.dispose(); } this.linger.length = 0; }
@@ -240,7 +240,7 @@ export class People {
       if (o.ped.removed || o.ped.dead) { this.orphans.splice(i, 1); continue; }
       if (busy) { if (o.t > 2) { G.peds.remove(o.ped); this.orphans.splice(i, 1); } continue; }
       if (this._adoptOrphan(o.ped)) { this.orphans.splice(i, 1); continue; }
-      if (o.t > 2.5) { this.orphans.splice(i, 1); const p = o.ped; if (dist2(p.x, p.z, P.x, P.z) > 40 || P.interior) G.peds.remove(p); else { p.persist = false; p.role = 'civ'; p.invincible = false; p.block = null; p.setState('walk'); } } // nowhere to be: they head off down the street
+      if (o.t > 2.5) { this.orphans.splice(i, 1); const p = o.ped; if (dist2(p.x, p.z, P.x, P.z) > 40 || P.remote) G.peds.remove(p); else { p.persist = false; p.role = 'civ'; p.invincible = false; p.block = null; p.setState('walk'); } } // nowhere to be: they head off down the street
     }
     const h = hourNow();
     for (const s of this.slots) {
@@ -255,7 +255,7 @@ export class People {
         continue;
       }
       if (live && free && dd < 115 && !s.ped && !this._taken(s.lookId, s)) { this._spawnScene(s, d, d.poi, d.scenes, s.lookId); s.armed = dd > (d.r || 8.5) + 3; }
-      else if (s.ped && (!live || dd > 150 || P.interior) && !busy) this._clearScene(s);
+      else if (s.ped && (!live || dd > 150 || P.remote) && !busy) this._clearScene(s);
       else if (s.ped && dd > 90 && sceneFor(d.scenes, h) !== s.scene) this._clearScene(s); // their hours changed while nobody was looking
       if (s.ped) { s.rec.x = s.ped.x; s.rec.z = s.ped.z; } else { s.rec.x = sp.x; s.rec.z = sp.z; }
       if (s.ped && live && free) this._react(s, dt, dist2(P.x, P.z, s.ped.x, s.ped.z));

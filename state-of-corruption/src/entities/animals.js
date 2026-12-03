@@ -48,7 +48,7 @@ export class Animals {
   _spawnCat(x, z) { const c = { kind: 'cat', x, z, y: M.groundHeight(x, z), yaw: rand(0, TAU), sp: 0, ph: rand(0, TAU), st: 'sit', t: rand(3, 10), s: rand(0.85, 1.05), col: pick([0x2a2a2a, 0xc87a3a, 0x8a8a8a, 0xe8e4dc, 0x5a4a3a, 0x1c1c1c]), tx: x, tz: z, home: { x, z } }; this.list.push(c); return c; }
   _counts() { let birds = 0, cats = 0, gulls = 0; for (const a of this.list) { if (a.kind === 'pigeon') birds++; else if (a.kind === 'cat') cats++; else if (a.kind === 'gull') gulls++; } return { birds, cats, gulls }; }
   _spawn() {
-    const P = G.player; if (!P || P.interior) return;
+    const P = G.player; if (!P || P.remote) return;
     const d = M.districtAt(P.x, P.z), did = d ? d.id : '', hour = G.sky ? G.sky.hour : 12, rain = G.sky ? G.sky.w.rain : 0, day = hour > 6 && hour < 20;
     const c = this._counts(), budget = this.max;
     const beachy = P.x < 120 && P.z > 0 && P.z < 1910, docky = did === 'DOCKS' || (P.x > 1850 && P.z > 500);
@@ -91,7 +91,7 @@ export class Animals {
   // ------------------------------------------------------------------ update
   update(dt, cam) {
     const P = G.player; if (!P) return;
-    if (P.interior || !this.enabled) { if (this.list.length) this.clear(); this._draw(cam); return; }
+    if (P.remote || !this.enabled) { if (this.list.length) this.clear(); this._draw(cam); return; }
     this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = rand(0.8, 1.6); if (this.list.length < this.max) this._spawn(); }
     const px = P.x, pz = P.z, pv = P.inVehicle ? P.vehicle : null, pspd = pv ? pv.speed : P.speed || 0;
     for (let i = this.list.length - 1; i >= 0; i--) {

@@ -22,6 +22,7 @@ import { randomLook } from '../entities/character.js';
 import { BARKS } from '../entities/peds.js';
 import { entranceShopKind } from './buildings.js';
 import { TOWER_LOGOS } from '../world/textures.js';
+import { planShop, shopProvider } from './inplace.js';
 import { RNG, clamp, rand, randInt, pick, chance, dist2, wrapAngle, fmtMoney, fmtTime } from '../util.js';
 
 const POI_SHOPS = { store1: 'store', store2: 'store', store3: 'store', store4: 'store', store5: 'store', gun1: 'gunshop', gun2: 'gunshop', gun3: 'gunshop', cloth1: 'clothes', cloth2: 'clothes', cloth3: 'clothes', jewel: 'jeweller', cafe: 'cafe', rosa: 'diner' };
@@ -59,6 +60,10 @@ export class Shops {
   }
   _zeroStats() { return { holdups: 0, burglaries: 0, safes: 0, cams: 0, alarms: 0, dvrs: 0, stolen: 0, fenced: 0, ident: 0, bought: 0 }; }
   get int() { return this._int || (this._int = new ShopInterior(this.scene)); }
+  // the player is in the active shop (in place: standing inside its room; remote: entered it)
+  get inside() { const I = this.cur, P = G.player; return !!(I && P && P.interior && P.interior.shopI === I); }
+  // the shop's room is built inside its building (inworld.js); false for doors that have no room in place
+  inWorld(e) { return !!(G.inworld && G.inworld.enabled && e && !e._noInWorld && planShop(e)); }
 
   // ================================================================ registry
   _buildRegistry() {
@@ -89,6 +94,7 @@ export class Shops {
   // the back door: on a face of the building away from the street, with room to stand outside it
   back(e) {
     if (e._back !== undefined) return e._back;
+    if (this.inWorld(e)) { e._back = planShop(e).back; return e._back; }
     let res = null; const r = e.buildingRect;
     if (r) {
       const fx = Math.round(e.dirX), fz = Math.round(e.dirZ);
@@ -176,7 +182,7 @@ export class Shops {
     closed.sort((a, b) => a[0] - b[0]); backs.sort((a, b) => a[0] - b[0]);
     if (!closed.length && !backs.length && !this._kitsOn) return; this._kitsOn = closed.length + backs.length > 0;
     I.frontKits.forEach((k, i) => { const q = closed[i]; k.root.visible = !!q && !P.interior; if (!q) return; const e = q[1], st = this.st(e), sealed = st.closedUntil > abs(); const off = e.poi ? 0.48 : 0.06; k.root.position.set(e.x + e.dirX * off, M.groundHeight(e.x + e.dirX * 1.5, e.z + e.dirZ * 1.5), e.z + e.dirZ * off); k.root.rotation.set(0, e.yaw, 0); k.tape.visible = sealed; k.shutter.visible = true; if (i === 0 && this._closedFor !== e.id) { this._closedFor = e.id; paintClosed(sealed ? 'POLICE INVESTIGATION' : 'CLOSED', sealed ? 'Reopening tomorrow' : this.hoursText(e)); } });
-    I.backKits.forEach((k, i) => { const q = backs[i]; k.root.visible = !!q && !P.interior; const c = I.extCams[i]; c.root.visible = !!q && !P.interior; if (!q) return; const b = q[2], e = q[1], y = M.groundHeight(b.ex, b.ez); k.root.position.set(b.x + b.nx * 0.03, y, b.z + b.nz * 0.03); k.root.rotation.set(0, b.yaw, 0); const st = this.st(e); c.root.position.set(b.x + b.nx * 0.25 + b.tx * 0.8, y + 2.95, b.z + b.nz * 0.25 + b.tz * 0.8); c.root.lookAt(b.ex + b.nx * 4, y + 0.8, b.ez + b.nz * 4); c.led.visible = !st.extCamDead && Math.sin(G.time * 4) > -0.6; c.root.rotation.z = st.extCamDead ? 0.6 : 0; c.shop = e; });
+    I.backKits.forEach((k, i) => { const q = backs[i]; k.root.visible = !!q && !P.interior; const c = I.extCams[i]; c.root.visible = !!q && !P.interior; if (!q) return; const b = q[2], e = q[1], y = M.groundHeight(b.ex, b.ez), real = !!(G.inworld && G.inworld.shellFor(shopProvider.key(e)) && G.inworld.shellFor(shopProvider.key(e)).ready); k.slab.visible = !real; if (k.handle) k.handle.visible = !real; k.root.position.set(b.x + b.nx * 0.03, y, b.z + b.nz * 0.03); k.root.rotation.set(0, b.yaw, 0); const st = this.st(e); c.root.position.set(b.x + b.nx * 0.25 + b.tx * 0.8, y + 2.95, b.z + b.nz * 0.25 + b.tz * 0.8); c.root.lookAt(b.ex + b.nx * 4, y + 0.8, b.ez + b.nz * 4); c.led.visible = !st.extCamDead && Math.sin(G.time * 4) > -0.6; c.root.rotation.z = st.extCamDead ? 0.6 : 0; c.shop = e; });
   }
   _nextOpen(e) { const [o] = this.hours(e); const a = abs(), day = Math.floor(a / 24); let t = day * 24 + o; if (t <= a) t += 24; return t; }
 
@@ -188,6 +194,7 @@ export class Shops {
     if (G.venues && G.venues.frontDoor(e)) return;
     const st = this.st(e); this._reopen(e, st);
     if (!this.isOpen(e)) { const sealed = st.closedUntil > abs(); help(sealed ? `<b>${e.name}</b> is sealed with police tape. It reopens tomorrow — the back door is round the side.` : `<b>${e.name}</b> is closed (${this.hoursText(e)}). The staff entrance is round the back.`, 5); SFX.bad(); return; }
+    if (this.inWorld(e)) { const s = G.inworld.shellFor(shopProvider.key(e)); if (s && s.front) { s.front.locked = false; s.front.want = 1; } return; } // walk on in
     this.enterFade(e, 'front');
   }
   async useBack(e) {
@@ -208,6 +215,7 @@ export class Shops {
   // offset, still moving the same way, with the camera on the same bearing relative to the door
   enterFade(e, via, opts = {}) {
     const P = G.player; if (P.controlLocked) return;
+    if (this.inWorld(e)) { const s = G.inworld.ensure(shopProvider, e); if (s) { this._entry = { id: e.id, via, opts, t: G.time }; const d = via === 'back' ? s.backDoor : s.front; if (d) { d.locked = false; d.unlockT = G.time; } if (G.audio) G.audio.play('door', 0.5); return; } }
     const from = this._doorFrame(e, via, false), pose = this._pose();
     try { this.enter(e, via, opts); } catch (err) { console.error(err); return; }
     const to = this._doorFrame(e, via, true); if (from && to) this._cutTo(from, to, pose, -1, via === 'back' ? 1.0 : 1.25);
@@ -215,6 +223,7 @@ export class Shops {
   }
   leaveFade(via) {
     const P = G.player, I = this.cur; if (P.controlLocked || !I) return;
+    if (I.shell) { this._walkOut(I, via); return; }
     const from = this._doorFrame(I.shop, via, true), pose = this._pose(), e = I.shop;
     this.leave(false, false, via);
     const to = via === 'back' && !this.back(e) ? null : this._doorFrame(e, via, false); if (from && to) this._cutTo(from, to, pose, 1, 1.05);
@@ -238,7 +247,7 @@ export class Shops {
   // walk into a shop door and you go in (pressing the use key still works)
   _walkIn(dt) {
     const P = G.player; if (P.inVehicle || P.controlLocked || P.aiming || G.mode !== 'play' || this.ui.open || P.interior) { this.walkT = 0; return; }
-    let best = null; for (const e of this.near) { const dx = P.x - e.x, dz = P.z - e.z, dep = dx * e.dirX + dz * e.dirZ; if (dep < -0.3 || dep > 0.95) continue; if (Math.abs(dx * e.dirZ - dz * e.dirX) > 0.62) continue; best = e; break; }
+    let best = null; for (const e of this.near) { if (this.inWorld(e)) continue; const dx = P.x - e.x, dz = P.z - e.z, dep = dx * e.dirX + dz * e.dirZ; if (dep < -0.3 || dep > 0.95) continue; if (Math.abs(dx * e.dirZ - dz * e.dirX) > 0.62) continue; best = e; break; }
     if (this.walkLock && (!best || best.id !== this.walkLock)) this.walkLock = null;
     if (!best || this.walkLock === best.id) { this.walkT = 0; return; }
     const facing = -(Math.sin(P.yaw) * best.dirX + Math.cos(P.yaw) * best.dirZ), push = (P.stickY || 0) > 0.35 || Math.hypot(P.vx, P.vz) > 0.6;
@@ -248,19 +257,26 @@ export class Shops {
   // ================================================================ enter / leave
   enter(e, via = 'front', opts = {}) {
     this._ensure();
+    if (this.inWorld(e)) { const I = this._enterInPlace(e, via, opts); if (I) return I; }
     const P = G.player; if (G.interiors && G.interiors.cur) G.interiors.leave(true, true); if (G.buildings && G.buildings.cur) G.buildings.leave(true, true); if (this.cur) this.leave(true, true);
     if (P.inVehicle) P.leaveVehicle(true);
-    const st = this.st(e); this._reopen(e, st); const pr = this.profile(e, st), K = KINDS[e.kind], open = this.isOpen(e), night = !open;
+    const st = this.st(e); this._reopen(e, st); const pr = this.profile(e, st);
     const L = this.int.build(e, { sec: st.sec, camN: pr.camN });
-    const I = this.cur = { shop: e, st, pr, K, L, open, via, npcs: [], cust: [], markers: [], t: 0, rob: null, crime: false, tape: 0, rec: false, dvrGone: false, powerOff: false, know: { alarm: false, safe: false }, chan: null, called: false, trespT: 0, spawnT: rand(6, 14), robbed: false, burgled: false, loot: 0, copsIn: false, scoutT: 0 };
-    const tip = this.tips[e.id]; if (tip) { I.know.alarm = !!tip.a; I.know.safe = !!tip.s; }
+    const I = this._setup(e, L, null);
     const f = this.front(e);
-    P.interior = { id: 'shop', shop: true, name: e.name, x0: L.rect.x0, z0: L.rect.z0, w: L.rect.x1 - L.rect.x0, d: L.rect.z1 - L.rect.z0, exitX: f.x, exitZ: f.z, exitYaw: f.yaw, noWeapons: false };
+    P.interior = { id: 'shop', shop: true, shopI: I, name: e.name, x0: L.rect.x0, z0: L.rect.z0, w: L.rect.x1 - L.rect.x0, d: L.rect.z1 - L.rect.z0, exitX: f.x, exitZ: f.z, exitYaw: f.yaw, noWeapons: false };
     const sp = via === 'back' ? L.spots.back : L.spots.front; P.teleport(sp.x, sp.z, sp.yaw, 0);
     // light: business hours bright, after hours a dim security level
-    G.sky.setInterior(true, L.tint, L.level * (night ? 0.5 : 1)); I.night = night;
+    G.sky.setInterior(true, L.tint, L.level * (I.night ? 0.5 : 1));
+    this._arrive(I, via, opts);
+    return I;
+  }
+  // the shop's people, cameras, alarm, safe and registers (L: its room, remote or in place)
+  _setup(e, L, shell) {
+    const st = this.st(e); this._reopen(e, st); const pr = this.profile(e, st), K = KINDS[e.kind], open = this.isOpen(e), night = !open;
+    const I = this.cur = { shop: e, st, pr, K, L, open, night, shell, via: null, npcs: [], cust: [], markers: [], t: 0, rob: null, crime: false, tape: 0, rec: false, dvrGone: false, powerOff: false, know: { alarm: false, safe: false }, chan: null, called: false, trespT: 0, spawnT: rand(6, 14), robbed: false, burgled: false, loot: 0, copsIn: false, scoutT: 0 };
+    const tip = this.tips[e.id]; if (tip) { I.know.alarm = !!tip.a; I.know.safe = !!tip.s; }
     const lights = G.interiors.lights; L.lights.forEach((l, i) => { const Lt = lights[i]; if (!Lt) return; Lt.position.set(l[0], l[1], l[2]); Lt.color.setHex(l[3]); Lt.intensity = l[4] * 0.4 * (night ? (i === 2 ? 0.6 : 0.35) : 1); Lt.userData.base = Lt.intensity; Lt.distance = 26; });
-    if (G.audio) G.audio.setMusic(open && K.music ? K.music : 'off');
     const fg = { store: '#ffffff', jeweller: '#e8d090', gunshop: '#ffb03d', bar: '#ffc98a', tattoo: '#ff7ab8', diner: '#ffffff', cafe: '#f0e0c0', bank: '#e8d07a', club: '#ff5af0', arcade: '#7affd8', cinema: '#ffd23d', hotel: '#f0d8a0', restaurant: '#ffd8a0', corporate: '#c8e0ff' }[e.kind] || '#ffffff';
     const bg = { store: '#1a7a44', jeweller: '#14121c', gunshop: '#161412', bar: '#1c1008', tattoo: '#140a14', diner: '#a8221c', cafe: '#22382c', pharmacy: '#1a7a44', liquor: '#3a1a4a', pawn: '#2a2410', electronics: '#10284a', hardware: '#7a3a10', laundromat: '#105a70', clothes: '#1c1c22', barber: '#2a1414', bodega: '#7a5a10', restaurant: '#3a1a10', books: '#2a1a10', florist: '#2a4a2a', gym: '#1c1c20', arcade: '#1a0a2a', salon: '#4a1a3a', office: '#1a2a3a', cashing: '#1a4a2a', bank: '#0a1420', hotel: '#2a1a10', corporate: '#0a1420', cinema: '#2a0a0a', club: '#0a0610', gas: '#7a5a10', dealer: '#14141a' }[e.kind] || '#202020';
     const note = pr.note ? [pr.note !== 'safe' ? 'ALARM ' + pr.alarm : '', pr.note !== 'alarm' ? 'SAFE ' + pr.combo.map((c) => String(c).padStart(2, '0')).join('-') : '', 'do NOT lose'] : null;
@@ -268,8 +284,6 @@ export class Shops {
     // the alarm: day mode guards the panic button, back door and safe; night mode adds the motion sensors
     const jam = this.preJam && this.preJam.id === e.id && this.preJam.until > G.time ? this.preJam.until - G.time : 0;
     I.al = { mode: night ? 'night' : 'day', st: 'armed', entry: 0, wrong: 0, bell: false, silent: false, jam, eta: 0 };
-    if (via === 'back' && night && !jam) { I.al.st = 'entry'; I.al.entry = opts.forced ? 11 : 20; I.al.beepT = 0; help(`<b>Entry delay.</b> The panel is counting down — disarm it before it goes off.`, 5); }
-    if (via === 'back') { if (opts.forced) { I.crime = true; } I.burgle = true; }
     this._panel(I);
     // cameras, motion sensors, safe, registers, cases, rack
     I.cams = L.cams.slice(0, L.camsUsed).map((c) => { _v.set(c.look.x - c.x, c.look.y - c.y, c.look.z - c.z).normalize(); return { ...c, fx: _v.x, fy: _v.y, fz: _v.z, alive: true }; });
@@ -284,14 +298,136 @@ export class Shops {
     if (open) this._staffUp(I);
     this._markersIn(I); this.int.note.visible = !!pr.note;
     if (G.venues) G.venues.onEnter(I);
-    // returning to a shop you robbed unmasked
-    if (open && st.sawFace && !P.ch.look.mask && I.clerk) setTimeout(() => { if (this.cur === I && I.clerk && !I.clerk.dead) this._recognised(I); }, 1600);
-    else if (open && I.clerk) setTimeout(() => { if (this.cur === I && I.clerk && !I.clerk.dead && !I.rob) I.clerk.say(P.ch.look.mask ? 'clerkMasked' : (G.venues && G.venues.greet(I)) || 'clerkGreet'); }, 900);
-    if (G.missions) G.missions.emit('enterInterior', P.interior);
     return I;
+  }
+  // the player comes in (through the front or the back): the entry delay, the greeting, the story hears about it
+  _arrive(I, via, opts = {}) {
+    const e = I.shop, P = G.player, night = I.night; I.via = via; I.inT = G.time;
+    if (G.audio) G.audio.setMusic(I.open && I.K.music ? I.K.music : 'off');
+    if (via === 'back' && night && !I.al.jam && I.al.st === 'armed') { I.al.st = 'entry'; I.al.entry = opts.forced ? 11 : 20; I.al.beepT = 0; help(`<b>Entry delay.</b> The panel is counting down — disarm it before it goes off.`, 5); }
+    if (via === 'back') { if (opts.forced) { I.crime = true; } I.burgle = true; }
+    if (!I.greeted) {
+      I.greeted = true;
+      // returning to a shop you robbed unmasked
+      if (I.open && I.st.sawFace && !P.ch.look.mask && I.clerk) setTimeout(() => { if (this.cur === I && I.clerk && !I.clerk.dead) this._recognised(I); }, 1600);
+      else if (I.open && I.clerk) setTimeout(() => { if (this.cur === I && I.clerk && !I.clerk.dead && !I.rob) I.clerk.say(P.ch.look.mask ? 'clerkMasked' : (G.venues && G.venues.greet(I)) || 'clerkGreet'); }, 900);
+    }
+    if (G.missions) G.missions.emit('enterInterior', P.interior);
+  }
+
+  // ================================================================ in place: the shop's room inside its building
+  // The shop near the player gets its staff, customers, cameras and alarm before you reach the door, and keeps them while
+  // you come and go. Walking in and out is just walking (inworld.js tells us when the player crosses the threshold); the
+  // visit settles (closed after a robbery, the call to the PVPD, the tape) when you walk out after a crime, or when you
+  // walk away from the shop.
+  _activate(s) {
+    if (this.cur && this.cur.shell === s) return this.cur;
+    if (this.cur) this.leave(true, true);
+    this._ensure();
+    const e = s.e, st = this.st(e); this._reopen(e, st); const pr = this.profile(e, st);
+    this.int.placeActive(s.L, { sec: st.sec, camN: pr.camN }, e);
+    const I = this._setup(e, s.L, s);
+    for (const m of s.meshes) if (m.name === 'shopDyn') m.visible = true;
+    this._doorLocks(s);
+    return I;
+  }
+  _enterInPlace(e, via, opts) {
+    const s = G.inworld.ensure(shopProvider, e); if (!s || !s.L) return null;
+    const P = G.player; if (G.interiors && G.interiors.cur) G.interiors.leave(true, true); if (G.buildings && G.buildings.cur) G.buildings.leave(true, true);
+    if (P.inVehicle) P.leaveVehicle(true);
+    if (this.cur && this.cur.shell !== s) this.leave(true, true);
+    const I = this._activate(s);
+    const sp = via === 'back' ? I.L.spots.back : I.L.spots.front; P.teleport(sp.x, sp.z, sp.yaw, 0);
+    G.inworld.setInside(s, { via, opts });
+    return I;
+  }
+  _leaveInPlace(I, keepPos, via) {
+    const P = G.player, s = I.shell, e = I.shop, was = this.inside;
+    if (this.ui.open) this.ui.close();
+    if (was) { if (P.interior && P.interior.shopI === I) P.interior = null; if (G.inworld && G.inworld.inside === s) G.inworld.inside = null; if (G.audio) G.audio.setMusic(P.inVehicle ? 'radio' : 'off'); }
+    if (this._walk && this._walk.I === I) { this._walk = null; P.controlLocked = false; P.autoMove = null; }
+    if (!I.settled) try { this._settle(I, via); } catch (err) { console.error(err); }
+    try { if (G.venues) G.venues.onLeave(I, via); } catch (err) { console.error(err); }
+    for (const p of I.npcs) if (!p.removed) G.peds.remove(p); I.npcs.length = 0; I.cust.length = 0;
+    for (const m of I.markers) G.markers.remove(m); I.markers.length = 0;
+    this.int.hideActive(); LOOPS.drill.set(false); if (!(I.al.bell && via === 'back')) LOOPS.bell.set(false);
+    this.cur = null; for (const l of G.interiors.lights) l.intensity = 0;
+    for (const m of s.meshes) if (m.name === 'shopDyn') m.visible = false;
+    this.scout = false; this.ui.recOn = null;
+    if (!s.dead) this._doorLocks(s);
+    if (was && !keepPos) { const b = via === 'back' ? this.back(e) : null; if (b) P.teleport(b.ex, b.ez, b.yaw); else { const f = this.front(e); P.teleport(f.x, f.z, f.yaw); } }
+  }
+  // the streaming manager: a room is ready / unloading / the player crossed its threshold
+  inplaceReady(s) { this._doorLocks(s); }
+  inplaceUnload(s) { if (this.cur && this.cur.shell === s) this.leave(true, true); }
+  inplaceInside(s, on, how = null) {
+    const P = G.player;
+    if (on) {
+      const I = this.cur && this.cur.shell === s ? this.cur : this._activate(s);
+      let via = how && how.via, opts = how && how.opts;
+      if (!via) { via = this._nearDoor(s); const en = this._entry; if (en && en.id === s.e.id && G.time - en.t < 120) { opts = en.opts; if (en.via === via) this._entry = null; } }
+      const f = this.front(I.shop), r = s.plan.inner;
+      P.interior = { id: 'shop', shop: true, shopI: I, inworld: true, shell: s, name: I.shop.name, x0: r.x0, z0: r.z0, w: r.x1 - r.x0, d: r.z1 - r.z0, exitX: f.x, exitZ: f.z, exitYaw: f.yaw, noWeapons: false };
+      this._arrive(I, via, opts || {});
+      return;
+    }
+    const I = this.cur; if (P.interior && P.interior.shell === s) P.interior = null;
+    if (!I || I.shell !== s) return;
+    const via = this._nearDoor(s); I.lastVia = via;
+    if (this.ui.open) this.ui.close();
+    const a = I.al, armed = (a.st === 'armed' || a.st === 'entry') && a.jam <= 0;
+    if (via === 'back' && armed) this._trigger(I, 'door');
+    if (via === 'front' && I.night && armed) this._trigger(I, 'door');
+    if (G.audio) G.audio.setMusic(P.inVehicle ? 'radio' : 'off');
+    this.scout = false; this.ui.recOn = null;
+    // walking out after a crime is the end of the visit: the shop closes, somebody calls it in, the tape is what it is
+    if ((I.crime || I.robbed || I.burgled) && !I.settled) { I.settled = true; try { this._settle(I, via); } catch (err) { console.error(err); } }
+  }
+  _nearDoor(s) { const P = G.player, f = s.plan.front, b = s.plan.back; if (!b) return 'front'; return dist2(P.x, P.z, b.x, b.z) < dist2(P.x, P.z, f.x, f.z) ? 'back' : 'front'; }
+  // who may open which door: the shop door when it is open for business (a club's only for the people the bouncer let
+  // in), the back door from inside or once you have picked or forced it
+  _doorLocks(s) {
+    const e = s.e, open = this.isOpen(e), K = KINDS[e.kind], P = G.player, I = this.cur && this.cur.shell === s ? this.cur : null, inside = !!(I && this.inside);
+    const club = K.door === 'club' && open && !(G.venues && G.venues.clubOk[e.id] === G.sky.dayCount) && !(G.missions && G.missions.active);
+    if (s.front) { const unl = s.front.unlockT && G.time - s.front.unlockT < 60; s.front.locked = !inside && !unl && (!open || club); if (inside && I.night && !I.frontOpened && !unl) s.front.locked = true; }
+    if (s.backDoor) { const unl = s.backDoor.unlockT && G.time - s.backDoor.unlockT < 120; s.backDoor.locked = !(inside || unl); }
+    void P;
+  }
+  // every so often: lock states, which shop is active (the one you are in, or the nearest door you are walking up to)
+  _inPlaceTick(dt) {
+    this._lockT = (this._lockT || 0) - dt; if (this._lockT > 0) return; this._lockT = 0.25;
+    const IW = G.inworld; if (!IW) return;
+    for (const s of IW.shells.values()) if (s.ready && s.prov === shopProvider) this._doorLocks(s);
+    const P = G.player, I = this.cur;
+    if (I && I.shell) {
+      const s = I.shell; if (s.dead) { this.leave(true, true); return; }
+      if (!this.inside && !(this._walk && this._walk.I === I)) { const f = s.plan.front, b = s.plan.back; const d = Math.min(Math.hypot(P.x - f.x, P.z - f.z), b ? Math.hypot(P.x - b.ex, P.z - b.ez) : 1e9); if (d > 24 || P.dead) { this.leave(true, true, I.lastVia || 'front'); } }
+    }
+  }
+  _pickActive() {
+    const IW = G.inworld, P = G.player; if (!IW || this.inside || P.inVehicle || P.dead) return;
+    let best = null, bd = 9 * 9;
+    for (const s of IW.shells.values()) { if (!s.ready || s.prov !== shopProvider || !s.L) continue; const f = s.plan.front, b = s.plan.back; let d = dist2(P.x, P.z, f.x, f.z); if (b) d = Math.min(d, dist2(P.x, P.z, b.ex, b.ez)); if (d < bd) { bd = d; best = s; } }
+    const I = this.cur;
+    if (best && (!I || I.shell !== best)) { if (I && I.shell && !I.rob && !I.crime && !I.al.bell) { const f = I.shell.plan.front; if (dist2(P.x, P.z, f.x, f.z) < bd - 4) return; } if (I && (I.rob || I.crime || I.al.bell)) return; this._activate(best); }
+  }
+  // out through a door on foot (the back-door prompt, unlocking the front at night): a few steps, no cut
+  _walkOut(I, via) {
+    const s = I.shell, P = G.player, e = I.shop; if (!s) return;
+    const b = via === 'back' ? this.back(e) : null, door = via === 'back' ? s.backDoor : s.front; if (via === 'back' && !b) return;
+    const inner = via === 'back' ? I.L.spots.backExit : I.L.spots.frontExit, out = via === 'back' ? { x: b.ex, z: b.ez } : this.front(e);
+    if (door) { door.locked = false; door.unlockT = G.time; }
+    this._walk = { I, via, pts: [inner, out], i: 0, t: 0 }; P.controlLocked = true; if (G.audio) G.audio.play('door', 0.5);
+  }
+  _walkTick(dt) {
+    const w = this._walk, P = G.player; if (!w) return;
+    w.t += dt; const q = w.pts[w.i], dx = q.x - P.x, dz = q.z - P.z, d = Math.hypot(dx, dz);
+    if (d < 0.35 || w.t > 6) { w.i++; w.t = 0; if (w.i >= w.pts.length) { this._walk = null; P.autoMove = null; P.controlLocked = false; return; } return; }
+    P.autoMove = { x: dx / d * 0.55, z: dz / d * 0.55 };
   }
   leave(force = false, keepPos = false, via = 'front') {
     const I = this.cur, P = G.player; if (!I) return;
+    if (I.shell) { this._leaveInPlace(I, keepPos, via); return; }
     if (this.ui.open) this.ui.close();
     try { this._settle(I, via); } catch (err) { console.error(err); }
     try { if (G.venues) G.venues.onLeave(I, via); } catch (err) { console.error(err); }
@@ -362,11 +498,11 @@ export class Shops {
     const free = seats.filter((s) => !s.taken);
     if (free.length && (seatedOnly || !L.browse.length || chance(0.45))) { const s = pick(free); s.taken = true; const c = this._ped(s, pick(kinds), { shop: 'cust', anim: s.anim }); c.sm = { s: 'seated', t: rand(25, 80), seat: s }; I.cust.push(c); return c; }
     if (seatedOnly || !L.browse.length) return null;
-    const spot = pick(L.browse), from = initial ? spot : L.spots.front;
+    const spot = pick(L.browse), from = initial ? spot : I.shell ? this.front(I.shop) : L.spots.front;
     const c = this._ped({ x: from.x + rand(-0.2, 0.2), z: from.z + rand(-0.2, 0.2), yaw: spot.yaw }, pick(kinds), { shop: 'cust', state: 'stand' });
     c.temper = pick(['timid', 'normal', 'normal', 'nosy', 'nosy', 'hothead']); I.cust.push(c);
     if (initial) { c.sm = { s: 'browse', t: rand(3, 12) }; c.stand(chance(0.3) ? 'phone' : 'idle', spot.yaw); }
-    else { c.sm = { s: 'walk', t: 0 }; c.goTo(spot.x, spot.z, false, (p) => { p.sm = { s: 'browse', t: rand(4, 10) }; p.stand(chance(0.25) ? 'phone' : 'idle', spot.yaw); }, 0.5); }
+    else { c.sm = { s: 'walk', t: 0 }; const go = (p) => p.goTo(spot.x, spot.z, false, (q) => { q.sm = { s: 'browse', t: rand(4, 10) }; q.stand(chance(0.25) ? 'phone' : 'idle', spot.yaw); }, 0.5); if (I.shell) c.goTo(L.spots.front.x, L.spots.front.z, false, go, 0.6); else go(c); }
     return c;
   }
   _people(I, dt) {
@@ -380,14 +516,14 @@ export class Shops {
       if (s.s === 'browse' && s.t <= 0 && c.state === 'stand') { const r = Math.random(); if (r < 0.45 && L.browse.length) { const sp = pick(L.browse); s.s = 'walk'; c.goTo(sp.x, sp.z, false, (p) => { p.sm = { s: 'browse', t: rand(4, 10) }; p.stand(chance(0.3) ? 'phone' : 'idle', sp.yaw); }, 0.5); if (chance(0.15)) c.say('custBrowse'); } else if (r < 0.8) { const q = L.queue[Math.min(L.queue.length - 1, I.cust.filter((o) => o.sm.s === 'queue' || o.sm.s === 'pay').length)]; s.s = 'queue'; c.goTo(q.x, q.z, false, (p) => { p.sm = { s: 'pay', t: rand(3, 6) }; p.stand('idle', q.yaw); if (I.clerk && !I.clerk.dead && !I.rob) I.clerk.idleAnim = 'talk'; }, 0.4); } else this._custLeave(c); }
       else if (s.s === 'pay' && s.t <= 0) { if (I.clerk && !I.clerk.dead && !I.rob) { I.clerk.idleAnim = 'idle'; if (chance(0.5)) I.clerk.say('clerkThanks'); } this._custLeave(c); }
       else if (s.s === 'seated' && s.t <= 0 && !I.rob) { if (s.seat) s.seat.taken = false; c.y = c.homeY = 0; this._custLeave(c); }
-      else if (s.s === 'leave' && (dist2(c.x, c.z, L.spots.frontExit.x, L.spots.frontExit.z) < 0.9 || s.t < -25)) { G.peds.remove(c); I.cust.splice(i, 1); if (s.calls) this._customerCalls(I); continue; }
+      else if (s.s === 'leave' && (I.shell ? (dist2(c.x, c.z, this.front(I.shop).x, this.front(I.shop).z) < 0.9 || s.t < -30) : (dist2(c.x, c.z, L.spots.frontExit.x, L.spots.frontExit.z) < 0.9 || s.t < -25))) { G.peds.remove(c); I.cust.splice(i, 1); if (s.calls) this._customerCalls(I); continue; }
       else if (s.s === 'film') { c.yaw = Math.atan2(P.x - c.x, P.z - c.z); if (!P.ch.look.mask && s.t > -30) I.phoneTape = (I.phoneTape || 0) + dt; if (s.t <= 0 && !s.said) { s.said = true; c.say('custFilm'); } }
     }
     // staff face whoever is at the counter
     if (I.clerk && !I.clerk.dead && I.clerk.state === 'scripted' && !I.rob) { const d = dist2(P.x, P.z, L.spots.counter.x, L.spots.counter.z); I.clerk.yaw = d < 3 ? Math.atan2(P.x - I.clerk.x, P.z - I.clerk.z) : L.spots.clerk.yaw; }
     if (I.guard && !I.guard.dead && I.guard.state === 'stand' && !I.guardDown) { I.guard.faceTarget = dist2(P.x, P.z, I.guard.x, I.guard.z) < 7 ? P : null; if (!I.guardSaid && dist2(P.x, P.z, I.guard.x, I.guard.z) < 4 && G.combat.current().ranged) { I.guardSaid = true; I.guard.say('guardWatch'); } }
   }
-  _custLeave(c) { c.sm = { s: 'leave', t: 0, calls: c.sm && c.sm.calls }; const ex = this.cur.L.spots.frontExit; c.idleAnim = 'idle'; c.goTo(ex.x, ex.z, !!(c.sm.calls), null, 0.6); }
+  _custLeave(c) { c.sm = { s: 'leave', t: 0, calls: c.sm && c.sm.calls }; const I = this.cur, ex = I.L.spots.frontExit; c.idleAnim = 'idle'; if (I.shell) { const f = this.front(I.shop); c.goTo(ex.x, ex.z, !!(c.sm.calls), (p) => { p.goTo(f.x, f.z, !!(p.sm && p.sm.calls), null, 0.6); }, 0.5); return; } c.goTo(ex.x, ex.z, !!(c.sm.calls), null, 0.6); }
   _customerCalls(I) { if (I.called) return; I.called = true; G.hud.help('A customer ran out — <b>the police have been called</b>.', 4); this._dispatch(I, 0.9, 'customer', 2); }
   // the hold-up starts: everyone in the shop reacts in their own way
   _panic(I, cause = 'gun') {
@@ -421,11 +557,15 @@ export class Shops {
     add({ x: L.spots.desk.x, z: L.spots.desk.z, r: 0.85, when: () => this.cur === I && !I.dvrGone, prompt: () => 'CCTV recorder — pull the hard drive', onUse: () => ok() && this._channel(I, 'PULLING THE DRIVE', 2.2, () => this._dvrGone(I, 'pulled')) });
     if (I.pr.note) add({ ...L.spots.note.stand, r: 0.8, when: () => this.cur === I && !I.noteRead, prompt: () => 'Read the sticky note', onUse: () => ok() && this._readNote(I) });
     add({ ...L.spots.breaker.stand, r: 0.85, when: () => this.cur === I, prompt: () => I.powerOff ? 'Breaker box — power back on' : 'Breaker box — kill the power', onUse: () => ok() && this._power(I, !I.powerOff) });
-    add({ x: L.spots.backExit.x, z: L.spots.backExit.z, r: 0.9, when: () => this.cur === I, prompt: () => 'Back door — out to the alley' + ((I.al.st === 'armed' || I.al.st === 'entry') && I.al.jam <= 0 ? ' (alarmed)' : ''), onUse: () => ok() && this._exitBack(I) });
-    add({ x: L.spots.frontExit.x, z: L.spots.frontExit.z, r: 0.7, style: 'door', color: 0x6fd08c, auto: !I.night, when: () => this.cur === I, prompt: I.night ? () => 'Unlock the front door' + (I.al.st === 'armed' || I.al.st === 'entry' ? ' (alarmed)' : '') : null, onUse: I.night ? () => ok() && this._exitFront(I) : null, onEnter: I.night ? null : () => this._exitFront(I) });
-    I.cases.forEach((c) => add({ x: c.x, z: c.z1 + 0.6, r: 0.85, when: () => this.cur === I && !c.looted, prompt: () => c.broken ? 'Grab the jewellery' : 'Smash the display case', onUse: () => ok() && this._case(I, c) }));
+    const inS = () => this.cur === I && (!I.shell || this.inside);
+    add({ x: L.spots.backExit.x, z: L.spots.backExit.z, r: 0.9, when: () => inS() && (!I.shell || !!this.back(I.shop)), prompt: () => 'Back door — out to the alley' + ((I.al.st === 'armed' || I.al.st === 'entry') && I.al.jam <= 0 ? ' (alarmed)' : ''), onUse: () => ok() && this._exitBack(I) });
+    if (I.shell && !this.back(I.shop)) add({ x: L.spots.backExit.x, z: L.spots.backExit.z, r: 0.9, when: inS, prompt: () => 'Fire door — chained shut', onUse: () => { SFX.bad(); } });
+    if (!I.shell) add({ x: L.spots.frontExit.x, z: L.spots.frontExit.z, r: 0.7, style: 'door', color: 0x6fd08c, auto: !I.night, when: () => this.cur === I, prompt: I.night ? () => 'Unlock the front door' + (I.al.st === 'armed' || I.al.st === 'entry' ? ' (alarmed)' : '') : null, onUse: I.night ? () => ok() && this._exitFront(I) : null, onEnter: I.night ? null : () => this._exitFront(I) });
+    else if (I.night) add({ x: L.spots.frontExit.x, z: L.spots.frontExit.z, r: 0.8, style: 'door', color: 0x6fd08c, when: () => inS() && I.shell.front && I.shell.front.locked, prompt: () => 'Unlock the front door' + (I.al.st === 'armed' || I.al.st === 'entry' ? ' (alarmed)' : ''), onUse: () => ok() && this._exitFront(I) });
+    const off = (p, d) => (I.shell ? { x: p.x - Math.sin(L.frot) * d, z: p.z - Math.cos(L.frot) * d } : { x: p.x, z: p.z + d }); // towards the back wall in source terms is -z; this is the street side
+    I.cases.forEach((c) => add({ ...(I.shell ? { x: c.x + Math.sin(L.frot) * (Math.abs(Math.cos(L.frot)) > 0.5 ? (c.z1 - c.z0) / 2 + 0.6 : (c.x1 - c.x0) / 2 + 0.6), z: c.z + Math.cos(L.frot) * (Math.abs(Math.cos(L.frot)) > 0.5 ? (c.z1 - c.z0) / 2 + 0.6 : (c.x1 - c.x0) / 2 + 0.6) } : { x: c.x, z: c.z1 + 0.6 }), r: 0.85, when: () => this.cur === I && !c.looted, prompt: () => c.broken ? 'Grab the jewellery' : 'Smash the display case', onUse: () => ok() && this._case(I, c) }));
     if (I.rack) add({ x: I.rack.x, z: I.rack.z, r: 1.0, when: () => this.cur === I && !I.rack.looted && (I.night || !I.clerk || I.clerk.dead || (I.rob && I.rob.phase === 'done')), prompt: () => 'Clear out the gun rack', onUse: () => ok() && this._channel(I, 'GRABBING GUNS', 2.4, () => this._rackLoot(I)) });
-    if (I.mgr) add({ x: L.spots.mgr.x, z: L.spots.mgr.z + 0.9, r: 1.1, when: () => this.cur === I && I.mgr && !I.mgr.dead && !I.know.safe, prompt: () => 'Manager — demand the combination', onUse: () => ok() && this._askMgr(I) });
+    if (I.mgr) add({ ...(I.shell ? { x: L.spots.mgr.x + Math.sin(L.frot) * 0.9, z: L.spots.mgr.z + Math.cos(L.frot) * 0.9 } : { x: L.spots.mgr.x, z: L.spots.mgr.z + 0.9 }), r: 1.1, when: () => this.cur === I && I.mgr && !I.mgr.dead && !I.know.safe, prompt: () => 'Manager — demand the combination', onUse: () => ok() && this._askMgr(I) });
   }
   _counterPrompt(I) {
     const R = I.rob, P = G.player;
@@ -611,7 +751,7 @@ export class Shops {
     this.lastCrime = { x: e.x, z: e.z, t: G.time };
   }
   _copsIn(I) {
-    if (this.cur !== I || I.copsIn) return; I.copsIn = true; const s = I.L.spots.front;
+    if (this.cur !== I || I.copsIn) return; I.copsIn = true; const s = I.shell ? (() => { const f = this.front(I.shop); return { x: f.x - I.shop.dirX * 0.3, z: f.z - I.shop.dirZ * 0.3 - 0.3 }; })() : I.L.spots.front;
     for (let k = 0; k < 2; k++) { const c = G.peds.spawn({ x: s.x + (k - 0.5) * 0.9, z: s.z + 0.3, kind: 'cop', role: 'cop', faction: 'police', weapon: k ? 'shotgun' : 'pistol', health: 110, accuracy: 0.42, persist: true, noFlee: true, state: 'stand', aggression: 1, courage: 1 }); I.npcs.push(c); c.showWeapon(true); if (G.police.level < 2) G.police.setLevel(2); c.attack(G.player); if (!k) c.say('copShop', true); }
     help('<b>PVPD at the front door.</b> Out the back — now.', 4);
   }
@@ -771,7 +911,7 @@ export class Shops {
     const a = I.al; if ((a.st === 'armed' || a.st === 'entry') && a.jam <= 0) this._trigger(I, 'door');
     this.leaveFade('back');
   }
-  _exitFront(I) { if (I.night) { const a = I.al; if ((a.st === 'armed' || a.st === 'entry') && a.jam <= 0) this._trigger(I, 'door'); } this.leaveFade('front'); }
+  _exitFront(I) { if (I.night) { const a = I.al; if ((a.st === 'armed' || a.st === 'entry') && a.jam <= 0) this._trigger(I, 'door'); } if (I.shell && I.shell.front) { I.shell.front.locked = false; I.frontOpened = true; } this.leaveFade('front'); }
   _channel(I, label, secs, fn) { if (I.chan) return; I.chan = { label, t: 0, T: secs, fn }; G.player.controlLocked = true; G.player.vx = G.player.vz = 0; }
 
   // ================================================================ cameras and shots
@@ -801,10 +941,11 @@ export class Shops {
       if (!I.dvrGone) { const d = this.int.dvr.position; test(d.x, d.y + 0.04, d.z, 0.22, { k: 'dvr' }); }
       if (I.al.st !== 'dead') { const kp = I.L.spots.keypad; test(kp.x, kp.y, kp.z, 0.17, { k: 'panel' }); }
       for (const c of I.cases) if (!c.broken) test(c.x, 0.85, c.z, 0.42, { k: 'case', c });
-    } else if (this.near.length) {
+    }
+    if ((!I || !this.inside) && this.near.length && this._int) {
       for (const c of this.int.extCams) if (c.root.visible && c.shop && !this.st(c.shop).extCamDead) test(c.root.position.x, c.root.position.y, c.root.position.z, 0.18, { k: 'ext', c });
     }
-    if (I) this._gunshot(I, r, hit);
+    if (I && this.inside) this._gunshot(I, r, hit);
     if (!hit) return false;
     r.kind = 'shop'; r.t = best; r.x = ox + dx * best; r.y = oy + dy * best; r.z = oz + dz * best; r.obj = null;
     if (hit.k === 'cam') { const c = hit.c; c.alive = false; this.stats.cams++; if (c.obj) { c.obj.ledMat.color.setHex(0x200808); c.obj.root.rotation.z += 0.7; c.obj.root.rotation.x += 0.3; c.obj.cone.visible = false; } SFX.spark(r.x, r.y, r.z); if (G.particles) G.particles.burst('spark', r.x, r.y, r.z, 14, 3); if (I) I.crime = true; }
@@ -828,9 +969,12 @@ export class Shops {
     this.px = P.interior && P.interior.exitX !== undefined ? P.interior.exitX : P.x; this.pz = P.interior && P.interior.exitZ !== undefined ? P.interior.exitZ : P.z;
     this._keys(dt); this._regen(dt); this._looks(); this._policeTick(dt); this._lootTick(dt); if (G.venues) G.venues.update(dt);
     if (this._bi < this.list.length) this._indexBacks(60);
-    if (this.cur) this._inside(dt); else { this._outside(dt); this._walkIn(dt); this._blipTick(dt); this._hudOut(); }
+    if (G.inworld) { this._inPlaceTick(dt); this._pickT = (this._pickT || 0) - dt; if (this._pickT <= 0) { this._pickT = 0.3; this._pickActive(); } }
+    if (this.cur) this._inside(dt);
+    if (!this.inside) { this._outside(dt); this._walkIn(dt); this._blipTick(dt); this._hudOut(); }
+    if (this._walk) this._walkTick(dt);
     if (G.buildings) G.buildings.update(dt);
-    if (this.bellAt) { if (G.time > this.bellAt.until) { this.bellAt = null; LOOPS.bell.set(false); } else if (!this.cur) LOOPS.bell.set(true, falloff(this.bellAt.x, 3, this.bellAt.z, 22) * 1.4); }
+    if (this.bellAt) { if (G.time > this.bellAt.until) { this.bellAt = null; LOOPS.bell.set(false); } else if (!this.inside) LOOPS.bell.set(true, falloff(this.bellAt.x, 3, this.bellAt.z, 22) * 1.4); }
     const day = G.sky.dayCount; if (day !== this.lastDay) { if (this.lastDay >= 0 && P.items.has('burner')) setTimeout(() => this._tip(), 4000); this.lastDay = day; }
     for (let i = this.pend.length - 1; i >= 0; i--) { const q = this.pend[i]; if (abs() >= q.at) { this.pend.splice(i, 1); const e = this.byId.get(q.id); if (!e) continue; if (q.kind === 'tape') this.identify(e, 'the tape, found when they opened up'); else G.hud.notify('NEWS', `${e.name} was found cleaned out this morning. The PVPD has no suspects.`, 'info', 6); } }
   }
@@ -840,8 +984,8 @@ export class Shops {
     const P = G.player, inp = G.input, pad = inp.pad.hit, ui = this.ui; if (ui.open || P.controlLocked || P.dead || G.mode !== 'play') { ui.takeTouch('mask'); ui.takeTouch('jam'); ui.takeTouch('scout'); return; }
     if ((inp.hitKeys.has('KeyB') || pad.mask || ui.takeTouch('mask')) && P.items.has('mask') && !P.inVehicle) { const l = P.ch.look; l.mask = !l.mask; if (G.audio) G.audio.play('switch', 0.5); G.hud.pickupText(l.mask ? 'Mask on' : 'Mask off'); if (this.cur && l.mask && this.cur.clerk && !this.cur.clerk.dead && !this.cur.rob && this.cur.open) this.cur.clerk.say('clerkMasked'); }
     if (P.inVehicle) return;
-    if ((inp.hitKeys.has('KeyJ') || pad.jam || ui.takeTouch('jam')) && P.items.has('jammer')) { if (this.cur) this._jam(this.cur); else { const e = this.near.find((s) => { const b = this.back(s); return b && dist2(b.ex, b.ez, P.x, P.z) < 14; }); if (e && P.itemQty.jam > 0) { P.itemQty.jam--; this.preJam = { id: e.id, until: G.time + 75 }; SFX.good(); help(`Jamming <b>${e.name}</b>'s alarm line — 75 seconds.`, 4); } } }
-    if ((inp.hitKeys.has('KeyI') || pad.scout || ui.takeTouch('scout')) && this.cur) { this.scout = !this.scout; if (G.audio) G.audio.play('select', 0.4); }
+    if ((inp.hitKeys.has('KeyJ') || pad.jam || ui.takeTouch('jam')) && P.items.has('jammer')) { if (this.inside) this._jam(this.cur); else { const e = this.near.find((s) => { const b = this.back(s); return b && dist2(b.ex, b.ez, P.x, P.z) < 14; }); if (e && P.itemQty.jam > 0) { P.itemQty.jam--; this.preJam = { id: e.id, until: G.time + 75 }; SFX.good(); help(`Jamming <b>${e.name}</b>'s alarm line — 75 seconds.`, 4); } } }
+    if ((inp.hitKeys.has('KeyI') || pad.scout || ui.takeTouch('scout')) && this.inside) { this.scout = !this.scout; if (G.audio) G.audio.play('select', 0.4); }
   }
   _regen(dt) { const r = this.regen; if (!r) return; const k = Math.min(r.left, r.left / Math.max(0.1, r.t) * dt); G.player.heal(k); r.left -= k; r.t -= dt; if (r.t <= 0 || r.left <= 0) this.regen = null; }
   // keep bought accessories through outfit changes; drop the description when the look changes
@@ -852,7 +996,7 @@ export class Shops {
   }
   _policeTick(dt) {
     const pol = G.police, P = G.player; if (!pol) return;
-    if (this.cur && pol.level > 0) { const f = this.front(this.cur.shop); pol.lastSeen.x = f.x; pol.lastSeen.z = f.z; pol.unseenT = Math.min(pol.unseenT, 3); }
+    if (this.cur && this.inside && pol.level > 0) { const f = this.front(this.cur.shop); pol.lastSeen.x = f.x; pol.lastSeen.z = f.z; pol.unseenT = Math.min(pol.unseenT, 3); }
     const id = this.ident; if (!id) return;
     if (abs() > id.until) { this.ident = null; return; }
     if (pol.level > 0) { id.low = pol.seen ? 0 : id.low + dt; if (id.low < 90) pol.unseenT = Math.min(pol.unseenT, 18 + pol.level * 8 - 3); else if (!id.laid) { id.laid = true; G.hud.notify('LYING LOW', 'Nobody has seen you for a while. The heat can cool off now.', 'info', 5); } }
@@ -866,7 +1010,7 @@ export class Shops {
     P.loadMul = w <= cap * 0.35 ? 1 : 1 - 0.35 * clamp((w - cap * 0.35) / (cap * 0.65), 0, 1);
     if (L.cash > 0) {
       const lc = this.lastCrime, far = !lc || dist2(P.x, P.z, lc.x, lc.z) > 90 || G.time - lc.t > 240;
-      if (G.police.level === 0 && !this.cur && far && !P.dead && !P.interior) { this.cleanT += dt; if (this.cleanT > 5) { const n = L.cash; L.cash = 0; this.cleanT = 0; G.economy.earn(n, 'Clean getaway'); this.stats.stolen += n; G.hud.notify('CLEAN GETAWAY', `${fmtMoney(n)} in stolen cash is yours to spend.${L.items.length ? ' Sell the valuables to a pawn shop or a jeweller, or stash them at a safehouse.' : ''}`, 'money', 7); } }
+      if (G.police.level === 0 && !this.inside && far && !P.dead && !P.interior) { this.cleanT += dt; if (this.cleanT > 5) { const n = L.cash; L.cash = 0; this.cleanT = 0; G.economy.earn(n, 'Clean getaway'); this.stats.stolen += n; G.hud.notify('CLEAN GETAWAY', `${fmtMoney(n)} in stolen cash is yours to spend.${L.items.length ? ' Sell the valuables to a pawn shop or a jeweller, or stash them at a safehouse.' : ''}`, 'money', 7); } }
       else this.cleanT = 0;
     }
     // stash point in a safehouse
@@ -890,20 +1034,20 @@ export class Shops {
   // ================================================================ inside, per frame
   _inside(dt) {
     const I = this.cur, P = G.player; I.t += dt;
-    if (MATS.winlight && G.sky) { const dl = clamp(G.sky.daylight ?? 1, 0, 1); MATS.winlight.color.setRGB(0.035 + dl * 1.25, 0.045 + dl * 1.35, 0.08 + dl * 1.5); }
+    if (MATS.winlight && G.sky && !I.shell) { const dl = clamp(G.sky.daylight ?? 1, 0, 1); MATS.winlight.color.setRGB(0.035 + dl * 1.25, 0.045 + dl * 1.35, 0.08 + dl * 1.5); }
     this._people(I, dt); this._robTick(I, dt); this._alarmTick(I, dt); this._safeTick(I, dt); this._camTick(I, dt); this._doorsTick(I, dt);
     if (G.venues) G.venues.onUpdate(I, dt);
     // channels (short "hold still" actions)
     if (I.chan) { const c = I.chan; c.t += dt; P.vx = P.vz = 0; if (c.t >= c.T) { I.chan = null; P.controlLocked = false; try { c.fn(); } catch (err) { console.error(err); } } }
     // staff notice you in the back during business hours
-    if (I.open && !I.rob && !I.crime) { const z = I.L.zones, inB = (q) => q && P.x > q.x0 && P.x < q.x1 && P.z > q.z0 && P.z < q.z1; if (inB(z.stock) || inB(z.office) || inB(z.clerk)) { I.trespT += dt; if (I.trespT > 1.2 && !I.trespSaid && I.clerk && !I.clerk.dead) { I.trespSaid = true; I.clerk.say('clerkTrespass', true); } if (I.trespT > 9) { I.crime = true; this._trigger(I, 'panic'); help('The clerk <b>called it in</b>.', 3); } } else I.trespT = Math.max(0, I.trespT - dt * 0.5); }
+    if (I.open && !I.rob && !I.crime && (!I.shell || this.inside)) { const z = I.L.zones, inB = (q) => q && P.x > q.x0 && P.x < q.x1 && P.z > q.z0 && P.z < q.z1; if (inB(z.stock) || inB(z.office) || inB(z.clerk)) { I.trespT += dt; if (I.trespT > 1.2 && !I.trespSaid && I.clerk && !I.clerk.dead) { I.trespSaid = true; I.clerk.say('clerkTrespass', true); } if (I.trespT > 9) { I.crime = true; this._trigger(I, 'panic'); help('The clerk <b>called it in</b>.', 3); } } else I.trespT = Math.max(0, I.trespT - dt * 0.5); }
     if (I.mgrCalling && G.time > I.mgrCalling && I.mgr && !I.mgr.dead && I.mgr.idleAnim === 'phone') { I.mgrCalling = 0; I.called = true; this._dispatch(I, 0.8, 'manager', 2); }
     // the office monitor shows live feeds while you are near it
     const mo = I.L.spots.monitor; if (!G.noRender && G.quality && G.quality.level >= 1 && dist2(P.x, P.z, mo.x, mo.z) < 4.5) this.int.feeds(I, dt, !I.powerOff && I.al.jam <= 0 && !I.dvrGone);
-    this._hudIn(I);
+    if (!I.shell || this.inside) this._hudIn(I);
   }
   _doorsTick(I, dt) {
-    const P = G.player;
+    const P = G.player; if (I.shell) return;
     for (const D of this.int.doors) {
       if (!D.pivot.visible || !D.def) continue; const d = D.def;
       const cx = D.pivot.position.x + (d.axis === 'x' ? (d.a1 - d.a0) / 2 : 0), cz = D.pivot.position.z + (d.axis === 'x' ? 0 : (d.a1 - d.a0) / 2);

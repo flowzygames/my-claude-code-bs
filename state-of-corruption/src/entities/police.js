@@ -443,7 +443,7 @@ export class Police {
       this.heat = Math.max(HEAT_LEVEL[this.level], this.heat - dt * 0.02);
     }
     // dispatch
-    if (this.level > 0 && !this.disabled && !P.interior) {
+    if (this.level > 0 && !this.disabled && !P.remote) {
       this.spawnT -= dt;
       const wantCars = [0, 1, 2, 3, 4, 5][this.level];
       let active = 0; for (const u of this.units) if (!u.kind && !u.standDown && u.state !== 'block' && !u.v.dead && u.cops.some((c) => !c.dead)) active++;

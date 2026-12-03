@@ -21,6 +21,8 @@ import { Garages } from './garage.js';
 import { Events } from './events.js'; // random world events + emergency services (events.js)
 import { POI } from '../world/map.js';
 import { PadNav } from '../ui/padnav.js';
+import { InWorld } from '../world/inworld.js';
+import { shopProvider } from './inplace.js';
 
 export function installGame() {
   G.hud = new Hud();
@@ -37,6 +39,7 @@ export function installGame() {
   G.venues = new Venues(); // what happens inside restaurants, gyms, banks, hotels, clubs... (venues.js)
   G.shops = new Shops(G.scene); // every shop: buying, hold-ups, burglary (shops.js)
   G.buildings = new Buildings(); // every other street door: homes, warehouses, the church, the fire station, the garage (buildings.js)
+  G.inworld = new InWorld(G.scene); G.inworld.provide(shopProvider); // rooms built inside their buildings as you walk up (world/inworld.js)
   G.modshops = new ModShops(G.scene); // car customisation (modshop.js)
   G.garage = new Garages(); // personal vehicles and safehouse garages (garage.js)
   G.story = new Story();

@@ -85,7 +85,34 @@ export function bridgeHeight(z) {
 }
 
 let terminalRect = null;
-export function groundHeight(x, z) {
+// Interior floors of the buildings loaded in place (world/inworld.js): {x0,z0,x1,z1, h, ramp?:{axis,a0,a1,h0,h1}, hole?}.
+// A floor zone is a walkable level inside a building: the ground floor of a shop (hole: it replaces the street level under
+// the building), a hotel corridor upstairs, a bank vault underground, a stair ramp between them. Which level a point is on
+// depends on the height of whoever is asking: callers pass their own y and get the highest level they can step onto
+// (no higher than 0.7 m above them); a ramp under foot always wins. Without a y, the level nearest the street is used.
+export const IFLOORS = []; IFLOORS.box = { x0: 1, z0: 1, x1: -1, z1: -1 };
+export function floorsChanged() { const b = IFLOORS.box; b.x0 = b.z0 = Infinity; b.x1 = b.z1 = -Infinity; for (const f of IFLOORS) { b.x0 = Math.min(b.x0, f.x0); b.z0 = Math.min(b.z0, f.z0); b.x1 = Math.max(b.x1, f.x1); b.z1 = Math.max(b.z1, f.z1); } }
+function floorZoneH(f, x, z) { const r = f.ramp; if (!r) return f.h; const t = Math.max(0, Math.min(1, ((r.axis === 'x' ? x : z) - r.a0) / (r.a1 - r.a0))); return r.h0 + (r.h1 - r.h0) * t; }
+function interiorFloor(x, z, y) {
+  let best = -Infinity, hole = false, any = false, low = Infinity;
+  const yy = y === undefined ? 0.15 : y;
+  for (let k = 0; k < IFLOORS.length; k++) {
+    const f = IFLOORS[k]; if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue;
+    any = true; const h = floorZoneH(f, x, z);
+    if (f.ramp) { if (h <= yy + 0.7 && h >= yy - 1.2) return h; continue; }
+    if (f.hole) hole = true;
+    if (h <= yy + 0.7 && h > best) best = h;
+    if (h < low) low = h;
+  }
+  if (!any) return null;
+  if (!hole) { const g = baseGround(x, z); if (g <= yy + 0.7 && g > best) best = g; if (g < low) low = g; }
+  return best > -Infinity ? best : low;
+}
+export function groundHeight(x, z, y) {
+  if (IFLOORS.length) { const b = IFLOORS.box; if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) { const h = interiorFloor(x, z, y); if (h !== null) return h; } }
+  return baseGround(x, z);
+}
+function baseGround(x, z) {
   if (x > 3000) return 0;
   for (let k = 0; k < platforms.length; k++) { const p = platforms[k]; if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) return p.h; }
   for (let k = 0; k < ramps.length; k++) {

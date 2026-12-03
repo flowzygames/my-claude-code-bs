@@ -525,6 +525,7 @@ function annexRoom(L, x0, z0, x1, z1, H, floorMat, floorHex, wallHex, ceilHex = 
 const area = (x0, z0, x1, z1, o) => ({ x0: X(x0), z0: Z(z0), x1: X(x1), z1: Z(z1), ...o });
 
 export function annex(kind, L, o) {
+  if (o.plan && !o.plan.annex) return; // in place without room for this venue's annex
   const R = SI.R, V = L.v, AX = o.W + 14;
   if (kind === 'bank') {
     // the vault level: a stair landing, a barred gate, the deposit-box room, the round vault door and the vault itself

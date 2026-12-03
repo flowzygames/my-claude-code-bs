@@ -214,7 +214,7 @@ export class Input {
   // what the d-pad does right now: inside a shop it runs the shop's tools; outside it does the defaults
   dpadMap(ctx = this.padCtx) {
     if (ctx === 'car') { const job = G.activities && G.activities.subAvailable && G.activities.subAvailable(); return { UP: 'phone', DOWN: job ? 'sub' : 'camera', LEFT: 'radioPrev', RIGHT: 'radio' }; }
-    if (G.shops && G.shops.cur) return { UP: 'phone', LEFT: 'scout', RIGHT: 'mask', DOWN: 'jam' };
+    if (G.shops && G.shops.inside) return { UP: 'phone', LEFT: 'scout', RIGHT: 'mask', DOWN: 'jam' };
     return { UP: 'phone', LEFT: 'camera', RIGHT: 'mask', DOWN: 'jam' };
   }
   // the controller button an action is on (for prompts): context bindings, then fixed buttons, then the d-pad
@@ -272,7 +272,7 @@ export class Input {
     const dp = this.dpadMap(ctx); for (const k in dp) if (dp[k]) now[dp[k]] = now[dp[k]] || dn(k);
     if (ctx === 'foot') {
       // in a shop the look-behind click shouts at the clerk instead
-      if (G.shops && G.shops.cur) { now.shout = now.lookBack; now.lookBack = false; }
+      if (G.shops && G.shops.inside) { now.shout = now.lookBack; now.lookBack = false; }
       // sprint: click to toggle, released when the stick comes back to the centre
       const si = PAD_BTN[map.sprint]; if (si !== undefined && R.down[si] && !R.prev[si]) this._sprint = !this._sprint;
       if (Math.hypot(mx, my) < 0.3 || (Pl && (Pl.aiming || Pl.cover))) this._sprint = false;
