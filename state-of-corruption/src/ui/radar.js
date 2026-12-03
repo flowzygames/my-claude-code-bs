@@ -82,6 +82,15 @@ export class Radar {
     if (H.route && !inside) drawRoute(ctx, H.route, H.routeCol || '#ffd23d', 1.12 / z, this.t);
     const pol = G.police;
     if (pol && pol.level > 0 && !pol.seen && !inside && pol.lastSeen) { ctx.strokeStyle = 'rgba(90,155,255,0.6)'; ctx.fillStyle = 'rgba(90,155,255,0.12)'; ctx.lineWidth = 2 / z; ctx.beginPath(); ctx.arc(pol.lastSeen.x, pol.lastSeen.z, Math.max(20, pol.searchR || 60), 0, 7); ctx.fill(); ctx.stroke(); }
+    // while they search: each officer's sight cone (one per car), so you can see where not to be
+    if (pol && pol.level > 0 && !pol.seen && !inside && pol.coneOf) {
+      const cn = this._cone || (this._cone = {}); ctx.fillStyle = 'rgba(120,170,255,0.2)'; ctx.strokeStyle = 'rgba(150,195,255,0.55)'; ctx.lineWidth = 1.2 / z;
+      for (const p of G.peds.list) {
+        if (p.role !== 'cop' || p.dead || (p.vehicle && p.vehicle.driver !== p) || Math.abs(p.x - px) > 260 || Math.abs(p.z - pz) > 260) continue;
+        pol.coneOf(p, cn); const a0 = Math.atan2(Math.cos(cn.yaw), Math.sin(cn.yaw));
+        ctx.beginPath(); ctx.moveTo(cn.x, cn.z); ctx.arc(cn.x, cn.z, cn.range, a0 - cn.half, a0 + cn.half); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    }
     ctx.restore();
     // ---- blips in screen space
     const ang = rot, ca = Math.cos(ang), sa = Math.sin(ang);

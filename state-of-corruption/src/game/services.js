@@ -65,7 +65,7 @@ export class Services {
     const v = u.v; v.siren = false; v.persist = false; if (u.driver && !u.driver.removed) u.driver.persist = false;
     const d = u.drv; if (!d || d.released || !v.driver || v.driver === 'player') return;
     d.mode = 'cruise'; d.haltT = 0; d.maxSpeed = null; d.wps.length = 0; d.onArrive = null;
-    const n = M.nearestNode(v.x, v.z); let dir = 0; for (let k = 0; k < 4; k++) if (n.links[k]) { dir = k; break; } d.startOn(n, dir, 0);
+    if (!d.rejoin()) { const n = M.nearestNode(v.x, v.z); let dir = 0; for (let k = 0; k < 4; k++) if (n.links[k]) { dir = k; break; } d.startOn(n, dir, 0); } // pull away the way it is facing
   }
   _spawn(q) {
     const P = G.player, n = G.police._pickNode(q.x, q.z, 110, 290, 3) || G.police._pickNode(q.x, q.z, 90, 320, 4); if (!n) return null;
