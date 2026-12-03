@@ -90,7 +90,7 @@ export class Events {
     this.interiorT = 0;
     if (this.newsT > 0) this.newsT -= dt;
     // passengers of a car that has been removed are not released by the vehicle system: let ours go
-    this.sweepT = (this.sweepT || 0) - dt; if (this.sweepT <= 0) { this.sweepT = 2; for (const p of G.peds.list.slice()) if (p._ev && p.vehicle && p.vehicle.removed) G.peds.remove(p); for (const v of G.vehicles.list.slice()) if (v._ev && !v.persist && !v.isPlayer && v !== P.vehicle && !v.driver && dist2(v.x, v.z, P.x, P.z) > 200) G.vehicles.removeVehicle(v); } // and wrecks we left behind
+    this.sweepT = (this.sweepT || 0) - dt; if (this.sweepT <= 0) { this.sweepT = 2; for (const p of G.peds.list.slice()) if (p._ev && p.vehicle && p.vehicle.removed) G.peds.remove(p); for (const v of G.vehicles.list.slice()) if (v._ev && !v.persist && !v.isPlayer && v !== P.vehicle && (!v.driver || v.dead || v.driver.dead || v.driver._ev) && dist2(v.x, v.z, P.x, P.z) > 200) G.vehicles.removeVehicle(v); } // and wrecks we left behind
     this.svc.update(dt);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i];
