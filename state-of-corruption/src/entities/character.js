@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { G } from '../g.js';
 import { clamp, lerp, TAU, wrapAngle, smoothstep as sm } from '../util.js';
 import { TEX } from '../world/textures.js';
-import { NB, BN, SK, FP, skel, bindPose, buildBody, mT, mRX, mRY, mRZ, mMul, mInvRigid, mCopy } from './charmesh.js';
+import { NB, BN, SK, FP, HEAD_BASE, skel, bindPose, buildBody, mT, mRX, mRY, mRZ, mMul, mInvRigid, mCopy } from './charmesh.js';
 import { buildAttachments, ATT } from './charatt.js';
 import { charMaterial, charDepthMaterial, ROW, BONE_TEXELS } from './charshade.js';
 import { animate as animStep, resetPose, hitReact } from './charanim.js'; // [anim]
@@ -633,7 +633,7 @@ export class CharBatch {
       c.animate(dt);
       const lk = c.look, D = derive(lk), h = lk.height || 1;
       // root frame
-      if (seat) mCopy(_R, seat);
+      if (seat) { mCopy(_R, seat); if (c._cab && !c._rag) this._fitCrown(c, _R, D, dt); }
       else {
         const p = c.pose, ycos = Math.cos(c.yaw), ysin = Math.sin(c.yaw);
         _R[0] = ycos * h; _R[1] = 0; _R[2] = -ysin * h; _R[3] = 0; _R[4] = 0; _R[5] = h; _R[6] = 0; _R[7] = 0; _R[8] = ysin * h; _R[9] = 0; _R[10] = ycos * h; _R[11] = 0; _R[12] = c.x; _R[13] = c.y + p[YOFF]; _R[14] = c.z; _R[15] = 1;
@@ -695,11 +695,16 @@ export class CharBatch {
           return;
         }
         if (!this.list.includes(c)) return;
-        const seat = bike ? [0, 0.86, -0.72, 1] : g.seats[Math.min(g.seats.length - 1, k)]; if (!seat) return;
-        const h = c.look.height || 1, occF = seat[3] || 1;
+        // a passenger without a seat of their own rides out of sight (never stacked into someone else's seat)
+        const seat = bike ? [0, 0.86, -0.72, 1] : k < g.seats.length ? g.seats[k] : null; if (!seat) return;
+        const occF = seat[3] || 1;
         const dead = ped !== 'player' && ped.dead;
         if (!dead) c.anim = bike ? 'ride' : driver ? 'drive' : (c.anim === 'sitTalk' ? 'sitTalk' : 'sit');
-        c._recline = bike ? 0 : Math.max(0, Math.acos(clamp((0.84 * occF - 0.1 - 0.03 * h) / (0.8 * h), 0.35, 1)) - 0.12); // lean back until the head clears the roof
+        // headroom: a recline picked against the roof over this seat for this person's head (hair and hat included),
+        // then the head measured every frame (_fitCrown) and the hip sunk / the frame scaled a touch if it still reaches the liner
+        const h = (c.look.height || 1) * (bike ? 1 : c._seatS || 1);
+        if (bike || !g.cabin) { c._cab = null; c._recline = bike ? 0 : Math.max(0, Math.acos(clamp((0.84 * occF - 0.1 - 0.03 * h) / (0.8 * h), 0.35, 1)) - 0.12); }
+        else { c._cab = g.cabin; c._recline = this._recFor(c, g, seat, k, h, driver); }
         const S = c._seat || (c._seat = new Float32Array(16));
         // seat frame: hip point on the cushion; the root sits below it by the pose's hip height
         const e = _m4.elements; for (let i = 0; i < 16; i++) S[i] = e[i];
@@ -707,8 +712,9 @@ export class CharBatch {
         // eyes about 60% of the way up the side window (cars): a feedback drop measured from last frame's head
         let eyeT = -1; if (!bike && g.kind === 'car' && g.steer) { const lo = g.steer[1] + 0.115, hi = (v.s.H || 1.4) - 0.145; if (hi > lo + 0.08) eyeT = lo + 0.6 * (hi - lo); }
         c._eyeT = eyeT; c._vy0 = _m4.elements[13];
-        mT(S, S, seat[0], seat[1] - hipH + 0.03 * h - (eyeT > 0 ? c._sdrop || 0 : 0), seat[2] - 0.03);
+        mT(S, S, seat[0], seat[1] - hipH + 0.03 * h - Math.max(eyeT > 0 ? c._sdrop || 0 : 0, c._cab ? c._sdropC || 0 : 0), seat[2] - 0.03);
         for (let i = 0; i < 12; i++) if ((i & 3) !== 3) S[i] *= h;
+        if (c._cab) { if (c._seatF < G.frame - 1) { c._sdropC = 0; c._seatS = 1; } mInvRigid(c._vinv || (c._vinv = new Float32Array(16)), e); } // vehicle space, for the head check
         c._seatF = G.frame; c._ikF = G.frame; c.x = S[12]; c.z = S[14]; c.y = S[13];
         // a soft glow from the dash, so faces still read through the glass at night
         if (!bike) { const cb = c._cabin || (c._cabin = [0, 0, 0]); _v4.set(seat[0] * 0.6, seat[1] + 0.5 * h, seat[2] + 0.62).applyMatrix4(_m4); cb[0] = _v4.x; cb[1] = _v4.y; cb[2] = _v4.z; c._cabinF = G.frame; }
@@ -777,7 +783,87 @@ export class CharBatch {
   }
 }
 
+// ---- headroom in vehicles: the top of a seated head (hair and hat included) is kept under the cabin's liner
+const ROOF_MARGIN = 0.012, MAX_SINK = 0.1, _hP = new Float32Array(16), _hS = new Float32Array(16), _hC = new Float32Array(16), _hN = new Float32Array(16), _hH = new Float32Array(16);
+// the top of a head as a few points: in each of 8 sectors round the crown the highest and the outermost of everything
+// within 6 cm of the top (and the highest overall)
+function capPoints(pts) {
+  if (!pts.length) return pts;
+  let my = -9, cz = 0; for (const q of pts) { if (q[1] > my) my = q[1]; cz += q[2]; } cz /= pts.length;
+  const hi = new Array(8).fill(null), far = new Array(8).fill(null), out = []; let top = null;
+  for (const q of pts) {
+    if (q[1] < my - 0.06) continue; if (!top || q[1] > top[1]) top = q;
+    const k = Math.floor((Math.atan2(q[0], q[2] - cz) / (Math.PI * 2) + 0.5) * 8) & 7, r = Math.hypot(q[0], q[2] - cz);
+    if (!hi[k] || q[1] > hi[k][1]) hi[k] = q; if (!far[k] || r > far[k][3]) far[k] = [q[0], q[1], q[2], r];
+  }
+  if (top) out.push(top); for (let k = 0; k < 8; k++) { if (hi[k]) out.push(hi[k]); if (far[k]) out.push([far[k][0], far[k][1], far[k][2]]); }
+  return out;
+}
 Object.assign(CharBatch.prototype, {
+  // the highest point of this person's head in the head frame (height 1): skull, hair style, hat; the close-up hero head
+  // when one is attached. Measured once per attachment from the built geometry.
+  _crown(c, D) {
+    const key = (D.att ? D.att.join(',') : '?') + '|' + (D.mH || 0) + '|' + (c.hideHead && G.heroes ? G.heroes.castOf(c) : '');
+    if (c._crK === key) return c._crV;
+    const T = this._tops || (this._tops = this._buildTops());
+    let pts = T.head.slice();
+    if (D.att) { for (const k of D.att) if (T[k]) pts = pts.concat(T[k]); } else pts = pts.map((q) => [q[0], q[1] + 0.03, q[2]]); // not drawn yet: allow for hair
+    if (D.mH) for (const k in this.item) { const it = this.item[k]; if (T[k] && it.grp === 'head' && (D.mH & (1 << it.bit))) pts = pts.concat(T[k]); }
+    if (c.hideHead && G.heroes && G.heroes.crownOf) { const hc = G.heroes.crownOf(c); if (hc) pts = pts.concat(hc); }
+    c._crK = key; c._crV = capPoints(pts); return c._crV;
+  },
+  _buildTops() {
+    const hb = HEAD_BASE[1], T = {};
+    const cap = (geo, pick) => { const p = geo.attributes.position.array, out = []; for (let i = 0; i < p.length / 3; i++) { if (pick && !pick(i)) continue; out.push([p[i * 3], p[i * 3 + 1] - hb, p[i * 3 + 2]]); } return capPoints(out); };
+    const g = this.tiers[1].mesh.geometry, ap = g.attributes.aPart.array;
+    T.head = cap(g, (i) => ap[i * 4 + 1] > 0.5 && ap[i * 4] < 0.5); if (!T.head.length) T.head = [[0, 0.2, -0.01]];
+    for (const k in this.att) { const a = this.att[k]; if (!a.mesh || !/^hair_/.test(k)) continue; const t = cap(a.mesh.geometry); if (t.length) T[k] = t; }
+    const gh = this.att.grp_head; if (gh && gh.mesh) { const it = gh.mesh.geometry.attributes.aItem.array; for (const k in this.item) { const I = this.item[k]; if (I.grp !== 'head') continue; const t = cap(gh.mesh.geometry, (i) => Math.abs(it[i] - I.bit) < 0.1); if (t.length) T[k] = t; } }
+    return T;
+  },
+  // the recline for this seat and this head: as the seat is raked if the roof clears it, else the nearest that does
+  // (or the best there is), from the seated chain (pelvis, spine, chest, neck, head as _skeleton builds it)
+  _recFor(c, g, seat, k, h, driver) {
+    const D = derive(c.look), cr = this._crown(c, D), sunk = Math.round(Math.max(c._eyeT > 0 ? c._sdrop || 0 : 0, c._sdropC || 0) * 50) / 50;
+    if (c._rfG === g && c._rfK === k && c._rfC === cr && c._rfH === h && c._rfD === driver && c._rfS === sunk) return c._rfR;
+    // the chain model runs a few cm high (the live pose settles lower); the measured check in _fitCrown sinks what is left
+    const cab = g.cabin, s0 = driver ? -0.12 : 0.05, rec0 = seat[4] ?? 0.32, py0 = seat[1] + 0.03 * h - sunk - 0.03, pz0 = seat[2] - 0.03, x0 = seat[0];
+    const clear = (r) => {
+      const s = s0 - r, hp = 0.75 * r, a = s + hp;
+      const pz = pz0 + h * (0.22 * Math.sin(s / 2) + 0.3 * Math.sin(s) + 0.1 * Math.sin(s + 0.45 * hp)), py = py0 + h * (0.22 * Math.cos(s / 2) + 0.3 * Math.cos(s) + 0.1 * Math.cos(s + 0.45 * hp));
+      let m = 9;
+      for (const q of cr) { const yy = q[1], zz = q[2], y = py + h * (yy * Math.cos(a) - zz * Math.sin(a)), z = pz + h * (yy * Math.sin(a) + zz * Math.cos(a)); m = Math.min(m, cab.roofIn(x0 + h * q[0], z) - ROOF_MARGIN - y, (z - h * 0.03) - cab.back); }
+      return m;
+    };
+    let best = rec0, bc = clear(rec0);
+    if (bc < 0) for (let d = 0.05; d <= 0.5; d += 0.05) { let hit = false; for (const r of [rec0 + d, rec0 - d]) { if (r < 0.12 || r > 0.7) continue; const cl = clear(r); if (cl >= 0 && !hit) { best = r; bc = cl; hit = true; } else if (!hit && cl > bc) { best = r; bc = cl; } } if (hit) break; }
+    c._rfG = g; c._rfK = k; c._rfC = cr; c._rfH = h; c._rfD = driver; c._rfS = sunk; c._rfR = best; c._rfP = bc;
+    return best;
+  },
+  // every frame, before the skeleton: where this pose puts the top of the head, in vehicle space; anything above the
+  // liner sinks the hip that far now (and stays sunk), and if the sink runs out the seated frame shrinks a little
+  _fitCrown(c, R, D, dt) {
+    const p = c.pose, cr = this._crown(c, D), cab = c._cab, V = c._vinv;
+    mT(_hP, R, p[PX], p[HIP] + 0.025, p[PZ]); mRY(_hP, _hP, p[PYAW]); mRZ(_hP, _hP, p[PROLL]);
+    mRY(_hS, _hP, p[SYAW] * 0.5); mRX(_hS, _hS, p[SPITCH] * 0.5); mRZ(_hS, _hS, p[SROLL] * 0.5);
+    mT(_hC, _hS, 0, SK.chestY, 0); mRY(_hC, _hC, p[SYAW] * 0.5); mRX(_hC, _hC, p[SPITCH] * 0.5); mRZ(_hC, _hC, p[SROLL] * 0.5);
+    mT(_hC, _hC, 0, -SK.chestY, 0);
+    mT(_hN, _hC, 0, SK.neckY, 0); mRY(_hN, _hN, p[HYAW] * 0.45); mRX(_hN, _hN, p[HPITCH] * 0.45); mRZ(_hN, _hN, p[HROLL] * 0.45);
+    mT(_hH, _hN, 0, SK.headY, 0); mRY(_hH, _hH, p[HYAW] * 0.55); mRX(_hH, _hH, p[HPITCH] * 0.55); mRZ(_hH, _hH, p[HROLL] * 0.55);
+    let err = -9;
+    for (const q of cr) {
+      const hx = q[0], hy = q[1], hz = q[2];
+      const wx = _hH[0] * hx + _hH[4] * hy + _hH[8] * hz + _hH[12], wy = _hH[1] * hx + _hH[5] * hy + _hH[9] * hz + _hH[13], wz = _hH[2] * hx + _hH[6] * hy + _hH[10] * hz + _hH[14];
+      const lx = V[0] * wx + V[4] * wy + V[8] * wz + V[12], ly = V[1] * wx + V[5] * wy + V[9] * wz + V[13], lz = V[2] * wx + V[6] * wy + V[10] * wz + V[14];
+      err = Math.max(err, ly - (cab.roofIn(lx, lz) - ROOF_MARGIN));
+    }
+    c._roofGap = -err; // for tests: clearance between the head and the liner margin this frame
+    if (err > 0.002) {
+      const sink = Math.min(err, MAX_SINK - (c._sdropC || 0));
+      if (sink > 0) { c._sdropC = (c._sdropC || 0) + sink; const ux = R[4], uy = R[5], uz = R[6], ul = Math.hypot(ux, uy, uz) || 1; R[12] -= ux / ul * sink; R[13] -= uy / ul * sink; R[14] -= uz / ul * sink; }
+      if (err - Math.max(0, sink) > 0.003) c._seatS = Math.max(0.93, (c._seatS || 1) - 0.006); // out of room to sink: a slightly smaller frame from next frame
+    } else if (err < -0.025 && dt > 0) { if (c._sdropC > 0) c._sdropC = Math.max(0, c._sdropC - dt * 0.04); else if ((c._seatS || 1) < 1) c._seatS = Math.min(1, c._seatS + dt * 0.02); }
+  },
   // the face rig from a head frame (shared by the animated skeleton and the ragdoll)
   _face(c, hd) {
     const jaw = Wb(BN.jaw); mT(jaw, hd, FP.jaw[0], FP.jaw[1], FP.jaw[2]); mRX(jaw, jaw, c._jaw);

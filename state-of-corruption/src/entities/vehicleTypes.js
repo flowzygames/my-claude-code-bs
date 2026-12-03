@@ -7,13 +7,13 @@ import * as THREE from 'three';
 
 // accel m/s^2, top m/s, brake m/s^2, grip (lateral damping 1/s), gripG (max lateral accel), steer rad.  `st` = styling only.
 export const VT = {
-  brigand: { name: 'Vortex Brigand', cls: 'Muscle', kind: 'car', L: 4.95, W: 1.94, H: 1.30, gc: 0.21, wr: 0.36, wb: 2.9, belt: 0.86, nose: 0.76, tail: 0.86, cowl: 0.6, deck: -1.42, wind: 0.56, rear: 0.86, accel: 10.5, top: 60, brake: 15, grip: 7.2, gripG: 15, steer: 0.6, mass: 1.65, rwd: true, slip: 4.2, health: 1100, price: 42000, scoop: true, tier: 3, colors: [0x15161a, 0x8a1616, 0x1a3566, 0xc8881c, 0x3c3f45, 0x1f5a3a, 0xd8d4c8],
+  brigand: { name: 'Vortex Brigand', cls: 'Muscle', kind: 'car', L: 4.95, W: 1.94, H: 1.33, gc: 0.21, wr: 0.36, wb: 2.9, belt: 0.86, nose: 0.76, tail: 0.86, cowl: 0.7, deck: -1.74, wind: 0.56, rear: 0.5, accel: 10.5, top: 60, brake: 15, grip: 7.2, gripG: 15, steer: 0.6, mass: 1.65, rwd: true, slip: 4.2, health: 1100, price: 42000, scoop: true, tier: 3, colors: [0x15161a, 0x8a1616, 0x1a3566, 0xc8881c, 0x3c3f45, 0x1f5a3a, 0xd8d4c8],
     st: { rcF: 0.13, rxF: 0.1, dnF: 0.03, upF: 0.03, rcR: 0.14, rxR: 0.1, dnR: 0.03, taperF: 0.035, taperR: 0.05, flareF: 0.025, flareR: 0.05, waist: 0.03, beltRise: 0.04, hoodArc: 0.02, tumble: 0.2, doors: 2, bpillar: false, cp: 0.6, rearFrame: true, head: 'quad', tailStyle: 'triple', grille: 'full', rim: 0, stripes: 0xe8e4d8, duck: 0.05, exhaust: 2, archGap: 0.06, chromeBumper: true, rHood: 0.08 } },
-  calder: { name: 'Calder', cls: 'Sedan', kind: 'car', L: 4.7, W: 1.84, H: 1.44, gc: 0.2, wr: 0.33, wb: 2.75, belt: 0.9, nose: 0.74, tail: 0.92, cowl: 0.84, deck: -1.34, wind: 0.64, rear: 0.68, accel: 6.4, top: 45, brake: 13, grip: 8.5, gripG: 12.5, steer: 0.6, mass: 1.45, slip: 5, health: 900, price: 14000, tier: 1,
+  calder: { name: 'Calder', cls: 'Sedan', kind: 'car', L: 4.7, W: 1.84, H: 1.44, gc: 0.2, wr: 0.33, wb: 2.75, belt: 0.9, nose: 0.74, tail: 0.92, cowl: 0.84, deck: -1.56, wind: 0.64, rear: 0.42, accel: 6.4, top: 45, brake: 13, grip: 8.5, gripG: 12.5, steer: 0.6, mass: 1.45, slip: 5, health: 900, price: 14000, tier: 1,
     st: { rcF: 0.26, rxF: 0.2, dnF: 0.08, head: 'rect', tailStyle: 'rect', grille: 'slot', rim: 2, valance: true } },
   okami: { name: 'Okami', cls: 'Compact', kind: 'car', L: 4.0, W: 1.74, H: 1.46, gc: 0.2, wr: 0.31, wb: 2.5, belt: 0.9, nose: 0.78, tail: 0.94, cowl: 0.92, deck: -1.74, wind: 0.58, rear: 0.34, accel: 6.8, top: 43, brake: 13.5, grip: 9.2, gripG: 13.5, steer: 0.64, mass: 1.15, slip: 5, health: 800, price: 9500, tier: 1, colors: [0xd8dadd, 0xc23a2a, 0x2a62b8, 0x3fa06a, 0xe0b428, 0x2a2c32, 0x8fa8b8, 0xe87a2a],
     st: { rcF: 0.3, rxF: 0.24, dnF: 0.1, rcR: 0.14, rxR: 0.12, dnR: 0.03, taperF: 0.07, hoodArc: 0.04, cp: 0.2, head: 'round', tailStyle: 'tall', grille: 'smile', rim: 2, roofSpoiler: true, valance: true, tumble: 0.13, rRoof: 0.12 } },
-  vesta: { name: 'Vesta Regent', cls: 'Luxury', kind: 'car', L: 5.05, W: 1.92, H: 1.44, gc: 0.2, wr: 0.36, wb: 3.05, belt: 0.93, nose: 0.82, tail: 0.92, cowl: 0.86, deck: -1.52, wind: 0.66, rear: 0.76, accel: 8.2, top: 56, brake: 14.5, grip: 8.6, gripG: 14.5, steer: 0.58, mass: 1.9, slip: 5, health: 1100, price: 68000, tier: 3, colors: [0x0e0f12, 0xdcdde0, 0x2a2e36, 0x1a2644, 0x5a5e66, 0x3a1518, 0x6a5a44],
+  vesta: { name: 'Vesta Regent', cls: 'Luxury', kind: 'car', L: 5.05, W: 1.92, H: 1.44, gc: 0.2, wr: 0.36, wb: 3.05, belt: 0.93, nose: 0.82, tail: 0.92, cowl: 0.86, deck: -1.66, wind: 0.66, rear: 0.5, accel: 8.2, top: 56, brake: 14.5, grip: 8.6, gripG: 14.5, steer: 0.58, mass: 1.9, slip: 5, health: 1100, price: 68000, tier: 3, colors: [0x0e0f12, 0xdcdde0, 0x2a2e36, 0x1a2644, 0x5a5e66, 0x3a1518, 0x6a5a44],
     st: { rcF: 0.16, rxF: 0.12, dnF: 0.035, rcR: 0.2, taperF: 0.04, hoodArc: 0.018, head: 'slim', tailStyle: 'slim', grille: 'tall', rim: 1, chrome: true, sunroof: true, int: 0x7a5c40, exhaust: 2, privacy: 0.25 } },
   tempest: { name: 'Tempest GT', cls: 'Sports', kind: 'car', L: 4.45, W: 1.88, H: 1.24, gc: 0.16, wr: 0.35, wb: 2.6, belt: 0.82, nose: 0.62, tail: 0.88, cowl: 0.5, deck: -1.5, wind: 0.7, rear: 1.02, accel: 12, top: 69, brake: 17, grip: 9.6, gripG: 18.5, steer: 0.6, mass: 1.4, rwd: true, slip: 5, health: 900, price: 125000, spoiler: true, tier: 4, colors: [0xc8201c, 0xe8b818, 0x1a4fc8, 0xe8e8ea, 0x101114, 0xe0641a, 0x1f8f4c, 0x6a6e76],
     st: { rcF: 0.42, rxF: 0.3, dnF: 0.13, upF: 0.02, rcR: 0.16, rxR: 0.14, dnR: 0.02, taperF: 0.06, flareF: 0.03, flareR: 0.06, waist: 0.035, ft: 0.04, beltRise: 0.05, tumble: 0.22, doors: 2, bpillar: false, cp: 0.6, rearFrame: true, head: 'slant', tailStyle: 'round', grille: 'mouth', rim: 0, duck: 0.07, vent: true, exhaust: 2, archGap: 0.05, splitter: true, int: 0x2a1416 } },
@@ -25,9 +25,9 @@ export const VT = {
     st: { rcF: 0.1, rxF: 0.08, dnF: 0.025, rcR: 0.1, rxR: 0.08, dnR: 0.02, taperF: 0.02, taperR: 0.02, hoodArc: 0.012, tumble: 0.09, cp: 0.16, head: 'tall', tailStyle: 'tall', grille: 'truck', rim: 3, rimDark: true, quarterGlass: true, privacy: 0.42, bullbar: true, antennas: true, ghTaperR: 0.01, rRoof: 0.07, rHood: 0.07, steps: true } },
   bulldog: { name: 'Bulldog', cls: 'Pickup', kind: 'car', L: 5.4, W: 2.0, H: 1.84, gc: 0.32, wr: 0.42, wb: 3.4, belt: 1.12, nose: 1.04, tail: 1.12, cowl: 1.3, deck: -0.5, wind: 0.46, rear: 0.1, accel: 6.6, top: 44, brake: 12.5, grip: 7, gripG: 11.5, steer: 0.55, mass: 2.3, rwd: true, slip: 4.2, health: 1400, price: 27000, bed: true, tier: 2, colors: [0xc8201c, 0xd4d6d9, 0x101114, 0x24385a, 0x4a4e56, 0x7a5a34, 0x1c3a2c],
     st: { rcF: 0.11, rxF: 0.09, dnF: 0.03, rcR: 0.06, rxR: 0.04, dnR: 0.01, taperF: 0.02, taperR: 0.0, hoodArc: 0.015, tumble: 0.1, doors: 2, cp: 0.14, head: 'tall', tailStyle: 'tall', grille: 'truck', rim: 3, cladding: true, rRoof: 0.08, rHood: 0.07, chromeBumper: true, steps: true, ghTaperR: 0.0 } },
-  cabbie: { name: 'Cabbie', cls: 'Taxi', kind: 'car', L: 4.7, W: 1.84, H: 1.44, gc: 0.2, wr: 0.33, wb: 2.75, belt: 0.9, nose: 0.76, tail: 0.92, cowl: 0.84, deck: -1.34, wind: 0.62, rear: 0.64, accel: 7, top: 47, brake: 13.5, grip: 8.6, gripG: 13, steer: 0.6, mass: 1.5, slip: 5, health: 1000, price: 0, taxi: true, tier: 1, colors: [0xe6b214],
+  cabbie: { name: 'Cabbie', cls: 'Taxi', kind: 'car', L: 4.7, W: 1.84, H: 1.44, gc: 0.2, wr: 0.33, wb: 2.75, belt: 0.9, nose: 0.76, tail: 0.92, cowl: 0.84, deck: -1.56, wind: 0.62, rear: 0.4, accel: 7, top: 47, brake: 13.5, grip: 8.6, gripG: 13, steer: 0.6, mass: 1.5, slip: 5, health: 1000, price: 0, taxi: true, tier: 1, colors: [0xe6b214],
     st: { rcF: 0.2, rxF: 0.16, dnF: 0.05, head: 'rect', tailStyle: 'rect', grille: 'bar', rim: 2, valance: true } },
-  cruiser: { name: 'PVPD Cruiser', cls: 'Police', kind: 'car', L: 4.95, W: 1.9, H: 1.46, gc: 0.2, wr: 0.35, wb: 2.95, belt: 0.92, nose: 0.8, tail: 0.94, cowl: 0.88, deck: -1.44, wind: 0.64, rear: 0.7, accel: 10.5, top: 63, brake: 16, grip: 9, gripG: 16.5, steer: 0.6, mass: 1.8, rwd: true, slip: 5, health: 1300, price: 0, lightbar: 'bar', police: true, tier: 9, colors: [0xe4e5e8],
+  cruiser: { name: 'PVPD Cruiser', cls: 'Police', kind: 'car', L: 4.95, W: 1.9, H: 1.46, gc: 0.2, wr: 0.35, wb: 2.95, belt: 0.92, nose: 0.8, tail: 0.94, cowl: 0.88, deck: -1.6, wind: 0.64, rear: 0.46, accel: 10.5, top: 63, brake: 16, grip: 9, gripG: 16.5, steer: 0.6, mass: 1.8, rwd: true, slip: 5, health: 1300, price: 0, lightbar: 'bar', police: true, tier: 9, colors: [0xe4e5e8],
     st: { rcF: 0.2, rxF: 0.15, dnF: 0.05, head: 'rect', tailStyle: 'rect', grille: 'bar', rim: 2, rimDark: true, pushbar: true, spot: true, antennas: true } },
   packrat: { name: 'Packrat', cls: 'Van', kind: 'box', L: 5.2, W: 2.0, H: 2.1, gc: 0.26, wr: 0.36, wb: 3.2, hood: 0.62, wsl: 0.7, accel: 5.4, top: 39, brake: 11.5, grip: 7, gripG: 10.5, steer: 0.54, mass: 2.4, slip: 4, health: 1300, price: 18000, tier: 1, colors: [0xdfe0e2, 0x26467a, 0x84888e, 0x562818, 0x1a1b1e, 0xcfc8b0, 0x2c5a3c],
     st: { rim: 2, rRoof: 0.12 } },
@@ -656,12 +656,25 @@ function carGeo(s, lod) {
     if (st.spot) { body.rod(gsec(zAp - 0.1).gw + 0.03, belt + 0.12, zAp - 0.08, gsec(zAp - 0.1).gw + 0.1, belt + 0.2, zAp - 0.04, 0.012, STEEL, 5); body.cyl(0.05, 0.04, 0.09, gsec(zAp - 0.1).gw + 0.11, belt + 0.21, zAp - 0.0, CHROME, 'z', 10); }
   }
   // ---- cabin
-  const floorY = yb + 0.085, roofIn = roof - 0.045, hipY = Math.max(floorY + 0.06, Math.min(floorY + 0.2, roofIn - 0.84)), occ = Math.min(1, (roofIn - hipY) / 0.84), seatZ = cowl - 1.08, seatX = Math.min(0.39, gwAt(seatZ) - 0.3), seats = [[seatX, hipY, seatZ, occ], [-seatX, hipY, seatZ, occ]];
-  const rearZ = seatZ - 0.8, hasRear = rearZ - 0.3 > deck + 0.05 && !st.engineCover && RAt(rearZ - 0.05) - 0.06 > hipY + 0.78;
-  if (hasRear) { const rx = Math.min(0.36, gwAt(rearZ) - 0.3); seats.push([rx, hipY + 0.02, rearZ, occ], [-rx, hipY + 0.02, rearZ, occ]); }
+  // seats: the hip point sits low on the floor pan and far enough forward that the head lands under the high part of
+  // the roof (seated, a grown man's crown is ~0.85 m above his hip). Rear benches where the roof still clears a head.
+  const floorY = yb + 0.035, roofIn = roof - 0.045, hipY = Math.max(floorY + 0.06, Math.min(floorY + 0.2, roofIn - 0.9)), occ = Math.min(1, (roofIn - hipY) / 0.84), seatZ = cowl - 1.0, seatX = Math.min(0.39, gwAt(seatZ) - 0.3), seats = [[seatX, hipY, seatZ, occ], [-seatX, hipY, seatZ, occ]];
+  const rearZ = seatZ - 0.76, hipR = hipY - 0.01, hasRear = rearZ - 0.26 > deck && !st.engineCover && RAt(rearZ - 0.2) - 0.03 > hipR + 0.86;
+  // the seat back's rake (drawn, and the lean the occupants start from): more in low cars
+  const seatRec = clamp(0.62 - (roofIn - hipY - 0.8) * 3, 0.24, 0.55); for (const q of seats) q.push(seatRec);
+  if (hasRear) { const rx = Math.min(0.36, gwAt(rearZ) - 0.3); seats.push([rx, hipR, rearZ, occ, 0.3], [-rx, hipR, rearZ, occ, 0.3]); }
+  // the cabin's inside roof (the liner, 18 mm under the skin) at any x, z: what a seated head must stay under
+  const roofSkin = (x, z) => {
+    if (z <= deck || z >= cowl) return beltAt(z);
+    const g = gsec(z), ax = Math.abs(x);
+    if (ax <= g.cx) return g.ty(ax);
+    if (ax <= g.cx + g.r) return g.yC + Math.sqrt(Math.max(0, g.r * g.r - (ax - g.cx) * (ax - g.cx)));
+    return st.tumble > 0 ? Math.min(g.yC, g.yLow + (g.gw - ax) * hFull / st.tumble) : g.yLow; // out on the tumblehome: the side glass
+  };
+  const cabin = { roofIn: (x, z) => roofSkin(x, z) - 0.018, front: cowl - 0.25, back: deck + 0.02 };
   if (!far) {
     body.part = 9;
-    const INT = M(st.int, 0.12), INT2 = M(0x111214, 0.1), gw0 = gwAt(seatZ), rec = roofIn - hipY < 0.9 ? 0.5 : 0.22;
+    const INT = M(st.int, 0.12), INT2 = M(0x111214, 0.1), gw0 = gwAt(seatZ), rec = seatRec;
     body.box(gw0 * 2 + 0.06, 0.03, cowl - deck - 0.02, 0, floorY, (cowl + deck) / 2, INT2);
     body.box(gw0 * 2 - 0.02, belt - 0.05 - floorY, 0.04, 0, (belt - 0.05 + floorY) / 2, cowl - 0.02, INT2);
     if (hero) { // dashboard: a padded top, a hooded cluster, a centre screen, vents and a console
@@ -677,10 +690,10 @@ function carGeo(s, lod) {
       for (const sd of [1, -1]) { const x = sd * (gwAt(seatZ) - 0.01); body.part = sd > 0 ? 7 : 8; body.box(0.03, belt - floorY - 0.12, zD0 - zB - 0.1, x, (belt + floorY) / 2 + 0.02, (zD0 + zB) / 2, M(0x18191c, 0.2)); body.box(0.05, 0.03, zD0 - zB - 0.3, x - sd * 0.02, belt - 0.12, (zD0 + zB) / 2, INT); body.part = 9; }
     } else { body.box(gw0 * 2 - 0.04, 0.2, 0.4, 0, belt - 0.14, cowl - 0.22, INT2); body.box(gw0 * 2 - 0.1, 0.03, 0.36, 0, belt - 0.035, cowl - 0.2, M(0x16171a, 0.25)); body.box(0.34, 0.09, 0.12, seatX, belt + 0.0, cowl - 0.36, INT2); steeringWheel(body, seatX, belt - 0.06, cowl - 0.52); body.box(0.2, 0.2, 0.9, 0, floorY + 0.12, seatZ + 0.25, INT2); }
     for (const sd of [1, -1]) seat(body, sd * seatX, hipY, seatZ, INT, 0.48, rec, hero);
-    if (hasRear) { const hB = clamp(RAt(rearZ - 0.34) - 0.07 - (hipY - 0.02), 0.22, 0.58), rw2 = gwAt(rearZ) * 2;
-      if (hero) { body.rbox(rw2 - 0.1, 0.14, 0.5, 0.05, 0, hipY - 0.05, rearZ + 0.06, INT, -0.05, 0, 0, 4); body.rbox(rw2 - 0.12, hB, 0.12, 0.05, 0, hipY - 0.02 + hB / 2, rearZ - 0.24, INT, -0.22, 0, 0, 4); body.box(0.008, hB * 0.8, 0.13, 0, hipY + hB / 2, rearZ - 0.23, M(0x0a0a0b, 0.1), -0.22); }
-      else { body.box(rw2 - 0.08, 0.14, 0.5, 0, hipY - 0.05, rearZ + 0.06, INT); body.box(rw2 - 0.1, hB, 0.12, 0, hipY - 0.02 + hB / 2, rearZ - 0.24, INT, -0.22); }
-      if (RAt(rearZ - 0.4) - 0.06 > hipY + 0.74) for (const sd of [1, -1]) { if (hero) body.rbox(0.24, 0.15, 0.09, 0.04, sd * 0.36, hipY + 0.64, rearZ - 0.34, INT, -0.22, 0, 0, 4); else body.box(0.24, 0.15, 0.09, sd * 0.36, hipY + 0.64, rearZ - 0.34, INT, -0.22); } }
+    if (hasRear) { const hB = clamp(RAt(rearZ - 0.34) - 0.07 - (hipR - 0.02), 0.22, 0.58), rw2 = gwAt(rearZ) * 2;
+      if (hero) { body.rbox(rw2 - 0.1, 0.14, 0.5, 0.05, 0, hipR - 0.07, rearZ + 0.06, INT, -0.05, 0, 0, 4); body.rbox(rw2 - 0.12, hB, 0.12, 0.05, 0, hipR - 0.02 + hB / 2, rearZ - 0.24, INT, -0.22, 0, 0, 4); body.box(0.008, hB * 0.8, 0.13, 0, hipR + hB / 2, rearZ - 0.23, M(0x0a0a0b, 0.1), -0.22); }
+      else { body.box(rw2 - 0.08, 0.14, 0.5, 0, hipR - 0.07, rearZ + 0.06, INT); body.box(rw2 - 0.1, hB, 0.12, 0, hipR - 0.02 + hB / 2, rearZ - 0.24, INT, -0.22); }
+      if (RAt(rearZ - 0.4) - 0.06 > hipR + 0.74) for (const sd of [1, -1]) { if (hero) body.rbox(0.24, 0.15, 0.09, 0.04, sd * 0.36, hipR + 0.64, rearZ - 0.34, INT, -0.22, 0, 0, 4); else body.box(0.24, 0.15, 0.09, sd * 0.36, hipR + 0.64, rearZ - 0.34, INT, -0.22); } }
     if (!st.engineCover) body.box(gwAt(deck + 0.15) * 2 - 0.02, 0.03, hasRear ? rearZ - 0.34 - deck : 0.4, 0, beltR - 0.03, deck + (hasRear ? (rearZ - 0.34 - deck) / 2 : 0.2), INT2);
     else { body.box(gwAt(deck + 0.3) * 2 - 0.02, 0.5, 0.05, 0, belt - 0.05, seatZ - 0.42, INT2); body.box(1.0, 0.16, 0.7, 0, belt - 0.02, deck + 0.42, M(0x1a1b1e, 0.5)); for (const sd of [1, -1]) body.cyl(0.07, 0.07, 0.6, sd * 0.22, belt + 0.06, deck + 0.42, M(0x8a1c1c, 0.6), 'z', 8); }
     body.box(gw0 * 2 - 0.02, beltR - floorY, 0.04, 0, (beltR + floorY) / 2, deck + 0.02, INT2);
@@ -696,7 +709,7 @@ function carGeo(s, lod) {
       body.box(0.07, 0.05, 0.14, W2 - 0.3, yb - 0.02, -hl + 0.02, STEEL); body.box(wR * 2 - 0.3, 0.1, 0.1, 0, ry0 + 0.02, -hl - 0.03, CHROME); body.decal([0, ry0 + 0.13, -hl - 0.012], [-1, 0, 0], [0, 1, 0], 0.36, 0.1, M(0xe8e8e2, 0.4), ATLAS.plate); }
   }
   const wheelW = clamp(wr * 0.72, 0.21, 0.31), wx = W2 - wheelW * 0.5 - 0.035 - Math.max(st.flareF, st.flareR) * 0.3;
-  return { body: body.build(), glass: glass && glass.n ? glass.build() : null, tris: body.tris + (glass ? glass.tris : 0), wheels: [[wx, xf, true], [-wx, xf, true], [wx, xr, false], [-wx, xr, false]], head: headPts, tail: tailPts, bar: barPts, wheelW, rim: st.rim, rimDark: !!st.rimDark, seats, steer: [seatX, belt - 0.06, cowl - 0.52], kind: 'car', shadowL: s.L, shadowW: s.W,
+  return { body: body.build(), glass: glass && glass.n ? glass.build() : null, tris: body.tris + (glass ? glass.tris : 0), wheels: [[wx, xf, true], [-wx, xf, true], [wx, xr, false], [-wx, xr, false]], head: headPts, tail: tailPts, bar: barPts, wheelW, rim: st.rim, rimDark: !!st.rimDark, seats, cabin, steer: [seatX, belt - 0.06, cowl - 0.52], kind: 'car', shadowL: s.L, shadowW: s.W,
     hinge: [HAt(hoodZ0) - 0.01, hoodZ0, HAt(bootZ1) - 0.01, bootZ1], axles: [xf, xr], caliper: CALIPER[s.id] ?? 0x3a3c40, bumpY: [(bumpBot + bumpTop) / 2, ry0 + 0.1], doorZ: [zD0, zB, wAt(zD0) - 0.03], dims: [s.H, yb],
     frame: { s, st, hl, W2, yb, wr, ra, xf, xr, cowl, deck, zWT, zRT, roof, belt, beltAt, sec, gsec, gwAt, RAt, HAt, fy0, fy1, fh, ry0, ry1, rh, wF, wR, hy0, ty0, bumpTop, bumpBot, bumpTopR, hoodZ0, hoodZ1, bootZ0, bootZ1, hasBoot, zD0, zB, floorY, seatZ, hipY, roofIn } };
 }
@@ -782,7 +795,9 @@ function boxGeo(s, lod) {
     }
   }
   // ---- cab interior
-  const floorY = yb + 0.3, hipY = floorY + 0.3, seatZ = zWT - (s.bus ? 0.55 : 0.5), seatX = s.bus ? 0.72 : Math.min(0.5, W2 - 0.48), seats = s.bus ? [[seatX, hipY, seatZ, 1]] : [[seatX, hipY, seatZ, 1], [-seatX, hipY, seatZ, 1]];
+  // upright cab seats, far enough from the cab's back wall that a head never goes through it
+  const floorY = yb + 0.3, hipY = floorY + 0.3, seatZ = Math.max(zWT - (s.bus ? 0.55 : 0.5), s.bus ? -9 : cabBack + 0.38), seatX = s.bus ? 0.72 : Math.min(0.5, W2 - 0.48), seats = s.bus ? [[seatX, hipY, seatZ, 1, 0.2]] : [[seatX, hipY, seatZ, 1, 0.2], [-seatX, hipY, seatZ, 1, 0.2]];
+  const cabin = { roofIn: (x, z) => { const g = sec(z), ax = Math.abs(x); return (ax <= g.cx ? g.ty(ax) : g.yC + Math.sqrt(Math.max(0, g.r * g.r - Math.min(g.r, ax - g.cx) ** 2))) - 0.018; }, front: zWT, back: cabBack + 0.04 };
   if (!far) {
     body.part = 9;
     const INT = M(0x1c1d21, 0.12), INT2 = M(0x111214, 0.1), iw = W2 - 0.08;
@@ -868,7 +883,7 @@ function boxGeo(s, lod) {
     }
     wheels.push([wx - wheelW * 1.02, xr, false], [-(wx - wheelW * 1.02), xr, false]);
   }
-  return { body: body.build(), glass: glass && glass.n ? glass.build() : null, tris: body.tris + (glass ? glass.tris : 0), wheels, head: headPts, tail: tailPts, bar: barPts, wheelW, rim: st.rim, rimDark: !!st.rimDark, seats, steer: [seatX, belt + 0.02, zWB - 0.62], kind: 'box', shadowL: s.L, shadowW: s.W,
+  return { body: body.build(), glass: glass && glass.n ? glass.build() : null, tris: body.tris + (glass ? glass.tris : 0), wheels, head: headPts, tail: tailPts, bar: barPts, wheelW, rim: st.rim, rimDark: !!st.rimDark, seats, cabin, steer: [seatX, belt + 0.02, zWB - 0.62], kind: 'box', shadowL: s.L, shadowW: s.W,
     hinge: [0, 0, 0, 0], axles: [xf, xr], caliper: s.armored ? 0x1a1b1e : 0x3a3c40, bumpY: [fy0 + 0.06, yb + 0.1], doorZ: [0, 0, 0], dims: [s.H, yb], frame: { s, kind: "box", hl, W2, yb, wr, ra, xf, xr, top, belt, sec, zWT, zWB, zEnd } };
 }
 
