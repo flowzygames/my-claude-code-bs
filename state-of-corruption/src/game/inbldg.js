@@ -12,7 +12,6 @@ import { clamp } from '../util.js';
 
 const T = 0.18, LW = 9, LD = 10, FH = 3.2;
 const inside = (r, R, tol = 0.15) => r.x0 > R.x0 - tol && r.x1 < R.x1 + tol && r.z0 > R.z0 - tol && r.z1 < R.z1 + tol;
-const overlap = (r, R) => Math.max(0, Math.min(r.x1, R.x1) - Math.max(r.x0, R.x0)) * Math.max(0, Math.min(r.z1, R.z1) - Math.max(r.z0, R.z0));
 
 export function sel(e) { return e._sel || (e._sel = { floor: 1, unit: null }); }
 export function planApt(e) {
@@ -26,19 +25,18 @@ export function planApt(e) {
   const lobby = F.rect(BX - T, BZ - T, BX + LW + T, BZ + LD + T); if (!inside(lobby, R)) return null;
   const floors = e.floors || 1, lift = floors >= 5, fl = clamp(s.floor, 1, Math.max(2, Math.min(12, floors))), yF = (fl - 1) * FH;
   const regs = [{ f: F }], vol = [{ ...lobby, y0: -0.1, y1: 3.2 }];
-  let fc = null, ff = null, up = null, lob = null;
+  let fc = null, ff = null, up = null, lob = null, cd = 0;
   if (fl >= 2) {
-    // the corridor: its lift (or stair door) over the lobby's, the turn that keeps more of it inside the building
-    const ls = lift ? [6.3, 1.1] : [1.45, 1.0], cs = lift ? [14 + 2.35, 1.1] : [14 + 1.0, 0.9], wx = F.X(BX + ls[0], BZ + ls[1]), wz = F.Z(BX + ls[0], BZ + ls[1]);
-    let best = -1; for (const kk of [rot, rot + 2]) { const f = new Frame(BX + cs[0], BZ + cs[1], wx, wz, kk, yF), ov = overlap(f.rect(BX + 14 - T, BZ - T, BX + 17 + T, BZ + 22 + T), R); if (ov > best) { best = ov; fc = f; } }
-    lob = { x: wx, z: wz, yaw: F.th }; up = { x: wx, z: wz, yaw: fc.th };
+    // the corridor, wholly inside the building (hallFit); the lobby's lift rides up to the corridor's own
+    const hall = hallFit(e, F, rot, lift); if (!hall) return null;
+    fc = new Frame(BX + hall.cs[0], BZ + hall.cs[1], hall.x, hall.z, hall.rot, yF); cd = hall.cd;
+    lob = { x: hall.wx, z: hall.wz, yaw: F.th }; up = { x: hall.x, z: hall.z, yaw: fc.th };
     regs.unshift({ x0: BX + 11, x1: BX + 20.5, z0: BZ - 60, z1: BZ + 100, f: fc });
     vol.push({ x0: R.x0 + 0.05, z0: R.z0 + 0.05, x1: R.x1 - 0.05, z1: R.z1 - 0.05, y0: yF - 0.1, y1: yF + 3.0 });
     if (s.unit != null) {
-      // the flat behind the corridor wall at its door, running away from the corridor
-      const j = Math.floor((s.unit - 1) / 2), west = (s.unit - 1) % 2 === 0, uz = 3.6 + 4.4 * j, at = west ? 14 - T : 17 + T, n = west ? 1 : -1;
-      const ix = fc.dx(-n, 0), iz = fc.dz(-n, 0), k2 = ((Math.round(Math.atan2(-ix, -iz) / (Math.PI / 2)) % 4) + 4) % 4;
-      ff = new Frame(BX + 22 + 1.1, BZ + 9 + T, fc.X(BX + at, BZ + uz), fc.Z(BX + at, BZ + uz), k2, yF);
+      // the flat behind the corridor wall at its door, running away from the corridor: only a door this corridor has, and
+      // only a flat the building has room for (the others stay shut)
+      ff = flatFrame(fc, s.unit, cd, yF); if (!ff || !inside(FLAT(ff), R)) return null;
       regs.unshift({ x0: BX + 20.5, x1: BX + 60, z0: BZ - 60, z1: BZ + 100, f: ff });
     }
   }
@@ -46,9 +44,43 @@ export function planApt(e) {
   const ux = F.dx(1, 0), uz = F.dz(1, 0), fo = fz ? (e.z - face) * fz : (e.x - face) * fx, dw = 0.92;
   const xs = [], zs = []; for (const a of [-dw, dw]) for (const o of [-fo - 0.3, -fo + 0.5]) { xs.push(e.x + ux * a + e.dirX * o); zs.push(e.z + uz * a + e.dirZ * o); }
   const holes = [{ x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), y0: -0.8, y1: 2.6 }];
-  const plan = { kind: 'apartment', F, fc, ff, regs: new Regions(regs), yF, floor: fl, unit: s.unit, lift, lob, up, front: { x: e.x, z: e.z }, back: null, vol, holes, bldg: buildingFor(R), inner: F.rect(BX, BZ, BX + LW, BZ + LD) };
+  const plan = { kind: 'apartment', F, fc, ff, cd, regs: new Regions(regs), yF, floor: fl, unit: s.unit, lift, lob, up, front: { x: e.x, z: e.z }, back: null, vol, holes, bldg: buildingFor(R), inner: F.rect(BX, BZ, BX + LW, BZ + LD) };
   e._plans[k] = plan; return plan;
 }
+// The corridor upstairs (bldgint.js: 3 m wide, its lift or stair door at the near end, a pair of flat doors every 4.4 m),
+// the same on every floor, placed wholly inside the building: of the corridors there is room for (shorter ones have fewer
+// doors), the one with the most flats beside it that fit in the building too, then the longest, then the one nearest the
+// lobby's lift and lined up with it (the cab rides up its shaft with its doors shut and opens on the corridor's own lift,
+// inworld.js Lift). None fits: no upstairs in place.
+const HALLS = [22, 17.6, 13.2, 8.8];
+const FLAT = (f) => f.rect(BX + 22 - T, BZ - T, BX + 30 + T, BZ + 9 + T);
+function hallFit(e, F, rot, lift) {
+  if (e._hall !== undefined) return e._hall;
+  const R = e.buildingRect, ls = lift ? [6.3, 1.1] : [1.45, 1.0], cs = lift ? [14 + 2.35, 1.1] : [14 + 1.0, 0.9], wx = F.X(BX + ls[0], BZ + ls[1]), wz = F.Z(BX + ls[0], BZ + ls[1]);
+  let best = null;
+  const steps = (a, b) => { if (a > b) return []; const o = [Math.max(a, Math.min(b, 0))]; for (let i = 0; i <= 6; i++) o.push(a + (b - a) * i / 6); return o; };
+  for (const cd of HALLS) for (const kk of [rot + 2, rot, rot + 1, rot + 3]) {
+    const r = new Frame(BX + cs[0], BZ + cs[1], wx, wz, kk, 0).rect(BX + 14 - T, BZ - T, BX + 17 + T, BZ + cd + T);
+    for (const sx of steps(R.x0 - 0.1 - r.x0, R.x1 + 0.1 - r.x1)) for (const sz of steps(R.z0 - 0.1 - r.z0, R.z1 + 0.1 - r.z1)) {
+      const f = new Frame(BX + cs[0], BZ + cs[1], wx + sx, wz + sz, kk, 0); let flats = 0;
+      for (let u = 1; u <= 8; u++) { const ff = flatFrame(f, u, cd, 0); if (ff && inside(FLAT(ff), R)) flats++; }
+      const cost = Math.hypot(sx, sz) + ((kk - rot) % 2 ? 0.5 : 0), q = { rot: kk, cd, wx, wz, cs, x: wx + sx, z: wz + sz, flats, cost };
+      if (!best || flats > best.flats || (flats === best.flats && (cd > best.cd || (cd === best.cd && cost < best.cost)))) best = q;
+    }
+  }
+  return (e._hall = best);
+}
+// the frame of flat `unit` (1-8: pairs of doors down the corridor, west then east), or null when this corridor has no such door
+function flatFrame(fc, unit, cd, yF) {
+  const j = Math.floor((unit - 1) / 2), west = (unit - 1) % 2 === 0, uz = 3.6 + 4.4 * j, at = west ? 14 - T : 17 + T, n = west ? 1 : -1;
+  if (uz >= cd - 1.5) return null;
+  const ix = fc.dx(-n, 0), iz = fc.dz(-n, 0), k2 = ((Math.round(Math.atan2(-ix, -iz) / (Math.PI / 2)) % 4) + 4) % 4;
+  return new Frame(BX + 22 + 1.1, BZ + 9 + T, fc.X(BX + at, BZ + uz), fc.Z(BX + at, BZ + uz), k2, yF);
+}
+// how many flat doors the corridor upstairs has (8 when the building has room for the full corridor)
+export function aptDoors(e) { if (e._hall === undefined) aptOk(e, 2); let n = 0; if (e._hall) for (let z = 3.6; z < e._hall.cd - 1.5; z += 4.4) n += 2; return n; }
+// can the player go up to `floor` (and into flat `unit`) of this block in place? (the menus offer only what exists)
+export function aptOk(e, floor, unit = null) { const s = sel(e), was = { floor: s.floor, unit: s.unit }; s.floor = floor; s.unit = unit; const ok = !!planApt(e); s.floor = was.floor; s.unit = was.unit; return ok; }
 
 // ---------------------------------------------------------------- one-room buildings: houses, warehouses, the fire station
 // The room is fitted to the building and lined up with its street door (frame as above: source BX/BZ, the front wall on the
@@ -105,7 +137,7 @@ export const bldgProvider = {
   *gen(s) {
     if (s.plan.room) { yield* this.genRoom(s); return; }
     const e = s.e, p = s.plan, B = G.buildings, st = B.st(e.bid);
-    const spec = { kind: e.kind, id: e.bid, seed: seedOf(e.bid), floors: e.floors || 1, floor: p.floor, unit: p.unit, big: !!e.big, district: e.district, night: false, inworld: true };
+    const spec = { kind: e.kind, id: e.bid, seed: seedOf(e.bid), floors: e.floors || 1, floor: p.floor, unit: p.unit, big: !!e.big, district: e.district, night: false, inworld: true, hallD: p.cd || 22 };
     const L = yield* B.int.gen(spec, p, s);
     s.L = L; s.spec = spec; s.look = { tint: L.areas.lobby.tint, level: L.areas.lobby.level }; void st;
     const F = p.F, Wd = (x, z) => ({ x: F.X(BX + x, BZ + z), z: F.Z(BX + x, BZ + z) });

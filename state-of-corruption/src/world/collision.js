@@ -26,6 +26,15 @@ export class Collision {
     return b;
   }
   removeBox(b) { b.dead = true; }
+  // put a live box somewhere else (same object, so whoever holds it keeps it): out of its old cells, into the new ones
+  move(b, x0, z0, x1, z1, y0 = b.y0, y1 = b.y1) {
+    if (b.purged) return b;
+    const cells = (q) => { const o = []; for (let cz = Math.floor(q.z0 / CELL); cz <= Math.floor(q.z1 / CELL); cz++) for (let cx = Math.floor(q.x0 / CELL); cx <= Math.floor(q.x1 / CELL); cx++) o.push(key(cx, cz)); return o; };
+    for (const k of cells(b)) { const a = this.grid.get(k); if (!a) continue; const i = a.indexOf(b); if (i >= 0) a.splice(i, 1); if (!a.length) this.grid.delete(k); }
+    b.x0 = Math.min(x0, x1); b.x1 = Math.max(x0, x1); b.z0 = Math.min(z0, z1); b.z1 = Math.max(z0, z1); b.y0 = y0; b.y1 = y1;
+    for (const k of cells(b)) { let a = this.grid.get(k); if (!a) { a = []; this.grid.set(k, a); } a.push(b); }
+    return b;
+  }
   // take boxes out of the grid for good (rooms that are built and torn down, like shop interiors)
   purge(list) { for (const b of list) { if (b.purged) continue; b.purged = b.dead = true; const cx0 = Math.floor(b.x0 / CELL), cx1 = Math.floor(b.x1 / CELL), cz0 = Math.floor(b.z0 / CELL), cz1 = Math.floor(b.z1 / CELL); for (let cz = cz0; cz <= cz1; cz++) for (let cx = cx0; cx <= cx1; cx++) { const k = key(cx, cz), a = this.grid.get(k); if (!a) continue; const i = a.indexOf(b); if (i >= 0) a.splice(i, 1); if (!a.length) this.grid.delete(k); } this.count--; } }
   // gather unique boxes overlapping an AABB region

@@ -12,7 +12,7 @@ import { BuildingInterior } from '../world/bldgint.js';
 import { seedOf } from '../world/shopint.js';
 import { LOOT } from './shopdata.js';
 import { SFX } from './shopsfx.js';
-import { planApt, planRoom, ROOMK, bldgProvider, sel } from './inbldg.js';
+import { planApt, planRoom, ROOMK, bldgProvider, sel, aptOk, aptDoors } from './inbldg.js';
 import { randomLook } from '../entities/character.js';
 import { BARKS } from '../entities/peds.js';
 import { RNG, clamp, rand, randInt, pick, chance, dist2, fmtMoney } from '../util.js';
@@ -283,7 +283,7 @@ export class Buildings {
     const L = I.L, e = I.e, r = I.r, night = I.night, k = e.kind, hr = G.sky.hour, sp = L.spots;
     I.res = [];
     if (k === 'apartment') {
-      { if (!night && r.chance(0.5)) this._ped(I, { x: L.areas.lobby.x0 + 2, z: L.areas.lobby.z0 + 6, yaw: 1.2 }, r.pick(['civ', 'poor']), r.pick(['phone', 'idle']), { bRole: 'passer' }); if (r.chance(0.35)) this._ped(I, { x: L.areas.hall.x0 + 1.5, z: L.areas.hall.z0 + r.range(5, 18), yaw: r.range(0, 6) }, r.pick(['civ', 'poor', 'club']), r.pick(['phone', 'smoke', 'idle']), { bRole: 'passer' }); }
+      { if (!night && r.chance(0.5)) this._ped(I, { x: L.areas.lobby.x0 + 2, z: L.areas.lobby.z0 + 6, yaw: 1.2 }, r.pick(['civ', 'poor']), r.pick(['phone', 'idle']), { bRole: 'passer' }); if (r.chance(0.35) && L.areas.hall) this._ped(I, { x: L.areas.hall.x0 + 1.5, z: L.areas.hall.z0 + r.range(5, 18), yaw: r.range(0, 6) }, r.pick(['civ', 'poor', 'club']), r.pick(['phone', 'smoke', 'idle']), { bRole: 'passer' }); }
       if (I.spec.unit != null) { const home = night ? r.chance(0.85) : r.chance(0.55); if (home) { if (night) I.res.push(this._ped(I, { ...sp.bed, y: 0.62 }, r.pick(['civ', 'poor', 'suit']), 'dead', { bRole: 'sleeper' })); else I.res.push(this._ped(I, { ...sp.sofa, y: 0.1 }, r.pick(['civ', 'poor', 'beach']), 'sit', { bRole: 'res' })); if (!night && r.chance(0.4)) I.res.push(this._ped(I, sp.kitchen, r.pick(['civ', 'poor']), 'idle', { bRole: 'res' })); } }
     } else if (k === 'house') {
       const fam = r.int(1, 3);
@@ -316,7 +316,7 @@ export class Buildings {
     if (k === 'apartment') {
       const fl = (sp.lift ? 'Elevator' : 'Stairs');
       for (const s of [sp.stairs, sp.lift]) if (s) add({ x: s.x, z: s.z, r: 1.0, when: inA('lobby'), prompt: () => `${s === sp.lift ? 'Elevator' : 'Stairs'} — up`, onUse: () => ok() && this._floorMenu(I) });
-      add({ x: sp.hallStairs.x, z: sp.hallStairs.z, r: 1.0, when: inA('hall'), prompt: () => `${fl} — floor ${I.spec.floor} · other floors`, onUse: () => ok() && this._floorMenu(I, true) });
+      if (sp.hallStairs) add({ x: sp.hallStairs.x, z: sp.hallStairs.z, r: 1.0, when: inA('hall'), prompt: () => `${fl} — floor ${I.spec.floor} · other floors`, onUse: () => ok() && this._floorMenu(I, true) });
       for (const d of L.doors) add({ x: d.x, z: d.z, r: 0.75, when: inA('hall'), prompt: () => `Apartment ${d.num}${this._unitOpen(I, d) ? '' : P.items.has('lockpick') ? ' · pick the lock' : ' · knock'}`, onUse: () => ok() && this._unitDoor(I, d) });
       if (sp.flatDoor && !I.shell) add({ x: sp.flatDoor.x, z: sp.flatDoor.z + 0.5, r: 0.75, style: 'door', color: 0x6fd08c, when: inA('flat'), prompt: () => 'Back to the corridor', onUse: () => ok() && this._goto(I, 'hall', L.doors.find((d) => d.k === I.spec.unit)) });
     }
@@ -346,16 +346,20 @@ export class Buildings {
   }
   _inArea(I, p) { const A = I.L.areas[I.area]; return A && p.x > A.x0 - 0.5 && p.x < A.x1 + 0.5 && p.z > A.z0 - 0.5 && p.z < A.z1 + 0.5; }
   async _floorMenu(I, fromHall = false) {
-    const S = G.shops, n = Math.min(12, I.spec.floors); const opts = []; if (fromHall) opts.push({ label: 'Ground floor — the lobby', hint: '' }); for (let f = 2; f <= Math.max(2, n); f++) opts.push({ label: `Floor ${f}`, hint: f === I.spec.floor && I.area === 'hall' ? 'you are here' : `apartments ${f}01–${f}08`, f });
+    const S = G.shops, n = Math.min(12, I.spec.floors); const opts = [];
+    // in place the floors upstairs are only there where the building has room for their corridor
+    if (I.shell && !fromHall && !aptOk(I.e, 2)) { help(I.L.spots.lift ? 'The elevator is out of order.' : 'The stairwell door is chained shut.', 3); return; }
+    if (fromHall) opts.push({ label: 'Ground floor — the lobby', hint: '' }); for (let f = 2; f <= Math.max(2, n); f++) opts.push({ label: `Floor ${f}`, hint: f === I.spec.floor && I.area === 'hall' ? 'you are here' : `apartments ${f}01–${f}0${I.shell ? aptDoors(I.e) : 8}`, f });
     const i = await S.ui.menu(I.e.name.toUpperCase(), I.L.spots.lift ? 'The elevator smells of somebody\'s dinner.' : 'Six flights of stairs and a broken light on four.', opts);
     if (i < 0 || this.cur !== I) return; const o = opts[i];
     if (!o.f) { this._goto(I, 'lobby', I.L.spots.lift || I.L.spots.stairs); return; }
     this._goto(I, 'hall', null, { floor: o.f, unit: null });
   }
-  _unitOpen(I, d) { const r = new RNG(seedOf(I.e.bid) + I.spec.floor * 131 + d.k * 17); return r.chance(0.3); } // a door somebody forgot to lock
+  _unitOpen(I, d) { if (!this._unitRoom(I, d)) return false; const r = new RNG(seedOf(I.e.bid) + I.spec.floor * 131 + d.k * 17); return r.chance(0.3); } // a door somebody forgot to lock
+  _unitRoom(I, d) { return !I.shell || aptOk(I.e, I.spec.floor, d.k); } // in place: a flat the building has room for (the rest stay shut)
   async _unitDoor(I, d) {
     const S = G.shops, P = G.player, r = new RNG(seedOf(I.e.bid) + I.spec.floor * 131 + d.k * 17); r.chance(0.3);
-    const pickable = r.chance(0.6) || this._unitOpen(I, d);
+    const pickable = (r.chance(0.6) || this._unitOpen(I, d)) && this._unitRoom(I, d);
     if (this._unitOpen(I, d)) { this._goto(I, 'flat', null, { unit: d.k }); I.crime = I.night; return; }
     if (I.shell && I.spec.unit === d.k && I.shell.unitDoor && !I.shell.unitDoor.locked) return;
     const opts = [{ label: 'Knock', hint: '' }, { label: 'Pick the lock', hint: !pickable ? 'deadbolted — not this one' : P.items.has('lockpick') ? `${P.itemQty.pick} picks · ${this._pins(I.e)} pins` : 'needs a lockpick set', disabled: !pickable || !P.items.has('lockpick') || P.itemQty.pick <= 0 }];

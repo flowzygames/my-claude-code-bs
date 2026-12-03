@@ -116,8 +116,12 @@ function buildApartment(sp) {
   B.flat('paint', X(3.7), Z(ld - 1.0), X(5.3), Z(ld - 0.2), 0.008, 1, C(0x3a3028, 1)); wbox('z', 4.7, 5.9, 0.15, 0.75, lw, -1, 0.12, 0xd8d4cc, 'metal', { collide: false }); for (let z = 4.75; z < 5.9; z += 0.09) wbox('z', z, z + 0.04, 0.17, 0.73, lw - 0.12, -1, 0.02, 0xc8c4bc, 'metal', { collide: false });
   lampPanel(4.5, 3, H); lampPanel(4.5, 7.4, H); if (posh) { rug(2.2, 3.5, 6.8, 8.5, 0x7a2a2a, 0xb8905a); shade(4.5, 5.5, H, [1, 0.85, 0.6], 0xd8b040); }
   L.areas.lobby = area(0, 0, lw, ld, { spawn: L.spots.street, tint: 0xfff4e8, level: 1.0, lights: [[X(4.5), H - 0.3, Z(3), 0xfff4e8, 14], [X(4.5), H - 0.3, Z(7.4), 0xfff4e8, 14], [X(lw - 1), 2.0, Z(5), 0xffe8c8, 6]] });
-  // ---- the corridor on floor `fl`: eight numbered doors, a window at the end
-  const cx = 14, cw = 3, cd = 22, uj = sp.unit != null ? Math.floor((sp.unit - 1) / 2) : -1, uz = 3.6 + 4.4 * uj, uside = sp.unit != null && (sp.unit - 1) % 2 === 0 ? 'w' : 'e';
+  // ---- the corridor on floor `fl`: eight numbered doors (fewer where a shorter corridor is all the building has room for),
+  // a window at the end. In place it exists only upstairs, where it has a frame of its own at its floor's height: a
+  // ground-floor plan has no frame for it, and through the lobby's it would stand out of the front door across the
+  // pavement and into the road.
+  if (sp.inworld && fl < 2) return;
+  const cx = 14, cw = 3, cd = sp.hallD || 22, uj = sp.unit != null ? Math.floor((sp.unit - 1) / 2) : -1, uz = 3.6 + 4.4 * uj, uside = sp.unit != null && (sp.unit - 1) % 2 === 0 ? 'w' : 'e';
   room(cx, 0, cx + cw, cd, 2.8, { floor: 'icarpet', floorCol: worn ? 0x6a5a48 : 0x5a3a3a, wall: worn ? 0xd8ccb0 : 0xe8dcc8, wallMat: worn ? 'iplaster' : 'ipaper', doors: sp.inworld && sp.unit != null ? [{ side: uside, a0: uz - 0.5, a1: uz + 0.5 }] : [] });
   if (sp.inworld && sp.unit != null) L.unitDoor = { side: uside, z: uz, at: uside === 'w' ? cx : cx + cw };
   B.flat('paint', X(cx + 0.6), Z(0.3), X(cx + cw - 0.6), Z(cd - 0.3), 0.006, 1, C(worn ? 0x4a3a2a : 0x7a2a2a, 1));
@@ -127,8 +131,8 @@ function buildApartment(sp) {
   for (let z = 3.6; z < cd - 1.5; z += 4.4) for (const [at, n] of [[cx, 1], [cx + cw, -1]]) { k++; const num = fl * 100 + k; const lc = R.pick([0x5a3a24, 0x2a4a6a, 0x7a2a22, 0x3a3a3a]); if (!(sp.inworld && k === sp.unit)) doorLeaf('z', z - 0.48, z + 0.48, at, n, lc); plateNum('z', z, at + n * 0.03, n, 1.62, num); deco(at + n * 0.05, 0.003, z - 0.4, at + n * 0.6, 0.012, z + 0.4, R.pick([0x5a3a24, 0x2a2a2a, 0x7a5a3a])); L.doors.push({ x: X(at + n * 0.7), z: Z(z), num, yaw: n > 0 ? -Math.PI / 2 : Math.PI / 2, k }); }
   for (let z = 3; z < cd; z += 6) bulb(cx + cw / 2, z, 2.8, worn ? [1, 0.8, 0.5] : [1, 0.88, 0.7]);
   for (const [at, n] of [[cx, 1], [cx + cw, -1]]) { let a = 0.3; for (const d of L.doors.filter((q) => Math.abs(q.x - X(at + n * 0.7)) < 0.01)) { const z = d.z - BZ; if (z - 0.6 > a) wbox('z', a, z - 0.6, 0.09, 1.0, at, n, 0.02, worn ? 0x7a6a50 : 0x5a3a2a, 'wood', { collide: false }); a = z + 0.6; } if (cd - 0.3 > a) wbox('z', a, cd - 0.3, 0.09, 1.0, at, n, 0.02, worn ? 0x7a6a50 : 0x5a3a2a, 'wood', { collide: false }); }
-  deco(cx + cw - 0.12, 1.0, 10.8, cx + cw - 0.02, 1.6, 11.1, 0xc81c1c); if (worn) { deco(cx + 0.1, 0, 18.4, cx + 0.6, 0.5, 18.9, 0x1c1c1c); }
-  L.areas.hall = area(cx, 0, cx + cw, cd, { spawn: L.spots.hallStairs, tint: 0xffe8cc, level: worn ? 0.75 : 0.95, lights: [[X(cx + 1.5), 2.5, Z(4), 0xffd8a8, 9], [X(cx + 1.5), 2.5, Z(12), 0xffd8a8, 9], [X(cx + 1.5), 2.5, Z(19), 0xffd8a8, 8]] });
+  if (cd > 11.6) deco(cx + cw - 0.12, 1.0, 10.8, cx + cw - 0.02, 1.6, 11.1, 0xc81c1c); if (worn && cd > 19.4) { deco(cx + 0.1, 0, 18.4, cx + 0.6, 0.5, 18.9, 0x1c1c1c); }
+  L.areas.hall = area(cx, 0, cx + cw, cd, { spawn: L.spots.hallStairs, tint: 0xffe8cc, level: worn ? 0.75 : 0.95, lights: [[X(cx + 1.5), 2.5, Z(Math.min(4, cd / 2)), 0xffd8a8, 9], [X(cx + 1.5), 2.5, Z(Math.min(12, cd - 1)), 0xffd8a8, 9], [X(cx + 1.5), 2.5, Z(Math.min(19, cd - 1)), 0xffd8a8, 8]] });
   // ---- the flat behind door `unit`
   if (sp.unit != null) flat(22, 0, sp, posh, worn);
 }
