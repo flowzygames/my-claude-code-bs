@@ -234,6 +234,8 @@ void main(){ float d = length(vUv - 0.5) * 2.0; float a = smoothstep(0.6, 0.84, 
   #include <colorspace_fragment>
 }`;
 
+// other systems add their own types (combat.js: splinters, smoke screens): PTYPES.name = ptype({...})
+export const PTYPES = TYPES, ptype = D;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _fw = new THREE.Vector3();
 
 export class Particles {

@@ -360,6 +360,8 @@ export function animate(ch, dt) {
   layers(ch, a, t, dt, S, an, T, lod);
   // ---- face
   if (lod === 0) face(ch, a, t, dt, an, T);
+  // ---- per-character posture overlay (walk styles, held-prop arm poses; pedtypes.js applyStyle)
+  if (ch.styleFn) ch.styleFn(ch, t, an, G.time + (ch.variant || 0) * 10, dt);
   // ---- gameplay override (roll / vault hooks)
   let hookSnap = 0;
   if (ch.poseHook) { const r = ch.poseHook(t, p, 16); if (typeof r === 'number' && r !== 16) hookSnap = r; }

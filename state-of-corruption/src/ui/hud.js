@@ -5,9 +5,11 @@ import * as THREE from 'three';
 import { G } from '../g.js';
 import { clamp, el, fmtMoney, fmtTime, dist2, damp } from '../util.js';
 import * as M from '../world/map.js';
-import { WEAPONS, WEAPON_ORDER } from '../entities/combat.js';
+import { WEAPONS } from '../entities/combat.js';
 import { Radar } from './radar.js';
 import { paintMap } from './mapmodel.js';
+import { WHEEL } from '../entities/weapons.js';
+import { weaponIconHTML } from '../entities/weaponmodels.js';
 
 export const BLIP = {
   safe: { g: '⌂', c: '#6fd08c', n: 'Safehouse' }, gun: { g: '✦', c: '#ffb03d', n: 'Iron Sights Armory' }, clothes: { g: '☗', c: '#ff7ab8', n: 'Clothing' }, store: { g: '$', c: '#8fd0ff', n: '24/7 Store' },
@@ -26,6 +28,7 @@ export const WICON = {
   rifle: 'M2 9h8l2-2h30v6H32v4l-3 5h-6l2-5v-4h-5l-6 3-4 4H4l2-5H2zM42 9h18v2H42zM28 7v-3h5v3',
   grenade: 'M26 6h10v3H26zM31 2h6v3h-6zM31 9c7 0 11 4 11 8 0 4-5 6-11 6s-11-2-11-6c0-4 4-8 11-8z',
 };
+WICON.melee = WICON.bat; WICON.thrown = WICON.grenade; WICON.precision = WICON.rifle; WICON.heavy = WICON.rifle;
 export const wsvg = (id, cls = '') => `<svg class="wsvg ${cls}" viewBox="0 0 64 24"><path d="${WICON[id] || WICON.fists}"/></svg>`;
 const _v = new THREE.Vector3();
 const ICONS = { msg: '✉', police: '★', hospital: '+', money: '$', biz: '▣', rep: '▲', phone: '☎', save: '⬇', info: 'i', warn: '!' };
@@ -78,7 +81,8 @@ export class Hud {
     // damage direction indicators (pooled)
     this.ddEls = []; for (let i = 0; i < 4; i++) { const d = el('div', 'dd', '<i></i>', this.e.ddir); this.ddEls.push({ el: d, t: 0, x: 0, z: 0 }); }
     // weapon wheel sectors
-    this.whSlots = WEAPON_ORDER.map((id, i) => { const a = i * Math.PI / 4, s = el('div', 'wh-s', `${wsvg(id)}<span></span>`, this.e.whRing); s.style.left = (50 + Math.sin(a) * 37) + '%'; s.style.top = (50 - Math.cos(a) * 37) + '%'; s.dataset.i = i; return s; });
+    // eight classes (weapons.js WHEEL); each sector shows the weapon picked in it, rendered from its model (combat.js)
+    this.whSlots = WHEEL.map((c, i) => { const a = i * Math.PI / 4, s = el('div', 'wh-s', `<div class="wh-i">${wsvg('fists')}</div><em></em><span></span>`, this.e.whRing); s.style.left = (50 + Math.sin(a) * 37) + '%'; s.style.top = (50 - Math.cos(a) * 37) + '%'; s.dataset.i = i; return s; });
     this.e.whRing.addEventListener('pointerdown', (ev) => { const s = ev.target.closest && ev.target.closest('.wh-s'); if (s && G.combat) { G.combat.wheelPoint(+s.dataset.i); if (ev.pointerType !== 'touch') { G.combat.closeWheel(true); } } });
     // phone
     for (const b of r.querySelectorAll('.ph-tabs button')) b.onclick = () => { this.phoneTab = b.dataset.t; this._renderPhone(); };
@@ -172,13 +176,15 @@ export class Hud {
     if (!open) return;
     const cb = G.combat;
     this.whSlots.forEach((s, i) => {
-      const id = WEAPON_ORDER[i], has = cb.has(id), it = cb.inv[id], W = WEAPONS[id];
-      s.classList.toggle('own', has); s.classList.toggle('sel', i === sel); s.classList.toggle('cur', id === cb.cur);
-      s.lastChild.textContent = !has ? '' : W.ranged ? (it.clip + it.ammo) : W.thrown ? 'x' + it.ammo : '';
+      const f = cb.wheelInfo(i), id = f.id, has = !!id && cb.has(id), it = has ? cb.inv[id] : null, W = id ? WEAPONS[id] : null;
+      s.classList.toggle('own', has); s.classList.toggle('sel', i === sel); s.classList.toggle('cur', !!id && WEAPONS[cb.cur].slot === i);
+      if (s._id !== id) { s._id = id; s.firstChild.innerHTML = (id && weaponIconHTML(id)) || wsvg(id || WHEEL[i].id); }
+      s.children[1].textContent = f.n > 1 ? (f.k + 1) + '/' + f.n : '';
+      s.lastChild.textContent = !has ? WHEEL[i].name : W.ranged ? (it.clip + it.ammo) : W.thrown ? 'x' + it.ammo : '';
     });
-    const id = WEAPON_ORDER[sel], W = WEAPONS[id];
-    this.e.whN.textContent = W && cb.has(id) ? W.name : '—';
-    this.e.whA.textContent = W && cb.has(id) ? (W.ranged ? cb.inv[id].clip + ' / ' + cb.inv[id].ammo : W.thrown ? cb.inv[id].ammo + ' carried' : 'Melee') : 'Not owned';
+    const f = cb.wheelInfo(sel), id = f.id, W = id ? WEAPONS[id] : null;
+    this.e.whN.textContent = W && cb.has(id) ? W.name : WHEEL[sel] ? WHEEL[sel].name : '—';
+    this.e.whA.innerHTML = W && cb.has(id) ? (W.ranged ? cb.inv[id].clip + ' / ' + cb.inv[id].ammo : W.thrown ? cb.inv[id].ammo + ' carried' : 'Melee') + (f.n > 1 ? `<div class="wh-sub">${G.input.lastDevice === 'pad' ? 'Ⓧ' : 'scroll'} · ${f.k + 1} of ${f.n}</div>` : '') : 'Nothing here yet';
   }
   // ---- phone: messages and calls you have had, newest first
   togglePhone(on = !this.phoneOpen) {
@@ -242,7 +248,7 @@ export class Hud {
     // weapon
     const cb = G.combat, w = cb.current();
     const wkey = cb.cur + cb.ammoText() + (cb.reloadT > 0 ? 'r' : '');
-    if (wkey !== this._wkey) { this._wkey = wkey; e.wname.textContent = w.name; e.wammo.textContent = cb.reloadT > 0 ? 'RELOADING' : cb.ammoText(); e.wicon.innerHTML = wsvg(w.id); e.weapon.classList.toggle('reload', cb.reloadT > 0); }
+    if (wkey !== this._wkey) { this._wkey = wkey; e.wname.textContent = w.name; e.wammo.textContent = cb.reloadT > 0 ? 'RELOADING' : cb.ammoText(); e.wicon.innerHTML = weaponIconHTML(w.id) || wsvg(w.id); e.weapon.classList.toggle('reload', cb.reloadT > 0); }
     // clock
     const ck = G.sky.clock; if (ck !== this._ck) { this._ck = ck; e.clock.innerHTML = `<b>${ck}</b> ${['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][G.sky.dayCount % 7]} · ${G.sky.weatherName}`; }
     // mission timer

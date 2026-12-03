@@ -25,7 +25,8 @@ export const LOOK = {
   kessler: { skin: 0xf4d4b8, hair: 0xd0b070, shirt: 0xf8f8f8, jacket: 0xc83a32, pants: 0x1c1c22, shoes: 0xf0f0f0, sleeves: true, female: false, height: 1.0, bulk: 0.92, hat: 0 },
 };
 const NAMES = { rosa: 'Rosa', jax: 'Jax', saint: 'Saint', saintYoung: 'Saint', deke: 'Deke', elena: 'Elena', okafor: 'Okafor', petrov: 'Petrov', danny: 'Danny', dannyYoung: 'Danny', lang: 'Lang', pruitt: 'Pruitt', izzy: 'Izzy', aldane: 'Aldane', brandt: 'Brandt', kessler: 'Kessler' };
-export const look = (id) => (G.castLook && G.castLook(id)) || LOOK[id];
+// castId tags the look so the close-up head system (entities/hero.js) can recognise the named cast
+export const look = (id) => { const l = (G.castLook && G.castLook(id)) || LOOK[id]; return l ? { ...l, castId: id } : l; };
 // spawn a named cast member as a scene actor. When the mission was started by walking up to this person (or someone
 // standing with them), the living person is handed over instead, left where they stand: no second copy, no pop.
 export function cast(m, id, x, z, yaw = 0, o = {}) {

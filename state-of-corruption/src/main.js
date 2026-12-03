@@ -17,7 +17,9 @@ import { Cam } from './entities/camera.js';
 import { Combat } from './entities/combat.js';
 import { Peds } from './entities/peds.js';
 import { Traffic } from './entities/traffic.js';
+import { Heroes } from './entities/hero.js';
 import { installGame } from './game/install.js';
+import { applyCrowdBudget } from './entities/pedtypes.js';
 import { loadSettingsEarly } from './game/save.js';
 
 let last = 0, fpsAcc = 0, fpsN = 0;
@@ -27,6 +29,7 @@ function boot() {
   loadSettingsEarly();
   try { const q = window.__QUALITY || new URLSearchParams(location.search).get('q'); if (q) G.settings.quality = q; } catch (e) { /* ignore */ }
   initRenderer();
+  applyCrowdBudget(G.quality); // how many people and animals this preset can afford (pedtypes.js)
   G.input = new Input(G.renderer.domElement);
   initTextures(G.renderer, G.quality);
   G.col = new Collision();
@@ -35,6 +38,7 @@ function boot() {
   const t0 = performance.now();
   G.world = buildCity(G.scene);
   G.chars = new CharBatch(G.scene);
+  G.heroes = new Heroes(G.scene); // close-up heads for the named cast (hero.js)
   G.vehicles = new Vehicles(G.scene);
   G.particles = new Particles(G.scene, world);
   G.sky = new Sky(G.scene, G.renderer);
@@ -89,6 +93,7 @@ function step(dt) {
   G.traffic.update(dt);
   if (G.police) G.police.update(dt);
   G.vehicles.update(dt);
+  if (G.destruction) G.destruction.update(dt); // tyres, fuel and fire, wreck state (destruction.js)
   if (G.activities) G.activities.update(dt);
   if (G.economy) G.economy.update(dt);
   if (G.interiors) G.interiors.update(dt);
@@ -105,6 +110,10 @@ function step(dt) {
   G.fx.update(dt, G.time, G.sky);
   G.particles.update(dt, cam);
   G.chars.update(dt, cam);
+  G.combat.lateUpdate(dt); // guns into hands at the rig's sockets, decals, scope view
+  G.heroes.update(dt, cam); // after the characters have placed their heads
+  if (G.pedProps) G.pedProps.update(dt, cam); // held props and printed logos follow the hands posed just above
+  if (G.animals) G.animals.update(dt, cam);
   G.vehicles.render(dt, cam);
   // player headlights
   const v = P.vehicle;

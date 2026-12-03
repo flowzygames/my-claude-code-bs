@@ -13,7 +13,7 @@ import { charMaterial, charDepthMaterial, ROW, BONE_TEXELS } from './charshade.j
 import { animate as animStep, resetPose, hitReact } from './charanim.js'; // [anim]
 import { CharPhys } from './charphys.js';
 
-const MAXC = 110;
+let MAXC = 110; // HOOK(npc): CharBatch raises this from G.quality.maxChars (the crowd budget set in pedtypes.js)
 // pose indices (the first 20 keep their historic meaning)
 const HIP = 0, RPITCH = 1, RROLL = 2, SPITCH = 3, SYAW = 4, HYAW = 5, HPITCH = 6,
   LSP = 7, LSR = 8, LEL = 9, RSP = 10, RSR = 11, REL = 12,
@@ -21,6 +21,8 @@ const HIP = 0, RPITCH = 1, RROLL = 2, SPITCH = 3, SYAW = 4, HYAW = 5, HPITCH = 6
   PYAW = 20, PROLL = 21, SROLL = 22, HROLL = 23, LST = 24, RST = 25, LAN = 26, RAN = 27, LWR = 28, RWR = 29,
   // [anim] channels added by the animation system (charanim.js): pelvis offset, leg twist, shoulder raise / protraction, finger curl
   PX = 30, PZ = 31, LTW = 32, RTW = 33, LSH = 34, RSH = 35, LSF = 36, RSF = 37, LFC = 38, RFC = 39, NPOSE = 40;
+// HOOK(npc): pose indices for the walk-style / held-prop overlay in pedtypes.js (Character.styleFn)
+export { POSE } from './animclips.js';
 // skeleton (metres at height 1)
 const TL = 0.54, UARM = 0.30, FARM = 0.27, THIGH = 0.45, SHIN = 0.43, ANKLE = 0.065;
 
@@ -111,7 +113,7 @@ function buildGeometries() {
   g.box = plain(new THREE.BoxGeometry(1, 1, 1));
   g.rbox = loft([[-0.5, 0.3, 0.3], [-0.46, 0.45, 0.45], [-0.3, 0.5, 0.5], [0.3, 0.5, 0.5], [0.46, 0.45, 0.45], [0.5, 0.3, 0.3]].map((r) => [...r, r[2], 0, 0, 5]), 12, 1);
   g.cyl = plain(new THREE.CylinderGeometry(0.5, 0.5, 1, 14));
-  g.ring = plain(new THREE.TorusGeometry(0.5, 0.06, 5, 14));
+  g.ring = plain(new THREE.TorusGeometry(0.5, 0.028, 5, 28)); // neck chains
   return g;
 }
 
@@ -307,7 +309,7 @@ export class Character {
 const FISTY = { punch: 1, guard: 1, run: 1, sprint: 1, carry: 1, cower: 1, tied: 1 };
 const GRIPPY = { drive: 1, ride: 1 };
 const NO_BLOB = { drive: 1, ride: 1, swim: 1, tread: 1, sit: 1, sitTalk: 1 };
-const MAXR = 128; // rows in the bone texture (characters drawn per frame, seated occupants included)
+let MAXR = 128; // rows in the bone texture (characters drawn per frame, seated occupants included); raised for big crowds below
 const _c3 = new THREE.Color();
 // ---- look -> shape and shading parameters
 const SIG_KEYS = ['skin', 'hair', 'shirt', 'jacket', 'pants', 'shoes', 'hat', 'female', 'bulk', 'belly', 'sleeves', 'shorts', 'tie', 'tieColor', 'jacketStyle', 'hatStyle', 'hairStyle', 'beard', 'glasses', 'vest', 'gloves', 'boots', 'top', 'tucked', 'dress', 'skirt', 'apron', 'mask', 'age', 'lips', 'eyes', 'bald', 'longHair', 'hood', 'goggles', 'label', 'pattern', 'height', 'track', 'cargo', 'freckles', 'tights', 'belt', 'duty', 'pads'];
@@ -383,7 +385,7 @@ function paramsOf(lk, D) {
   P[61] = D.fem ? (rr(2.3) < 0.5 ? 1 : 0) : rr(2.3) < 0.3 ? 2 : 0;
   P[62] = (lk.freckles ?? ((lk.skin >> 16 & 255) > 230 && rr(11.3) < 0.35 ? 0.6 : 0));
   P[63] = D.fem ? 0 : bd === 'stubble' ? 0.85 : bd ? 0.55 : rr(6.6) < 0.35 ? 0.35 : 0.06;
-  linCol(vest || lk.apron || 0x2a2a2a, P, 68); P[71] = lk.pattern ?? (sKind === 1 && rr(14.9) < 0.25 ? 3 : sKind === 2 && rr(14.9) < 0.3 ? 1 + Math.floor(rr(21.1) * 2) : 0);
+  linCol(vest || lk.apron || 0x2a2a2a, P, 68); P[71] = lk.pattern ?? (lk.label || lk.duty || lk.mask ? 0 : sKind === 1 && rr(14.9) < 0.25 ? 3 : sKind === 2 && rr(14.9) < 0.3 ? 1 + Math.floor(rr(21.1) * 2) : 0);
   P[72] = r; P[75] = lk.mask ? 1 : 0;
   linCol(lk.hat || 0x1c1c22, P, 76); P[79] = lk.hatStyle === 'beanie' ? 1 : 0;
   D.jKind = jKind; D.sKind = sKind; D.pKind = pKind; D.jst = jst; D.skirt = skirt;
@@ -406,7 +408,8 @@ function derive(lk) {
 // scratch matrices
 const NBM = NB * 16;
 const _W = new Float32Array(NBM), _F = new Float32Array(16), _R = new Float32Array(16), _t = new Float32Array(16), _t2 = new Float32Array(16);
-const Wb = (b) => _W.subarray(b * 16, b * 16 + 16);
+const _WB = Array.from({ length: NB }, (_, b) => _W.subarray(b * 16, b * 16 + 16)); // fixed views: no allocation per call
+const Wb = (b) => _WB[b];
 const _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _e4 = new THREE.Euler(), _p4 = new THREE.Vector3(), _s4 = new THREE.Vector3(), _v4 = new THREE.Vector3();
 
 export class CharBatch {
@@ -414,6 +417,7 @@ export class CharBatch {
     const Q = G.quality, low = Q.level === 0, hi = Q.level >= 2;
     this.low = low; this.hi = hi;
     // bone texture: one row per drawn character
+    MAXR = Math.max(128, Math.min(320, (G.quality.maxChars || 0) + 24)); // HOOK(npc): crowd budget (pedtypes.js applyCrowdBudget)
     this.boneData = new Float32Array(ROW * MAXR * 4);
     this.boneTex = new THREE.DataTexture(this.boneData, ROW, MAXR, THREE.RGBAFormat, THREE.FloatType);
     this.boneTex.magFilter = this.boneTex.minFilter = THREE.NearestFilter; this.boneTex.generateMipmaps = false; this.boneTex.needsUpdate = true;
@@ -560,12 +564,14 @@ export class CharBatch {
   // final skinning matrices into texture row `row`
   _upload(row, D) {
     const B = this.boneData, o0 = row * ROW * 4, ib = D.ib;
-    for (let b = 0; b < NB; b++) {
-      mMul(_F, Wb(b), ib.subarray(b * 16, b * 16 + 16));
-      const o = o0 + b * 12;
-      B[o] = _F[0]; B[o + 1] = _F[4]; B[o + 2] = _F[8]; B[o + 3] = _F[12];
-      B[o + 4] = _F[1]; B[o + 5] = _F[5]; B[o + 6] = _F[9]; B[o + 7] = _F[13];
-      B[o + 8] = _F[2]; B[o + 9] = _F[6]; B[o + 10] = _F[10]; B[o + 11] = _F[14];
+    const W = _W;
+    for (let b = 0; b < NB; b++) { // world x inverse bind (both affine), written as three rows
+      const a = b * 16, o = o0 + b * 12;
+      const a0 = W[a], a1 = W[a + 1], a2 = W[a + 2], a4 = W[a + 4], a5 = W[a + 5], a6 = W[a + 6], a8 = W[a + 8], a9 = W[a + 9], a10 = W[a + 10];
+      const i0 = ib[a], i1 = ib[a + 1], i2 = ib[a + 2], i4 = ib[a + 4], i5 = ib[a + 5], i6 = ib[a + 6], i8 = ib[a + 8], i9 = ib[a + 9], i10 = ib[a + 10], i12 = ib[a + 12], i13 = ib[a + 13], i14 = ib[a + 14];
+      B[o] = a0 * i0 + a4 * i1 + a8 * i2; B[o + 1] = a0 * i4 + a4 * i5 + a8 * i6; B[o + 2] = a0 * i8 + a4 * i9 + a8 * i10; B[o + 3] = a0 * i12 + a4 * i13 + a8 * i14 + W[a + 12];
+      B[o + 4] = a1 * i0 + a5 * i1 + a9 * i2; B[o + 5] = a1 * i4 + a5 * i5 + a9 * i6; B[o + 6] = a1 * i8 + a5 * i9 + a9 * i10; B[o + 7] = a1 * i12 + a5 * i13 + a9 * i14 + W[a + 13];
+      B[o + 8] = a2 * i0 + a6 * i1 + a10 * i2; B[o + 9] = a2 * i4 + a6 * i5 + a10 * i6; B[o + 10] = a2 * i8 + a6 * i9 + a10 * i10; B[o + 11] = a2 * i12 + a6 * i13 + a10 * i14 + W[a + 14];
     }
   }
   _params(row, c, D) {
@@ -590,6 +596,8 @@ export class CharBatch {
       if (best) { L.x = best.x; L.y = best.y - 0.2; L.z = best.z; L.i0 = 1; const cc = best.color || 0xffc98a; _c3.setHex(cc); L.r = _c3.r; L.g = _c3.g; L.b = _c3.b; } else L.i0 = 0;
     }
     L.i = (L.i0 || 0) * night * 2.6;
+    // in a car with no street lamp near: the instrument glow
+    if (c._cabinF === G.frame && c._cabin && L.i < 0.4) { const cb = c._cabin; L.x = cb[0]; L.y = cb[1]; L.z = cb[2]; L.r = 0.62; L.g = 0.74; L.b = 1; L.i = 0.55 * night; L.t = -1; }
   }
 
   update(dt, cam) {
@@ -602,7 +610,7 @@ export class CharBatch {
     const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, lowQ = this.low, far2 = lowQ ? 85 * 85 : 140 * 140;
     const zoom = cam.fov ? clamp(50 / cam.fov, 0.7, 2.6) : 1;
     const heroD = (this.hi ? 4.8 : 3.4) * zoom, nearD = (this.hi ? 14 : lowQ ? 6 : 9) * zoom, midD = (this.hi ? 50 : lowQ ? 26 : 36) * zoom;
-    const maxHero = this.tiers[0].mesh ? (this.hi ? 3 : 2) : 0, maxNear = this.hi ? 10 : lowQ ? 3 : 6;
+    const maxHero = this.tiers[0].mesh ? (this.hi ? 4 : 2) : 0, maxNear = this.hi ? 10 : lowQ ? 3 : 6;
     const night = G.sky ? (G.sky.lampsOn || 0) : 0;
     const blobs = this.blobs, BM = blobs ? blobs.instanceMatrix.array : null; let bn = 0;
     const kik = dt > 0 ? 1 - Math.exp(-14 * dt) : 1;
@@ -635,7 +643,11 @@ export class CharBatch {
       c._ikw += ((c._ikWant !== undefined ? (c.weapon !== 'none' && WEAPON_SHAPES[c.weapon] ? c._ikWant : 0) : c.weapon !== 'none' && WEAPON_SHAPES[c.weapon] && WEAPON_SHAPES[c.weapon].grip && (WEAPON_SHAPES[c.weapon].two ? SUPPORT[c.anim] : AIMING[c.anim]) ? 1 : 0) - c._ikw) * kik; // [anim] the animation decides the support hand
       if (c._rag && seat) this.phys.stop(c, 0);
       if (c._rag) { this.phys.frame(c, dt, D, _R, _W); mT(_t2, Wb(BN.chest), 0, -SK.chestY, 0); } // the physics drives the skeleton
-      else this._skeleton(c, _R, D);
+      else {
+        this._skeleton(c, _R, D);
+        if (seat && c._eyeT > 0) { const H = Wb(BN.head), err = H[13] + H[5] * 0.085 - c._vy0 - c._eyeT; c._sdrop = clamp((c._sdrop || 0) + err * 0.5, 0, 0.09); }
+      }
+      { const SKT = c.sockets; if (SKT) { SKT.torso.set(_t2); SKT.hand[0].set(Wb(BN.handL)); SKT.hand[1].set(Wb(BN.handR)); SKT.frame = G.frame; } } // HOOK(npc): torso / hand frames for held props (pedprops.js)
       // track speed for the ragdoll's initial velocity, and the held-weapon socket
       if (dt > 0) { c._vx = (c.x - (c._px ?? c.x)) / dt; c._vz = (c.z - (c._pz ?? c.z)) / dt; if (Math.abs(c._vx) > 30 || Math.abs(c._vz) > 30) c._vx = c._vz = 0; } c._px = c.x; c._pz = c.z;
       this._socket(c);
@@ -687,14 +699,19 @@ export class CharBatch {
         const h = c.look.height || 1, occF = seat[3] || 1;
         const dead = ped !== 'player' && ped.dead;
         if (!dead) c.anim = bike ? 'ride' : driver ? 'drive' : (c.anim === 'sitTalk' ? 'sitTalk' : 'sit');
-        c._recline = bike ? 0 : Math.max(0, Math.acos(clamp(0.82 * occF / (0.9 * h), 0.35, 1)) - 0.1); // lean back until the head clears the roof
+        c._recline = bike ? 0 : Math.max(0, Math.acos(clamp((0.84 * occF - 0.1 - 0.03 * h) / (0.8 * h), 0.35, 1)) - 0.12); // lean back until the head clears the roof
         const S = c._seat || (c._seat = new Float32Array(16));
         // seat frame: hip point on the cushion; the root sits below it by the pose's hip height
         const e = _m4.elements; for (let i = 0; i < 16; i++) S[i] = e[i];
         const hipH = (c.pose[HIP] + 0.025) * h;
-        mT(S, S, seat[0], seat[1] - hipH + 0.07 * h, seat[2] - 0.03);
+        // eyes about 60% of the way up the side window (cars): a feedback drop measured from last frame's head
+        let eyeT = -1; if (!bike && g.kind === 'car' && g.steer) { const lo = g.steer[1] + 0.115, hi = (v.s.H || 1.4) - 0.145; if (hi > lo + 0.08) eyeT = lo + 0.6 * (hi - lo); }
+        c._eyeT = eyeT; c._vy0 = _m4.elements[13];
+        mT(S, S, seat[0], seat[1] - hipH + 0.03 * h - (eyeT > 0 ? c._sdrop || 0 : 0), seat[2] - 0.03);
         for (let i = 0; i < 12; i++) if ((i & 3) !== 3) S[i] *= h;
         c._seatF = G.frame; c._ikF = G.frame; c.x = S[12]; c.z = S[14]; c.y = S[13];
+        // a soft glow from the dash, so faces still read through the glass at night
+        if (!bike) { const cb = c._cabin || (c._cabin = [0, 0, 0]); _v4.set(seat[0] * 0.6, seat[1] + 0.5 * h, seat[2] + 0.62).applyMatrix4(_m4); cb[0] = _v4.x; cb[1] = _v4.y; cb[2] = _v4.z; c._cabinF = G.frame; }
         // hands on the wheel (drivers of cars) or the bars
         const W = bike ? [0, 0.965, 0.37] : g.steer; const ik = c._handIK || (c._handIK = { L: [0, 0, 0], R: [0, 0, 0], w: 0, roll: 0 });
         if (driver && W && !dead) {
@@ -771,7 +788,7 @@ Object.assign(CharBatch.prototype, {
       mT(Wb(L ? BN.cheekL : BN.cheekR), hd, s * FP.cheek[0], FP.cheek[1] + 0.003 * Math.max(0, sm2), FP.cheek[2] + 0.0015 * Math.max(0, sm2));
       mT(Wb(L ? BN.browInL : BN.browInR), hd, s * (FP.browIn[0] - 0.002 * Math.max(0, bt)), FP.browIn[1] - 0.011 * bt + br * 0.9, FP.browIn[2] + 0.001 * Math.max(0, bt));
       mT(Wb(L ? BN.browOutL : BN.browOutR), hd, s * FP.browOut[0], FP.browOut[1] + 0.004 * bt + br * 0.9, FP.browOut[2]);
-      const lid = Wb(L ? BN.lidL : BN.lidR); mT(lid, hd, s * FP.eye[0], FP.eye[1], FP.eye[2]); mRX(lid, lid, c._lidA);
+      const lid = Wb(L ? BN.lidL : BN.lidR); mT(lid, hd, s * FP.eye[0], FP.eye[1], FP.eye[2]); mRX(lid, lid, Math.min(0.66, c._lidA + 0.045)); // a relaxed lid rests on the top of the iris
       const eye = Wb(L ? BN.eyeL : BN.eyeR); mT(eye, hd, s * FP.eye[0], FP.eye[1], FP.eye[2]); mRY(eye, eye, c._eyeX * 0.9 + s * 0.02 * c._conv); mRX(eye, eye, -c._eyeY);
     }
   },

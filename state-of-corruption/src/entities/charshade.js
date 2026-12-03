@@ -285,6 +285,12 @@ vec3 cBodySurface() {
     float tz = exp(-pow((h.y - 0.06) / 0.04, 2.0)) * smoothstep(0.03, 0.0, ax); // oily T zone
     cRough = mix(0.56, 0.42, tz) + lip * -0.14 + stubbleA * 0.2; cSpec = 0.32; cWrap = 0.42; cSSS = vec3(0.42, 0.13, 0.05);
     cRim = 0.3;
+    if (cPar(row, 18).w > 0.5) { // balaclava: matte knit over all but a slot for the eyes
+      float slot = smoothstep(0.004, 0.0, abs(h.y - 0.086) - 0.011) * smoothstep(0.058, 0.05, ax) * step(0.03, hz);
+      float knit = cNoise(vec2(h.x * 2600.0, h.y * 1300.0));
+      col = mix(skin * (0.9 + 0.12 * knit), vec3(0.42, 0.27, 0.19) * (1.0 - hao * 0.4), slot);
+      cAddH((knit - 0.5) * 0.5 * (1.0 - slot)); cRough = mix(0.95, 0.5, slot); cSpec = mix(0.06, 0.3, slot); cWrap = 0.25 * slot; cSSS = vec3(0.3, 0.1, 0.04) * slot; cRim = 0.2;
+    }
     return col;
   }
   // ---------------- body: clothing layers
@@ -294,6 +300,7 @@ vec3 cBodySurface() {
   float fold = 0.0;
   if (ly == 0) { // bare skin
     col = skin * (0.95 + 0.08 * cFbm(fuv * 40.0 + seed));
+    if (cPar(row, 18).w > 0.5 && cBody.x > 1.4) { cAddH((cNoise(fuv * 1600.0) - 0.5) * 0.4); cRough = 0.95; cSpec = 0.06; cWrap = 0.0; cSSS = vec3(0.0); cRim = 0.2; return col; } // balaclava neck
     if (cPart.z > 0.5) { col = mix(col, col * vec3(1.04, 0.8, 0.76), 0.25 * smoothstep(0.62, 0.7, t)); } // fingertips and knuckles
     cAddH(-cNoise(fuv * 1800.0) * 0.02 * cAA(length(fwidth(fuv * 1800.0))));
     cRough = 0.52; cWrap = 0.42; cSSS = vec3(0.42, 0.13, 0.05); cRim = 0.45;
@@ -447,6 +454,18 @@ vec3 cAttSurface() {
   if (kind < 1.5) { // hair and beards: strands along cUv.y, tips at cUv.y -> 1
     vec3 hc = P1.rgb;
     float u = cUv.x, v = cUv.y;
+    if (kind > 0.5) { // beards: short hairs in every direction over the skin, thinning out raggedly at the edges
+      vec2 q = vec2(u, v * 1.3);
+      float d1 = cNoise(q * 900.0), d2 = cNoise(q * 2600.0 + 7.0), kb = cAA(length(fwidth(q * 2600.0)));
+      float hs = mix(0.5, 0.45 * d1 + 0.55 * d2, kb);
+      col = mix(P0.rgb * 0.5, hc, 0.82) * (0.7 + 0.65 * hs) + vec3(0.01);
+      float bt = cAtt.y, en = mix(0.5, d2, kb) * 0.55 + d1 * 0.45;
+      cAlpha = smoothstep(0.12, 0.5, (1.0 - bt) + (en - 0.5) * 0.55);
+      col = mix(col, P0.rgb * 0.75 + col * 0.25, smoothstep(0.5, 1.0, bt) * 0.4);
+      cAddH((hs - 0.5) * 0.7 * kb);
+      cRough = 0.62; cSpec = 0.22; cRim = 0.12; cSheen = 0.04; cHairTint = hc * 0.8 + 0.03;
+      return col;
+    }
     float s1 = cNoise(vec2(u * 520.0, v * 8.0)), s2 = cNoise(vec2(u * 1400.0 + 3.0, v * 14.0));
     float k = cAA(length(fwidth(vec2(u * 1400.0, v))));
     float str = mix(0.5, 0.35 * s1 + 0.65 * s2, k);
@@ -455,15 +474,15 @@ vec3 cAttSurface() {
     cAddH((str - 0.5) * 0.9 * k);
     float tip = cAtt.y; // 1 near free edges
     float nEnd = cNoise(vec2(u * 2200.0, v * 3.0)) * 0.6 + cNoise(vec2(u * 6000.0, 3.0)) * 0.4;
-    cAlpha = smoothstep(nEnd * 0.4 - 0.12, nEnd * 0.4 + 0.12, 1.0 - tip * 0.98);
-    col = mix(col, P0.rgb * 0.8 + col * 0.2, smoothstep(0.4, 1.0, tip) * 0.55 * (kind < 0.5 ? 1.0 : 0.6)); // thin hair at the edges lets the skin through
+    cAlpha = smoothstep(nEnd * 0.4 - 0.2, nEnd * 0.4 + 0.16, 1.0 - tip * 0.98);
+    col = mix(col, P0.rgb * 0.6 + col * 0.4, smoothstep(0.5, 1.0, tip) * 0.3); // thin hair at the edges lets a little skin through
     cRough = 0.45; cSpec = 0.55; cAniso = 1.0; cRim = 0.5; cSheen = 0.15; cHairTint = hc * 1.5 + 0.05;
     return col;
   }
   vec4 P3 = cPar(row, 3), P4 = cPar(row, 4), P5 = cPar(row, 5), P7 = cPar(row, 7), P17 = cPar(row, 17), P19 = cPar(row, 19);
   if (kind < 2.5) { col = P19.rgb; cAddH(fRib(cUv * 0.5) * (P19.w > 0.5 ? 0.9 : 0.2)); cRough = 0.85; cSheen = 0.3; col *= 0.92 + 0.08 * cNoise(cUv * 300.0); if (cAtt.w > 0.5) { col *= 0.75; cRough = 0.6; } return col; }
   if (kind < 3.5) { col = P19.rgb; cRough = 0.35; cSpec = 0.8; col *= 0.95 + 0.05 * cNoise(cUv * 40.0); return col; }
-  if (kind < 4.5) { col = vec3(0.06); cRough = 0.25; cSpec = 0.9; if (cAtt.w > 0.5) col = vec3(0.45, 0.36, 0.2); return col; }
+  if (kind < 4.5) { col = vec3(0.06); cRough = 0.25; cSpec = 0.9; if (cAtt.w > 0.5) { col = vec3(0.045, 0.048, 0.045); cRough = 0.6; cSpec = 0.3; } return col; } // rims; goggle frames and straps
   if (kind < 5.5) { col = cAtt.w > 0.5 ? vec3(0.01) : vec3(0.35, 0.4, 0.42); cRough = 0.03; cSpec = 1.0; cRim = 0.0; return col * (cAtt.w > 0.5 ? 1.0 : 0.25); }
   if (kind < 6.5) { col = P3.rgb; cRough = 0.75; cAddH(cNoise(cUv * 700.0) * 0.2); return col; }
   if (kind < 7.5) { col = P4.rgb; cRough = P4.w > 6.5 ? 0.38 : 0.8; cSheen = 0.3; cAddH(fWool(cUv * vec2(0.08, 1.0)) * 0.5); if (P4.w > 6.5) cSpec = 0.8;
