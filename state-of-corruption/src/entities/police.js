@@ -515,7 +515,7 @@ export class Police {
         const type = this.level >= 5 ? (r < 0.5 ? 'warden' : r < 0.75 ? 'bastion' : 'cruiser') : this.level >= 4 ? (r < 0.4 ? 'bastion' : 'cruiser') : 'cruiser';
         if (!this._spawnCar(type, type === 'bastion' ? 4 : this.level >= 3 ? 3 : 2)) this.spawnT = 0.4;
       }
-      if (this.level >= 3) { this.blockT -= dt; if (this.blockT <= 0) { this.blockT = this._roadblock() ? rand(22, 40) : 4; } }
+      if (this.level >= 3 && (this.seen || this.unseenT < 2.5)) { this.blockT -= dt; if (this.blockT <= 0) { this.blockT = this._roadblock() ? rand(22, 40) : 4; } } // only ahead of a suspect they can see
       this.tacT -= dt; if (this.tacT <= 0) { this.tacT = 1.5; this._assignTactics(); }
     }
     // unit behaviour
@@ -600,10 +600,18 @@ export class Police {
   }
   // an ordinary patrol car near the trouble joins the chase (lights and siren on, it becomes a pursuit unit)
   _adoptPatrols(want) {
-    const P = G.player; let active = 0; for (const u of this.units) if (!u.kind && !u.standDown && u.state !== 'block') active++;
+    const P = G.player; if (!(this.seen || this.unseenT < 2.5)) return; // nobody knows where the suspect is: patrols carry on until one sees him
+    const mine = new Set(); let active = 0;
+    for (const u of this.units) { if (u.v) mine.add(u.v); if (!u.kind && !u.standDown && u.state !== 'block') active++; }
+    // a unit that stood down a moment ago and is still close by: back on it
+    for (const u of this.units) {
+      if (active >= want + 1) return;
+      if (u.kind || !u.standDown || !u.drv || u.drv.released || u.v.removed || u.v.dead || !u.cops.some((c) => !c.dead && c.vehicle === u.v) || dist2(u.v.x, u.v.z, P.x, P.z) > 200) continue;
+      u.standDown = false; u.state = 'pursue'; u.searching = false; u.block = null; u.v.persist = true; u.v.siren = true; u.drv.pursue(P); u.drv.tactic = 'tail'; active++;
+    }
     for (const d of G.traffic.drivers) {
       if (active >= want + 1) return;
-      const v = d.v, cop = v.driver; if (d.mode !== 'cruise' || v.owner !== 'police' || v.persist || v.mission || !cop || cop === 'player' || cop.role !== 'cop' || cop.dead || d.out) continue;
+      const v = d.v, cop = v.driver; if (mine.has(v) || d.mode !== 'cruise' || v.owner !== 'police' || v.persist || v.mission || !cop || cop === 'player' || cop.role !== 'cop' || cop.dead || d.out) continue;
       if (dist2(v.x, v.z, P.x, P.z) > 170) continue;
       v.persist = true; v.siren = true; v.lights = true; cop.persist = true; cop.noFlee = true; cop.coverBias = v;
       d.noRam = true; d.pursue(P); d.tactic = 'tail';
