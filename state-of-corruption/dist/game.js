@@ -7115,7 +7115,7 @@ html.pn-bar-on.uiz .modal>.panel:not(.wide){max-height:calc((100vh - 116px * var
 .pn-remap .pn-box{width:min(940px,96vw)}
 .pn-rmcols{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;padding:4px 22px 12px;overflow:auto}
 .pn-rmcols h3{grid-column:span 1;margin:6px 0 2px;font:400 20px var(--head);letter-spacing:3px;color:var(--amber)}
-.pn-rm{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;font:600 15px var(--body);text-align:left;color:#e8ecf1}
+.pn-rm{display:flex;width:100%;margin-bottom:5px;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;font:600 15px var(--body);text-align:left;color:#e8ecf1}
 .pn-rm b{display:flex;align-items:center;min-width:44px;justify-content:flex-end}.pn-rm b .gl{height:1.7em}
 .pn-rm.listen{border-color:#ffd23d;background:rgba(255,210,61,.14);animation:pnBlink .7s infinite alternate}@keyframes pnBlink{to{background:rgba(255,210,61,.04)}}
 .pn-rmnote{padding:0 22px 10px;font:600 14px var(--body);color:var(--dim)}
