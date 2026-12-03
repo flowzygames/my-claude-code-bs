@@ -564,7 +564,7 @@ export class Ped {
   _react(kind, x, z, d, byPlayer, source) {
     const P = G.player, A = this.arch, id = A ? A.id : '', foe = byPlayer ? P : source && source.x !== undefined ? source : null;
     const sx = foe ? foe.x : x, sz = foe ? foe.z : z, r = Math.random();
-    this.scareT = rand(6, 10); this.alarmKind = kind === 'explosion' ? 'explosion' : 'shooting'; this.alX = x; this.alZ = z;
+    this.scareT = rand(6, 10); this.alarmKind = kind === 'explosion' ? 'explosion' : 'shooting'; this.alX = x; this.alZ = z; this._witness();
     // armed and up for it: shoot back (gang turf regulars keep something under the jacket)
     if (foe && foe !== this && d < 26 && kind === 'gunfire') {
       if (this.weapon !== 'fists' && this.aggression > 0.6) { this.attack(foe); this.say('thug', true); return 'fight'; }
@@ -596,8 +596,11 @@ export class Ped {
     return true;
   }
   // on the phone to the police: what they saw (kind) and where; reported when the call goes through (police.js crime)
+  // what was seen, and during which story mission (a call about something from before a mission started is dropped,
+  // so a witness phoning in an old incident cannot fail a mission that asks you to keep the police out of it)
+  _witness() { this.alarmAt = G.time; this.alarmMs = G.missions ? G.missions.active || null : null; }
   callCops(kind = 'shooting', x = G.player.x, z = G.player.z) {
-    if (this.dead || this.vehicle) return; this._leaveAct(); this._dropCover();
+    if (this.dead || this.vehicle) return; this._leaveAct(); this._dropCover(); if (G.time - (this.alarmAt ?? -99) > 45) this._witness();
     this.callKind = kind; this.callX = x; this.callZ = z; this.callDur = rand(4.5, 7.5); this.calling = true;
     this.ch.hold = 'phone'; this.setState('call'); this.say('callCops', true);
   }
@@ -605,7 +608,8 @@ export class Ped {
     this.calling = false; const P = G.player;
     // a caller who can still see the player tells them where he is now; otherwise where it happened
     const see = !P.dead && Math.hypot(P.x - this.x, P.z - this.z) < 60 && G.col.lineOfSight(this.x, this.y + 1.6, this.z, P.x, P.y + 1.4, P.z);
-    if (G.police && !G.police.disabled) { const rep = G.police.report || G.police.crime; rep.call(G.police, this.callKind || 'shooting', see ? P.x : this.callX, see ? P.z : this.callZ, this); }
+    const same = !G.missions || (G.missions.active || null) === (this.alarmMs || null);
+    if (G.police && !G.police.disabled && same) { const rep = G.police.report || G.police.crime; rep.call(G.police, this.callKind || 'shooting', see ? P.x : this.callX, see ? P.z : this.callZ, this); }
     if (G.peds) G.peds.calls = (G.peds.calls || 0) + 1;
     this.ch.hold = this.baseHold;
   }
@@ -662,7 +666,7 @@ export class Ped {
         const tough = (this.arch && TOUGH[this.arch.id]) || this.temper === 'hothead';
         if (this.concealed && (kind === 'melee' || kind === 'bullet') && chance(0.8)) this._drawConcealed(G.player); // what he had under the jacket comes out
         else if ((this.aggression > 0.72 || this.weapon !== 'fists' || (tough && amount < 30 && this.health > this.maxHealth * 0.35)) && kind === 'melee') { this.attack(G.player); this.say('fight', true); }
-        else if (kind === 'melee' && this.temper !== 'timid' && chance(0.3)) { this.flee(G.player.x, G.player.z, rand(4, 7)); this.fleeThen = 'call'; this.alarmKind = 'assault'; this.say('flee'); } // runs, and calls it in
+        else if (kind === 'melee' && this.temper !== 'timid' && chance(0.3)) { this.flee(G.player.x, G.player.z, rand(4, 7)); this.fleeThen = 'call'; this.alarmKind = 'assault'; this._witness(); this.say('flee'); } // runs, and calls it in
         else { this.flee(G.player.x, G.player.z); this.say('flee'); }
       } else if (this.role !== 'civ' && this.state !== 'attack' && this.faction !== 'ally') { this.attack(G.player); G.peds.rally(this, G.player); }
       else if (this.state === 'attack' && this.target === G.player && !this.los) { this.lkx = G.player.x; this.lkz = G.player.z; if (this.cs === 'search') this.cs = 'hunt'; } // a hit tells them where you are
@@ -1592,7 +1596,7 @@ export class Peds {
         if (kind === 'body') {
           if (d > 14 || (body && p.sawBody === body)) continue; p.sawBody = body;
           const armedNear = byPlayer && dist2(P.x, P.z, x, z) < 16;
-          if (armedNear || p.temper === 'timid') { p.flee(armedNear ? P.x : x, armedNear ? P.z : z); p.panicT = armedNear ? 4 : 2; if (screams++ < 2) p.say('dead', true); else if (chance(0.35)) p.say('dead'); if (armedNear && chance(0.3)) p.fleeThen = 'call'; p.alarmKind = 'murder'; }
+          if (armedNear || p.temper === 'timid') { p.flee(armedNear ? P.x : x, armedNear ? P.z : z); p.panicT = armedNear ? 4 : 2; if (screams++ < 2) p.say('dead', true); else if (chance(0.35)) p.say('dead'); if (armedNear && chance(0.3)) p.fleeThen = 'call'; p.alarmKind = 'murder'; p._witness(); }
           else if (body && !body.helper && p.temper !== 'hothead' && chance(0.5)) { body.helper = p; p.gawk(x, z, rand(7, 12), 'kneel', 1.1); p.say('help', true); }
           else if (p.temper === 'nosy') { if (G.life && chance(0.6)) { G.life._film(p, x, z, rand(6, 12)); p.say('record'); } else { p.gawk(x, z, rand(6, 12), 'phone', Math.max(4, d)); p.say('dead'); } } // phone up and recording, or phoning it in
           else if (chance(0.6)) { p.gawk(x, z, rand(4, 9), 'idle', 4.5); if (chance(0.5)) p.say(chance(0.5) ? 'dead' : 'gawk'); }
