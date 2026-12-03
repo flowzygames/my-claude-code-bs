@@ -537,7 +537,8 @@ export class Ped {
   showWeapon(on) { this.ch.weapon = on && this.weapon !== 'fists' ? WEAPONS[this.weapon].shape : 'none'; }
 
   attack(target) {
-    if (this.dead || target === this || !target) return;
+    if (target && target.passengers && target.driver !== undefined) target = target.driver || (target.isPlayer ? G.player : null); // hit by a car: go for whoever is driving it
+    if (this.dead || target === this || !target || typeof target.damage !== 'function') return; // only people can be fought (not props, fires or empty cars)
     const fresh = this.state !== 'attack' || this.target !== target;
     this.target = target; this.hostile = this.hostile || target === G.player;
     if (fresh) {

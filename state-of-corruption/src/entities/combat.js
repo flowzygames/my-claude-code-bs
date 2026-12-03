@@ -642,6 +642,7 @@ export class Combat {
 
   // ---------------------------------------------------------------- NPC gunfire
   npcShoot(npc, target, wid, accuracy = 0.5) {
+    if (!target || typeof target.damage !== 'function') return; // a target that can't be hurt (a stale or non-person target)
     const w = WEAPONS[wid] && WEAPONS[wid].ranged && !WEAPONS[wid].proj ? WEAPONS[wid] : WEAPONS[wid] && WEAPONS[wid].proj ? WEAPONS.rifle : WEAPONS.pistol;
     const mz = npc.ch && npc._wv !== undefined ? this._muzzle(npc, _mz) : npc.ch.muzzle(_mz);
     const inVeh = target.inVehicle ? target.vehicle : (target.vehicle || null);
