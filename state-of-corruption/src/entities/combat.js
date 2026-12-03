@@ -307,7 +307,7 @@ export class Combat {
       if (heavy && !t.dead && t.launch && !t.vehicle && !(t.ch && t.ch._rag)) { /* the character physics decides when it can */ const L = w.heavyLaunch || 6.5; t.launch(fx * L, 3.4 * (L / 6.5), fz * L, 'melee'); }
       if (isPlayer) { if (G.hud) G.hud.hitMarker(t.dead && !was, false, true); this.hitStopT = heavy ? 0.1 : 0.05; if (G.cam) G.cam.punch(fx * (heavy ? 0.12 : 0.05), 0, fz * (heavy ? 0.12 : 0.05)); if (G.audio && heavy) G.audio.playAt('bodyHit', t.x, t.y + 1, t.z, 0.8); }
       if (G.particles) G.particles.burst(w.blade ? 'blood' : 'puff', t.x, t.y + 1.3, t.z, heavy ? 6 : 3, 1.5);
-      if (w.blade && G.decals && chance(0.35)) { const gy = groundHeight(t.x, t.z); G.decals.add(DK.blood, t.x + rand(-0.4, 0.4), gy, t.z + rand(-0.4, 0.4), 0, 1, 0, { size: rand(0.25, 0.4), alpha: 0.8 }); }
+      if (w.blade && G.decals && chance(0.35)) { const gy = groundHeight(t.x, t.z, t.y); G.decals.add(DK.blood, t.x + rand(-0.4, 0.4), gy, t.z + rand(-0.4, 0.4), 0, 1, 0, { size: rand(0.25, 0.4), alpha: 0.8 }); }
     };
     if (isPlayer) for (const p of G.peds.list) test(p); else test(G.player);
     if (isPlayer && !hitAny) { // dent cars, smash glass
@@ -505,7 +505,7 @@ export class Combat {
     return 'concrete';
   }
   _shopGlass(x, y, z, nx, nz) {
-    if (!G.shops || !G.shops.nearby) return false; const gy = groundHeight(x, z); if (y - gy < 0.3 || y - gy > 2.9) return false;
+    if (!G.shops || !G.shops.nearby) return false; const gy = groundHeight(x, z, y); if (y - gy < 0.3 || y - gy > 2.9) return false;
     const L = G.shops.nearby(x, z, 12, _pr2);
     for (const e of L) { const rx = x - e.x, rz = z - e.z, dep = rx * e.dirX + rz * e.dirZ, lat = Math.abs(rx * e.dirZ - rz * e.dirX); if (dep > -0.7 && dep < 0.5 && lat < 5.5 && lat > 0.9 && nx * e.dirX + nz * e.dirZ > 0.6) { if ((e['_gh' + Math.round((x * e.dirZ - z * e.dirX) / 1.8)] || 0) >= 4) return false; this._lastShop = e; return true; } }
     return false;
@@ -548,7 +548,7 @@ export class Combat {
     if (kind === 'concrete' && !quiet && G.audio && Math.random() < 0.12) G.audio.playAt('ricochet', x, y, z, 0.3);
     // decals
     const D = this.decals; if (!D || !near || noDecal) return;
-    if (kind === 'flesh') { if (Math.random() < 0.22) { const gy = groundHeight(x, z); if (y - gy < 2.2) D.add(DK.blood, x + rand(-0.5, 0.5), gy, z + rand(-0.5, 0.5), 0, 1, 0, { size: rand(0.2, 0.4), alpha: 0.75, life: 60 }); } return; }
+    if (kind === 'flesh') { if (Math.random() < 0.22) { const gy = groundHeight(x, z, y); if (y - gy < 2.2) D.add(DK.blood, x + rand(-0.5, 0.5), gy, z + rand(-0.5, 0.5), 0, 1, 0, { size: rand(0.2, 0.4), alpha: 0.75, life: 60 }); } return; }
     if (kind === 'water' || kind === 'tyre' || kind === 'dirt' && Math.random() < 0.6) return;
     if (veh && kind === 'glass' && veh.vis) return; // the vehicle draws its own cracked windows
     const k = kind === 'metal' ? DK.metal : kind === 'wood' ? DK.wood : kind === 'glass' ? DK.glass : DK.concrete;
@@ -798,7 +798,7 @@ export class Combat {
       const h = G.col.raycast(px, py, pz, ux, uy, uz, sl); if (h) { hitT = h.t; hitWhat = 'world'; hn = [h.nx, h.ny, h.nz]; }
       const v = G.vehicles.raycast(px, py, pz, ux, uy, uz, Math.min(hitT, sl), null); if (v) { hitT = G.vehicles.rayT; hitWhat = v; hn = [-ux, -uy, -uz]; }
       if (impactKinds) for (const p of G.peds.list) { if (p.dead || p.hidden || p === q.ignore) continue; const tt = rayCylinder(px, py, pz, ux, uy, uz, p.x, p.z, 0.45, p.y, p.y + 1.85); if (tt >= 0 && tt < hitT && tt <= sl) { hitT = tt; hitWhat = p; hn = [-ux, -uy, -uz]; } }
-      const gh = groundHeight(nx, nz) + (q.kind === 'mine' ? 0.015 : 0.06);
+      const gh = groundHeight(nx, nz, q.y) + (q.kind === 'mine' ? 0.015 : 0.06);
       if (hitWhat && hitT <= sl) {
         const hx = px + ux * hitT, hy = py + uy * hitT, hz = pz + uz * hitT;
         if (impactKinds && !(q.kind === 'gren40' && q.t < 0.06)) { q.x = hx - ux * 0.05; q.y = hy - uy * 0.05; q.z = hz - uz * 0.05; if (q.kind === 'sticky') this._stick(q, hitWhat, hn); else this._detonate(q, hitWhat); continue; }
@@ -861,7 +861,7 @@ export class Combat {
   }
   // ---- fire: molotov patches, burning people, the cars and petrol they touch
   _molotov(q) {
-    const w = q.w || WEAPONS.molotov, gy = groundHeight(q.x, q.z), y = Math.max(gy, Math.min(q.y, gy + 0.2));
+    const w = q.w || WEAPONS.molotov, gy = groundHeight(q.x, q.z, q.y), y = Math.max(gy, Math.min(q.y, gy + 0.2));
     if (G.particles) { G.particles.burst('glass', q.x, y + 0.2, q.z, 12, 3); G.particles.burst('fire', q.x, y + 0.3, q.z, 14, 4, 1.4); G.particles.flash(q.x, y + 1, q.z, 120, 0.25, 0xff9040, 30); }
     if (G.audio) { G.audio.playAt('glass', q.x, y, q.z, 0.9); G.audio.playAt('whoosh', q.x, y, q.z, 0.9, 0.6); }
     this.fires.push({ x: q.x, y, z: q.z, r: w.radius || 3.6, t: 0, life: w.burn || 9, by: q.by, acc: 0 });
@@ -899,7 +899,7 @@ export class Combat {
     }
   }
   _smokePop(q) {
-    const w = q.w || WEAPONS.smoke, gy = groundHeight(q.x, q.z);
+    const w = q.w || WEAPONS.smoke, gy = groundHeight(q.x, q.z, q.y);
     this.smokes.push({ x: q.x, y: gy, z: q.z, r: 1, max: w.radius || 6, t: 0, life: w.burn || 18, acc: 0 });
     if (G.audio) G.audio.playAt('spray', q.x, gy, q.z, 0.9);
     if (G.audio) G.audio.playAt('whoosh', q.x, gy, q.z, 0.6, 0.5);

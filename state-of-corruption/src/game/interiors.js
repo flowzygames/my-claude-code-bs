@@ -12,11 +12,12 @@ import { POI, INTERIOR_X } from '../world/map.js';
 import { rand, pick, dist2, RNG } from '../util.js';
 import { randomLook } from '../entities/character.js';
 import { defineHeistInteriors } from './interiors_heist.js'; // heist & side-story sets (x 13000+)
+import { poiEntry, planPoi, poiProvider } from './inpoi.js'; // the places' rooms inside their own buildings
 
 const T = {}; // templates: key -> {kind, x0,z0,w,d,h, spawn, npcs, spots, lights, tint, level, music, noWeapons, ...}
 // places with their own room instead of the shared one for their kind: poi id -> template key (template.kind must match)
 export const VARIANT = { cafe: 'cafe', lotus: 'lotus', clinic: 'clinic', hospital2: 'brennan', pd1: 'precinct', pd3: 'beachpatrol', pd4: 'eastbrookpd', safe2: 'loft', safe3: 'condo', safe4: 'villa' };
-let builder, bakeL, R0;
+let builder, bakeL, R0, OPEN = false, COLS = null; // OPEN: the exit is a doorway (rooms in place); COLS: colliders made for the template being defined
 const C = (hex, m = 1.3) => lin(hex, m);
 const EMIT = new Set(['neon', 'winlight', 'winview', 'winsea', 'nightglow', 'signs']);
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -41,15 +42,19 @@ function room(x0, z0, w, d, h, floorMat, floorCol, wallCol, ceilCol = 0x24262a, 
   grid(floorMat, [x0, 0, Z1], [1, 0, 0], [0, 0, -1], w, d, [0, 1, 0], C(floorCol), floorS, floorS);
   grid(o.ceil || 'flat', [x0, h, z0], [1, 0, 0], [0, 0, 1], w, d, [0, -1, 0], C(ceilCol, 1), o.ceilS || 2, o.ceilS || 2, 1.0);
   grid(wm, [x0, 0, z0], [1, 0, 0], [0, 1, 0], w, h, [0, 0, 1], wc, ws, ws);
-  grid(wm, [X1, 0, Z1], [-1, 0, 0], [0, 1, 0], w, h, [0, 0, -1], wc, ws, ws);
+  const cx0 = x0 + w / 2 - 1.0, cx1 = x0 + w / 2 + 1.0, dh = 2.6;
+  if (!OPEN) grid(wm, [X1, 0, Z1], [-1, 0, 0], [0, 1, 0], w, h, [0, 0, -1], wc, ws, ws);
+  else { grid(wm, [X1, 0, Z1], [-1, 0, 0], [0, 1, 0], X1 - cx1, h, [0, 0, -1], wc, ws, ws); grid(wm, [cx0, 0, Z1], [-1, 0, 0], [0, 1, 0], cx0 - x0, h, [0, 0, -1], wc, ws, ws); grid(wm, [cx1, dh, Z1], [-1, 0, 0], [0, 1, 0], cx1 - cx0, h - dh, [0, 0, -1], wc, ws, ws); }
   grid(wm, [x0, 0, Z1], [0, 0, -1], [0, 1, 0], d, h, [1, 0, 0], wc, ws, ws);
   grid(wm, [X1, 0, z0], [0, 0, 1], [0, 1, 0], d, h, [-1, 0, 0], wc, ws, ws);
-  G.col.addBox(x0 - t, z0 - t, X1 + t, z0, 0, h + 1); G.col.addBox(x0 - t, Z1, X1 + t, Z1 + t, 0, h + 1); G.col.addBox(x0 - t, z0, x0, Z1, 0, h + 1); G.col.addBox(X1, z0, X1 + t, Z1, 0, h + 1);
+  G.col.addBox(x0 - t, z0 - t, X1 + t, z0, 0, h + 1); G.col.addBox(x0 - t, z0, x0, Z1, 0, h + 1); G.col.addBox(X1, z0, X1 + t, Z1, 0, h + 1);
+  if (!OPEN) G.col.addBox(x0 - t, Z1, X1 + t, Z1 + t, 0, h + 1); else { G.col.addBox(x0 - t, Z1, cx0, Z1 + t, 0, h + 1); G.col.addBox(cx1, Z1, X1 + t, Z1 + t, 0, h + 1); G.col.addBox(cx0, Z1, cx1, Z1 + t, dh, h + 1); }
   G.col.addBox(x0, z0, X1, Z1, h, h + 1.5);
   // exit: frame, two leaves with push bars, a lit EXIT sign
   const cx = x0 + w / 2, dk = C(o.doorCol ?? 0x3a3e46, 1.1);
-  b.box('flat', cx - 1.05, 0, Z1 - 0.07, cx + 1.05, 2.55, Z1, { col: C(0x1c1e22, 1.1), sides: 'new', noTop: true });
-  for (const s of [-1, 1]) {
+  if (OPEN) { for (const s of [-1, 1]) b.box('flat', cx + s * 1.0 - 0.06, 0, Z1 - 0.07, cx + s * 1.0 + 0.06, dh, Z1 + t, { col: C(0x1c1e22, 1.1), noTop: true }); b.box('flat', cx - 1.06, dh, Z1 - 0.07, cx + 1.06, dh + 0.1, Z1 + t, { col: C(0x1c1e22, 1.1) }); b.flat('shiny', cx - 1.0, Z1 - 0.05, cx + 1.0, Z1 + t + 0.02, 0.012, 1, [0.55, 0.56, 0.58]); }
+  else b.box('flat', cx - 1.05, 0, Z1 - 0.07, cx + 1.05, 2.55, Z1, { col: C(0x1c1e22, 1.1), sides: 'new', noTop: true });
+  for (const s of OPEN ? [] : [-1, 1]) {
     const a = cx + (s < 0 ? -0.95 : 0.02), c = cx + (s < 0 ? -0.02 : 0.95);
     b.quad('flat', c, 0.04, Z1 - 0.075, a, 0.04, Z1 - 0.075, a, 2.42, Z1 - 0.075, c, 2.42, Z1 - 0.075, 0, 0, -1, 0, 0, 1, 1, ...dk);
     b.quad('flat', c - 0.12, 1.3, Z1 - 0.08, a + 0.12, 1.3, Z1 - 0.08, a + 0.12, 2.25, Z1 - 0.08, c - 0.12, 2.25, Z1 - 0.08, 0, 0, -1, 0, 0, 1, 1, 0.04, 0.05, 0.06);
@@ -276,12 +281,19 @@ let slot = 0;
 function def(key, kind, fn) {
   const x = INTERIOR_X + (slot % 6) * 140, z = 400 + Math.floor(slot++ / 6) * 140;
   builder = new Builder(); bakeL = []; R0 = null;
-  const t = fn(x, z, new RNG(9000 + slot * 37));
+  // the room's colliders are kept with it: the copy here stays for a room entered the old way, and a room placed inside
+  // its building gets turned copies there (inpoi.js)
+  const add = G.col.addBox; COLS = []; G.col.addBox = function (...a) { const bx = add.apply(this, a); COLS.push(bx); return bx; };
+  OPEN = POI_ROOM.has(kind);
+  let t; try { t = fn(x, z, new RNG(9000 + slot * 37)); } finally { G.col.addBox = add; OPEN = false; }
+  t.cols = COLS; t.open = POI_ROOM.has(kind); COLS = null;
   t.key = key; t.kind = kind; t.builder = builder; t.bakeL = bakeL; t.R = R0 || { x0: t.x0, z0: t.z0, x1: t.x0 + t.w, z1: t.z0 + t.d, y0: 0, y1: t.h };
   T[key] = t;
   return t;
 }
 const S = (x, z, w, d) => ({ x: x + w / 2, z: z + d - 2.4, yaw: Math.PI });
+// the kinds whose rooms are placed inside their buildings (inpoi.js): their exit is a real doorway
+export const POI_ROOM = new Set(['diner', 'safehouse', 'hospital', 'police', 'club', 'bar', 'office', 'meridian']); // the story's own rooms (Rosa's flat, the VIP room...) sit upstairs in the same building, entered by their scenes
 
 // Rosa's diner and Dot's Coffee share a floor plan (the story stages scenes at fixed spots in both)
 function dinerRoom(x, z, r, cafe) {
@@ -943,14 +955,17 @@ export class Interiors {
   }
   // which room a place uses: its own variant when it has one, else the shared room for the kind
   templateFor(kind, poi) { const v = poi && VARIANT[poi.id]; return v && T[v] && T[v].kind === kind ? T[v] : T[kind]; }
-  enterFade(kind, poi) { const P = G.player; if (P.controlLocked) return; P.controlLocked = true; G.hud.fade(1, 0.3, () => { this.enter(kind, poi); P.controlLocked = false; G.hud.fade(0, 0.45); }); if (G.audio) G.audio.play('door', 0.6); }
+  enterFade(kind, poi) { const P = G.player; if (P.controlLocked) return;
+    { const e = G.inworld && poiEntry(kind, poi); if (e && planPoi(e) && !e.story) { const s = G.inworld.ensure(poiProvider, e); if (s) { for (const d of s.doors) { d.locked = false; d.unlockT = G.time; } if (G.audio) G.audio.play('door', 0.5); return; } } } P.controlLocked = true; G.hud.fade(1, 0.3, () => { this.enter(kind, poi); P.controlLocked = false; G.hud.fade(0, 0.45); }); if (G.audio) G.audio.play('door', 0.6); }
   enter(kind, poi, silent = false) {
     const t = this.templateFor(kind, poi), P = G.player; if (!t) return null;
+    if (G.inworld && t.group) { const e = poiEntry(kind, poi); if (e && planPoi(e)) { const I = this._enterInPlace(e, kind, poi, silent); if (I) return I; } }
     if (G.shops && G.shops.cur) G.shops.leave(true, true);
     if (G.buildings && G.buildings.cur) G.buildings.leave(true, true);
     if (this.cur) this.leave(true, true);
     if (P.inVehicle) P.leaveVehicle(true);
     const I = this.cur = { id: kind, variant: t.key, poi, name: titleCase(poi.name || ''), x0: t.x0, z0: t.z0, w: t.w, d: t.d, exitX: poi.front.x + poi.dir.x * 1.2, exitZ: poi.front.z + poi.dir.z * 1.2, exitYaw: poi.faceYaw, noWeapons: !!t.noWeapons, t, discoT: 0 };
+    I.toWorld = (lx, lz) => ({ x: t.x0 + lx, z: t.z0 + lz }); I.at = (lx, lz) => [t.x0 + lx, t.z0 + lz]; I.p = I.toWorld; I.p3 = (lx, y, lz) => ({ x: t.x0 + lx, y, z: t.z0 + lz }); I.yaw = (a) => a; I.y0 = 0; I.spots = t.spots; // the room far away: its own offsets are world offsets
     if (t.group) t.group.visible = true;
     P.interior = I; P.teleport(t.spawn.x, t.spawn.z, t.spawn.yaw, 0);
     G.sky.setInterior(true, t.tint, t.level);
@@ -973,9 +988,10 @@ export class Interiors {
     if (!silent && G.missions) G.missions.emit('enterInterior', I);
     return I;
   }
-  leaveFade() { const P = G.player; if (P.controlLocked) return; P.controlLocked = true; G.hud.fade(1, 0.3, () => { this.leave(); P.controlLocked = false; G.hud.fade(0, 0.45); }); if (G.audio) G.audio.play('door', 0.6); }
+  leaveFade() { const P = G.player; if (P.controlLocked) return; if (this.cur && this.cur.shell) { this.leave(); return; } P.controlLocked = true; G.hud.fade(1, 0.3, () => { this.leave(); P.controlLocked = false; G.hud.fade(0, 0.45); }); if (G.audio) G.audio.play('door', 0.6); }
   leave(force = false, keepPos = false) {
-    const I = this.cur, P = G.player; if (!I) { if (G.shops && G.shops.cur) G.shops.leave(force, keepPos); else if (G.buildings && G.buildings.cur) G.buildings.leave(force, keepPos); else if (G.garage && G.garage.cur) G.garage.forceLeave(keepPos); else if (G.modshops && G.modshops.S) G.modshops.forceLeave(keepPos); return; }
+    const I = this.cur, P = G.player; if (I && I.shell) { this._leaveInPlace(I, keepPos); return; }
+    if (!I) { if (G.shops && G.shops.cur) G.shops.leave(force, keepPos); else if (G.buildings && G.buildings.cur) G.buildings.leave(force, keepPos); else if (G.garage && G.garage.cur) G.garage.forceLeave(keepPos); else if (G.modshops && G.modshops.S) G.modshops.forceLeave(keepPos); return; }
     for (const p of this.npcs) if (!p.removed) G.peds.remove(p); this.npcs.length = 0;
     for (const v of this.vehicles) if (!v.removed) G.vehicles.removeVehicle(v); this.vehicles.length = 0;
     G.markers.remove(I.exitM); for (const m of I.markers) G.markers.remove(m);
@@ -986,6 +1002,55 @@ export class Interiors {
     if (G.audio) G.audio.setMusic(P.inVehicle ? 'radio' : 'off');
     if (!keepPos) P.teleport(I.exitX, I.exitZ, I.exitYaw);
     void force;
+  }
+  // ---- the room in its own building (inpoi.js): the same room, turned to face the street, entered by walking in
+  _enterInPlace(e, kind, poi, silent) {
+    const s = G.inworld.ensure(poiProvider, e); if (!s) return null;
+    const P = G.player, t = e.t, F = s.plan.F;
+    if (G.shops && G.shops.cur) G.shops.leave(true, true); if (G.buildings && G.buildings.cur) G.buildings.leave(true, true);
+    if (this.cur && this.cur.shell === s) return this.cur;
+    if (this.cur) this.leave(true, true);
+    if (P.inVehicle) P.leaveVehicle(true);
+    const W = (x, z) => ({ x: F.X(x, z), z: F.Z(x, z) });
+    const I = this.cur = { id: kind, variant: t.key, poi, name: titleCase(poi.name || ''), x0: t.x0, z0: t.z0, w: t.w, d: t.d, exitX: poi.front.x + poi.dir.x * 1.2, exitZ: poi.front.z + poi.dir.z * 1.2, exitYaw: poi.faceYaw, noWeapons: !!t.noWeapons, t, discoT: 0, inworld: true, shell: s, frame: F };
+    // the room's own offsets (from its corner) in the world: positions, [x, z] for argument lists, 3D points, headings
+    I.toWorld = (lx, lz) => W(t.x0 + lx, t.z0 + lz); I.at = (lx, lz) => { const q = I.toWorld(lx, lz); return [q.x, q.z]; }; I.p = (lx, lz) => I.toWorld(lx, lz);
+    I.p3 = (lx, y, lz) => { const q = I.toWorld(lx, lz); return { x: q.x, y: y + F.dy, z: q.z }; }; I.yaw = (a) => a + F.th; I.y0 = F.dy;
+    const sp = (o) => (o && typeof o.x === 'number' && typeof o.z === 'number' ? { ...o, ...W(o.x, o.z), ...(typeof o.yaw === 'number' ? { yaw: o.yaw + F.th } : {}), y: (o.y || 0) + F.dy } : o);
+    I.spots = {}; for (const k in t.spots || {}) { const v = t.spots[k]; I.spots[k] = Array.isArray(v) ? v.map(sp) : sp(v); }
+    P.interior = I; G.inworld.inside = s;
+    if (silent) { const q = W(t.spawn.x, t.spawn.z); P.teleport(q.x, q.z, t.spawn.yaw + F.th, F.dy); }
+    t.lights.forEach((l, i) => { const L = this.lights[i]; if (L) { const q = W(l[0], l[2]); L.position.set(q.x, l[1] + F.dy, q.z); L.color.setHex(l[3]); L.intensity = l[4] * 0.4; L.userData.base = l[4] * 0.4; L.userData.hex = l[3]; } });
+    for (let i = t.lights.length; i < 3; i++) this.lights[i].intensity = 0;
+    this._views(true);
+    const isRosa = poi.id === 'rosa';
+    for (const n of t.npcs) {
+      const look = randomLook(n.kind); if (n.look) Object.assign(look, n.look);
+      if (n.id === 'clerk' && isRosa) Object.assign(look, { skin: 0xc68a5c, hair: 0x9a9a98, shirt: 0xf0e8d8, jacket: 0xc8463c, pants: 0x4a2a2a, female: true, longHair: false, height: 0.94, hat: 0 });
+      const q = W(n.x, n.z), p = G.peds.spawn({ x: q.x, z: q.z, y: (n.y || 0) + F.dy, yaw: n.yaw + F.th, kind: n.kind, look, role: n.role || 'civ', faction: n.faction || 'civ', weapon: n.weapon || 'fists', state: 'scripted', anim: n.anim, persist: true, health: 80 });
+      p.ch.anim = n.anim; p.idleAnim = n.anim; p.interiorId = n.id; p.homeY = (n.y || 0) + F.dy; p.y = p.homeY; this.npcs.push(p);
+      if (n.id === 'clerk') I.clerk = p;
+    }
+    if (G.audio) G.audio.setMusic(t.music || 'off');
+    I.markers = G.economy.interiorMarkers(kind, I, { ...t, spots: I.spots }) || [];
+    if (!silent && G.missions) G.missions.emit('enterInterior', I);
+    return I;
+  }
+  _leaveInPlace(I, keepPos) {
+    const P = G.player, s = I.shell, was = P.interior === I;
+    for (const p of this.npcs) if (!p.removed) G.peds.remove(p); this.npcs.length = 0;
+    for (const v of this.vehicles) if (!v.removed) G.vehicles.removeVehicle(v); this.vehicles.length = 0;
+    for (const m of I.markers || []) G.markers.remove(m);
+    this.cur = null; if (was) P.interior = null; for (const l of this.lights) l.intensity = 0;
+    if (G.inworld.inside === s) G.inworld.inside = null;
+    if (G.audio && was) G.audio.setMusic(P.inVehicle ? 'radio' : 'off');
+    if (was && !keepPos) P.teleport(I.exitX, I.exitZ, I.exitYaw);
+    if (s.e.story && !s.dead) G.inworld.unload(s, true); // the story's room upstairs goes once its scene is over
+  }
+  // walking in and out of a place's room
+  inplaceInside(s, on) {
+    if (on) { if (!(this.cur && this.cur.shell === s)) this._enterInPlace(s.e, s.e.kind, s.e.poi, false); return; }
+    if (this.cur && this.cur.shell === s && !(G.missions && G.missions.active && this.cur.t.restricted)) this.leave(true, true);
   }
   // window views follow the clock outside: a day picture, a night picture, dimmed through dusk and cloud
   _views(force) {
@@ -998,6 +1063,7 @@ export class Interiors {
   }
   update(dt) {
     const mc = G.missions && G.missions.ctx; if (mc && mc._late) mc._late(dt); // cutscene staging runs after everyone has moved
+    if (G.inworld) { this._lockT = (this._lockT || 0) - dt; if (this._lockT <= 0) { this._lockT = 0.5; for (const s of G.inworld.shells.values()) if (s.prov === poiProvider && s.ready && s.e.kind === 'safehouse') { const own = G.economy && G.economy.owns(s.e.poi.id); for (const d of s.doors) d.locked = !own && !(this.cur && this.cur.shell === s); } } }
     const I = this.cur; if (!I) return;
     this._views(false);
     // keep seated people at seat height, disco lights

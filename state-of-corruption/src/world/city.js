@@ -4,7 +4,7 @@ import { G } from '../g.js';
 import { RNG, hash2, clamp } from '../util.js';
 import { Builder, lin, WHITE } from './geo.js';
 import { TEX, SIGN_UV, GENERIC_SIGNS, buildSignAtlas, BILLBOARD_COUNT, DECAL, SHOP_NAMES, SIGN_KIND, TOWER_LOGOS } from './textures.js';
-import { FX, facadeMaterial, patchGround, SHOP_KIND } from './facade.js';
+import { FX, facadeMaterial, patchGround, SHOP_KIND, holeOnly, floorCut } from './facade.js';
 import { buildCivic } from './civic.js';
 import * as M from './map.js';
 import { buildLandmarks } from './landmarks.js';
@@ -58,7 +58,7 @@ function makeMaterials(q) {
   world.signMats = [MATS.signs, MATS.billboards];
   MATS.roof = std({ map: TEX.roof, roughness: 0.95, ...nm(TEX.roof.userData.normal) });
   MATS.shingle = std({ map: TEX.shingle, roughness: 0.9, ...nm(TEX.shingle.userData.normal) });
-  MATS.concrete = std({ map: TEX.concrete, roughness: 0.9, ...nm(TEX.concrete.userData.normal, 1, 1, 0.8) });
+  MATS.concrete = floorCut(std({ map: TEX.concrete, roughness: 0.9, ...nm(TEX.concrete.userData.normal, 1, 1, 0.8) }), 'conc' + (hq ? 's' : 'l')); // block slabs: gives way to the floor of a room loaded in place
   MATS.metal = std({ map: TEX.metal, roughness: 0.55, metalness: 0.35, ...nm(TEX.metal.userData.normal) });
   MATS.grass = patchGround(lam({ map: TEX.grass }), { puddles: 0, vary: 0.42, refl: 0 }); MATS.grass.userData.noShadow = true;
   MATS.sand = patchGround(lam({ map: TEX.sand }), { puddles: 0, vary: 0.2, refl: 0 }); MATS.sand.userData.noShadow = true;
@@ -68,6 +68,8 @@ function makeMaterials(q) {
   MATS.flat = lam({});
   MATS.flat2 = lam({ side: THREE.DoubleSide });
   MATS.shiny = std({ roughness: 0.25, metalness: 0.8 });
+  // doors a room loaded in place opens up (facade holes, world/inworld.js): a house's front door, a warehouse's roll-up door
+  MATS.doorpanel = holeOnly(lam({}), 'door' + (hq ? 's' : 'l')); MATS.rolldoor = holeOnly(std({ map: TEX.metal, roughness: 0.55, metalness: 0.35, ...nm(TEX.metal.userData.normal) }), 'roll' + (hq ? 's' : 'l'));
   MATS.paint = lam({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); MATS.paint.userData.noShadow = true;
   MATS.neon = new THREE.MeshBasicMaterial({ vertexColors: true }); MATS.neon.userData.noShadow = true; MATS.neon.userData.noReceive = true;
   MATS.nightglow = new THREE.MeshBasicMaterial({ vertexColors: true }); MATS.nightglow.userData.noShadow = true; MATS.nightglow.userData.noReceive = true;
@@ -194,9 +196,13 @@ function awning(b, g, t0, t1, y0, col, dr) {
 function entrance(b, g, tc, cellW, cellH, y0, tint, dr, grand, u0 = 0) {
   const dw = Math.min(cellW - 0.5, grand ? 2.8 : 1.9) / 2, ph = Math.min(cellH, 3.4);
   const sc = mulc(tint, 0.8, 0.1);
-  obox(b, 'concrete', g, tc - cellW / 2 + 0.05, tc + cellW / 2 - 0.05, 0, u0 + 0.16, y0, y0 + ph, sc, false, 3);
-  oquad(b, 'flat', g, tc - dw, tc + dw, u0 + 0.17, y0, y0 + 2.5, DARK);
-  for (const sg of [-1, 1]) { oquad(b, 'shiny', g, tc + (sg < 0 ? -dw + 0.08 : 0.04), tc + (sg < 0 ? -0.04 : dw - 0.08), u0 + 0.18, y0 + 0.12, y0 + 2.36, [0.1, 0.13, 0.16]); obox(b, 'shiny', g, tc + sg * 0.16 - 0.02, tc + sg * 0.16 + 0.02, u0 + 0.18, u0 + 0.24, y0 + 0.9, y0 + 1.5, [1.2, 1.1, 0.8]); }
+  // the surround is two jambs and a lintel, so the doorway itself is open: the door is a pane of the glass facade material,
+  // which gives way to the lobby behind it when that room is built in place (world/inworld.js facade holes)
+  obox(b, 'concrete', g, tc - cellW / 2 + 0.05, tc - dw, 0, u0 + 0.16, y0, y0 + ph, sc, false, 3);
+  obox(b, 'concrete', g, tc + dw, tc + cellW / 2 - 0.05, 0, u0 + 0.16, y0, y0 + ph, sc, false, 3);
+  obox(b, 'concrete', g, tc - dw, tc + dw, 0, u0 + 0.16, y0 + 2.5, y0 + ph, sc, false, 3, { sides: FRONT3(g).sides, bottom: true });
+  b.setAux(0.37, dw * 2, 2.5, 1); oquad(b, 'glass', g, tc - dw, tc + dw, u0 + 0.1, y0, y0 + 2.5, lin(0x3a4a58, 1.1), [0, 0, 1 / 8, 1 / 8]); b.clearAux();
+  for (const sg of [-1, 1]) obox(b, 'shiny', g, tc + sg * 0.16 - 0.02, tc + sg * 0.16 + 0.02, u0 + 0.1, u0 + 0.16, y0 + 0.9, y0 + 1.5, [1.2, 1.1, 0.8]);
   oquad(b, 'nightglow', g, tc - dw, tc + dw, u0 + 0.18, y0 + 2.5, y0 + 2.7, [2.2, 1.9, 1.3]);
   const cw = grand ? Math.min(cellW * 0.7, 4.6) : dw + 0.5, out = grand ? 3.0 : 1.3, cy = y0 + (grand ? 3.3 : 2.85);
   obox(b, grand ? 'shiny' : 'flat', g, tc - cw, tc + cw, 0, u0 + out, cy, cy + 0.16, grand ? [0.3, 0.32, 0.36] : DARK, true);
@@ -414,8 +420,8 @@ function building(o) {
   const roofCol = lin(o.roofTint ?? ROOF_COLS[hash2((o.x0 * 3) | 0, (o.z1 * 7) | 0) % ROOF_COLS.length], 1.3);
   const w = o.x1 - o.x0, d = o.z1 - o.z0;
   const F = facadeWalls(b, st, o.x0, o.z0, o.x1, o.z1, y0, y1, tint, seed, variant);
-  if (o.collide !== false) G.col.addBox(o.x0, o.z0, o.x1, o.z1, 0, y1);
-  if (o.rect !== false) world.buildingRects.push({ x0: o.x0, z0: o.z0, x1: o.x1, z1: o.z1, h: o.h, block: o.block });
+  const bcol = o.collide !== false ? G.col.addBox(o.x0, o.z0, o.x1, o.z1, 0, y1) : null;
+  if (o.rect !== false) world.buildingRects.push({ x0: o.x0, z0: o.z0, x1: o.x1, z1: o.z1, h: o.h, block: o.block, col: bcol, y1, style: o.style });
   const edge = o.edge ?? o.shop ?? '';
   // ground-floor shops
   if (o.shop) { r.int(0, 3); for (const s of o.shop) shopfront(b, o, st, s, y0, r, dr, tint); }
@@ -444,10 +450,14 @@ function doorway(p, w = 1.9, h = 2.5) {
   const b = B(p.door.x, p.door.z), dx = p.dir.x, dz = p.dir.z;
   const g = { ax: p.door.x, az: p.door.z, tx: dz, tz: -dx, dx, dz, len: 0 };
   const big = w > 3;
-  obox(b, 'concrete', g, -w / 2 - 0.45, w / 2 + 0.45, 0.1, 0.4, CURB, CURB + h + 0.62, lin(big ? 0x2a2e36 : 0x4a4e56, 1.2), false, 3);
-  oquad(b, 'flat', g, -w / 2, w / 2, 0.41, CURB, CURB + h, lin(0x101216));
+  // a stone portal round an open doorway; the doors are a pane of the glass facade material, which gives way to the place's
+  // room behind when it is built in place (world/inworld.js facade holes, game/inpoi.js)
+  const pc = lin(big ? 0x2a2e36 : 0x4a4e56, 1.2);
+  obox(b, 'concrete', g, -w / 2 - 0.45, -w / 2, 0.1, 0.4, CURB, CURB + h + 0.62, pc, false, 3); obox(b, 'concrete', g, w / 2, w / 2 + 0.45, 0.1, 0.4, CURB, CURB + h + 0.62, pc, false, 3);
+  obox(b, 'concrete', g, -w / 2, w / 2, 0.1, 0.4, CURB + h, CURB + h + 0.62, pc, false, 3, { sides: FRONT3(g).sides, bottom: true });
+  b.setAux(0.61, w, h, 1); oquad(b, 'glass', g, -w / 2, w / 2, 0.3, CURB, CURB + h, lin(0x3a4a58, 1.1), [0, 0, 1 / 8, 1 / 8]); b.clearAux();
   const n = big ? 4 : 2, lw = w / n;
-  for (let k = 0; k < n; k++) { const t0 = -w / 2 + k * lw; oquad(b, 'shiny', g, t0 + 0.06, t0 + lw - 0.06, 0.42, CURB + 0.12, CURB + h - 0.1, [0.1, 0.13, 0.16]); const ht = k % 2 ? t0 + 0.14 : t0 + lw - 0.14; obox(b, 'shiny', g, ht - 0.02, ht + 0.02, 0.42, 0.49, CURB + 0.9, CURB + 1.5, [1.2, 1.1, 0.8]); }
+  for (let k = 0; k < n; k++) { const t0 = -w / 2 + k * lw; const ht = k % 2 ? t0 + 0.14 : t0 + lw - 0.14; obox(b, 'shiny', g, ht - 0.02, ht + 0.02, 0.3, 0.36, CURB + 0.9, CURB + 1.5, [1.2, 1.1, 0.8]); }
   oquad(b, 'nightglow', g, -w / 2, w / 2, 0.42, CURB + h, CURB + h + 0.22, [2.2, 1.9, 1.3]);
   G.props.addGlow(PX(g, 0, 0.7), CURB + h + 0.3, PZ(g, 0, 0.7), 0xffe2b0, 3.5);
 }
@@ -1080,8 +1090,11 @@ function genIronside(b, r) {
     const n = Math.floor((W.x1 - W.x0) / 9);
     for (let k = 0; k < n; k++) {
       const x = W.x0 + 4.5 + k * 9, z = W.z1;
-      bd.box('concrete', x - 2.5, CURB, z, x + 2.5, CURB + 4.7, z + 0.12, { col: lin(0x8a8c8e), tileW: 3, tileH: 3 });
-      bd.quad('metal', x - 2.2, CURB, z + 0.13, x + 2.2, CURB, z + 0.13, x + 2.2, CURB + 4.4, z + 0.13, x - 2.2, CURB + 4.4, z + 0.13, 0, 0, 1, 0, 0, 1.5, 3, dc[0], dc[1], dc[2]);
+      // the frame is two jambs and a head round an open doorway; the roll-up door gives way to the real one of the warehouse
+      // loaded in place behind it (world/inworld.js facade holes, game/inbldg.js)
+      const frc = lin(0x8a8c8e); for (const [a, c] of [[x - 2.5, x - 2.2], [x + 2.2, x + 2.5]]) bd.box('concrete', a, CURB, z, c, CURB + 4.7, z + 0.12, { col: frc, tileW: 3, tileH: 3 });
+      bd.box('concrete', x - 2.2, CURB + 4.4, z, x + 2.2, CURB + 4.7, z + 0.12, { col: frc, tileW: 3, tileH: 3, bottom: true });
+      bd.quad('rolldoor', x - 2.2, CURB, z + 0.13, x + 2.2, CURB, z + 0.13, x + 2.2, CURB + 4.4, z + 0.13, x - 2.2, CURB + 4.4, z + 0.13, 0, 0, 1, 0, 0, 1.5, 3, dc[0], dc[1], dc[2]);
       for (const sx of [-2.6, 2.6]) bd.cyl('flat', x + sx, z + 0.6, 0.09, 0.09, CURB, CURB + 1.0, 6, fc, 2, 2);
       registerEntrance({ kind: 'warehouse', roll: true, x: x, z: z + 0.15, dirX: 0, dirZ: 1, w: 4.4, district: b.district.id, buildingRect: { ...W }, h, y: CURB, group: 'wh_' + Math.round(W.x0) + '_' + Math.round(W.z0) });
     }
@@ -1155,9 +1168,11 @@ function house(b, l, r, faceDir, big) {
   // front door with a porch: step, posts and a small roof
   const dz = faceDir === 's' ? hz1 + 0.06 : hz0 - 0.06, dxm = hx0 + hw * 0.5, dcol = lin(r.pick([0x7a2a22, 0x2a4a6a, 0x3a3a3a, 0x5a3a22]));
   const zf = faceDir === 's' ? hz1 : hz0, g = { ax: dxm, az: zf, tx: fs, tz: 0, dx: 0, dz: fs, len: 0 };
-  obox(bd, 'flat', g, -0.78, 0.78, 0, 0.09, CURB, CURB + 2.4, trim);
-  oquad(bd, 'flat', g, -0.6, 0.6, 0.1, CURB, CURB + 2.2, dcol);
-  obox(bd, 'shiny', g, 0.38, 0.44, 0.1, 0.16, CURB + 1.0, CURB + 1.12, [1.2, 1.0, 0.6]);
+  // the door surround is two jambs and a head, so the doorway is open behind the painted door, which gives way to the real
+  // door of the house when its rooms are loaded in place (world/inworld.js facade holes, game/inbldg.js)
+  obox(bd, 'flat', g, -0.78, -0.6, 0, 0.09, CURB, CURB + 2.4, trim); obox(bd, 'flat', g, 0.6, 0.78, 0, 0.09, CURB, CURB + 2.4, trim); obox(bd, 'flat', g, -0.6, 0.6, 0, 0.09, CURB + 2.2, CURB + 2.4, trim, false, 4, { sides: FRONT3(g).sides, bottom: true });
+  oquad(bd, 'doorpanel', g, -0.6, 0.6, 0.1, CURB, CURB + 2.2, dcol);
+  obox(bd, 'doorpanel', g, 0.38, 0.44, 0.1, 0.16, CURB + 1.0, CURB + 1.12, [1.2, 1.0, 0.6]);
   const pw = big ? 3.2 : 2.0, pd = big ? 2.4 : 1.6;
   obox(bd, 'concrete', g, -pw, pw, 0, pd, CURB - 0.1, CURB + 0.22, lin(0xc0bcb0, 1.2), false, 2);
   obox(bd, 'flat', g, -pw - 0.2, pw + 0.2, 0, pd + 0.25, CURB + 2.7, CURB + 2.86, trim, true);

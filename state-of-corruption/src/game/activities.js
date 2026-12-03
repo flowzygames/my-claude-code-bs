@@ -159,7 +159,7 @@ export class Activities {
 
   // ---------------------------------------------------------------- random street encounters
   _spawnEncounter() {
-    const P = G.player, d = M.districtAt(P.x, P.z); if (!d || P.interior) return;
+    const P = G.player, d = M.districtAt(P.x, P.z); if (!d || P.remote) return;
     const roll = Math.random(), s = curbSpot(55, 120, P); if (!s) return;
     const e = { t: 0, peds: [], vehicles: [], done: false };
     if (roll < 0.34) { // mugging

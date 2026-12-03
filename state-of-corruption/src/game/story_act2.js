@@ -25,14 +25,14 @@ export function defineAct2(S) {
         else await exterior(m, cp, ['Sixth Street', 'Dot\'s Coffee'], { r: 26, h: 10 });
         // Dot's: a booth at the back, a detective with her coffee and a file she should not have
         await onSet(m, 'diner', cp, async (I, X, Z) => {
-          const ok = okOut || cast(m, 'okafor', X + 12.6, Z + 6.75, Math.PI);
-          m.seat(ok, X + 12.6, Z + 6.75, Math.PI); m.put(P, X + 7, Z + 8.3, Math.PI);
-          m.shot({ x: X + 7.4, y: 1.7, z: Z + 2.6 }, { x: X + 12.4, y: 1.1, z: Z + 6.6 }, { to: { x: X + 8.6, y: 1.5, z: Z + 3.6 }, dur: 9, fov: 40, sway: 0.3, light: ok });
+          const ok = okOut || cast(m, 'okafor', ...I.at(12.6, 6.75), I.yaw(Math.PI));
+          m.seat(ok, ...I.at(12.6, 6.75), I.yaw(Math.PI)); m.put(P, ...I.at(7, 8.3), I.yaw(Math.PI));
+          m.shot(I.p3(7.4, 1.7, 2.6), I.p3(12.4, 1.1, 6.6), { to: I.p3(8.6, 1.5, 3.6), dur: 9, fov: 40, sway: 0.3, light: ok });
           await m.fade(0, 0.6);
-          const w = m.walk(P, X + 10.9, Z + 6.0, { timeout: 7 });
+          const w = m.walk(P, ...I.at(10.9, 6.0), { timeout: 7 });
           m.stage({ VINCENT: P, OKAFOR: ok }, { face: false, noMaster: true });
           await m.d('OKAFOR', 'Vincent Cross. Grand theft auto, felony evading, accessory to armed robbery. Sit down. If I wanted you in cuffs, I would have sent a younger cop.', { shot: 'hold' });
-          await w; m.seat(P, X + 12.6, Z + 5.25, 0);
+          await w; m.seat(P, ...I.at(12.6, 5.25), I.yaw(0));
           await m.d('VINCENT', 'Internal Affairs. I thought you people were a rumour.', { shot: 'cu' });
           await m.d('OKAFOR', 'We are four detectives and a broken copier. Half the department wants me transferred. The other half has a pool on when.', { shot: 'cu', gest: 'shrug' });
           await m.d('OKAFOR', 'I worked your case, you know. Five years ago. Junior on the task force.', { shot: 'ots' });
@@ -134,9 +134,9 @@ export function defineAct2(S) {
       await opening(m, okw, { name: 'OKAFOR', noGreet: true, dist: 1.8 });
       await toDoor(m, cp, [okw], [['OKAFOR', 'Not on the street. Inside.']]);
       await onSet(m, 'diner', cp, async (I, X, Z) => {
-        const ok = okw; m.put(ok, X + 12.6, Z + 6.75, Math.PI);
-        m.seat(ok, X + 12.6, Z + 6.75, Math.PI); m.seat(P, X + 12.6, Z + 5.25, 0);
-        m.shot({ x: X + 9.0, y: 1.5, z: Z + 7.6 }, { x: X + 12.6, y: 1.05, z: Z + 6.0 }, { to: { x: X + 9.6, y: 1.4, z: Z + 7.0 }, dur: 7, fov: 40, sway: 0.3, light: ok });
+        const ok = okw; m.put(ok, ...I.at(12.6, 6.75), I.yaw(Math.PI));
+        m.seat(ok, ...I.at(12.6, 6.75), I.yaw(Math.PI)); m.seat(P, ...I.at(12.6, 5.25), I.yaw(0));
+        m.shot(I.p3(9.0, 1.5, 7.6), I.p3(12.6, 1.05, 6.0), { to: I.p3(9.6, 1.4, 7.0), dur: 7, fov: 40, sway: 0.3, light: ok });
         await m.fade(0, 0.6);
         m.stage({ VINCENT: P, OKAFOR: ok }, { face: false, noMaster: true });
         await m.d('OKAFOR', 'Tell me you have it.', { shot: 'cu' });
@@ -186,11 +186,11 @@ export function defineAct2(S) {
         G.sky.setTime(22.5); // he came in by day, perhaps; he leaves at night
         // the back room ('backroom': a card table under one bulb, the safe, the desk, crates of something): Petrov in the
         // chair that faces the door, as he has for forty years
-        const pet = petOut || cast(m, 'petrov', X + 3.6, Z + 2.45, 0.4);
-        m.seat(pet, X + 3.6, Z + 2.45, 0.4, { y: 0.02 }); m.put(P, X + 4.2, Z + 6.5, Math.PI);
-        m.shot({ x: X + 7.1, y: 1.85, z: Z + 0.9 }, { x: X + 3.9, y: 1.15, z: Z + 3.6 }, { to: { x: X + 6.7, y: 1.65, z: Z + 1.7 }, dur: 9, fov: 44, sway: 0.3, light: pet });
+        const pet = petOut || cast(m, 'petrov', ...I.at(3.6, 2.45), I.yaw(0.4));
+        m.seat(pet, ...I.at(3.6, 2.45), I.yaw(0.4), { y: 0.02 }); m.put(P, ...I.at(4.2, 6.5), I.yaw(Math.PI));
+        m.shot(I.p3(7.1, 1.85, 0.9), I.p3(3.9, 1.15, 3.6), { to: I.p3(6.7, 1.65, 1.7), dur: 9, fov: 44, sway: 0.3, light: pet });
         await m.fade(0, 0.6);
-        const w = m.walk(P, X + 4.9, Z + 4.85, { timeout: 6 });
+        const w = m.walk(P, ...I.at(4.9, 4.85), { timeout: 6 });
         m.stage({ VINCENT: P, PETROV: pet }, { face: false, noMaster: true });
         await m.d('PETROV', 'The wheelman. Come. Dmitri, a glass for the mechanic\'s son.', { shot: 'hold', gest: 'wave', after: () => { if (G.audio) G.audio.play('drink', 0.6); } });
         if (S.flags.cleanVireo) await m.d('PETROV', 'My nephew says you brought him a yellow Vireo without a scratch. In my business, this is a reference.', { shot: 'cu', expr: 'smile' });
@@ -293,8 +293,8 @@ export function defineAct2(S) {
         await toDoor(m, pd, [okW], [['OKAFOR', 'Leave the keys in it. A truck this honest should not be left alone on the street.']]);
         await onSet(m, 'bullpen', pd, async (I, X, Z) => {
           // the squad room ('bullpen': six desks, the board, the captain's glass box): in the aisle between the desks
-          const ok = okW; m.put(ok, X + 7.4, Z + 6.0, 0); m.put(P, X + 7.4, Z + 8.0, Math.PI);
-          m.shot({ x: X + 10.9, y: 2.2, z: Z + 10.6 }, { x: X + 7.4, y: 1.4, z: Z + 6.6 }, { to: { x: X + 10.2, y: 1.9, z: Z + 9.8 }, dur: 6, fov: 40, sway: 0.3, light: ok });
+          const ok = okW; m.put(ok, ...I.at(7.4, 6.0), I.yaw(0)); m.put(P, ...I.at(7.4, 8.0), I.yaw(Math.PI));
+          m.shot(I.p3(10.9, 2.2, 10.6), I.p3(7.4, 1.4, 6.6), { to: I.p3(10.2, 1.9, 9.8), dur: 6, fov: 40, sway: 0.3, light: ok });
           await m.fade(0, 0.5);
           await m.talk({ VINCENT: P, OKAFOR: ok }, [
             ['OKAFOR', 'Serial numbers filed off. Cash banded with City Hall wrappers. This is a career, Cross. Mine or theirs.', { shot: 'two' }],
@@ -442,9 +442,9 @@ export function defineAct2(S) {
       if (elOut) { await opening(m, elOut, { name: 'ELENA', dist: 1.9 }); if (elOut.ch) elOut.ch.weapon = 'none'; await toDoor(m, rp, [elOut]); }
       else if (P.inVehicle) P.leaveVehicle(true);
       await onSet(m, 'diner', rp, async (I, X, Z) => {
-        const izzy = cast(m, 'izzy', X + 12.6, Z + 5.25, 0), el = elOut || cast(m, 'elena', X + 12.6, Z + 6.75, Math.PI), rosa = cast(m, 'rosa', X + 9.4, Z + 4.4, 1.2);
-        m.seat(izzy, X + 12.6, Z + 5.25, 0); m.seat(el, X + 12.6, Z + 6.75, Math.PI); m.put(P, X + 10.7, Z + 6.1, Math.PI / 2);
-        m.shot({ x: X + 7.4, y: 1.8, z: Z + 8.6 }, { x: X + 12.2, y: 1.1, z: Z + 6 }, { to: { x: X + 8.4, y: 1.5, z: Z + 7.6 }, dur: 8, fov: 42, sway: 0.3 });
+        const izzy = cast(m, 'izzy', ...I.at(12.6, 5.25), I.yaw(0)), el = elOut || cast(m, 'elena', ...I.at(12.6, 6.75), I.yaw(Math.PI)), rosa = cast(m, 'rosa', ...I.at(9.4, 4.4), I.yaw(1.2));
+        m.seat(izzy, ...I.at(12.6, 5.25), I.yaw(0)); m.seat(el, ...I.at(12.6, 6.75), I.yaw(Math.PI)); m.put(P, ...I.at(10.7, 6.1), I.yaw(Math.PI / 2));
+        m.shot(I.p3(7.4, 1.8, 8.6), I.p3(12.2, 1.1, 6), { to: I.p3(8.4, 1.5, 7.6), dur: 8, fov: 42, sway: 0.3 });
         await m.fade(0, 0.6);
         await m.talk({ IZZY: izzy, VINCENT: P, ELENA: el, ROSA: rosa }, [
           ['IZZY', 'So your brother is a genius and a jerk. The ledger isn\'t on the laptop. The laptop is a key. The ledger lives on a server on the forty-first floor of Meridian Tower.', { shot: 'cu', to: 'VINCENT' }],
@@ -535,11 +535,11 @@ export function defineAct2(S) {
         for (const p of G.interiors.npcs) if (!p.removed) G.peds.remove(p);
         // Lang's floor ('penthouse': glass on two sides, her desk on a rug, the harbour model under glass): she is at the
         // window with the city at her back, and turns from it as he comes in past the model
-        const lang = cast(m, 'lang', X + 11.6, Z + 1.4, Math.PI); m.put(P, X + 12.6, Z + 10.4, Math.PI);
-        m.shot({ x: X + 7.0, y: 1.55, z: Z + 6.6 }, { x: X + 11.6, y: 1.5, z: Z + 1.4 }, { toLook: { x: X + 12.2, y: 1.5, z: Z + 5.4 }, dur: 6, fov: 40, sway: 0.4, light: lang }); sting('low');
+        const lang = cast(m, 'lang', ...I2.at(11.6, 1.4), I2.yaw(Math.PI)); m.put(P, ...I2.at(12.6, 10.4), I2.yaw(Math.PI));
+        m.shot(I2.p3(7.0, 1.55, 6.6), I2.p3(11.6, 1.5, 1.4), { toLook: I2.p3(12.2, 1.5, 5.4), dur: 6, fov: 40, sway: 0.4, light: lang }); sting('low');
         await m.fade(0, 0.5);
-        m.walk(P, X + 12.6, Z + 8.3, { timeout: 4 });
-        await m.walk(lang, X + 12.2, Z + 5.6, { timeout: 7 }); face(lang, P); face(P, lang);
+        m.walk(P, ...I2.at(12.6, 8.3), { timeout: 4 });
+        await m.walk(lang, ...I2.at(12.2, 5.6), { timeout: 7 }); face(lang, P); face(P, lang);
         await m.talk({ VINCENT: P, LANG: lang }, [
           ['LANG', 'Mister Cross. Please. Lower that. You will frighten the cellist.', { shot: 'cu', gest: '' }],
           ['LANG', 'Victoria Lang. You have your father\'s hands, and your brother\'s regrettable initiative.', { shot: 'ots' }],
@@ -614,12 +614,12 @@ export function defineAct2(S) {
         // ---- inside: Rosa is hit
         await onSet(m, 'diner', rp, async (I, X, Z) => {
           m.mood('fire');
-          const rosa = cast(m, 'rosa', X + 8.6, Z + 4.9, Math.PI / 2), el = cast(m, 'elena', X + 9.4, Z + 5.9, -2.4, { anim: 'kneel' });
-          m.seat(rosa, X + 8.6, Z + 4.9, Math.PI / 2, { anim: 'dead', y: 0 }); rosa.ch.deathDir = 1; m.seat(el, X + 9.4, Z + 5.9, -2.4, { anim: 'kneel' });
-          m.put(P, X + 7, Z + 8.4, Math.PI);
-          m.shot({ x: X + 11.8, y: 2.3, z: Z + 8.4 }, { x: X + 8.8, y: 0.5, z: Z + 5.2 }, { to: { x: X + 11, y: 1.9, z: Z + 7.6 }, dur: 8, fov: 40, sway: 0.8 });
+          const rosa = cast(m, 'rosa', ...I.at(8.6, 4.9), I.yaw(Math.PI / 2)), el = cast(m, 'elena', ...I.at(9.4, 5.9), I.yaw(-2.4), { anim: 'kneel' });
+          m.seat(rosa, ...I.at(8.6, 4.9), I.yaw(Math.PI / 2), { anim: 'dead', y: 0 }); rosa.ch.deathDir = 1; m.seat(el, ...I.at(9.4, 5.9), I.yaw(-2.4), { anim: 'kneel' });
+          m.put(P, ...I.at(7, 8.4), I.yaw(Math.PI));
+          m.shot(I.p3(11.8, 2.3, 8.4), I.p3(8.8, 0.5, 5.2), { to: I.p3(11, 1.9, 7.6), dur: 8, fov: 40, sway: 0.8 });
           await m.fade(0, 0.5); sting('sad');
-          const w = m.walk(P, X + 7.9, Z + 6.0, { run: true, anim: 'kneel', timeout: 4 });
+          const w = m.walk(P, ...I.at(7.9, 6.0), { run: true, anim: 'kneel', timeout: 4 });
           m.stage({ VINCENT: P, ELENA: el, ROSA: rosa }, { face: false, noMaster: true });
           await m.d('ELENA', 'Vincent! She\'s hit. She pushed me behind the counter, she just', { shot: 'cu', to: 'VINCENT', expr: 'fear' });
           await m.d('ROSA', 'Stop shouting. It is my side. I have had worse from the fryer.', { shot: 'high', to: 'VINCENT', gest: '', expr: 'sad' });

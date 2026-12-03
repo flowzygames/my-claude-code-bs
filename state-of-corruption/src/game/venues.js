@@ -21,6 +21,8 @@ const _c = new THREE.Color(), _m = new THREE.Matrix4();
 const DRESS = ['suit', 'white', 'kingpin', 'leather'];
 const say = (p, key, force = false) => p && !p.dead && !p.removed && p.say(key, force);
 const kb = () => G.input && G.input.lastDevice === 'kbm';
+// a point dx, dz away from o along the axes it was laid out on (rooms in place are turned to face their street)
+const off = (o, dx, dz) => { const t = o.frot || 0, c = Math.cos(t), s = Math.sin(t); return { x: o.x + c * dx + s * dz, z: o.z - s * dx + c * dz }; };
 
 export class Venues {
   constructor() { this.reset(); this.ext = { club: null, bouncer: null, queue: [], t: 0, music: false }; }
@@ -156,25 +158,25 @@ export class Venues {
         const H = V.hotel; for (const m of V.marks) {
           if (m.type === 'elevator' && !m.area) add({ x: m.x, z: m.z, r: 1.3, when: main, prompt: () => this._hasRoom(I) ? `Elevator — floor ${H.floor}` : 'Elevator — key card only', onUse: () => ok() && (this._hasRoom(I) || I.night ? this._goto(I, 'corridor') : (say(I.clerk, 'hotelDesk', true), help('The elevators need a room key. <b>The front desk</b> sells rooms.', 4))) });
           if (m.type === 'elevator' && m.area === 'corridor') add({ x: m.x, z: m.z, r: 1.2, when: inA('corridor'), prompt: () => 'Elevator — lobby', onUse: () => ok() && this._goto(I, 'main') });
-          if (m.type === 'roomdoor') add({ x: m.x, z: m.z, r: 0.9, when: inA('room'), prompt: () => 'Back to the corridor', onUse: () => ok() && this._goto(I, 'corridor', H.mine) });
+          if (m.type === 'roomdoor' && !I.L.inworld) add({ x: m.x, z: m.z, r: 0.9, when: inA('room'), prompt: () => 'Back to the corridor', onUse: () => ok() && this._goto(I, 'corridor', H.mine) });
         }
-        for (const d of H.doors) add({ x: d.x, z: d.z, r: 0.8, when: inA('corridor'), prompt: () => d === H.mine ? `Room ${d.num} — your room` : `Room ${d.num}`, onUse: () => ok() && (d === H.mine && (this._hasRoom(I) || P.items.has('lockpick')) ? this._goto(I, 'room') : this._knock(d)) });
+        for (const d of H.doors) add({ x: d.x, z: d.z, r: 0.8, when: inA('corridor'), prompt: () => d === H.mine ? `Room ${d.num} — your room` : `Room ${d.num}`, onUse: () => ok() && (d === H.mine && (this._hasRoom(I) || P.items.has('lockpick')) ? (I.shell && I.shell.roomDoor ? (I.shell.roomDoor.locked = false, I.shell.roomDoor.unlockT = G.time) : this._goto(I, 'room')) : this._knock(d)) });
         if (V.spots.bed) add({ x: V.spots.bed.x, z: V.spots.bed.z, r: 1.0, style: 'ring', color: 0x6fd08c, when: inA('room'), prompt: () => 'Sleep & save', onUse: () => ok() && G.economy.sleep() });
         break;
       }
       case 'corporate': {
         for (const m of V.marks) { if (m.type === 'elevator' && !m.area) add({ x: m.x, z: m.z, r: 1.4, when: main, prompt: () => 'Elevator — office floor', onUse: () => ok() && this._goto(I, 'floor') }); if (m.type === 'elevator' && m.area === 'floor') add({ x: m.x, z: m.z, r: 1.4, when: inA('floor'), prompt: () => 'Elevator — lobby', onUse: () => ok() && this._goto(I, 'main') }); }
-        const T = V.spots.turnstile; if (T) add({ x: T.x, z: T.z, r: 1.6, when: () => main() && !this._passOk(I) && G.player.z > T.z0, prompt: () => 'Hop the turnstiles', onUse: () => ok() && this._hop(I) });
+        const T = V.spots.turnstile; if (T) add({ x: T.x, z: T.z, r: 1.6, when: () => main() && !this._passOk(I) && (I.L.frame ? I.L.frame.sz(G.player.x, G.player.z) > T.z0 : G.player.z > T.z0), prompt: () => 'Hop the turnstiles', onUse: () => ok() && this._hop(I) });
         break;
       }
       case 'cinema': {
         for (const m of V.marks) { if (m.type === 'screen') add({ x: m.x, z: m.z, r: 1.1, when: main, prompt: () => this._ticketOk(I) ? 'Screen 1 — NEON RAIN 2' : 'Screen 1 — tickets at the counter', onUse: () => ok() && (this._ticketOk(I) || !I.open ? this._goto(I, 'screen') : (say(I.clerk, 'cinemaStaff', true), help('You need a <b>ticket</b> from the concession counter.', 3))) }); if (m.type === 'exitscreen') add({ x: m.x, z: m.z, r: 1.0, when: inA('screen'), prompt: () => 'Back to the lobby', onUse: () => ok() && this._goto(I, 'main') }); }
-        for (const s of V.seatsFilm || []) if (!s.taken && (s.z - L.v.areas.screen.z0) > 9) add({ x: s.x, z: s.z, r: 0.45, when: () => inA('screen')() && !s.taken, prompt: () => 'Watch the film', onUse: () => ok() && this._film(I, s) });
+        for (const s of V.seatsFilm || []) if (!s.taken && (L.inworld || (s.z - L.v.areas.screen.z0) > 9)) add({ x: s.x, z: s.z, r: 0.45, when: () => inA('screen')() && !s.taken, prompt: () => 'Watch the film', onUse: () => ok() && this._film(I, s) });
         break;
       }
       case 'club': {
         const D = V.dance; if (D) add({ x: (D.x0 + D.x1) / 2, z: (D.z0 + D.z1) / 2, r: 2.4, when: () => main() && I.open && !I.rob, prompt: () => 'Dance', onUse: () => ok() && this._dance(I) });
-        const vr = V.vipRope; if (vr) add({ x: vr.x, z: vr.z + 0.7, r: 1.2, when: () => main() && I.open && !this._vipOpen(I), prompt: () => 'VIP — bottle service or a famous face', onUse: () => ok() && this._vip(I) });
+        const vr = V.vipRope; if (vr) add({ ...off(vr, 0, 0.7), r: 1.2, when: () => main() && I.open && !this._vipOpen(I), prompt: () => 'VIP — bottle service or a famous face', onUse: () => ok() && this._vip(I) });
         break;
       }
       case 'dealer': (I.v.cars || []).forEach((v) => add({ x: v.x + Math.sin(v.yaw + Math.PI / 2) * 1.6, z: v.z + Math.cos(v.yaw + Math.PI / 2) * 1.6, r: 1.3, when: () => S.cur === I && !v.removed && !v.sold, prompt: () => `Buy the ${VT[v.type] ? VT[v.type].name : v.type} — ${fmtMoney(v.price)}`, onUse: () => ok() && this._buyCar(I, v) })); break;
@@ -185,6 +187,7 @@ export class Venues {
   // ---- areas: stairs, elevators and doors between the parts of one venue (a short fade covers the move)
   _goto(I, area, at = null) {
     const P = G.player, L = I.L, A = area === 'main' ? null : L.v.areas[area]; if (area !== 'main' && !A) return;
+    if (L.inworld) { this._ride(I, area); return; }
     P.controlLocked = true; if (G.audio) G.audio.play(area === 'main' || A.lift ? 'door' : 'door', 0.5);
     G.hud.fade(1, 0.22, () => {
       if (G.shops.cur !== I) { P.controlLocked = false; G.hud.fade(0, 0.3); return; }
@@ -197,15 +200,24 @@ export class Venues {
   _mainSpot(I) { const V = I.L.v, k = I.L.kind; if (k === 'bank' && V.spots.stairsTop) return V.spots.stairsTop; const m = V.marks.find((q) => (q.type === 'elevator' || q.type === 'screen') && !q.area); if (m) return { x: m.x, z: m.z + 0.6, yaw: Math.PI }; return I.L.spots.front; }
   _lights(I, area) {
     const lights = G.interiors.lights, L = I.L;
-    if (area === 'main') { L.lights.forEach((l, i) => { const Lt = lights[i]; if (!Lt) return; Lt.position.set(l[0], l[1], l[2]); Lt.color.setHex(l[3]); Lt.intensity = Lt.userData.base = l[4] * 0.4 * (I.night ? 0.4 : 1); }); G.sky.setInterior(true, L.tint, L.level * (I.night ? 0.5 : 1)); }
-    else { const A = L.v.areas[area]; A.lights.forEach((l, i) => { const Lt = lights[i]; if (!Lt) return; Lt.position.set(l[0], l[1], l[2]); Lt.color.setHex(l[3]); Lt.intensity = Lt.userData.base = l[4] * 0.4 * (I.night && area !== 'vault' ? 0.5 : 1); }); G.sky.setInterior(true, A.tint, A.level * (I.night ? 0.6 : 1)); }
+    if (area === 'main') { L.lights.forEach((l, i) => { const Lt = lights[i]; if (!Lt) return; Lt.position.set(l[0], l[1], l[2]); Lt.color.setHex(l[3]); Lt.intensity = Lt.userData.base = l[4] * 0.4 * (I.night ? 0.4 : 1); }); if (L.inworld) { if (I.shell) I.shell.look = { tint: L.tint, level: L.level * (I.night ? 0.5 : 1) }; } else G.sky.setInterior(true, L.tint, L.level * (I.night ? 0.5 : 1)); }
+    else { const A = L.v.areas[area]; A.lights.forEach((l, i) => { const Lt = lights[i]; if (!Lt) return; Lt.position.set(l[0], l[1], l[2]); Lt.color.setHex(l[3]); Lt.intensity = Lt.userData.base = l[4] * 0.4 * (I.night && area !== 'vault' ? 0.5 : 1); }); if (L.inworld) { if (I.shell) I.shell.look = { tint: A.tint, level: A.level * (I.night ? 0.6 : 1) }; } else G.sky.setInterior(true, A.tint, A.level * (I.night ? 0.6 : 1)); }
     if (G.audio && I.K.music && I.open) G.audio.setMusic(area === 'main' ? I.K.music : I.K.music === 'club' ? 'clubOut' : 'off');
   }
   inArea(I) { return I.v ? I.v.area : 'main'; }
+  // in place: which level the player is on, from where they stand (the vault, the stair down, a floor upstairs)
+  _areaAt(I) { const P = G.player, s = I.shell; if (!s) return 'main'; for (const v of s.ins) if (v.area && P.x > v.x0 && P.x < v.x1 && P.z > v.z0 && P.z < v.z1 && P.y > v.y0 && P.y < v.y1) return v.area === 'stair' ? (P.y < -1.8 ? 'vault' : 'main') : v.area; return 'main'; }
+  // the lift between the lobby and the floor upstairs (the hotel corridor, the office floor, the cinema's screen)
+  _ride(I, area) {
+    const p = I.shell && I.shell.plan, a = p && p.annex; if (!a || !a.lob || a.failed) return;
+    const lift = G.inworld.lift, down = area === 'main', lob = { x: a.lob.x, z: a.lob.z, y: 0, yaw: a.lob.yaw }, up = { x: a.up.x, z: a.up.z, y: a.DY, yaw: a.up.yaw };
+    lift.go(down ? up : lob, down ? lob : up, () => { if (G.shops.cur === I) { I.v.area = down ? 'main' : area; this._lights(I, I.v.area); if (area === 'room' && I.L.kind === 'hotel') help('<b>The bed</b> saves the game and passes the night.', 4); } });
+  }
 
   // ================================================================ per frame
   onUpdate(I, dt) {
     if (!I.v) return; const v = I.v, L = I.L, P = G.player; v.t += dt;
+    if (L.inworld && !(G.inworld && G.inworld.lift.busy)) { const a = this._areaAt(I); if (a !== v.area) { v.area = a; this._lights(I, a); } }
     // extras: sit, eat, read, train, play; panicked ones belong to the shop system now
     for (const c of v.extras) { if (c.dead || c.removed || !c.sm || !c.sm.s.startsWith('v_')) continue; c.sm.t -= dt; if (c.sm.t <= 0) { c.sm.t = rand(6, 16); if (c.gym) this._gymBeat(c); else if (c.idleAnim === 'sitTalk' || c.idleAnim === 'sit') { c.idleAnim = chance(0.5) ? 'sitTalk' : 'sit'; if (chance(0.12)) say(c, this._patronBark(L.kind)); } else if (c.idleAnim === 'dance' && v.dance) this._drift(c, v); } }
     for (const s of v.staff) if (!s.dead && !s.removed && s.state === 'scripted') { if (I.rob || (I.crime && I.al.st === 'alarm')) { if (s.idleAnim !== 'cower' && s.idleAnim !== 'handsup') s.idleAnim = s.shopRole === 'teller' ? 'handsup' : 'cower'; } else if (s.shopRole === 'cook' && chance(dt * 0.05)) { s.idleAnim = s.idleAnim === 'talk' ? 'idle' : 'talk'; if (chance(0.3) && dist2(s.x, s.z, P.x, P.z) < 30) say(s, 'kitchenCook'); } }
@@ -267,8 +279,8 @@ export class Venues {
   _pass(I) { const P = G.player; if (!I.open) return true; if (DRESS.includes(P.outfit) || (G.economy.level && G.economy.level() >= 5)) { this.pass = { id: I.shop.id, day: G.sky.dayCount }; G.hud.pickupText('Visitor pass — the turnstiles will let you through'); say(I.clerk, 'towerSecurity', true); return true; } say(I.clerk, 'towerSecurity', true); help('"Who are you here to see?" Security doesn\'t buy it. A <b>suit</b> would help, or a bribe.', 5); this._bribePass(I); return true; }
   async _bribePass(I) { const S = G.shops, P = G.player; const i = await S.ui.menu('SECURITY DESK', '"Name of the person you\'re seeing?"', [{ label: 'Slide $250 across the desk', hint: 'he looks at the cameras, then at the money', disabled: P.money < 250 }, { label: 'Never mind', hint: '' }]); if (i === 0 && S.cur === I) { G.economy.spend(250); this.pass = { id: I.shop.id, day: G.sky.dayCount }; G.hud.pickupText('Visitor pass'); } }
   _passOk(I) { return (this.pass && this.pass.id === I.shop.id && this.pass.day === G.sky.dayCount) || !I.open; }
-  _hop(I) { const P = G.player, T = I.L.v.spots.turnstile; P.teleport(P.x, T.z0 - 0.9, Math.PI, 0); if (G.audio) G.audio.play('grunt', 0.4); if (I.open) { I.crime = true; I.trespT = 6; const g = I.guard || I.clerk; say(g, 'towerSecurity', true); help('You hopped the turnstiles. <b>Security saw it.</b>', 3); setTimeout(() => { if (G.shops.cur === I && !I.rob) G.shops._trigger(I, 'panic'); }, 6000); } }
-  _turnTick(I) { const P = G.player, ok = this._passOk(I); for (const t of I.L.v.turn || []) { const near = ok && Math.abs(P.x - t.x) < t.w / 2 + 0.6 && Math.abs(P.z - t.z) < 1.6; t.col.dead = near || (ok && I.night); if (t.flap) t.flap.rotation.y += ((near ? Math.PI / 2 : 0) - t.flap.rotation.y) * 0.2; } }
+  _hop(I) { const P = G.player, T = I.L.v.spots.turnstile, F = I.L.frame; if (F) { const sx = F.sx(P.x, P.z), z = T.z0 - 0.9; P.teleport(F.X(sx, z), F.Z(sx, z), F.yaw(Math.PI), 0); } else P.teleport(P.x, T.z0 - 0.9, Math.PI, 0); if (G.audio) G.audio.play('grunt', 0.4); if (I.open) { I.crime = true; I.trespT = 6; const g = I.guard || I.clerk; say(g, 'towerSecurity', true); help('You hopped the turnstiles. <b>Security saw it.</b>', 3); setTimeout(() => { if (G.shops.cur === I && !I.rob) G.shops._trigger(I, 'panic'); }, 6000); } }
+  _turnTick(I) { const P = G.player, ok = this._passOk(I), F = I.L.frame; for (const t of I.L.v.turn || []) { const near = ok && (F ? Math.abs(F.sx(P.x, P.z) - F.sx(t.x, t.z)) < t.w / 2 + 0.6 && Math.abs(F.sz(P.x, P.z) - F.sz(t.x, t.z)) < 1.6 : Math.abs(P.x - t.x) < t.w / 2 + 0.6 && Math.abs(P.z - t.z) < 1.6); t.col.dead = near || (ok && I.night); if (t.flap) t.flap.rotation.y += ((t.frot || 0) + (near ? Math.PI / 2 : 0) - t.flap.rotation.y) * 0.2; } }
   // ---- the car dealer
   _showroom(I) { const V = I.L.v, r = I.v.r, tiers = { CROWN: ['tempest', 'vesta', 'vireo'], VISTA: ['tempest', 'vesta', 'vireo'] }[I.shop.district] || ['mesa', 'calder', 'brigand']; (V.spots.cars || []).forEach((s, i) => { const type = VT[tiers[i]] ? tiers[i] : Object.keys(VT)[i]; const v = G.vehicles.spawn(type, s.x, s.z, s.yaw, { parked: true, owner: 'parked', locked: true, color: r.pick(VT[type].colors || [0xc8c8c8]) }); v.y = 0.06; v.type = type; v.price = Math.round((VT[type].price || 18000) * (0.85 + r.next() * 0.2) / 100) * 100; I.v.cars.push(v); }); }
   async _buyCar(I, v) {
@@ -323,7 +335,7 @@ export class Venues {
     const v = I.v, P = VP(), t = v.t, open = I.open && !I.powerOff, beat = (t * 2.07) % 1, kick = beat < 0.12 ? 1 : 0, T = P.tiles, grid = P.tileGrid;
     if (T && T.visible && grid) { const n = T.count, ph = Math.floor(t * 2.07); for (let i = 0; i < n; i++) { const x = i % grid.nx, z = Math.floor(i / grid.nx); let h = 0, l = 0.04; if (open) { const mode = Math.floor(t / 8) % 3; if (mode === 0) { h = ((x + z) * 0.08 + t * 0.15) % 1; l = (x + z + ph) % 3 === 0 ? 0.55 : 0.18; } else if (mode === 1) { const d = Math.hypot(x - grid.nx / 2, z - grid.nz / 2); h = (0.75 + d * 0.03) % 1; l = Math.abs(((d - t * 4) % 3 + 3) % 3 - 1.5) < 0.5 ? 0.6 : 0.1; } else { h = (z * 0.12 + 0.55) % 1; l = (x + ph) % 4 === 0 ? 0.6 : 0.12; } } T.setColorAt(i, _c.setHSL(h, 1, l)); } if (T.instanceColor) T.instanceColor.needsUpdate = true; }
     P.beams.forEach((b, k) => { if (!b.visible) return; b.material.opacity = open ? 0.09 + kick * 0.06 : 0; b.rotation.set(Math.sin(t * 0.7 + k) * 0.55, 0, Math.cos(t * 0.53 + k * 1.3) * 0.55); b.material.color.setHSL((t * 0.05 + k / 6) % 1, 1, 0.55); });
-    P.lasers.forEach((l, k) => { if (!l.visible) return; l.material.opacity = open && Math.floor(t / 4) % 2 === 0 ? 0.8 : 0; l.rotation.set(-0.12 + Math.sin(t * 1.3 + k) * 0.08, (k - 3.5) * 0.12 + Math.sin(t * 0.8) * 0.3, 0); l.material.color.setHSL(0.33 + Math.sin(t * 0.2) * 0.1, 1, 0.5); });
+    P.lasers.forEach((l, k) => { if (!l.visible) return; l.material.opacity = open && Math.floor(t / 4) % 2 === 0 ? 0.8 : 0; l.rotation.order = 'YXZ'; l.rotation.set(-0.12 + Math.sin(t * 1.3 + k) * 0.08, (k - 3.5) * 0.12 + Math.sin(t * 0.8) * 0.3 + (I.L.frot || 0), 0); l.material.color.setHSL(0.33 + Math.sin(t * 0.2) * 0.1, 1, 0.5); });
     if (P.ball.visible) P.ball.rotation.y += dt * 0.6;
     P.fog.forEach((f, k) => { if (!f.visible) return; f.material.opacity = open ? 0.12 + Math.sin(t * 0.3 + k) * 0.05 : 0.03; f.position.y = 0.6 + Math.sin(t * 0.2 + k) * 0.2; f.material.color.setHSL((t * 0.03 + k * 0.1) % 1, 0.6, 0.55); });
     if (P.led.visible) P.led.material.color.setHSL((t * 0.08) % 1, 0.8, open ? 0.5 + kick * 0.2 : 0.05);
@@ -349,13 +361,13 @@ export class Venues {
     const V = I.L.v, S = G.shops, vt = V.vault; if (!vt) return; const P = G.player;
     const st = I.v.vault = { gate: 'locked', door: 'locked', tl: 0, drill: null, cash: vt.carts.map(() => Math.round(rand(14000, 32000) * districtInfo(I.shop.district).mul * (I.night ? 1.2 : 1) / 100) * 100), gold: true, boxes: vt.boxes.map(() => true), keycard: false, code: String(randInt(100000, 999999)), knowCode: false, dispatched: false };
     const inMain = () => S.cur === I && I.v.area === 'main', inV = () => S.cur === I && I.v.area === 'vault';
-    if (V.spots.stairsTop) add({ x: V.spots.stairsTop.x, z: V.spots.stairsTop.z, r: 0.9, when: inMain, prompt: () => 'Stairs — vault level', onUse: () => ok() && this._goto(I, 'vault') });
-    add({ x: vt.up.x, z: vt.up.z, r: 0.9, when: inV, prompt: () => 'Stairs — up', onUse: () => ok() && this._goto(I, 'main') });
+    if (V.spots.stairsTop && !I.L.inworld) add({ x: V.spots.stairsTop.x, z: V.spots.stairsTop.z, r: 0.9, when: inMain, prompt: () => 'Stairs — vault level', onUse: () => ok() && this._goto(I, 'vault') });
+    if (!I.L.inworld) add({ x: vt.up.x, z: vt.up.z, r: 0.9, when: inV, prompt: () => 'Stairs — up', onUse: () => ok() && this._goto(I, 'main') });
     if (I.v.banker) { const b = I.v.banker; add({ x: b.x, z: b.z, r: 1.6, when: () => inMain() && !b.dead && !st.keycard && (I.rob || S._aimAt(b, 6)), prompt: () => 'Banker — the vault keycard and time-lock code', onUse: () => ok() && this._banker(I, b) }); }
-    add({ x: vt.gate.x, z: vt.gate.z + 0.7, r: 1.0, when: () => inV() && st.gate !== 'open', prompt: () => 'Vault gate' + (st.keycard ? ' — swipe the keycard' : ''), onUse: () => ok() && this._gate(I) });
-    add({ x: vt.door.x - 0.9, z: vt.door.z, r: 1.1, when: () => inV() && st.gate === 'open' && st.door !== 'open', prompt: () => st.tl > 0 ? `Time lock — ${Math.ceil(st.tl)} s` : st.drill ? (st.drill.jam ? 'Free the drill bit' : `Drilling… ${Math.round(st.drill.p * 100)}%`) : 'The vault door', onUse: () => ok() && this._vdoor(I) });
-    vt.carts.forEach((c, k) => add({ x: c.x - 0.9, z: c.z, r: 0.9, when: () => inV() && st.door === 'open' && st.cash[k] > 0, prompt: () => `Cash cart — ${fmtMoney(st.cash[k])}`, onUse: () => ok() && this._channel(I, 'BAGGING CASH', 3.2, () => this._takeCash(I, k), null, true) }));
-    add({ x: vt.gold.x - 0.9, z: vt.gold.z, r: 0.9, when: () => inV() && st.door === 'open' && st.gold, prompt: () => 'Gold bars', onUse: () => ok() && this._channel(I, 'LOADING GOLD', 2.6, () => this._takeGold(I), null, true) });
+    add({ ...off(vt.gate, 0, 0.7), r: 1.0, when: () => inV() && st.gate !== 'open', prompt: () => 'Vault gate' + (st.keycard ? ' — swipe the keycard' : ''), onUse: () => ok() && this._gate(I) });
+    add({ ...off(vt.door, -0.9, 0), r: 1.1, when: () => inV() && st.gate === 'open' && st.door !== 'open', prompt: () => st.tl > 0 ? `Time lock — ${Math.ceil(st.tl)} s` : st.drill ? (st.drill.jam ? 'Free the drill bit' : `Drilling… ${Math.round(st.drill.p * 100)}%`) : 'The vault door', onUse: () => ok() && this._vdoor(I) });
+    vt.carts.forEach((c, k) => add({ ...off(c, -0.9, 0), r: 0.9, when: () => inV() && st.door === 'open' && st.cash[k] > 0, prompt: () => `Cash cart — ${fmtMoney(st.cash[k])}`, onUse: () => ok() && this._channel(I, 'BAGGING CASH', 3.2, () => this._takeCash(I, k), null, true) }));
+    add({ ...off(vt.gold, -0.9, 0), r: 0.9, when: () => inV() && st.door === 'open' && st.gold, prompt: () => 'Gold bars', onUse: () => ok() && this._channel(I, 'LOADING GOLD', 2.6, () => this._takeGold(I), null, true) });
     vt.boxes.forEach((b, k) => add({ x: b.x, z: b.z, r: 0.8, when: () => inV() && st.gate === 'open' && st.boxes[k], prompt: () => P.items.has('drill') ? 'Drill a deposit box' : P.items.has('crowbar') ? 'Pry open a deposit box' : 'Deposit box — needs a drill or a crowbar', onUse: () => ok() && (P.items.has('drill') || P.items.has('crowbar')) && this._channel(I, 'OPENING A BOX', P.items.has('drill') ? 3 : 4.5, () => this._box(I, k), null, true) }));
   }
   _banker(I, b) { const st = I.v.vault; I.crime = true; if (!G.player.ch.look.mask) I.sawFace = true; b.idleAnim = 'handsup'; say(b, 'bankManager', true); st.keycard = true; st.knowCode = true; help(`The banker hands over the <b>vault keycard</b> and the time-lock code <b>${st.code}</b>.`, 7); if (!I.rob) G.shops._trigger(I, 'panic'); }
@@ -372,7 +384,7 @@ export class Venues {
     else if (i === 1) this._channel(I, 'CUTTING THE BARS', 9, () => this._gateOpen(I, 'cut'), null, true);
     else if (i === 2) { q.charge--; this._boom(I, I.L.v.vault.gate); this._gateOpen(I, 'charge'); }
   }
-  _gateOpen(I, how) { const st = I.v.vault, vt = I.L.v.vault; st.gate = 'open'; vt.gate.col.dead = true; const g = VP().gate; g.visible = how !== 'charge'; g.position.x = (vt.gate.x0 + vt.gate.x1) / 2 - 1.5; I.crime = true; if (G.audio) G.audio.play(how === 'cut' ? 'crowbar' : 'switch', 0.6); help(how === 'card' ? 'The gate buzzes open.' : 'The gate is open. <b>The vault door</b> is on the far wall.', 4); this._bigAlarm(I, how === 'card' ? 0.8 : 0.6); }
+  _gateOpen(I, how) { const st = I.v.vault, vt = I.L.v.vault; st.gate = 'open'; vt.gate.col.dead = true; const g = VP().gate; g.visible = how !== 'charge'; { const q = off(vt.gate, -1.5, 0); g.position.x = q.x; g.position.z = q.z; } I.crime = true; if (G.audio) G.audio.play(how === 'cut' ? 'crowbar' : 'switch', 0.6); help(how === 'card' ? 'The gate buzzes open.' : 'The gate is open. <b>The vault door</b> is on the far wall.', 4); this._bigAlarm(I, how === 'card' ? 0.8 : 0.6); }
   async _vdoor(I) {
     const S = G.shops, st = I.v.vault, P = G.player, it = P.items, q = P.itemQty;
     if (st.drill && st.drill.jam) { this._channel(I, 'FREEING THE BIT', 1.2, () => { st.drill.jam = false; st.drill.next = rand(8, 14); }, null, true); return; }
@@ -391,7 +403,7 @@ export class Venues {
     const st = I.v.vault; if (!st) return;
     if (st.tl > 0) { st.tl -= dt; if (VP().vlcd) VP().vlcd.material.color.setHex(Math.sin(G.time * 6) > 0 ? 0x30ff40 : 0x104010); if (st.tl <= 0) { st.tl = 0; this._vaultOpen(I); } G.shops.ui.meter('vtl', 'TIME LOCK', 1 - st.tl / 60, Math.ceil(st.tl) + ' s', '#7ab8ff'); }
     if (st.drill) { const d = st.drill; if (!d.jam) { d.p += dt / 70; d.next -= dt; if (d.next <= 0 && d.p < 0.95) { d.jam = true; help('<b>The bit is binding.</b> Free it at the door.', 3); } } G.shops.ui.meter('vdr', d.jam ? 'BIT JAMMED' : 'VAULT DRILL', d.p, d.jam ? 'FREE IT' : Math.round(d.p * 100) + '%', d.jam ? '#ff5a48' : '#ffd23d', d.jam); if (d.p >= 1) { st.drill = null; this._vaultOpen(I); } }
-    if (st.door === 'open') { const vd = VP().vdoor; vd.rotation.y += (-1.7 - vd.rotation.y) * Math.min(1, dt * 1.2); }
+    if (st.door === 'open') { const vd = VP().vdoor, r0 = I.L.v.vault.door.frot || 0; vd.rotation.y += (r0 - 1.7 - vd.rotation.y) * Math.min(1, dt * 1.2); }
   }
   _vaultOpen(I) { const st = I.v.vault; st.door = 'open'; I.L.v.vault.door.col.dead = true; if (VP().vlcd) VP().vlcd.material.color.setHex(0x30ff40); if (G.audio) G.audio.play('switch', 0.8); G.shops.stats.safes++; G.economy.addRep(10); help('<b>The vault is open.</b> Fill the bag and get out before the PVPD seal the block.', 6); this._bigAlarm(I, 0.5, true); }
   _bigAlarm(I, mul, bell = false) {

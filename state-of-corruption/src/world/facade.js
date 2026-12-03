@@ -10,7 +10,25 @@ export const FX = {
   uSkyH: { value: new THREE.Color(0.62, 0.72, 0.82) }, uSkyZ: { value: new THREE.Color(0.22, 0.42, 0.78) },
   uNoise: { value: null },
   uDark: { value: new THREE.Vector4(0, 0, -1, -1) }, // blackout rectangle x0,z0,x1,z1: windows inside it stay dark (game/eventfx.js power cuts)
+  // openings into the interiors loaded in place (world/inworld.js): boxes x0,z0,x1,z1 / y0,y1 where facade fragments are not
+  // drawn, so the real room shows through its own shop window or doorway instead of the painted one
+  uHoleA: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, -1, -1)) }, uHoleB: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, -1, 0, 0)) }, uHoleN: { value: 0 },
+  // the floors of those interiors (x0,z0,x1,z1): the block's ground slab at kerb height is not drawn over them, so the room's
+  // own floor (at street level 0, under the slab) shows
+  uCutA: { value: Array.from({ length: 24 }, () => new THREE.Vector4(0, 0, -1, -1)) }, uCutN: { value: 0 },
 };
+// the ground slab of a block sits at kerb height (map.js CURB); a fragment of it inside a loaded room's floor is dropped
+const CUT_GLSL = 'uniform vec4 uCutA[24]; uniform int uCutN;\nbool gCut(vec3 w) { if (abs(w.y - 0.15) > 0.004) return false; for (int i = 0; i < 24; i++) { if (i >= uCutN) break; vec4 a = uCutA[i]; if (w.x > a.x && w.x < a.z && w.z > a.y && w.z < a.w) return true; } return false; }';
+// the same for a plain material used for block slabs (concrete)
+export function floorCut(mat, key) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uCutA = FX.uCutA; sh.uniforms.uCutN = FX.uCutN;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCW;\n' + CUT_GLSL).replace('#include <color_fragment>', '#include <color_fragment>\nif (uCutN > 0 && gCut(vCW)) discard;');
+  };
+  mat.customProgramCacheKey = () => 'cut' + key;
+  return mat;
+}
 
 // Business kinds a shop bay can show through its windows (index = value packed into the aux attribute, see city.js shopfront()).
 export const SHOP_KINDS = ['store', 'diner', 'cafe', 'jeweller', 'pawn', 'tattoo', 'laundromat', 'liquor', 'bodega', 'gunshop', 'clothes', 'bar', 'barber', 'pharmacy', 'electronics', 'restaurant', 'books', 'florist', 'gym', 'arcade', 'office', 'lobby', 'hardware', 'salon'];
@@ -399,6 +417,8 @@ uniform vec4 uFrame;  // rgb frame colour, a frame width (m)
 uniform vec4 uLook;   // lit probability, floor band (m), pier width (m), AC probability
 uniform vec4 uPane;   // panes x, panes y, wall roughness, row period (0 = windows on every row)
 uniform float uNight; uniform float uDayK; uniform vec3 uSkyH; uniform vec3 uSkyZ; uniform vec4 uDark;
+uniform vec4 uHoleA[16]; uniform vec4 uHoleB[16]; uniform int uHoleN;
+bool fcHole(vec3 w) { for (int i = 0; i < 16; i++) { if (i >= uHoleN) break; vec4 a = uHoleA[i]; vec4 b = uHoleB[i]; if (w.x > a.x && w.x < a.z && w.z > a.y && w.z < a.w && w.y > b.x && w.y < b.y) return true; } return false; }
 varying vec3 vFW; varying vec3 vFN; varying vec4 vFAux; varying vec2 vFUv;
 float fcPower() { return 1.0 - step(uDark.x, vFW.x) * step(vFW.x, uDark.z) * step(uDark.y, vFW.z) * step(vFW.z, uDark.w); } // 0 inside a blackout
 vec3 fcEmi = vec3(0.0); float fcRough = 0.9; float fcMetal = 0.0; vec3 fcN = vec3(0.0, 1.0, 0.0); float fcNk = 0.0;
@@ -731,17 +751,32 @@ function inject(mat, uniforms, std) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.uniforms.uNight = FX.uNight; sh.uniforms.uDayK = FX.uDayK; sh.uniforms.uSkyH = FX.uSkyH; sh.uniforms.uSkyZ = FX.uSkyZ; sh.uniforms.uDark = FX.uDark;
+    sh.uniforms.uHoleA = FX.uHoleA; sh.uniforms.uHoleB = FX.uHoleB; sh.uniforms.uHoleN = FX.uHoleN;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aux;\nvarying vec3 vFW; varying vec3 vFN; varying vec4 vFAux; varying vec2 vFUv;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFW = (modelMatrix * vec4(transformed, 1.0)).xyz; vFN = normalize(mat3(modelMatrix) * normal); vFAux = aux; vFUv = uv;');
     let f = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + PARS.replace('//__SHOP__', '#ifdef FC_SHOP\n' + SHOP_GLSL + '\n#endif'))
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfcFacade(diffuseColor.rgb);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (uHoleN > 0 && fcHole(vFW)) discard;\nfcFacade(diffuseColor.rgb);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (fcNk > 0.5) normal = normalize((viewMatrix * vec4(fcN, 0.0)).xyz);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fcEmi;');
     if (std) f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = fcRough;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = fcMetal;');
     sh.fragmentShader = f;
   };
+}
+
+// A plain city material that also gives way inside the facade holes (world/inworld.js): the painted front door of a house
+// and the roll-up door of a warehouse, which the real door of the room loaded behind them replaces.
+export function holeOnly(mat, key) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uHoleA = FX.uHoleA; sh.uniforms.uHoleB = FX.uHoleB; sh.uniforms.uHoleN = FX.uHoleN;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHW; uniform vec4 uHoleA[16]; uniform vec4 uHoleB[16]; uniform int uHoleN;\nbool fcHole(vec3 w) { for (int i = 0; i < 16; i++) { if (i >= uHoleN) break; vec4 a = uHoleA[i]; vec4 b = uHoleB[i]; if (w.x > a.x && w.x < a.z && w.z > a.y && w.z < a.w && w.y > b.x && w.y < b.y) return true; } return false; }')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (uHoleN > 0 && fcHole(vHW)) discard;');
+  };
+  mat.customProgramCacheKey = () => 'hole' + key;
+  return mat;
 }
 
 const v4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d);
@@ -783,13 +818,14 @@ export function patchGround(mat, o = {}) {
   const std = !!mat.isMeshStandardMaterial;
   mat.defines = Object.assign(mat.defines || {}, { G_PUD: (o.puddles ?? 1).toFixed(2), G_REFL: (o.refl ?? (std ? 0.3 : 1)).toFixed(2), G_VAR: (o.vary ?? 0.28).toFixed(2) });
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uWet = FX.uWet; sh.uniforms.uNoise = FX.uNoise; sh.uniforms.uSkyH = FX.uSkyH; sh.uniforms.uSkyZ = FX.uSkyZ;
+    sh.uniforms.uWet = FX.uWet; sh.uniforms.uNoise = FX.uNoise; sh.uniforms.uSkyH = FX.uSkyH; sh.uniforms.uSkyZ = FX.uSkyZ; sh.uniforms.uCutA = FX.uCutA; sh.uniforms.uCutN = FX.uCutN;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     let f = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uWet; uniform sampler2D uNoise; uniform vec3 uSkyH; uniform vec3 uSkyZ; varying vec3 vGW; float gPud = 0.0; float gDamp = 0.0;')
+      .replace('#include <common>', '#include <common>\nuniform float uWet; uniform sampler2D uNoise; uniform vec3 uSkyH; uniform vec3 uSkyZ; varying vec3 vGW; float gPud = 0.0; float gDamp = 0.0;\n' + CUT_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
+      if (uCutN > 0 && gCut(vGW)) discard;
       { vec4 n1 = texture2D(uNoise, vGW.xz * 0.013); vec4 n2 = texture2D(uNoise, vGW.xz * 0.071 + 0.31);
         float n = n1.r * 0.7 + n2.g * 0.3;
         gPud = smoothstep(0.64 - uWet * 0.1, 0.70 - uWet * 0.1, n) * smoothstep(0.2, 0.6, uWet) * G_PUD;

@@ -56,7 +56,7 @@ export class Radar {
     this.t += dt || 0.033;
     if (!this._fitT || (this._fitT -= dt || 0.033) <= 0) { this._fitT = 2; this._fit(); }
     const I = P.interior, inside = !!(I && I.exitX !== undefined);
-    const IR = inside ? rectOf(I) : null, px = inside ? (IR ? (IR.x0 + IR.x1) / 2 : I.exitX) : P.x, pz = inside ? (IR ? (IR.z0 + IR.z1) / 2 : I.exitZ) : P.z;
+    const IR = inside ? rectOf(I) : null, px = inside && !I.inworld ? (IR ? (IR.x0 + IR.x1) / 2 : I.exitX) : P.x, pz = inside && !I.inworld ? (IR ? (IR.z0 + IR.z1) / 2 : I.exitZ) : P.z;
     const north = !!set.radarNorth || inside, tilt = !!set.radarTilt && !inside;
     if (tilt !== this._tilt) { this._tilt = tilt; this.cv.classList.toggle('tilt', tilt); }
     const yaw = G.cam ? G.cam.yaw : 0, sp = P.inVehicle && P.vehicle ? P.vehicle.speed : 0;

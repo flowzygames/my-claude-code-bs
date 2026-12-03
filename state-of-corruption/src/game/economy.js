@@ -101,7 +101,7 @@ export class Economy {
       I.robbed = true; const key = I.poi.id; if (this.robCool[key] && G.time - this.robCool[key] < 600) { G.hud.subtitle('CLERK', '"You cleaned us out an hour ago, man! There\'s nothing left!"', '#d0d0d0', 4); return; }
       this.robCool[key] = G.time; const take = randInt(350, 1100); if (I.clerk) { I.clerk.ch.anim = 'handsup'; I.clerk.idleAnim = 'handsup'; I.clerk.say('cower', true); }
       G.hud.subtitle('CLERK', '"Okay, okay! Take it! It\'s not my money!"', '#d0d0d0', 4); if (G.audio) G.audio.play('register', 0.7);
-      for (let k = 0; k < 3; k++) G.pickups.drop('cash', I.t.spots.counter.x + rand(-0.8, 0.8), I.t.spots.counter.z + rand(0.2, 1.2), Math.round(take / 3), null, { y: 0 });
+      for (let k = 0; k < 3; k++) G.pickups.drop('cash', (I.spots || I.t.spots).counter.x + rand(-0.8, 0.8), (I.spots || I.t.spots).counter.z + rand(0.2, 1.2), Math.round(take / 3), null, { y: 0 });
       G.police.setLevel(Math.max(G.police.level, 2)); G.police.lastSeen.x = I.exitX; G.police.lastSeen.z = I.exitZ; this.addRep(8); G.activities.stat.robberies = (G.activities.stat.robberies || 0) + 1; return;
     }
     if (I.robbed) { G.hud.subtitle('CLERK', '"Just go, man."', '#d0d0d0', 3); return; }

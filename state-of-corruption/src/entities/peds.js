@@ -390,7 +390,7 @@ export function findCover(p, tx, tz, ty, o) {
     if (o.away) s += (dT - o.curD) * 0.8;
     return s;
   };
-  const ok = (x, z) => !G.col.pointBlocked(x, z, 0.28, y + 0.3, y + 1.6) && Math.abs(M.groundHeight(x, z) - y) < 0.9 && !G.peds._claimed(x, z, p);
+  const ok = (x, z) => !G.col.pointBlocked(x, z, 0.28, y + 0.3, y + 1.6) && Math.abs(M.groundHeight(x, z, y) - y) < 0.9 && !G.peds._claimed(x, z, p);
   const take = (s, x, z, px, pz, low, h, kind, ref) => { bs = s; best = best || {}; best.x = x; best.z = z; best.px = px; best.pz = pz; best.low = low; best.h = h; best.kind = kind; best.ref = ref; };
   // ---- vehicles: crouch on the far side, stand to fire over low ones, lean round the end of tall ones
   const VL = G.vehicles.list, R2 = (o.r + 6) * (o.r + 6);
@@ -735,8 +735,8 @@ export class Ped {
           const r = Math.sqrt(r2), k = (R - r) * (q._pinned || q.state === 'sit' || q.downT > 0 || q.ch.physBusy ? 1 : 0.5); nx += rx / r * k; nz += rz / r * k;
         }
       }
-      const gh = M.groundHeight(nx, nz);
-      if (gh - this.y > 0.62 || gh < M.WATER_Y - 0.5) { nx = this.x; nz = this.z; this.avoidT = 0.7; this.avoidDir = chance(0.5) ? 1 : -1; }
+      const gh = M.groundHeight(nx, nz, this.y);
+      if (gh - this.y > 0.62 || gh < M.waterAt(nx, nz) - 0.5) { nx = this.x; nz = this.z; this.avoidT = 0.7; this.avoidDir = chance(0.5) ? 1 : -1; }
       _p.x = nx; _p.z = nz;
       const hitW = G.col.resolveCircle(_p, this.radius, this.y + 0.4, this.y + 1.7);
       G.props.resolveCircle(_p, this.radius * 0.7);
@@ -748,8 +748,8 @@ export class Ped {
         if (this.avoidT <= 0) { this.avoidT = 0.8; const lx = Math.cos(hv.yaw), lz = -Math.sin(hv.yaw); this.avoidDir = ((this.x - hv.x) * lx + (this.z - hv.z) * lz) > 0 ? -1 : 1; }
       }
       if (hitW && this.avoidT <= 0) { const moved = Math.hypot(this.x - ox, this.z - oz), want = Math.hypot(this.vx, this.vz) * dt; if (moved < want * 0.45) { this.avoidT = rand(0.5, 0.9); this.avoidDir = chance(0.5) ? 1 : -1; } }
-      this.y = damp(this.y, M.groundHeight(this.x, this.z), 20, dt);
-    } else { this.x = nx; this.z = nz; this.y = M.groundHeight(nx, nz); }
+      this.y = damp(this.y, M.groundHeight(this.x, this.z, this.y), 20, dt);
+    } else { this.x = nx; this.z = nz; this.y = M.groundHeight(nx, nz, this.y); }
   }
   _runOver(v, s) {
     const byPlayer = v.isPlayer; this._carDmgT = G.time; this._diving = null;
@@ -873,20 +873,20 @@ export class Ped {
     if (this._phys) { this._phys = false; if (this._diving) { const v = this._diving; this._diving = null; this._afterDive(v); } else if (!this.dead && this.role === 'civ' && this.state !== 'attack') this.flee(P.x, P.z); }
     if (this.ch.ragdoll && (this.air || this.dead || this.downT > 0)) { const r = this.ch.ragdollPos(); if (r) { this.x = r.x; this.z = r.z; } }
     if (this.air && this.ch.ragdolling) { // the ragdoll carries the body; land when it does
-      this.x = this.ch._rag.x; this.z = this.ch._rag.z; this.y = Math.max(M.groundHeight(this.x, this.z), M.WATER_Y - 1.4);
+      this.x = this.ch._rag.x; this.z = this.ch._rag.z; this.y = Math.max(M.groundHeight(this.x, this.z, this.y), M.waterAt(this.x, this.z) - 1.4);
       if (this.ch._rag.t > 0.6 && (this.ch._rag.calm > 0.25 || this.ch._rag.t > 2.2)) { this.air = false; this.vx = this.vz = this.vy = 0; if (!this.dead) this.downT = 1.0; ch.anim = 'dead'; ch.deathDir = 1; }
       return;
     }
     if (this.air) {
       this.vy -= 19 * dt; this.x += this.vx * dt; this.z += this.vz * dt; this.y += this.vy * dt;
       _p.x = this.x; _p.z = this.z; if (G.col.resolveCircle(_p, this.radius, this.y + 0.3, this.y + 1.2)) { this.vx *= 0.3; this.vz *= 0.3; } this.x = _p.x; this.z = _p.z;
-      const gh = Math.max(M.groundHeight(this.x, this.z), M.WATER_Y - 1.4);
+      const gh = Math.max(M.groundHeight(this.x, this.z, this.y), M.waterAt(this.x, this.z) - 1.4);
       if (this.y <= gh) { this.y = gh; this.air = false; this.vy = 0; if (!this.dead) { this.downT = 1.2; ch.anim = 'dead'; ch.deathDir = 1; } else { ch.anim = 'dead'; } this.vx *= 0.3; this.vz *= 0.3; }
       this._syncCh(); return;
     }
-    if (this.dead && this.ch.ragdoll) { this.deadT += dt; this.vx = this.vz = 0; this.y = Math.max(M.groundHeight(this.x, this.z), M.WATER_Y - 1.2); return; }
-    if (this.dead) { this.deadT += dt; this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this.x += this.vx * dt; this.z += this.vz * dt; this.y = Math.max(M.groundHeight(this.x, this.z), M.WATER_Y - 1.2); this._syncCh(); return; }
-    if (this.downT > 0) { this.downT -= dt; this.vx = this.vz = 0; if (this.downT <= 0) { if (ch.ragdoll) { const r = ch.ragdollPos(); this.x = r.x; this.z = r.z; this.y = M.groundHeight(this.x, this.z); ch.x = this.x; ch.z = this.z; ch.y = this.y; ch.stopRagdoll(0.4); } ch.anim = 'stagger'; ch.actionT = 0; this.stagT = 0.4; if (this.role === 'civ' && this.state !== 'attack') this.flee(P.x, P.z); } this._syncCh(); return; }
+    if (this.dead && this.ch.ragdoll) { this.deadT += dt; this.vx = this.vz = 0; this.y = Math.max(M.groundHeight(this.x, this.z, this.y), M.waterAt(this.x, this.z) - 1.2); return; }
+    if (this.dead) { this.deadT += dt; this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this.x += this.vx * dt; this.z += this.vz * dt; this.y = Math.max(M.groundHeight(this.x, this.z, this.y), M.waterAt(this.x, this.z) - 1.2); this._syncCh(); return; }
+    if (this.downT > 0) { this.downT -= dt; this.vx = this.vz = 0; if (this.downT <= 0) { if (ch.ragdoll) { const r = ch.ragdollPos(); this.x = r.x; this.z = r.z; this.y = M.groundHeight(this.x, this.z, this.y); ch.x = this.x; ch.z = this.z; ch.y = this.y; ch.stopRagdoll(0.4); } ch.anim = 'stagger'; ch.actionT = 0; this.stagT = 0.4; if (this.role === 'civ' && this.state !== 'attack') this.flee(P.x, P.z); } this._syncCh(); return; }
     if (this.stagT > 0) { this.stagT -= dt; this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this._integrate(dt, near); this._syncCh(); return; }
     if (this.evadeT > 0) { // diving clear
       this.evadeT -= dt; this._moveTo(this.x + this.evx * 6, this.z + this.evz * 6, this.runSpeed * 1.3, dt); this._integrate(dt, near);
@@ -948,7 +948,7 @@ export class Ped {
         if (t.inVehicle || t.vehicle) { const v = t.vehicle; if (v && pdist < 9 && v.s.kind !== 'bike') { this.enterVehicle(v, 1); return; } }
         const d = Math.hypot(t.x - this.x, t.z - this.z);
         if (d > this.followDist) { this._moveTo(t.x, t.z, d > 7 ? this.runSpeed * 1.25 : this.walkSpeed * 1.6, dt); anim = d > 7 ? 'run' : 'walk'; } else { this._halt(dt); anim = this.idleAnim || 'idle'; }
-        if (d > 60 && this.persist && !G.player.interior) { const a = rand(0, TAU); this.x = t.x + Math.cos(a) * 4; this.z = t.z + Math.sin(a) * 4; this.y = M.groundHeight(this.x, this.z); }
+        if (d > 60 && this.persist && !G.player.remote) { const a = rand(0, TAU); this.x = t.x + Math.cos(a) * 4; this.z = t.z + Math.sin(a) * 4; this.y = M.groundHeight(this.x, this.z, t.y); }
         break;
       }
       case 'attack': anim = this._attack(dt, pdist, near); break;
@@ -1133,7 +1133,7 @@ export class Ped {
   // a grenade or a molotov at where the target was last seen, on a real arc (combat.js npcThrow)
   _throwAt(t) {
     const kind = this.nadeKind || 'frag'; this.nades--;
-    const tx = this.lkx + rand(-1.4, 1.4), tz = this.lkz + rand(-1.4, 1.4), ty = M.groundHeight(tx, tz);
+    const tx = this.lkx + rand(-1.4, 1.4), tz = this.lkz + rand(-1.4, 1.4), ty = M.groundHeight(tx, tz, this.y);
     const ox = this.x + Math.sin(this.yaw) * 0.3, oy = this.y + 1.7, oz = this.z + Math.cos(this.yaw) * 0.3, dx = tx - ox, dz = tz - oz, dh = Math.hypot(dx, dz);
     const T = clamp(dh / 13 + 0.35, 0.6, 1.9), g = 18, vx = dx / T, vz = dz / T, vy = (ty + 0.1 - oy + 0.5 * g * T * T) / T;
     if (G.combat.npcThrow) G.combat.npcThrow(this, kind, ox, oy, oz, vx, vy, vz); else if (kind === 'frag' && G.combat.throwGrenade) G.combat.throwGrenade(ox, oy, oz, vx, vy, vz, this);
@@ -1688,7 +1688,7 @@ export class Peds {
     for (let tries = 0; tries < 5; tries++) {
       let x = rand(Z.x0, Z.x1), z = clamp(P.z + rand(-110, 110), Z.z0, Z.z1); if (Z.axis === 'x') x = clamp(P.x + rand(-110, 110), Z.x0, Z.x1);
       if (Z.avoid && Math.abs(z - Z.avoid) < 16) continue;
-      if (!this._visibleSpot(x, z, fill) || G.col.pointBlocked(x, z, 0.4) || M.groundHeight(x, z) < M.WATER_Y + 0.2) continue;
+      if (!this._visibleSpot(x, z, fill) || G.col.pointBlocked(x, z, 0.4) || M.groundHeight(x, z) < M.WATER_Y + 0.2 || (G.inworld && G.inworld.at(x, z))) continue;
       const a = pickArch(Z.place === 'park' ? ((M.districtAt(x, z) || {}).id || 'MIDTOWN') : 'AZURE', hour, rain, Z.place, (A) => !A.acts.includes('vend') && A.id !== 'bouncer' && A.id !== 'lifeguard', true);
       const p = this.spawn({ x, z, arch: a, role: 'civ', state: 'walk' }); p.zone = Z;
       if (a.dog && G.animals) G.animals.addDog(p);
@@ -1892,7 +1892,7 @@ export class Peds {
   }
   // bodies left in the street bring an ambulance
   _bodies() {
-    const P = G.player; if (!G.police || !G.police.medicCall || G.police.level > 1 || P.interior) return;
+    const P = G.player; if (!G.police || !G.police.medicCall || G.police.level > 1 || P.remote) return;
     let called = false;
     for (const p of this.list) {
       if (!p.dead || p.vehicle || p.deadT > 70 || p.y < M.WATER_Y) continue;
@@ -1923,8 +1923,8 @@ export class Peds {
       if (did === 'IRONSIDE' || did === 'DOCKS') dens *= hour > 6 && hour < 18 ? 0.6 : 0.3; if (did === 'VISTA' || did === 'EASTBROOK') dens *= 0.55; if (did === 'AIRPORT') dens *= 0.4;
       if (did === 'BAY' || did === 'OCEAN' || did === 'HILLS' || did === 'BRIDGE') dens *= 0.3;
       if (G.quality.crowd === 'phone') dens = Math.min(dens, 1); // phones and Low keep their old ceiling
-      this.target = P.interior ? 0 : Math.max(2, Math.round(this.ambientCap * dens * this.crowdScale)); }
-    if (this.enabled && this.spawnT <= 0 && !P.interior) {
+      this.target = P.remote ? 0 : Math.max(2, Math.round(this.ambientCap * dens * this.crowdScale)); }
+    if (this.enabled && this.spawnT <= 0 && !P.remote) {
       this.spawnT = 0.25;
       const reserve = Math.max(0, Math.round(this.target * 0.3) - (this.life ? this.life.count : 0)), want = this.target - reserve, fill = ambient < this.target * 0.35;
       const per = Math.max(1, Math.min(4, Math.round(this.ambientCap / 38)));
@@ -1942,7 +1942,7 @@ export class Peds {
       if (p.remove) { this.remove(p); continue; }
       if (!p.persist && !p.vehicle) {
         if (d > 150 || (d > 95 && (dx * fx + dz * fz) < 0) || (p.dead && p.deadT > 40 && d > 30) || (p.dead && p.deadT > 120)) { this.remove(p); continue; }
-        if (P.interior && d > 60) { this.remove(p); continue; }
+        if (P.remote && d > 60) { this.remove(p); continue; }
       } else if (p.dead && p.persist && p.deadT > 60 && d > 60 && !p.keepBody) { this.remove(p); continue; }
       // simulation LOD: calm people far away think less often
       let n = 1; if (!p.persist && !p.vehicle && p.role !== 'cop' && (p.state in CALM || p.state === 'flee') && !p.air && !(p.evadeT > 0) && !(p.stagT > 0) && !(p.downT > 0)) n = d > 75 ? 4 : d > 45 ? 2 : 1;

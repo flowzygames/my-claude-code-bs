@@ -273,7 +273,7 @@ export class PadNav {
     let key = '';
     const lab = { UP: '', DOWN: '', LEFT: '', RIGHT: '' };
     if (show) {
-      const dp = inp.dpadMap(), items = P.items || new Set(), inShop = !!(G.shops && G.shops.cur);
+      const dp = inp.dpadMap(), items = P.items || new Set(), inShop = !!(G.shops && G.shops.inside);
       for (const k in dp) {
         const a = dp[k]; let t = PAD_ACT_NAMES[a] || '';
         if (a === 'mask' && !items.has('mask')) t = ''; if (a === 'jam' && !items.has('jammer')) t = '';
@@ -288,7 +288,7 @@ export class PadNav {
     if (key !== this.legendKey) { this.legendKey = key; this.legendT = key ? 6 : 0; this.lg.u.textContent = lab.UP; this.lg.d.textContent = lab.DOWN; this.lg.l.textContent = lab.LEFT; this.lg.r.textContent = lab.RIGHT; }
     const R = inp.raw; if (show && (R.down[12] || R.down[13] || R.down[14] || R.down[15])) this.legendT = 3;
     if (this.legendT > 0) this.legendT -= dt;
-    const on = show && (this.legendT > 0 || (G.shops && G.shops.cur));
+    const on = show && (this.legendT > 0 || (G.shops && G.shops.inside));
     if (on !== this._lgOn) { this._lgOn = on; this.legend.classList.toggle('on', !!on); }
   }
 

@@ -111,6 +111,7 @@ export class WorldMap {
   }
   _me() {
     const P = G.player, I = P.interior;
+    if (I && I.inworld) return { x: P.x, z: P.z, yaw: P.yaw, inside: I };
     if (I && I.exitX !== undefined) { const R = this._insideRect(I); return { x: R ? (R.x0 + R.x1) / 2 : I.exitX, z: R ? (R.z0 + R.z1) / 2 : I.exitZ, yaw: I.exitYaw ?? P.yaw, inside: I }; }
     return { x: P.x, z: P.z, yaw: P.inVehicle && P.vehicle ? P.vehicle.yaw : P.yaw, inside: null };
   }

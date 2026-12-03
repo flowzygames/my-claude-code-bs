@@ -503,7 +503,7 @@ export class Police {
     }
     // dispatch: more cars the higher it goes, a couple more after an officer goes down
     if (this.backupT > 0) { this.backupT -= dt; if (this.backupT <= 0) this.backup = 0; }
-    if (this.level > 0 && !this.disabled && !P.interior) {
+    if (this.level > 0 && !this.disabled && !P.remote) {
       this.spawnT -= dt;
       const wantCars = [0, 1, 2, 3, 4, 5][this.level] + this.backup;
       // patrol cars already in the area answer first

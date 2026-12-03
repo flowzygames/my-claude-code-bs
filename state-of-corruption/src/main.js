@@ -99,6 +99,7 @@ function step(dt) {
   if (G.events) G.events.update(dt); // random world events and emergency services (game/events.js)
   if (G.economy) G.economy.update(dt);
   if (G.interiors) G.interiors.update(dt);
+  if (G.inworld) G.inworld.update(dt); // interiors in place: streaming, doors, the threshold (world/inworld.js)
   if (G.shops) G.shops.update(dt);
   if (G.modshops) G.modshops.update(dt); // mod shops (game/modshop.js)
   if (G.garage) G.garage.update(dt); // personal vehicles and safehouse garages (game/garage.js)
@@ -107,7 +108,7 @@ function step(dt) {
   G.cam.update(dt);
   const focus = P;
   G.sky.update(dt, cam, focus);
-  updateCityLighting(G.sky.interior ? 0.9 : G.sky.lampsOn, G.sky.wetness);
+  updateCityLighting(G.sky.remoteInterior ? 0.9 : G.sky.lampsOn, G.sky.wetness);
   G.props.update(dt, G.sky.lampsOn, G.traffic.t);
   G.fx.update(dt, G.time, G.sky);
   G.particles.update(dt, cam);

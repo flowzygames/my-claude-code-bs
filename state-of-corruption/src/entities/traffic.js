@@ -1048,7 +1048,7 @@ export class Traffic {
         if (dd > 345 || ((dd > 205 && !d.vis) || (dd > 60 && (d.blockedT > 30 || d.stuckN >= 3) && !d.vis && visNow)) && !inView(v.x, v.y, v.z, 340)) G.vehicles.removeVehicle(v); // releases this driver (a last look: the camera may have just turned)
       }
     }
-    if (!this.enabled || P.interior) return;
+    if (!this.enabled || P.remote) return;
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = 0.16;

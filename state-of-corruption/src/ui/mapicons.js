@@ -55,7 +55,7 @@ let _n = 0;
 function item() { let o = _pool[_n]; if (!o) { o = _pool[_n] = {}; } _n++; return o; }
 export function collectBlips(opts = {}) {
   _n = 0; const out = opts.out || []; out.length = 0;
-  const P = G.player, inside = P && P.interior, mk = G.markers; if (!mk) return out;
+  const P = G.player, inside = P && P.interior && !P.interior.inworld, mk = G.markers; if (!mk) return out; // inside a city building you are on the city map
   const shopSeen = opts.shopSeen;
   for (const m of mk.list) {
     const b = m.blip; if (!b) continue;
