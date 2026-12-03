@@ -127,7 +127,7 @@ export const shopProvider = {
     const dw0 = W(p.fdx - p.dw, L.D - 0.1), dw1 = W(p.fdx + p.dw, L.D + T + 0.04); s.floors.push(addFloor({ x0: Math.min(dw0.x, dw1.x), x1: Math.max(dw0.x, dw1.x), z0: Math.min(dw0.z, dw1.z), z1: Math.max(dw0.z, dw1.z), h: 0, hole: true }));
     if (dd.back && p.back) { const b = dd.back; let a, c; if (b.axis === 'x') { a = W(b.a0, -T - 0.04); c = W(b.a1, 0.1); } else { const sx = b.at, o = b.n > 0 ? -1 : 1; a = W(sx + o * (T + 0.04), b.a0); c = W(sx - o * 0.1, b.a1); } s.floors.push(addFloor({ x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), z0: Math.min(a.z, c.z), z1: Math.max(a.z, c.z), h: 0, hole: true })); }
     s.holes = p.holes;
-    if (p.bldg) s.cuts.push({ b: p.bldg, ...F.rect(OX - T - 0.02, OZ - T - 0.02, OX + L.W + T + 0.02, OZ + L.D + T + 0.2), y1: L.H + 0.25 });
+    if (p.bldg) s.cuts.push({ b: p.bldg, ...F.rect(OX - T - (p.backNorth ? 0.02 : 0.4), OZ - T - 0.4, OX + L.W + T + (p.backNorth ? 0.02 : 0.4), OZ + L.D + T + 0.4), y1: L.H + 0.25 }); // through to the facade and the rear face (clamped to the building)
     s.inner = p.inner; s.vol = p.vol; s.ins = [{ ...p.inner, y0: -0.4, y1: L.H }];
     s.people = () => shopProvider.people(s);
   },

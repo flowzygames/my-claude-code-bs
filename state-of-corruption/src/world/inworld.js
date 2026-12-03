@@ -313,10 +313,12 @@ export class InWorld {
   // ---- light: the sky's interior mode follows the camera across the threshold
   _light(dt) {
     const cam = G.camera, P = G.player; if (!G.sky || !cam) return;
-    let tgt = 0, s = null;
+    // the player's own depth into the room leads; the camera inside a room (looking in from the doorway) adds to it
+    let tgt = 0, s = P.inVehicle ? null : this.inside;
     const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
-    s = this.at(cx, cz, cy) || this.inside;
-    if (s && !P.inVehicle) { const k = s.prov.depth ? s.prov.depth(s, cx, cz) : 2; tgt = clamp(k / 1.6, 0, 1); if (this.at(cx, cz, cy) !== s) tgt *= 0.5; }
+    if (s && s.prov.depth) tgt = clamp(s.prov.depth(s, P.x, P.z) / 1.6, 0, 1) * 0.85;
+    const sc = P.inVehicle ? null : this.at(cx, cz, cy);
+    if (sc && sc.prov.depth) { tgt = Math.max(tgt, clamp(sc.prov.depth(sc, cx, cz) / 1.6, 0, 1)); s = s || sc; }
     this.k += (tgt - this.k) * Math.min(1, dt * 3.2);
     if (Math.abs(this.k - tgt) < 0.002) this.k = tgt;
     const look = s && s.look ? s.look : this._look;

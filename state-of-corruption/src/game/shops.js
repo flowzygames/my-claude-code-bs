@@ -417,7 +417,9 @@ export class Shops {
     const b = via === 'back' ? this.back(e) : null, door = via === 'back' ? s.backDoor : s.front; if (via === 'back' && !b) return;
     const inner = via === 'back' ? I.L.spots.backExit : I.L.spots.frontExit, out = via === 'back' ? { x: b.ex, z: b.ez } : this.front(e);
     if (door) { door.locked = false; door.unlockT = G.time; }
-    this._walk = { I, via, pts: [inner, out], i: 0, t: 0 }; P.controlLocked = true; if (G.audio) G.audio.play('door', 0.5);
+    if (G.audio) G.audio.play('door', 0.5);
+    if (dist2(P.x, P.z, inner.x, inner.z) > 2.5 * 2.5) { help(via === 'back' ? 'The back door is open.' : 'The front door is unlocked.', 2.5); return; } // the door opens; you walk
+    this._walk = { I, via, pts: [inner, out], i: 0, t: 0 }; P.controlLocked = true;
   }
   _walkTick(dt) {
     const w = this._walk, P = G.player; if (!w) return;

@@ -40,6 +40,7 @@ export function installGame() {
   G.shops = new Shops(G.scene); // every shop: buying, hold-ups, burglary (shops.js)
   G.buildings = new Buildings(); // every other street door: homes, warehouses, the church, the fire station, the garage (buildings.js)
   G.inworld = new InWorld(G.scene); G.inworld.provide(shopProvider); // rooms built inside their buildings as you walk up (world/inworld.js)
+  void G.shops.int; // the shop builder, its atlases and pooled props, made while the game loads rather than at the first door
   G.modshops = new ModShops(G.scene); // car customisation (modshop.js)
   G.garage = new Garages(); // personal vehicles and safehouse garages (garage.js)
   G.story = new Story();
