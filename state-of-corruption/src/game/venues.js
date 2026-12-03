@@ -209,7 +209,8 @@ export class Venues {
   _areaAt(I) { const P = G.player, s = I.shell; if (!s) return 'main'; for (const v of s.ins) if (v.area && P.x > v.x0 && P.x < v.x1 && P.z > v.z0 && P.z < v.z1 && P.y > v.y0 && P.y < v.y1) return v.area === 'stair' ? (P.y < -1.8 ? 'vault' : 'main') : v.area; return 'main'; }
   // the lift between the lobby and the floor upstairs (the hotel corridor, the office floor, the cinema's screen)
   _ride(I, area) {
-    const p = I.shell && I.shell.plan, a = p && p.annex; if (!a || !a.lob || a.failed) return;
+    const p = I.shell && I.shell.plan, a = p && p.annex; if (a && a.failed && area !== 'main') { help(I.L.kind === 'cinema' ? 'Screen 1 is closed for refurbishment.' : 'The elevator is out of order.', 3); return; } // no room for the floor upstairs in this building
+    if (!a || !a.lob || a.failed) return;
     const lift = G.inworld.lift, down = area === 'main', lob = { x: a.lob.x, z: a.lob.z, y: 0, yaw: a.lob.yaw }, up = { x: a.up.x, z: a.up.z, y: a.DY, yaw: a.up.yaw };
     lift.go(down ? up : lob, down ? lob : up, () => { if (G.shops.cur === I) { I.v.area = down ? 'main' : area; this._lights(I, I.v.area); if (area === 'room' && I.L.kind === 'hotel') help('<b>The bed</b> saves the game and passes the night.', 4); } });
   }

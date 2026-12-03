@@ -103,8 +103,7 @@ export function planShop(e) {
     annex = { kind: 'lift', fa, fr, DY, hh };
     vol.push({ x0: R.x0 + 0.05, z0: R.z0 + 0.05, x1: R.x1 - 0.05, z1: R.z1 - 0.05, y0: DY - 0.1, y1: DY + hh + 0.3 });
   }
-  // the upper floor goes where the lift comes up: the annex's lift spot on the lobby's, turned so the cab opens the right way
-  // (it has doors both sides) and the floor sits inside the building as far as it can
+  // the upper floor: placed once the lobby is laid out (where its lift is), inside the building
   const annexFix = (L) => {
     if (!annex || annex.kind !== 'lift') return;
     const V = L.v, up = V.marks.find((m) => (m.type === 'elevator' && m.area) || m.type === 'exitscreen');
@@ -113,15 +112,27 @@ export function planShop(e) {
     if (!lob || !up) { annex.failed = true; annex.fa.set(0, 0, 30000, 30000, 0, 0); annex.fr.set(0, 0, 30000, 30000, 0, 0); return; }
     const wx = F.X(lob.x, lob.z), wz = F.Z(lob.x, lob.z), wyaw = (lob.yaw || 0) + F.th, k = ((Math.round((wyaw - (up.yaw || 0)) / (Math.PI / 2)) % 4) + 4) % 4;
     const b = L.bounds, src = { hotel: [OX + AX - 0.3, OZ - 0.3, OX + AX + 3.3, OZ + 22.3], corporate: [OX + AX - 0.3, OZ - 0.3, OX + AX + 26.3, OZ + 20.3], cinema: [OX + AX - 0.3, OZ - 0.3, OX + AX + 14.3, OZ + 18.3] }[e.kind] || [b.x0, b.z0, b.x1, b.z1];
-    let best = -1, bestK = k;
-    for (const kk of [k, k + 2]) { annex.fa.set(up.x, up.z, wx, wz, kk, annex.DY); const r = annex.fa.rect(src[0], src[1], src[2], src[3]); const ov = Math.max(0, Math.min(r.x1, R.x1) - Math.max(r.x0, R.x0)) * Math.max(0, Math.min(r.z1, R.z1) - Math.max(r.z0, R.z0)); if (ov > best) { best = ov; bestK = kk; } }
-    annex.fa.set(up.x, up.z, wx, wz, bestK, annex.DY);
-    annex.lob = { x: wx, z: wz, yaw: wyaw }; annex.up = { x: wx, z: wz, yaw: (up.yaw || 0) + bestK * Math.PI / 2 };
-    const H2 = V.hotel && V.hotel.roomDoor;
-    if (H2) { // the room opens off the corridor at your door: its +z runs away from the corridor (the corridor's +x)
-      const fa = annex.fa, cx = fa.X(H2.corr.x + 0.25, H2.corr.z), cz = fa.Z(H2.corr.x + 0.25, H2.corr.z), dx = fa.dx(1, 0), dz = fa.dz(1, 0), k2 = ((Math.round(Math.atan2(dx, dz) / (Math.PI / 2)) % 4) + 4) % 4;
-      annex.fr.set(H2.x + 0.45, OZ, cx, cz, k2, annex.DY);
+    // The floor (and a hotel's room off its corridor) stands wholly inside the building: over the lobby's lift, turned the
+    // way the cab opens, when the building has room for it there; else turned and moved along to where it has (the cab
+    // rides up its shaft with its doors shut and opens on the floor's own lift, inworld.js Lift). No room anywhere: no floor
+    // upstairs in place (the lift stays down).
+    const H2 = V.hotel && V.hotel.roomDoor, M = 0.3;
+    const room = (fa) => { // the room opens off the corridor at your door: its +z runs away from the corridor (the corridor's +x)
+      const cx = fa.X(H2.corr.x + 0.25, H2.corr.z), cz = fa.Z(H2.corr.x + 0.25, H2.corr.z), dx = fa.dx(1, 0), dz = fa.dz(1, 0), k2 = ((Math.round(Math.atan2(dx, dz) / (Math.PI / 2)) % 4) + 4) % 4;
+      annex.fr.set(H2.x + 0.45, OZ, cx, cz, k2, annex.DY); return annex.fr.rect(H2.x - 0.85, OZ - 0.25, H2.x + 5.65, OZ + 7.25); // venuefloor.js: the 6 x 7 m room, its door 0.6 m along its north wall
+    };
+    const span = (fa) => { const r = fa.rect(src[0], src[1], src[2], src[3]); if (H2) { const q = room(fa); r.x0 = Math.min(r.x0, q.x0); r.z0 = Math.min(r.z0, q.z0); r.x1 = Math.max(r.x1, q.x1); r.z1 = Math.max(r.z1, q.z1); } return r; };
+    const shift = (a0, a1, b0, b1) => (a1 - a0 > b1 - b0 - 2 * M ? null : a0 < b0 + M ? b0 + M - a0 : a1 > b1 - M ? b1 - M - a1 : 0);
+    let best = null;
+    for (const kk of [k, k + 2, k + 1, k + 3]) {
+      annex.fa.set(up.x, up.z, wx, wz, kk, annex.DY); const r = span(annex.fa), sx = shift(r.x0, r.x1, R.x0, R.x1), sz = shift(r.z0, r.z1, R.z0, R.z1);
+      if (sx === null || sz === null) continue; const cost = Math.hypot(sx, sz) + (kk === k || kk === k + 2 ? 0 : 0.5);
+      if (!best || cost < best.cost) best = { kk, x: wx + sx, z: wz + sz, cost };
     }
+    if (!best) { annex.failed = true; annex.fa.set(0, 0, 30000, 30000, 0, 0); annex.fr.set(0, 0, 30000, 30000, 0, 0); return; }
+    annex.fa.set(up.x, up.z, best.x, best.z, best.kk, annex.DY);
+    annex.lob = { x: wx, z: wz, yaw: wyaw }; annex.up = { x: best.x, z: best.z, yaw: (up.yaw || 0) + best.kk * Math.PI / 2 };
+    if (H2) room(annex.fa);
   };
   // the stair down to the vault: steps, the shaft under the floor, rails round the opening
   const extra = (L, SI) => {

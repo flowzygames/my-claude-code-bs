@@ -386,8 +386,14 @@ export class ShopInterior {
     yield;
     // ---- extra floors and rooms some venues have (hotel corridor and room, office floor, auditorium...)
     L.bounds = { x0: OX - 1, z0: OZ - 1, x1: OX + W + 1, z1: OZ + D + 1, y1: H };
+    const nA = SRC ? SRC.length : 0;
     VF.annex(kind, L, { W, D, H, S0, BD, left, fdx, stock, office, cType, plan });
-    if (plan && plan.annexFix) plan.annexFix(L);
+    if (plan && plan.annexFix) {
+      // a floor upstairs is placed only once the lobby is laid out (where its lift is): the annex's colliders, made on the
+      // way, move to where it went now (or away with it, when it did not fit in the building)
+      plan.annexFix(L);
+      for (let k = nA; k < SRC.length; k++) { const q = SRC[k], a = OX + q.x0, c = OZ + q.z0, b2 = OX + q.x1, d = OZ + q.z1, f = XF.pick((a + b2) / 2, (c + d) / 2), r = f.rect(a, c, b2, d); G.col.move(q.b, r.x0, r.z0, r.x1, r.z1, q.y0 + f.dy, q.y1 + f.dy); }
+    }
     yield;
     // ---- people
     L.spots.guard = { x: OX + fdx + (fdx > W / 2 ? -1.6 : 1.6), z: OZ + D - 1.4, yaw: Math.PI };

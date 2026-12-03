@@ -254,8 +254,8 @@ Object.assign(CATALOG, {
     { id: 'bn_dep', name: 'Deposit hot cash', desc: 'Clean money in, clean money out. Anything over $10,000 gets reported, so the teller stops there.', price: 1, cat: 'Teller', fx: 'launder', rate: 0.95, cap: 10000, stock: 99 },
     { id: 'bn_roll', name: 'Roll of quarters', desc: 'For the laundromat. Or a very bad fight.', price: 10, cat: 'Teller', fx: 'none', stock: 20 },
   ],
-  hotel: (e) => [
-    { id: 'ht_room', name: 'A room for the night', desc: 'A bed, a shower, a lock on the door. Sleep and save upstairs.', price: { CROWN: 420, AZURE: 260, VISTA: 300, MIDTOWN: 180 }[e.district] || 110, cat: 'Rooms', fx: 'room', stock: 99 },
+  hotel: (e) => [ // (no rooms to let where the building had no room for the floor upstairs: inplace.js annexFix)
+    ...(e._plan && e._plan.annex && e._plan.annex.failed ? [] : [{ id: 'ht_room', name: 'A room for the night', desc: 'A bed, a shower, a lock on the door. Sleep and save upstairs.', price: { CROWN: 420, AZURE: 260, VISTA: 300, MIDTOWN: 180 }[e.district] || 110, cat: 'Rooms', fx: 'room', stock: 99 }]),
     { id: 'ht_club', name: 'Room service: club sandwich', desc: 'Toothpicks and all. +45 health.', price: 18, cat: 'Room service', fx: 'heal', v: 45, stock: 20 },
     { id: 'ht_mint', name: 'Pillow mint', desc: 'Officially complimentary. +2 health.', price: 1, cat: 'Room service', fx: 'heal', v: 2, stock: 9 },
   ],
