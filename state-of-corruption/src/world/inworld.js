@@ -179,7 +179,7 @@ export class Door {
     Object.assign(this, { h: 2.15, t: 0.05, y: 0, hex: 0x6a6e74, glass: false, locked: false, auto: true, open: 0, want: 0, swing: 1.5, kind: 'door' }, o);
     const g = this.root = new THREE.Group(); g.position.set(this.hx, this.y, this.hz); g.rotation.y = this.base = Math.atan2(-this.uz, this.ux);
     // the hinge turns the leaf towards n: sign of the cross product of u and n
-    this.dir = (this.ux * this.nz - this.uz * this.nx) > 0 ? -1 : 1;
+    this.dir = this.dirIn = (this.ux * this.nz - this.uz * this.nx) > 0 ? -1 : 1;
     const frameM = doorMat(0x1c1e22, false);
     if (this.glass) {
       const fr = 0.07;
@@ -199,9 +199,12 @@ export class Door {
   near(x, z, r) { return (x - this.cx) * (x - this.cx) + (z - this.cz) * (z - this.cz) < r * r; }
   tick(dt, who) {
     if (!this.locked && this.auto) {
-      let w = 0; const P = G.player, r = this.kind === 'front' ? 2.2 : 1.7;
-      if (P && Math.abs(P.y - this.y) < 1.6 && this.near(P.x, P.z, r) && !P.inVehicle) w = 1;
-      else if (who) for (const p of who) { if (!p.dead && !p.removed && Math.abs(p.y - this.y) < 1.6 && (p.state === 'goto' || p.state === 'flee' || p.state === 'attack' || p.state === 'chase' || p.moving) && this.near(p.x, p.z, 1.6)) { w = 1; break; } }
+      let w = 0, by = null; const P = G.player, r = this.kind === 'front' ? 2.2 : 1.7;
+      if (P && Math.abs(P.y - this.y) < 1.6 && this.near(P.x, P.z, r) && !P.inVehicle) { w = 1; by = P; }
+      else if (who) for (const p of who) { if (!p.dead && !p.removed && Math.abs(p.y - this.y) < 1.6 && (p.state === 'goto' || p.state === 'flee' || p.state === 'attack' || p.state === 'chase' || p.moving) && this.near(p.x, p.z, 1.6)) { w = 1; by = p; break; } }
+      // a closed door swings away from whoever opens it (out to the street when you leave, in when you come in), so the
+      // leaf is never between the walker and the camera following behind
+      if (w && this.open < 0.05 && by && this.both !== false) this.dir = this.dirIn * (((by.x - this.cx) * this.nx + (by.z - this.cz) * this.nz) > 0 ? -1 : 1);
       this.want = w;
     } else if (this.locked) this.want = 0;
     const o = this.open; this.open += (this.want - this.open) * Math.min(1, dt * (this.want > this.open ? 7 : 4));
