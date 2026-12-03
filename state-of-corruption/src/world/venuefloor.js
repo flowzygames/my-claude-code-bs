@@ -142,7 +142,7 @@ function floorKind(kind, L, A, wN, wO, wC, c, h) {
       for (let x = cx0 + 0.5; x < cx1 - 0.2; x += 0.85) { SI.stool(x, cz1 + 0.5, accent, 0.75); V.seats.push({ x: X(x), z: Z(cz1 + 0.55), yaw: Math.PI, y: 0.25, anim: 'sit', who: 'bar' }); }
       const hx = fdx + (fdx > W / 2 ? -1.5 : 1.5); SI.solid(hx - 0.3, 0, D - 2.3, hx + 0.3, 1.15, D - 1.9, wood, 'wood'); SI.deco(hx - 0.34, 1.15, D - 2.34, hx + 0.34, 1.2, D - 1.86, 0x1c1c1c); SI.light(hx, 1.6, D - 2.1, [1, 0.8, 0.5], 0.2, 1.4); V.spots.host = { x: X(hx), z: Z(D - 2.65), yaw: Math.PI };
       // booths along the far wall, tables in the room (leaving an aisle from the door to the bar), pendants over each
-      if (wO.axis === 'z') for (let z = wO.a0 + 1.0; z < wO.a1 - 0.8; z += 2.0) { booth(L, wO.at + wO.n * 0.62, z, 'z', wO.n, accent, wood, 'diner'); pendant(wO.at + wO.n * 0.62, z, H, [1, 0.8, 0.55], 1.1); }
+      if (wO.axis === 'z') for (let z = wO.a0 + 1.0; z < wO.a1 - 0.8; z += 2.0) { if (Math.abs(wO.at + wO.n * 0.62 - fdx) < 1.7 && z > D - 3.8) continue; booth(L, wO.at + wO.n * 0.62, z, 'z', wO.n, accent, wood, 'diner'); pendant(wO.at + wO.n * 0.62, z, H, [1, 0.8, 0.55], 1.1); }
       const tx0 = wO.n > 0 ? Math.max(A.x0, 1.6) + 0.5 : A.x0 + 0.6, tx1 = wO.n > 0 ? A.x1 - 0.6 : Math.min(A.x1, W - 1.6) - 0.5;
       let ti = 0; for (let z = A.z0 + 0.8; z < A.z1 - 0.2; z += 2.3) for (let x = tx0 + 0.75; x < tx1 - 0.6; x += 2.45) { if (!doorClear(x)) continue; const two = (ti++ % 3) === 2; table4(L, x, z, wood, cloth, wood, 'diner', two ? 2 : 4); pendant(x, z, H, [1, 0.82, 0.58], 1.0); }
       // art, a wine wall, plants and the menu by the pass

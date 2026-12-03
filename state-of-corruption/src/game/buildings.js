@@ -12,7 +12,7 @@ import { BuildingInterior } from '../world/bldgint.js';
 import { seedOf } from '../world/shopint.js';
 import { LOOT } from './shopdata.js';
 import { SFX } from './shopsfx.js';
-import { planApt, bldgProvider, sel } from './inbldg.js';
+import { planApt, planRoom, ROOMK, bldgProvider, sel } from './inbldg.js';
 import { randomLook } from '../entities/character.js';
 import { BARKS } from '../entities/peds.js';
 import { RNG, clamp, rand, randInt, pick, chance, dist2, fmtMoney } from '../util.js';
@@ -38,8 +38,9 @@ export class Buildings {
   reset() { this.state = {}; this.stats = { burglaries: 0, homes: 0, confessions: 0 }; }
   get int() { return this._int || (this._int = new BuildingInterior(G.scene)); }
   st(id) { return this.state[id] || (this.state[id] = { robbedUntil: 0 }); }
-  // apartment blocks are built in place (inbldg.js); everything else still has its room elsewhere
-  inWorld(e) { return !!(G.inworld && G.inworld.enabled && e && e.kind === 'apartment' && !e._noInWorld && planApt(e)); }
+  // apartment blocks, houses, warehouses and the fire station are built in place (inbldg.js); the church and the car park
+  // still have their rooms elsewhere
+  inWorld(e) { return !!(G.inworld && G.inworld.enabled && e && !e._noInWorld && (e.kind === 'apartment' ? planApt(e) : ROOMK.has(e.kind) && planRoom(e))); }
   get inside() { const I = this.cur, P = G.player; return !!(I && P && P.interior && P.interior.bldgI === I); }
 
   // ================================================================ registry
@@ -102,7 +103,7 @@ export class Buildings {
     if (G.police.level >= 2 && e.kind !== 'garage') { help('Not with the cops on your tail. <b>Lose the heat</b> first.', 3); return; }
     if (e.kind === 'garage' && P.inVehicle) { this.enter(e, { drive: true }); return; }
     if (P.inVehicle) return;
-    if (this.isOpen(e)) { if (this.inWorld(e)) { const s = G.inworld.ensure(bldgProvider, e); if (s && s.front) { s.front.locked = false; s.front.unlockT = G.time; } return; } this.enter(e, {}); return; }
+    if (this.isOpen(e)) { if (this.inWorld(e)) { this._openInPlace(e, {}); return; } this.enter(e, {}); return; }
     // locked: a house you can knock on by day; anything with a lock can be picked or forced
     const it = P.items, q = P.itemQty, day = G.sky.hour >= 8 && G.sky.hour < 21;
     const opts = [{ label: 'Pick the lock', hint: it.has('lockpick') ? (q.pick > 0 ? `${q.pick} picks · ${this._pins(e)} pins` : 'out of picks') : 'needs a lockpick set', disabled: !it.has('lockpick') || q.pick <= 0 }, { label: 'Force it', hint: it.has('crowbar') ? 'crowbar · loud' : 'needs a crowbar', disabled: !it.has('crowbar') }];
@@ -112,9 +113,10 @@ export class Buildings {
     const pickI = opts.findIndex((o) => o.label === 'Pick the lock'), forceI = opts.findIndex((o) => o.label === 'Force it');
     if (i < 0) return;
     if (opts[i].label === 'Knock') { this._knock(e); return; }
-    if (opts[i].label === 'Press a buzzer at random') { if (chance(0.55)) { help('Somebody buzzes you in without asking. <b>Classic.</b>', 3); if (G.audio) G.audio.play('switch', 0.4); this.enter(e, {}); } else { G.hud.subtitle('INTERCOM', '"' + pick(['Who is it? ...Hello?', 'Pizza? I didn\'t order pizza.', 'Go away, Kevin.', 'Not buying anything.']) + '"', '#c8d8e8', 3); } return; }
-    if (i === pickI) { const ok = await S.ui.lockpick({ pins: this._pins(e), picks: () => q.pick, onBreak: () => { q.pick = Math.max(0, q.pick - 1); } }); if (ok) this.enter(e, { broke: true }); }
-    else if (i === forceI) { SFX.crowbar(); G.peds.alarm(P.x, P.z, 18, 'crash', null); P.controlLocked = true; setTimeout(() => { P.controlLocked = false; this.enter(e, { broke: true, loud: true }); }, 900); }
+    if (opts[i].label === 'Press a buzzer at random') { if (chance(0.55)) { help('Somebody buzzes you in without asking. <b>Classic.</b>', 3); if (G.audio) G.audio.play('switch', 0.4); if (this.inWorld(e)) this._openInPlace(e, {}); else this.enter(e, {}); } else { G.hud.subtitle('INTERCOM', '"' + pick(['Who is it? ...Hello?', 'Pizza? I didn\'t order pizza.', 'Go away, Kevin.', 'Not buying anything.']) + '"', '#c8d8e8', 3); } return; }
+    const into = (o) => { if (this.inWorld(e)) this._openInPlace(e, o); else this.enter(e, o); }; // in place: the door opens and you walk in
+    if (i === pickI) { const ok = await S.ui.lockpick({ pins: this._pins(e), picks: () => q.pick, onBreak: () => { q.pick = Math.max(0, q.pick - 1); } }); if (ok) into({ broke: true }); }
+    else if (i === forceI) { SFX.crowbar(); G.peds.alarm(P.x, P.z, 18, 'crash', null); P.controlLocked = true; setTimeout(() => { P.controlLocked = false; into({ broke: true, loud: true }); }, 900); }
   }
   _pins(e) { return ({ house: 5, apartment: 4, warehouse: 5, church: 4 }[e.kind] || 5) - (G.venues && G.venues.perk('lock') ? 1 : 0); }
   _knock(e) { if (G.audio) G.audio.play('door', 0.35); const r = new RNG(seedOf(e.bid) + G.sky.dayCount), home = r.chance(0.7); setTimeout(() => G.hud.subtitle(home ? 'THROUGH THE DOOR' : '', home ? '"' + pick(BARKS.doorAnswer) + '"' : '(Nobody comes to the door.)', '#e8d8b8', 3.5), 700); }
@@ -167,8 +169,9 @@ export class Buildings {
     if (this.cur && this.cur.shell === s) return this.cur;
     if (this.cur) this.leave(true, true);
     const e = s.e, st = this.st(e.bid), night = G.sky.hour < 7 || G.sky.hour >= 22, seed = seedOf(e.bid);
-    const I = this.cur = { e, L: s.L, st, spec: s.spec, area: 'lobby', npcs: [], marks: [], night, t: 0, broke: false, crime: false, seen: false, alarm: null, safe: null, cars: [], veh: null, r: new RNG(seed + G.sky.dayCount * 7), shell: s, spawned: true };
-    I.spec.night = night; this._populate(I); this._marks(I); this._area(I, 'lobby'); this._locks(s);
+    const a0 = s.ins[0].area || 'lobby';
+    const I = this.cur = { e, L: s.L, st, spec: s.spec, area: a0, npcs: [], marks: [], night, t: 0, broke: false, crime: false, seen: false, alarm: null, safe: null, cars: [], veh: null, r: new RNG(seed + G.sky.dayCount * 7), shell: s, spawned: true };
+    I.spec.night = night; this._populate(I); this._marks(I); this._area(I, a0); this._locks(s);
     return I;
   }
   _enterInPlace(e, o) {
@@ -176,8 +179,15 @@ export class Buildings {
     const s = G.inworld.ensure(bldgProvider, e); if (!s || !s.L) return null;
     if (this.cur && this.cur.shell !== s) this.leave(true, true);
     const I = this._activate(s); if (o.broke) { I.broke = true; I.crime = true; } if (o.loud) this._noise(I, 6);
-    const sp = I.L.spots.street; P.teleport(sp.x, sp.z, sp.yaw, 0);
+    const sp = I.L.spots.street || I.L.spots.front; P.teleport(sp.x, sp.z, sp.yaw, 0);
     G.inworld.setInside(s); return I;
+  }
+  // the door of a building in place opens for you (it is open, you picked it, forced it or got buzzed in): you walk in
+  _openInPlace(e, o) {
+    const s = G.inworld.ensure(bldgProvider, e); if (!s || !s.front) { this.enter(e, o); return; }
+    s.front.locked = false; s.front.unlockT = G.time; this._entry = { id: e.id, o, t: G.time };
+    if (o.loud) { const I = this.cur && this.cur.shell === s ? this.cur : null; if (I) this._noise(I, 6); }
+    if (G.audio) G.audio.play('door', 0.4);
   }
   _leaveInPlace(I, keepPos) {
     const P = G.player, s = I.shell, was = this.inside;
@@ -194,7 +204,8 @@ export class Buildings {
     const P = G.player;
     if (on) {
       const I = this.cur && this.cur.shell === s ? this.cur : this._activate(s), en = this._entry;
-      if (en && en.id === s.e.id && G.time - en.t < 120) { if (en.o.broke) { I.broke = true; I.crime = true; } if (en.o.loud) this._noise(I, 6); this._entry = null; }
+      if (en && en.id === s.e.id && G.time - en.t < 120) { if (en.o.broke) { I.broke = true; I.crime = true; if (I.alarm && I.alarm.st === 'off' && !I.alarm.armedIn) { I.alarm.st = 'entry'; I.alarm.t = 20; } } if (en.o.loud) this._noise(I, 6); this._entry = null; }
+      if (I.alarm) I.alarm.armedIn = true;
       const f = this.front(I.e), r = s.plan.inner;
       P.interior = { id: 'bldg', shop: true, bldg: true, bldgI: I, inworld: true, shell: s, name: I.e.name, x0: r.x0, z0: r.z0, w: r.x1 - r.x0, d: r.z1 - r.z0, exitX: f.x, exitZ: f.z, exitYaw: Math.atan2(I.e.dirX, I.e.dirZ), noWeapons: false };
       if (G.audio) G.audio.setMusic('off');
@@ -209,6 +220,7 @@ export class Buildings {
   _locks(s) {
     const e = s.e, inside = !!(this.cur && this.cur.shell === s && this.inside), unl = s.front && s.front.unlockT && G.time - s.front.unlockT < 90;
     if (s.front) s.front.locked = !inside && !unl && !this.isOpen(e);
+    if (s.backDoor) { const ub = s.backDoor.unlockT && G.time - s.backDoor.unlockT < 60; s.backDoor.locked = !inside && !ub; }
   }
   _inPlaceTick(dt) {
     this._lockT = (this._lockT || 0) - dt; if (this._lockT > 0) return; this._lockT = 0.25;
@@ -217,7 +229,7 @@ export class Buildings {
     if (I && I.shell) {
       if (I.shell.dead && !I.switching) { this.leave(true, true); return; }
       // the level you are on
-      if (!IW.lift.busy) { let a = 'lobby'; for (const v of I.shell.ins) if (P.x > v.x0 && P.x < v.x1 && P.z > v.z0 && P.z < v.z1 && P.y > v.y0 && P.y < v.y1) { a = v.area; break; } if (a !== I.area) this._area(I, a); }
+      if (!IW.lift.busy) { let a = I.shell.ins[0].area || 'lobby'; for (const v of I.shell.ins) if (P.x > v.x0 && P.x < v.x1 && P.z > v.z0 && P.z < v.z1 && P.y > v.y0 && P.y < v.y1) { a = v.area; break; } if (a !== I.area) this._area(I, a); }
       if (!this.inside && !IW.lift.busy) { const f = I.shell.plan.front; if (Math.hypot(P.x - f.x, P.z - f.z) > 24 || P.dead) this.leave(true, true); }
       return;
     }
@@ -308,15 +320,17 @@ export class Buildings {
       for (const d of L.doors) add({ x: d.x, z: d.z, r: 0.75, when: inA('hall'), prompt: () => `Apartment ${d.num}${this._unitOpen(I, d) ? '' : P.items.has('lockpick') ? ' · pick the lock' : ' · knock'}`, onUse: () => ok() && this._unitDoor(I, d) });
       if (sp.flatDoor && !I.shell) add({ x: sp.flatDoor.x, z: sp.flatDoor.z + 0.5, r: 0.75, style: 'door', color: 0x6fd08c, when: inA('flat'), prompt: () => 'Back to the corridor', onUse: () => ok() && this._goto(I, 'hall', L.doors.find((d) => d.k === I.spec.unit)) });
     }
-    if (k === 'house') {
+    if (k === 'house' && !I.shell) { // in place the back door is a real door and the car is in the carport
       add({ x: sp.back.x, z: sp.back.z - 0.2, r: 0.75, style: 'door', color: 0x9aa8b8, when: inA('house'), prompt: () => 'Back door — out to the yard', onUse: () => ok() && this._backOut(I) });
       add({ x: sp.garageDoor.x, z: sp.garageDoor.z, r: 0.8, when: inA('house'), prompt: () => 'Door to the garage', onUse: () => ok() && this._goto(I, 'garage') });
       add({ x: sp.garageIn.x, z: sp.garageIn.z, r: 0.8, when: inA('garage'), prompt: () => 'Back into the house', onUse: () => ok() && this._goto(I, 'house', sp.garageDoor) });
       add({ x: sp.rollup.x, z: sp.rollup.z, r: 1.6, inVehicle: true, when: () => inA('garage')() && P.inVehicle, prompt: () => 'Open the garage door and drive out', onUse: () => this._driveOut(I) });
+    }
+    if (k === 'house') {
       if (I.alarm) add({ x: L.alarm.stand.x, z: L.alarm.stand.z, r: 0.8, when: () => inA('house')() && I.alarm.st !== 'off' && I.alarm.st !== 'done', prompt: () => I.alarm.st === 'entry' ? `Alarm keypad — ${Math.ceil(I.alarm.t)} s` : 'Alarm keypad', onUse: () => ok() && this._keypad(I) });
       if (I.alarm && I.alarm.note) add({ x: sp.kitchen.x, z: sp.kitchen.z, r: 0.8, when: () => inA('house')() && !I.noteRead, prompt: () => 'A note on the fridge', onUse: () => { I.noteRead = true; help(`"Alarm: <b>${I.alarm.code}</b> — DON'T forget again, Gary."`, 6); } });
       if (I.safe) add({ ...L.safe.stand, r: 0.85, when: () => inA('house')() && !I.safe.looted, prompt: () => I.safe.open ? 'Empty the safe' : 'Wall safe in the closet', onUse: () => ok() && this._safe(I) });
-      this._garageCar(I);
+      if (!I.shell) this._garageCar(I);
     }
     if (k === 'warehouse') { if (I.safe) add({ ...L.safe.stand, r: 0.9, when: () => this.cur === I && !I.safe.looted, prompt: () => I.safe.open ? 'Empty the safe' : 'Office safe', onUse: () => ok() && this._safe(I) }); }
     if (k === 'church') {

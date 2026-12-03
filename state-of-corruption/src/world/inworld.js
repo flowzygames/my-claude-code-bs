@@ -99,8 +99,18 @@ export function xformData(obj, regs, inSrc, seen = new Set()) {
 }
 
 // ================================================================ floor zones, facade holes, building carving
-export function addFloor(z) { M.IFLOORS.push(z); M.floorsChanged(); return z; }
-export function removeFloors(list) { for (const z of list) { const i = M.IFLOORS.indexOf(z); if (i >= 0) M.IFLOORS.splice(i, 1); } M.floorsChanged(); }
+export function addFloor(z) { M.IFLOORS.push(z); M.floorsChanged(); cutsDirty = true; return z; }
+export function removeFloors(list) { for (const z of list) { const i = M.IFLOORS.indexOf(z); if (i >= 0) M.IFLOORS.splice(i, 1); } M.floorsChanged(); cutsDirty = true; }
+// the street-level floors of the loaded rooms (the room and its doorways) cut the block's ground slab, which lies at kerb
+// height over every block, so the room's own floor shows (facade.js uCutA); the nearest 24 get the slots
+let cutsDirty = false;
+export function setCuts() {
+  cutsDirty = false; const P = G.player, cx = P ? P.x : 0, cz = P ? P.z : 0, L = [];
+  for (const f of M.IFLOORS) if (f.hole && !f.ramp && Math.abs(f.h) < 0.05) L.push(f);
+  if (L.length > 24) L.sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - cx, (a.z0 + a.z1) / 2 - cz) - Math.hypot((b.x0 + b.x1) / 2 - cx, (b.z0 + b.z1) / 2 - cz));
+  const n = Math.min(24, L.length); FX.uCutN.value = n;
+  for (let i = 0; i < n; i++) { const f = L[i]; FX.uCutA.value[i].set(f.x0, f.z0, f.x1, f.z1); }
+}
 
 const HOLES = [];
 export function setHoles() {
@@ -181,6 +191,7 @@ export class Door {
       const k = new THREE.Mesh(DOOR_GEO, doorMat(0xc8ccd0, false)); k.scale.set(0.12, 0.04, this.t + 0.1); k.position.set(this.w - 0.2, 1.0, -this.t / 2 - 0.05); g.add(k);
     }
     for (const c of g.children) { c.castShadow = false; c.receiveShadow = false; }
+    sill(this, this.w);
     this.cx = this.hx + this.ux * this.w / 2; this.cz = this.hz + this.uz * this.w / 2;
     const ex = this.hx + this.ux * this.w, ez = this.hz + this.uz * this.w, t = 0.08;
     this.col = G.col.addBox(Math.min(this.hx, ex) - (this.uz ? t : 0), Math.min(this.hz, ez) - (this.ux ? t : 0), Math.max(this.hx, ex) + (this.uz ? t : 0), Math.max(this.hz, ez) + (this.ux ? t : 0), this.y, this.y + this.h + 0.1, { noCam: false, door: true });
@@ -196,6 +207,52 @@ export class Door {
     const o = this.open; this.open += (this.want - this.open) * Math.min(1, dt * (this.want > this.open ? 7 : 4));
     if (Math.abs(this.open - o) > 1e-4 || this._f) { this._f = false; this.root.rotation.y = this.base + this.open * this.swing * this.dir; }
     this.col.dead = this.open > 0.35;
+  }
+  dispose() { G.col.purge([this.col]); if (this.root.parent) this.root.parent.remove(this.root); }
+}
+
+// a street door's sill: the room's floor is at 0, the pavement at kerb height; a step on the outside of the door plane
+// closes the gap between them (doors at street level that open on the street or the alley)
+const SILL_M = new THREE.MeshLambertMaterial({ color: 0x8a8a86 });
+function sill(d, w) {
+  if (!(d.kind === 'front' || d.kind === 'back') || Math.abs(d.y) > 0.05 || d.sill === false) return;
+  const m = new THREE.Mesh(DOOR_GEO, SILL_M), out = (d.ux * (d.nz || 0) - d.uz * (d.nx || 0)) > 0 ? -1 : 1; // local -z or +z points out of the room
+  m.scale.set(w, 0.15, 0.1); m.position.set(0, -0.001, out * 0.05); m.castShadow = m.receiveShadow = false; d.root.add(m);
+}
+// A roll-up door across an opening from (hx, hz) along (ux, uz) for w metres, h tall: it rolls up into its box for the player
+// (and people) when it is unlocked. Same interface as Door.
+export class RollDoor {
+  constructor(o) {
+    Object.assign(this, { h: 4.4, y: 0, locked: false, auto: true, open: 0, want: 0, kind: 'roll', r: 4.2 }, o);
+    const g = this.root = new THREE.Group(); g.position.set(this.hx, this.y, this.hz); g.rotation.y = Math.atan2(-this.uz, this.ux);
+    const slat = doorMat(0x3a3e44, false), dark = doorMat(0x2a2e34, false);
+    this.panel = new THREE.Mesh(DOOR_GEO, slat); this.panel.scale.set(this.w, this.h, 0.06); this.panel.position.z = -0.03; g.add(this.panel);
+    this.lines = []; for (let y = 0.25; y < this.h; y += 0.35) { const m = new THREE.Mesh(DOOR_GEO, dark); m.scale.set(this.w, 0.03, 0.08); m.position.set(0, y, -0.04); m.userData.y = y; g.add(m); this.lines.push(m); }
+    const box = new THREE.Mesh(DOOR_GEO, dark), sd = (-this.uz * (this.nx || 0) + this.ux * (this.nz || 0)) >= 0 ? 1 : -1; box.scale.set(this.w + 0.2, 0.42, 0.5); box.position.set(-0.1, this.h, 0.28 * sd); g.add(box); // the coil box, on the inside
+    for (const c of g.children) { c.castShadow = false; c.receiveShadow = false; }
+    sill(this, this.w);
+    this.cx = this.hx + this.ux * this.w / 2; this.cz = this.hz + this.uz * this.w / 2;
+    const ex = this.hx + this.ux * this.w, ez = this.hz + this.uz * this.w, t = 0.08;
+    this.col = G.col.addBox(Math.min(this.hx, ex) - (this.uz ? t : 0), Math.min(this.hz, ez) - (this.ux ? t : 0), Math.max(this.hx, ex) + (this.uz ? t : 0), Math.max(this.hz, ez) + (this.ux ? t : 0), this.y, this.y + this.h, { noCam: false, door: true });
+    this._f = true;
+  }
+  near(x, z, r) { return (x - this.cx) * (x - this.cx) + (z - this.cz) * (z - this.cz) < r * r; }
+  tick(dt, who) {
+    if (!this.locked && this.auto) {
+      let w = 0; const P = G.player;
+      if (P && Math.abs(P.y - this.y) < 1.6 && this.near(P.x, P.z, this.r) && !P.inVehicle) w = 1;
+      else if (P && P.inVehicle && P.vehicle && this.near(P.vehicle.x, P.vehicle.z, this.r + 3)) w = 1;
+      else if (who) for (const p of who) { if (!p.dead && !p.removed && this.near(p.x, p.z, 2.2) && (p.state === 'goto' || p.state === 'flee' || p.state === 'attack' || p.moving)) { w = 1; break; } }
+      this.want = w;
+    } else if (this.locked) this.want = 0;
+    const o = this.open; this.open += (this.want - this.open) * Math.min(1, dt * (this.want > this.open ? 1.6 : 1.2));
+    if (Math.abs(this.want - this.open) < 0.002) this.open = this.want;
+    if (Math.abs(this.open - o) > 1e-5 || this._f) {
+      this._f = false; const k = 1 - this.open * 0.93, hh = this.h * k;
+      this.panel.scale.y = Math.max(0.02, hh); this.panel.position.y = this.h - hh;
+      for (const m of this.lines) { const y = this.h - hh + m.userData.y * k; m.visible = y < this.h - 0.05 && hh > 0.2; m.position.y = y; }
+    }
+    this.col.dead = this.open > 0.55;
   }
   dispose() { G.col.purge([this.col]); if (this.root.parent) this.root.parent.remove(this.root); }
 }
@@ -291,14 +348,15 @@ export class InWorld {
     const P = G.player; this.t += dt;
     // ---- what should be loaded
     this.scanT -= dt;
-    if (this.scanT <= 0) { this.scanT = 0.4; this._scan(P); if (HOLES.length) setHoles(); }
+    if (this.scanT <= 0) { this.scanT = 0.4; this._scan(P); if (HOLES.length) setHoles(); if (FX.uCutN.value >= 24) cutsDirty = true; }
+    if (cutsDirty) setCuts();
     // ---- build in a slice of this frame
     this._work();
     this.lift.tick(dt);
     // ---- doors
     for (const s of this.shells.values()) if (s.ready && s.doors.length) { const who = s.people ? s.people() : null; for (const d of s.doors) d.tick(dt, who); }
     // ---- where the player is
-    const inS = P.inVehicle ? null : this.at(P.x, P.z, P.y);
+    const inS = P.inVehicle ? null : this.lift.busy && this.inside ? this.inside : this.at(P.x, P.z, P.y); // riding the lift between floors is still inside
     if (inS !== this.inside) {
       const was = this.inside; this.inside = inS;
       if (was && was.prov.onInside) try { was.prov.onInside(was, false); } catch (e) { console.error(e); }

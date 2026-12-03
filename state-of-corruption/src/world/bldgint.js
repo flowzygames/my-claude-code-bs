@@ -158,12 +158,17 @@ function flat(ox, oz, sp, posh, worn) {
 
 // ================================================================ a suburban house: one level of rooms, the garage beside it
 function buildHouse(sp) {
-  const H = 2.8, big = !!sp.big, w = big ? 16 : 11, d = big ? 12 : 9.5, hx = w / 2;
-  room(0, 0, w, d, H, { floor: 'iwood', floorCol: big ? 0xc8a878 : 0xa8885a, wall: R.pick([0xf0e8d8, 0xe8e0d0, 0xe4e8e0, 0xf0e4d4]), doors: [{ side: 's', a0: hx - 0.55, a1: hx + 0.55 }, { side: 'n', a0: 1.0, a1: 2.0 }, { side: 'e', a0: d - 2.4, a1: d - 1.4 }] });
-  doorLeaf('x', hx - 0.5, hx + 0.5, d, -1, 0x7a2a22); L.spots.front = spot(hx, d - 1.0, Math.PI); doorLeaf('x', 1.05, 1.95, 0, 1, 0x5a3a24); L.spots.back = spot(1.5, 0.9, 0); doorLeaf('z', d - 2.35, d - 1.45, w, -1, 0x6a6a6a); L.spots.garageDoor = spot(w - 0.9, d - 1.9, -Math.PI / 2);
+  // in place (sp.inworld) the house is fitted to its building (sp.fitW x sp.fitD), its back door is wherever the yard is
+  // (sp.backX: the kitchen or the end of the hall, null for none) and there is no garage room: the car is in the carport
+  const iw = !!sp.inworld, H = 2.8, big = !!sp.big, w = sp.fitW || (big ? 16 : 11), d = sp.fitD || (big ? 12 : 9.5), hx = w / 2, bx = iw ? sp.backX : 1.5;
+  room(0, 0, w, d, H, { floor: 'iwood', floorCol: big ? 0xc8a878 : 0xa8885a, wall: R.pick([0xf0e8d8, 0xe8e0d0, 0xe4e8e0, 0xf0e4d4]), doors: [{ side: 's', a0: hx - 0.55, a1: hx + 0.55 }, ...(bx != null ? [{ side: 'n', a0: bx - 0.5, a1: bx + 0.5 }] : []), ...(iw ? [] : [{ side: 'e', a0: d - 2.4, a1: d - 1.4 }])] });
+  if (!iw) doorLeaf('x', hx - 0.5, hx + 0.5, d, -1, 0x7a2a22); L.spots.front = spot(hx, d - 1.0, Math.PI);
+  if (bx != null) { if (!iw) doorLeaf('x', bx - 0.45, bx + 0.45, 0, 1, 0x5a3a24); L.spots.back = spot(bx, 0.9, 0); }
+  if (!iw) { doorLeaf('z', d - 2.35, d - 1.45, w, -1, 0x6a6a6a); L.spots.garageDoor = spot(w - 0.9, d - 1.9, -Math.PI / 2); }
   // a hall down the middle, rooms either side
   const hl = hx - 0.8, hr = hx + 0.8, mz = d * 0.5;
-  partition('z', 0, d, hl, H, [[mz + 0.4, mz + 1.4], [1.2, 2.2]]); partition('z', 0, d, hr, H, [[mz - 1.6, mz - 0.6], [d - 3.3, d - 2.4], [1.6, 2.5]]);
+  const gapsR = [[1.6, 2.5]]; for (const g of [[mz - 1.6, mz - 0.6], [d - 3.3, d - 2.4]]) if (!gapsR.some((q) => g[0] < q[1] + 0.3 && g[1] > q[0] - 0.3)) gapsR.push(g);
+  partition('z', 0, d, hl, H, [[mz + 0.4, mz + 1.4], [1.2, 2.2]]); partition('z', 0, d, hr, H, gapsR);
   partition('x', 0, hl, mz - 0.2, H, [[hl - 2.0, hl - 1.0]]); partition('x', hr, w, mz - 0.3, H, []); partition('x', hr, w, d - 4.0, H, []);
   L.rooms.push({ x0: X(0), z0: Z(0), x1: X(hl), z1: Z(mz), y1: H }, { x0: X(0), z0: Z(mz), x1: X(hl), z1: Z(d), y1: H }, { x0: X(hl), z0: Z(0), x1: X(hr), z1: Z(d), y1: H }, { x0: X(hr), z0: Z(0), x1: X(w), z1: Z(mz), y1: H }, { x0: X(hr), z0: Z(mz), x1: X(w), z1: Z(d - 4), y1: H }, { x0: X(hr), z0: Z(d - 4), x1: X(w), z1: Z(d), y1: H });
   // living room (south-west): sofa, armchair, TV, rug, bookcase, window
@@ -187,6 +192,7 @@ function buildHouse(sp) {
   B.flat('paint', X(hl + 0.2), Z(0.4), X(hr - 0.2), Z(d - 0.4), 0.006, 1, C(0x7a3a2a, 1)); for (let z = 2; z < d - 2; z += 1.4) picture('z', z, z + 0.5, 1.4, 1.9, hl + 0.06, 1, UV.photo); bulb(hx, d * 0.3, H); bulb(hx, d * 0.75, H);
   L.areas.house = area(0, 0, w, d, { spawn: L.spots.front, tint: 0xffeedc, level: 0.9, lights: [[X(hl / 2), H - 0.4, Z((lz0 + lz1) / 2), 0xffd8a8, 9], [X(tx), H - 0.4, Z(tz), 0xfff0d8, 8], [X((bx0 + w) / 2), H - 0.4, Z(mz / 2), 0xffd0a0, 7]] });
   // ---- the garage: a separate area through the side door, a car, a workbench, the roll-up door
+  if (iw) return;
   const gx = w + 6, gw = big ? 7 : 4.6, gd = 6.5; room(gx, 0, gx + gw, gd, 2.8, { floor: 'concrete', floorCol: 0x8a8a84, wall: 0xc8c4b8, wallMat: 'concrete', doors: [{ side: 'w', a0: 0.6, a1: 1.6 }] });
   doorLeaf('z', 0.65, 1.55, gx, 1, 0x6a6a6a); L.spots.garageIn = spot(gx + 0.9, 1.1, Math.PI / 2);
   wbox('x', gx + 0.3, gx + gw - 0.3, 0, 2.4, gd, -1, 0.05, 0x8a8e94, 'metal', { collide: false }); for (let y = 0.2; y < 2.4; y += 0.3) wbox('x', gx + 0.3, gx + gw - 0.3, y, y + 0.03, gd - 0.05, -1, 0.02, 0x5a5e64, 'metal', { collide: false });
@@ -199,18 +205,24 @@ function screenDeskSimple(x, z, yaw) { solid(x - 0.6, 0.72, z - 0.3, x + 0.6, 0.
 
 // ================================================================ a warehouse: racks, a forklift, a container, the office with the safe
 function buildWarehouse(sp) {
-  const w = 24, d = 30, H = 7.5;
-  room(0, 0, w, d, H, { floor: 'concrete', floorCol: 0x9a9a94, wall: 0xb8b4a8, wallMat: 'concrete', ceil: 0x6a6e74, doors: [{ side: 's', a0: w / 2 - 2.4, a1: w / 2 + 2.4, h: 4.4 }, { side: 's', a0: 2.0, a1: 3.0 }] });
-  wbox('x', w / 2 - 2.3, w / 2 + 2.3, 0, 4.4, d, -1, 0.06, 0x3a3e44, 'metal', { collide: false }); for (let y = 0.2; y < 4.4; y += 0.25) wbox('x', w / 2 - 2.3, w / 2 + 2.3, y, y + 0.03, d - 0.06, -1, 0.02, 0x2a2e34, 'metal', { collide: false });
-  col(w / 2 - 2.4, d - 0.1, w / 2 + 2.4, d, 0, 4.4); doorLeaf('x', 2.05, 2.95, d, -1, 0x4a5a4a); L.spots.front = spot(2.5, d - 1.0, Math.PI); L.spots.roll = spot(w / 2, d - 1.2, Math.PI);
-  B.flat('paint', X(w / 2 - 3), Z(d - 6), X(w / 2 + 3), Z(d - 0.1), 0.005, 1, C(0x6a6a64, 1)); for (let x = w / 2 - 2.9; x < w / 2 + 3; x += 0.6) B.flat('paint', X(x), Z(d - 6.0), X(x + 0.3), Z(d - 5.8), 0.006, 1, C(0xd8b020, 1));
+  // in place (sp.inworld) the floor is fitted to the building (sp.fitW x sp.fitD) and you come in under its roll-up door
+  // (sp.rollX along the front, a real door in world/inworld.js); the forklift, pallets and container keep out of its lane
+  const iw = !!sp.inworld, w = sp.fitW || 24, d = sp.fitD || 30, H = 7.5, rx = iw && sp.rollX != null ? sp.rollX : w / 2;
+  room(0, 0, w, d, H, { floor: 'concrete', floorCol: 0x9a9a94, wall: 0xb8b4a8, wallMat: 'concrete', ceil: 0x6a6e74, doors: iw ? [{ side: 's', a0: rx - 2.4, a1: rx + 2.4, h: 4.4 }] : [{ side: 's', a0: w / 2 - 2.4, a1: w / 2 + 2.4, h: 4.4 }, { side: 's', a0: 2.0, a1: 3.0 }] });
+  if (!iw) { wbox('x', w / 2 - 2.3, w / 2 + 2.3, 0, 4.4, d, -1, 0.06, 0x3a3e44, 'metal', { collide: false }); for (let y = 0.2; y < 4.4; y += 0.25) wbox('x', w / 2 - 2.3, w / 2 + 2.3, y, y + 0.03, d - 0.06, -1, 0.02, 0x2a2e34, 'metal', { collide: false }); }
+  if (!iw) { col(w / 2 - 2.4, d - 0.1, w / 2 + 2.4, d, 0, 4.4); doorLeaf('x', 2.05, 2.95, d, -1, 0x4a5a4a); L.spots.front = spot(2.5, d - 1.0, Math.PI); } else L.spots.front = spot(rx, d - 1.6, Math.PI);
+  L.spots.roll = spot(rx, d - 1.2, Math.PI);
+  const lane = (x0, x1) => x1 > rx - 2.9 && x0 < rx + 2.9; // keeps things out of the way in from the roll-up door
+  B.flat('paint', X(rx - 3), Z(d - 6), X(rx + 3), Z(d - 0.1), 0.005, 1, C(0x6a6a64, 1)); for (let x = rx - 2.9; x < rx + 3; x += 0.6) B.flat('paint', X(x), Z(d - 6.0), X(x + 0.3), Z(d - 5.8), 0.006, 1, C(0xd8b020, 1));
   // racking: tall steel shelves with pallets of boxes
-  for (let r = 0; r < 3; r++) { const rz = 4 + r * 6.5; for (const [x0, x1] of [[1.0, 9.5], [12.5, 21.5]]) { for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / 4) deco(x - 0.05, 0, rz - 0.6, x + 0.05, 5.4, rz + 0.6, 0x2a4a8a, 'metal'); for (const y of [0.15, 1.9, 3.6, 5.3]) { deco(x0, y, rz - 0.62, x1, y + 0.1, rz - 0.52, 0xd86a28, 'metal'); deco(x0, y, rz + 0.52, x1, y + 0.1, rz + 0.62, 0xd86a28, 'metal'); if (y < 5) for (let x = x0 + 0.2; x < x1 - 0.9; x += 1.4) if (R.chance(0.8)) { const hh = R.range(0.6, 1.4); deco(x, y + 0.1, rz - 0.5, x + 1.2, y + 0.24, rz + 0.5, 0x8a6a3a); deco(x + 0.05, y + 0.24, rz - 0.45, x + 1.15, y + 0.24 + hh, rz + 0.45, R.pick([0xa8845a, 0xb8946a, 0x9a7a52, 0xe8e4dc])); wq('shopAtlas', 'x', x + 0.1, x + 1.1, y + 0.3, y + 0.2 + hh, rz + 0.452, 1, UV[R.pick(['cardboard23', 'cardboard24'])] || UV.cork); } } col(x0 - 0.05, rz - 0.62, x1 + 0.05, rz + 0.62, 0, 5.5); } }
-  L.loot.push({ type: 'tech', x: X(5), z: Z(4 + 1.4), label: 'a pallet of boxed electronics' }, { type: 'meds', x: X(17), z: Z(10.5 + 1.4), label: 'a crate of pharmaceuticals' }, { type: 'tech', x: X(16), z: Z(17 + 1.4), label: 'a pallet of boxed electronics' });
+  const rows = [0, 1, 2].filter((r) => r === 0 || 4 + r * 6.5 + 0.62 < d - 9.2).length;
+  for (let r = 0; r < rows; r++) { const rz = 4 + r * 6.5; for (const [x0, x1] of [[1.0, 9.5], [12.5, Math.min(21.5, w - 2.5)]]) { for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / 4) deco(x - 0.05, 0, rz - 0.6, x + 0.05, 5.4, rz + 0.6, 0x2a4a8a, 'metal'); for (const y of [0.15, 1.9, 3.6, 5.3]) { deco(x0, y, rz - 0.62, x1, y + 0.1, rz - 0.52, 0xd86a28, 'metal'); deco(x0, y, rz + 0.52, x1, y + 0.1, rz + 0.62, 0xd86a28, 'metal'); if (y < 5) for (let x = x0 + 0.2; x < x1 - 0.9; x += 1.4) if (R.chance(0.8)) { const hh = R.range(0.6, 1.4); deco(x, y + 0.1, rz - 0.5, x + 1.2, y + 0.24, rz + 0.5, 0x8a6a3a); deco(x + 0.05, y + 0.24, rz - 0.45, x + 1.15, y + 0.24 + hh, rz + 0.45, R.pick([0xa8845a, 0xb8946a, 0x9a7a52, 0xe8e4dc])); wq('shopAtlas', 'x', x + 0.1, x + 1.1, y + 0.3, y + 0.2 + hh, rz + 0.452, 1, UV[R.pick(['cardboard23', 'cardboard24'])] || UV.cork); } } col(x0 - 0.05, rz - 0.62, x1 + 0.05, rz + 0.62, 0, 5.5); } }
+  L.loot.push({ type: 'tech', x: X(5), z: Z(4 + 1.4), label: 'a pallet of boxed electronics' }, { type: 'meds', x: X(17), z: Z((rows > 1 ? 10.5 : 4) + 1.4), label: 'a crate of pharmaceuticals' }); if (rows > 2) L.loot.push({ type: 'tech', x: X(16), z: Z(17 + 1.4), label: 'a pallet of boxed electronics' });
   // forklift, a shipping container, pallets by the dock
-  const fx = 6, fz = d - 7.5; solid(fx - 0.6, 0.2, fz - 1.0, fx + 0.6, 1.3, fz + 0.8, 0xe8b020); deco(fx - 0.6, 1.3, fz - 0.2, fx + 0.6, 2.3, fz + 0.8, 0x1c1c1c, 'metal', { noTop: true }); deco(fx - 0.62, 2.25, fz - 0.25, fx + 0.62, 2.35, fz + 0.85, 0xe8b020); for (const e of [-0.5, 0.5]) { deco(fx + e - 0.05, 0, fz - 1.1, fx + e + 0.05, 2.6, fz - 1.0, 0x2a2a2e, 'metal'); deco(fx + e - 0.06, 0.08, fz - 2.2, fx + e + 0.06, 0.14, fz - 1.0, 0x2a2a2e, 'metal'); } for (const [e, z] of [[-0.62, fz - 0.6], [0.62, fz - 0.6], [-0.62, fz + 0.6], [0.62, fz + 0.6]]) cyl('flat', fx + e, z, 0.25, 0.25, 0, 0.5, 10, 0x1c1c1c);
-  const cx0 = w - 3.2, cz0 = d - 13; solid(cx0, 0, cz0, w - 0.4, 2.6, cz0 + 6.1, 0x2a6a8a, 'metal'); for (let z = cz0 + 0.2; z < cz0 + 6; z += 0.3) deco(cx0 - 0.04, 0.1, z, cx0, 2.5, z + 0.12, 0x245a78, 'metal');
-  for (let k = 0; k < 4; k++) { const px = 15 + (k % 2) * 1.4, pz = d - 3.5 - Math.floor(k / 2) * 1.4; deco(px - 0.6, 0, pz - 0.6, px + 0.6, 0.14, pz + 0.6, 0x8a6a3a); if (k % 2) deco(px - 0.55, 0.14, pz - 0.55, px + 0.55, 1.0, pz + 0.55, 0xa8845a); col(px - 0.6, pz - 0.6, px + 0.6, pz + 0.6, 0, k % 2 ? 1 : 0.15); }
+  const fx = [6, w - 8, 3.5, w - 5].find((x) => !lane(x - 0.7, x + 0.7)) ?? 6, fz = d - 7.5; solid(fx - 0.6, 0.2, fz - 1.0, fx + 0.6, 1.3, fz + 0.8, 0xe8b020); deco(fx - 0.6, 1.3, fz - 0.2, fx + 0.6, 2.3, fz + 0.8, 0x1c1c1c, 'metal', { noTop: true }); deco(fx - 0.62, 2.25, fz - 0.25, fx + 0.62, 2.35, fz + 0.85, 0xe8b020); for (const e of [-0.5, 0.5]) { deco(fx + e - 0.05, 0, fz - 1.1, fx + e + 0.05, 2.6, fz - 1.0, 0x2a2a2e, 'metal'); deco(fx + e - 0.06, 0.08, fz - 2.2, fx + e + 0.06, 0.14, fz - 1.0, 0x2a2a2e, 'metal'); } for (const [e, z] of [[-0.62, fz - 0.6], [0.62, fz - 0.6], [-0.62, fz + 0.6], [0.62, fz + 0.6]]) cyl('flat', fx + e, z, 0.25, 0.25, 0, 0.5, 10, 0x1c1c1c);
+  const cx0 = w - 3.2, cz0 = d - 13; if (d >= 24 && !lane(cx0, w - 0.4)) { solid(cx0, 0, cz0, w - 0.4, 2.6, cz0 + 6.1, 0x2a6a8a, 'metal'); for (let z = cz0 + 0.2; z < cz0 + 6; z += 0.3) deco(cx0 - 0.04, 0.1, z, cx0, 2.5, z + 0.12, 0x245a78, 'metal'); }
+  const p0 = [15, w - 6, 3.0, 9].find((x) => !lane(x - 0.6, x + 2.0) && (x + 2.0 < fx - 0.8 || x - 0.6 > fx + 0.8)) ?? 15;
+  for (let k = 0; k < 4; k++) { const px = p0 + (k % 2) * 1.4, pz = d - 3.5 - Math.floor(k / 2) * 1.4; deco(px - 0.6, 0, pz - 0.6, px + 0.6, 0.14, pz + 0.6, 0x8a6a3a); if (k % 2) deco(px - 0.55, 0.14, pz - 0.55, px + 0.55, 1.0, pz + 0.55, 0xa8845a); col(px - 0.6, pz - 0.6, px + 0.6, pz + 0.6, 0, k % 2 ? 1 : 0.15); }
   // the office in the north-east corner: a desk, cabinets, the safe, a window onto the floor
   const ox0 = w - 7, oz1 = 4.6; partition('z', 0, oz1, ox0, 3.0, [[oz1 - 1.6, oz1 - 0.7]], 0xd8d4c8, 'flat'); solid(ox0, 3.0, 0, w, 3.1, oz1, 0x8a8e94); partition('x', ox0, w, oz1, 3.0, [], 0xd8d4c8, 'flat');
   wq('winlight', 'x', ox0 + 1.0, ox0 + 4.0, 1.1, 2.3, oz1 + 0.07, 1, [0, 0, 1, 1], [0.5, 0.55, 0.6]);
@@ -220,7 +232,7 @@ function buildWarehouse(sp) {
   L.safe = { x: X(ox0 + 0.6), z: Z(0.55), yaw: 0, stand: spot(ox0 + 0.6, 1.6, Math.PI) }; solid(ox0 + 0.2, 0, 0.12, ox0 + 1.0, 1.0, 0.9, 0x2a2e34, 'metal'); deco(ox0 + 0.45, 0.45, 0.9, ox0 + 0.75, 0.6, 0.93, [0.8, 0.8, 0.85], 'shiny');
   lampPanel(ox0 + 3.5, 2.3, 3.0);
   for (let x = 4; x < w; x += 8) for (let z = 5; z < d; z += 8) { deco(x - 0.01, H - 1.0, z - 0.01, x + 0.01, H, z + 0.01, 0x101010); cyl('flat', x, z, 0.45, 0.12, H - 1.3, H - 1.0, 10, 0x5a5e64, false); cyl('neon', x, z, 0.38, 0.38, H - 1.31, H - 1.3, 10, [2, 1.9, 1.6]); light(x, H - 1.6, z, [1, 0.95, 0.85], 0.55, 6.5); }
-  L.spots.guard = spot(w / 2, d - 8, Math.PI); L.spots.patrol = [spot(10.8, 6), spot(10.8, 20), spot(3, 26), spot(20, 26)]; L.spots.workers = [spot(5, 6.2, 0), spot(16, 12.6, 0), spot(fx, fz + 1.8, Math.PI)];
+  L.spots.guard = spot(w / 2, d - 8, Math.PI); L.spots.patrol = [spot(10.8, Math.min(6, d - 4)), spot(10.8, Math.max(6, d * 0.66)), spot(3, d - 4), spot(w - 4, d - 4)]; L.spots.workers = [spot(5, 6.2, 0), spot(16, rows > 1 ? 12.6 : 6.2, 0), spot(fx, fz + 1.8, Math.PI)];
   L.amb = [0.52, 0.52, 0.5];
   L.areas.main = area(0, 0, w, d, { spawn: L.spots.front, tint: 0xf4f0e8, level: 0.9, lights: [[X(w / 2), H - 1.5, Z(8), 0xfff0d8, 30], [X(w / 2), H - 1.5, Z(22), 0xfff0d8, 30], [X(ox0 + 3.5), 2.6, Z(2.3), 0xf4f8ff, 8]] });
 }
@@ -255,10 +267,10 @@ function buildChurch(sp) {
 
 // ================================================================ the fire station: two engines, gear racks, the kitchen, bunks
 function buildFireStation(sp) {
-  const w = 20, d = 22, H = 6;
-  room(0, 0, w, d, H, { floor: 'concrete', floorCol: 0xa8a8a0, wall: 0xd8ccb8, wallMat: 'ibrick', ceil: 0xc8c8c4, doors: [{ side: 's', a0: 1.0, a1: 2.0 }] });
+  const w = 20, d = 22, H = 6, iw = !!sp.inworld, dx = iw ? w / 2 - 0.2 : 1.5; // in place the crew door is between the engine bays, as on the street
+  room(0, 0, w, d, H, { floor: 'concrete', floorCol: 0xa8a8a0, wall: 0xd8ccb8, wallMat: 'ibrick', ceil: 0xc8c8c4, doors: [{ side: 's', a0: dx - 0.5, a1: dx + 0.5 }] });
   for (const x0 of [4, 11]) { wbox('x', x0, x0 + 4.6, 0, 4.6, d, -1, 0.06, 0x8a1414, 'metal', { collide: true }); for (let y = 0.3; y < 4.6; y += 0.4) wbox('x', x0 + 0.1, x0 + 4.5, y, y + 0.03, d - 0.06, -1, 0.02, 0x5a0a0a, 'metal', { collide: false }); }
-  doorLeaf('x', 1.05, 1.95, d, -1, 0x8a1414); L.spots.front = spot(1.5, d - 1.0, Math.PI);
+  if (!iw) doorLeaf('x', 1.05, 1.95, d, -1, 0x8a1414); L.spots.front = spot(dx, d - 1.0, Math.PI);
   const engine = (x, z) => { solid(x - 1.2, 0.5, z - 4.2, x + 1.2, 3.0, z + 3.6, 0xb81414); deco(x - 1.22, 0.5, z + 1.6, x + 1.22, 3.3, z + 3.7, 0xb81414); deco(x - 1.1, 2.0, z + 3.6, x + 1.1, 3.0, z + 3.72, 0x1c2a3a); deco(x - 1.25, 1.2, z - 4.2, x + 1.25, 1.35, z + 3.6, 0xe8e8e8, 'shiny'); for (const e of [-1, 1]) for (const zz of [z - 2.8, z + 2.4]) cyl('flat', x + e * 1.15, zz, 0.5, 0.5, 0, 1.0, 12, 0x1c1c1c); deco(x - 0.9, 3.0, z - 3.8, x + 0.9, 3.15, z + 1.4, 0x8a8e94, 'metal'); cyl('neon', x - 0.8, z + 3.5, 0.1, 0.1, 3.3, 3.45, 8, [3, 0.3, 0.3]); cyl('neon', x + 0.8, z + 3.5, 0.1, 0.1, 3.3, 3.45, 8, [0.3, 0.6, 3]); wq('venueGlow', 'x', x - 0.6, x + 0.6, 2.4, 2.7, z + 3.73, 1, VUV.vs_station, [1, 1, 1]); };
   engine(6.3, d - 7.5); engine(13.3, d - 7.5);
   for (let x = 0.4; x < 3.4; x += 0.55) { deco(x, 0, 6, x + 0.5, 0.45, 6.5, 0x3a3a30); deco(x + 0.05, 0.6, 6.1, x + 0.45, 1.6, 6.4, 0xd8b030); deco(x + 0.1, 1.65, 6.15, x + 0.4, 1.95, 6.35, 0x1c1c1c); } col(0.4, 6, 3.4, 6.5, 0, 2);
