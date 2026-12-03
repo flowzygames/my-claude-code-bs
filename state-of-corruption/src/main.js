@@ -21,6 +21,7 @@ import { Heroes } from './entities/hero.js';
 import { installGame } from './game/install.js';
 import { applyCrowdBudget } from './entities/pedtypes.js';
 import { loadSettingsEarly } from './game/save.js';
+import './engine/handheld.js'; // the Handheld preset and its picker (graphics on Auto on a Legion Go or Steam Deck)
 
 let last = 0, fpsAcc = 0, fpsN = 0;
 G.fps = 60;

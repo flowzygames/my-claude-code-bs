@@ -7,6 +7,7 @@ import { WEAPONS, ATTACH, SLOT_NAMES, FINISHES, FINISH_ORDER, statsFor, statBars
 import { renderWeapon, weaponIconHTML } from '../entities/weaponmodels.js';
 import { GUN_STOCK, GUN_ARMOR } from '../game/shopdata.js';
 import { SFX } from '../game/shopsfx.js';
+import * as GL from './glyphs.js';
 
 const CSS = `
 .wks{width:min(980px,97vw)!important}
@@ -58,7 +59,7 @@ export function openWorkshop(shops, I, price = (p) => p) {
   let wi = Math.max(0, list.indexOf(cb.cur)), sel = 0, opts = [], yaw = 0.55, pitch = 0.22, drag = null, spin = 0, t = 0;
   if (I) I.shopping = true;
   const ctl = { pause: true, done: () => { if (I) I.shopping = false; }, onBack: () => ui._close() };
-  const root = ui._show('shp-store wks', `<div class="shp-h"><h2>WORKSHOP</h2><div class="sub">${I && I.shop ? I.shop.name : 'Gunsmith'} · fitted while you wait</div><div class="cash"></div></div><div class="wk-b"><div class="wk-l"></div><div class="wk-m"><div class="wk-pv"><canvas width="560" height="190"></canvas><div class="nm"></div><div class="mk"></div></div><div class="wk-st"></div><div class="wk-sl"></div><div class="wk-d"></div></div></div><div class="shp-f"><span class="sp">${G.input.lastDevice === 'pad' ? 'LB/RB weapon · ↑↓←→ choose · Ⓐ buy / fit · Ⓑ back' : G.input.lastDevice === 'touch' ? 'Tap to buy or fit · drag the gun to turn it' : '<kbd>Q</kbd>/<kbd>E</kbd> weapon · <kbd>↑↓←→</kbd> choose · <kbd>Enter</kbd> buy / fit · drag to turn · <kbd>Esc</kbd> back'}</span><button class="pri">Done</button></div>`, ctl);
+  const root = ui._show('shp-store wks', `<div class="shp-h"><h2>WORKSHOP</h2><div class="sub">${I && I.shop ? I.shop.name : 'Gunsmith'} · fitted while you wait</div><div class="cash"></div></div><div class="wk-b"><div class="wk-l"></div><div class="wk-m"><div class="wk-pv"><canvas width="560" height="190"></canvas><div class="nm"></div><div class="mk"></div></div><div class="wk-st"></div><div class="wk-sl"></div><div class="wk-d"></div></div></div><div class="shp-f"><span class="sp">${GL.live({ pad: '[[LB]][[RB]] weapon · [[DPAD]] choose · [[A]] buy / fit · [[B]] back', touch: 'Tap to buy or fit · drag the gun to turn it', kbm: '[[key:KeyQ]]/[[key:KeyE]] weapon · [[key:ArrowUp]][[key:ArrowDown]][[key:ArrowLeft]][[key:ArrowRight]] choose · [[key:Enter]] buy / fit · drag to turn · [[key:Escape]] back' })}</span><button class="pri">Done</button></div>`, ctl);
   root.querySelector('.shp-f button').onclick = () => ui._close();
   const L = root.querySelector('.wk-l'), cash = root.querySelector('.cash'), cv = root.querySelector('canvas'), st = root.querySelector('.wk-st'), sl = root.querySelector('.wk-sl'), desc = root.querySelector('.wk-d'), pv = root.querySelector('.wk-pv');
   const id = () => list[wi], it = () => cb.item(id());

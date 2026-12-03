@@ -3,9 +3,8 @@
 import * as THREE from 'three';
 import { G } from '../g.js';
 import { clamp, damp, sign, obbOverlap, closestOnObb, pick, rand, TAU } from '../util.js';
-import { VT, buildVehicleGeometry, wheelGeometry, hubGeometry, paintVehicleAtlas, paintTreadNormal, paintLiveryAtlas, modPartGeometry, neonGeometry, randomMods, RIMS, FINISHES, LIVERIES, MOD_SLOTS } from './vehicleTypes.js';
+import { VT, buildVehicleGeometry, wheelGeometry, hubGeometry, paintVehicleAtlas, paintTreadNormal, paintLiveryAtlas, modPartGeometry, neonGeometry, occupantGeometry, randomMods, RIMS, FINISHES, LIVERIES, MOD_SLOTS } from './vehicleTypes.js';
 export { MOD_SLOTS, randomMods } from './vehicleTypes.js';
-import { occupantGeometry } from './vehicleTypes.js'; // missing after the cars/characters merges: boot threw "occupantGeometry is not defined"
 import { groundHeight, isWater, WATER_Y, surfaceAt } from '../world/map.js';
 import { TEX } from '../world/textures.js';
 import { installPhysics } from './physapi.js';
@@ -85,6 +84,7 @@ export class Vehicle {
     if (G.audio) G.audio.playAt(imp > 9 ? 'crash' : 'bump', cx, this.y + 0.6, cz, clamp(imp / 18, 0.15, 1));
     if (G.particles && imp > 5) { G.particles.burst('spark', cx, this.y + 0.6, cz, Math.min(14, 3 + imp * 0.6), 5); if (imp > 10) G.particles.burst('debris', cx, this.y + 0.7, cz, 6, 6); }
     if (this.isPlayer && G.cam) G.cam.shake(clamp(imp / 30, 0.05, 0.7));
+    if (this.isPlayer && G.rumble) G.rumble.crash(imp); // controller rumble
     // a hard hit unsettles the chassis: less grip, no stability help, so the car spins and slides for a moment
     const st0 = this.isPlayer || (other && other.isPlayer) ? 7 : 11; // AI-on-AI scrapes shouldn't turn into pile-ups
     if (imp > st0) { this.stunT = Math.max(this.stunT || 0, clamp((imp - st0 + 1) * (this.dynamic ? 0.1 : 0.07), 0, this.dynamic ? 1.8 : 1.3)); if (!this.dynamic) { this.rollV += (Math.random() - 0.5) * clamp(imp * 0.05, 0, 1); this.pitchV += clamp(imp * 0.03, 0, 0.6) * (lf > 0 ? 1 : -1); } }
@@ -352,7 +352,7 @@ export class Vehicle {
     if (m > 0.06 && m < 0.6) {
       this.pitchV += (dF - dR) * -9 * k; this.rollV += (dL - dRt) * 7 * k;
       if (m > 0.1 && this.speed > 4 && this.isPlayer) {
-        if (G.time - (this._bumpT || 0) > 0.25) { this._bumpT = G.time; this.landedT = G.time; this.lastAir = 0; if (G.audio) G.audio.playAt('bump', this.x, this.y, this.z, clamp(m * 2.2 * k, 0.15, 0.6)); if (this.isPlayer && G.cam) { G.cam.shake(clamp(m * k * 0.9, 0.05, 0.3)); G.cam.punch(0, -m * 0.5, 0); } }
+        if (G.time - (this._bumpT || 0) > 0.25) { this._bumpT = G.time; if (G.rumble) G.rumble.kerb(m * k); /* controller rumble: kerb strike */ this.landedT = G.time; this.lastAir = 0; if (G.audio) G.audio.playAt('bump', this.x, this.y, this.z, clamp(m * 2.2 * k, 0.15, 0.6)); if (this.isPlayer && G.cam) { G.cam.shake(clamp(m * k * 0.9, 0.05, 0.3)); G.cam.punch(0, -m * 0.5, 0); } }
         const loss = clamp(m * 0.05 * k, 0, 0.04); this.vx *= 1 - loss; this.vz *= 1 - loss;
       }
     }

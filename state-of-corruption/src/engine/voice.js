@@ -36,8 +36,20 @@ export class Voice {
   get onAir() { return !!(this.rad && now() - this.rad.t0 < this.rad.dur); }
 
   _script(file) {
+    // the standalone build inlines every pack as an inert <script type="text/plain" data-socv="file"> block at the end
+    // of the page; a pack is only parsed and decoded when it is first needed, so start-up stays fast
+    if (window.__VOICE_INLINE) return this._inline(file);
     return new Promise((res) => {
       try { const s = document.createElement('script'); s.src = this.base + file; s.async = true; s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s); } catch (e) { res(false); }
+    });
+  }
+  _inline(file) {
+    return new Promise((res) => {
+      const run = () => {
+        const blk = document.querySelector(`script[data-socv="${file}"]`); if (!blk) { res(false); return; }
+        setTimeout(() => { try { const s = document.createElement('script'); s.textContent = blk.textContent; blk.remove(); document.head.appendChild(s); s.remove(); res(true); } catch (e) { res(false); } }, 0);
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true }); else run(); // the blocks follow the game script
     });
   }
   _pack(name) {

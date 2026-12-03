@@ -4,6 +4,7 @@
 import { G } from '../g.js';
 import { el, clamp, fmtMoney } from '../util.js';
 import { SFX } from '../game/shopsfx.js';
+import * as GL from './glyphs.js';
 
 const CSS = `
 .shp-hud{position:absolute;left:50%;top:64px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;z-index:6;width:min(360px,46vw)}
@@ -40,11 +41,11 @@ const CSS = `
 class Pad {
   constructor() { this.prev = {}; this.now = {}; this.ax = 0; this.ay = 0; this.held = {}; this.rep = {}; this.stick = {}; }
   poll(dt) {
-    let gp = null; try { for (const p of (navigator.getGamepads ? navigator.getGamepads() : [])) if (p && p.connected) { gp = p; break; } } catch (e) { /* blocked */ }
-    this.prev = this.now; this.now = {}; this.ax = this.ay = 0; this.stick = {}; if (!gp) return;
-    const b = (i) => gp.buttons[i] && gp.buttons[i].pressed;
+    const R = G.input && G.input.raw; // Input's raw controller state (input.js)
+    this.prev = this.now; this.now = {}; this.ax = this.ay = 0; this.stick = {}; if (!R || !G.input.gp) return;
+    const b = (i) => R.down[i];
     this.now = { a: b(0), b: b(1), x: b(2), y: b(3), lb: b(4), rb: b(5), up: b(12), down: b(13), left: b(14), right: b(15), start: b(9) };
-    this.ax = Math.abs(gp.axes[0]) > 0.3 ? gp.axes[0] : 0; this.ay = Math.abs(gp.axes[1]) > 0.3 ? gp.axes[1] : 0;
+    this.ax = Math.abs(R.axes[0]) > 0.3 ? R.axes[0] : 0; this.ay = Math.abs(R.axes[1]) > 0.3 ? R.axes[1] : 0;
     // the stick steps like the d-pad, repeating while held
     const dirs = { up: this.ay < -0.5, down: this.ay > 0.5, left: this.ax < -0.5, right: this.ax > 0.5 };
     for (const k in dirs) {
@@ -92,7 +93,7 @@ export class ShopUI {
     return new Promise((res) => {
       let tab = spec.tabs[0].id, sel = 0, items = [];
       const ctl = { pause: true, done: () => { if (spec.onClose) spec.onClose(); res(); }, onBack: () => this._close() };
-      const root = this._show('shp-store', `<div class="shp-h"><h2></h2><div class="sub"></div><div class="cash"></div></div><div class="shp-tabs"></div><div class="shp-list"></div><div class="shp-f"><span class="sp">${G.input.lastDevice === 'pad' ? 'Ⓐ buy · Ⓑ leave · LB/RB category' : G.input.lastDevice === 'touch' ? 'Tap to buy' : '<kbd>↑↓←→</kbd> choose · <kbd>Enter</kbd> buy · <kbd>Q</kbd>/<kbd>E</kbd> category · <kbd>Esc</kbd> leave'}</span><button class="pri">Leave</button></div>`, ctl);
+      const root = this._show('shp-store', `<div class="shp-h"><h2></h2><div class="sub"></div><div class="cash"></div></div><div class="shp-tabs"></div><div class="shp-list"></div><div class="shp-f"><span class="sp">${GL.live({ kbm: '[[key:ArrowUp]][[key:ArrowDown]][[key:ArrowLeft]][[key:ArrowRight]] choose · [[key:Enter]] buy · [[key:KeyQ]]/[[key:KeyE]] category · [[key:Escape]] leave', pad: '[[A]] buy · [[B]] leave · [[LB]][[RB]] category', touch: 'Tap to buy' })}</span><button class="pri">Leave</button></div>`, ctl);
       root.querySelector('h2').textContent = spec.title; root.querySelector('.sub').textContent = spec.sub || '';
       root.querySelector('.shp-f button').onclick = () => this._close();
       const tabsEl = root.querySelector('.shp-tabs'), list = root.querySelector('.shp-list'), cash = root.querySelector('.cash');
@@ -133,7 +134,7 @@ export class ShopUI {
     return new Promise((res) => {
       let sel = Math.max(0, opts.findIndex((o) => !o.disabled));
       const ctl = { pause: false, result: -1, done: (r) => res(r ?? -1), onBack: () => { ctl.result = -1; this._close(); } };
-      const root = this._show('shp-menuw', `<div class="shp-h"><h2></h2><div class="sub"></div></div><div class="shp-menu"></div><div class="shp-f"><span class="sp">${G.input.lastDevice === 'pad' ? 'Ⓐ choose · Ⓑ back' : G.input.lastDevice === 'touch' ? '' : '<kbd>1</kbd>–<kbd>9</kbd> or <kbd>↑↓</kbd> <kbd>Enter</kbd> · <kbd>Esc</kbd> back'}</span><button>Back</button></div>`, ctl);
+      const root = this._show('shp-menuw', `<div class="shp-h"><h2></h2><div class="sub"></div></div><div class="shp-menu"></div><div class="shp-f"><span class="sp">${GL.live({ kbm: '[[key:Digit1]]–[[key:Digit9]] or [[key:ArrowUp]][[key:ArrowDown]] [[key:Enter]] · [[key:Escape]] back', pad: '[[UP]][[DOWN]] choose · [[A]] select · [[B]] back', touch: '' })}</span><button>Back</button></div>`, ctl);
       root.querySelector('h2').textContent = title; root.querySelector('.sub').innerHTML = sub || ''; root.querySelector('.shp-f button').onclick = () => ctl.onBack();
       const m = root.querySelector('.shp-menu');
       const pickIt = (i) => { const o = opts[i]; if (!o || o.disabled) { SFX.bad(); return; } ctl.result = i; if (G.audio) G.audio.play('select', 0.5); this._close(); };
@@ -153,7 +154,7 @@ export class ShopUI {
       const dirFor = (i) => (i % 2 === 0 ? 1 : -1); // 1 = turn right (clockwise), -1 = left
       const ctl = { pause: false, result: false, done: (r) => res(r), onBack: () => { ctl.result = false; this._close(); } };
       const sz = Math.min(300, Math.floor(window.innerHeight * (window.innerHeight < 520 ? 0.62 : 0.5)));
-      const root = this._show('shp-dialw', `<div class="shp-h"><h2>SAFE DIAL</h2><div class="sub">${o.sub || ''}</div></div><div class="shp-game"><canvas width="${sz * 2}" height="${sz * 2}" style="width:${sz}px;height:${sz}px"></canvas><div class="shp-side"><h3></h3><div class="shp-big"></div><p class="tip"></p><p style="color:#8a94a2;font-size:12px">${G.input.lastDevice === 'pad' ? 'Stick or ◀▶ turns the dial · Ⓐ set the number · Ⓑ step away' : G.input.lastDevice === 'touch' ? 'Drag around the dial. Tap SET when it bites.' : 'Drag the dial, or <kbd>←</kbd><kbd>→</kbd> (<kbd>Shift</kbd> for big turns). <kbd>Space</kbd> sets the number. <kbd>Esc</kbd> steps away.'}</p><div style="display:flex;gap:8px"><button class="shp-btn pri" data-a="set">SET</button><button class="shp-btn" data-a="x">Step away</button></div></div></div>`, ctl);
+      const root = this._show('shp-dialw', `<div class="shp-h"><h2>SAFE DIAL</h2><div class="sub">${o.sub || ''}</div></div><div class="shp-game"><canvas width="${sz * 2}" height="${sz * 2}" style="width:${sz}px;height:${sz}px"></canvas><div class="shp-side"><h3></h3><div class="shp-big"></div><p class="tip"></p><p style="color:#8a94a2;font-size:12px">${GL.live({ kbm: 'Drag the dial, or [[key:ArrowLeft]][[key:ArrowRight]] ([[key:ShiftLeft]] for big turns). [[key:Space]] sets the number. [[key:Escape]] steps away.', pad: '[[LS]] or [[LEFT]][[RIGHT]] turns the dial · [[A]] set the number · [[B]] step away', touch: 'Drag around the dial. Tap SET when it bites.' })}</p><div style="display:flex;gap:8px"><button class="shp-btn pri" data-a="set">SET</button><button class="shp-btn" data-a="x">Step away</button></div></div></div>`, ctl);
       const cv = root.querySelector('canvas'), g = cv.getContext('2d'), h3 = root.querySelector('h3'), big = root.querySelector('.shp-big'), tip = root.querySelector('.tip');
       root.querySelector('[data-a=set]').onclick = () => setNum(); root.querySelector('[data-a=x]').onclick = () => ctl.onBack();
       const circ = (a, b) => { const d = Math.abs(a - b) % 100; return Math.min(d, 100 - d); };
@@ -206,7 +207,7 @@ export class ShopUI {
       const n = o.wires.length; let sel = 0; const cut = new Set();
       const ctl = { pause: false, result: null, done: (r) => res(r), onBack: () => { ctl.result = null; this._close(); } };
       const Wd = Math.min(520, Math.floor(window.innerWidth * 0.62)), Hd = Math.min(300, Math.floor(window.innerHeight * (window.innerHeight < 520 ? 0.6 : 0.46)));
-      const root = this._show('shp-wiresw', `<div class="shp-h"><h2>ALARM PANEL</h2><div class="sub">Cover off. Trace the wires.</div></div><div class="shp-game"><canvas width="${Wd * 2}" height="${Hd * 2}" style="width:${Wd}px;height:${Hd}px"></canvas><div class="shp-side"><h3>BYPASS</h3><p>Cut <b style="color:#ffd23d">${o.cut.join('</b> and <b style="color:#ffd23d">')}</b>.<br><span class="warn">Never cut ${o.bad.join(' or ')}.</span></p><p class="st2"></p><p style="color:#8a94a2;font-size:12px">${G.input.lastDevice === 'pad' ? '▲▼ choose · Ⓐ cut · Ⓑ back off' : G.input.lastDevice === 'touch' ? 'Tap a wire to cut it.' : 'Click a wire, or <kbd>↑</kbd><kbd>↓</kbd> and <kbd>Space</kbd>. <kbd>1</kbd>–<kbd>6</kbd> by left terminal.'}</p><button class="shp-btn">Back off</button></div></div>`, ctl);
+      const root = this._show('shp-wiresw', `<div class="shp-h"><h2>ALARM PANEL</h2><div class="sub">Cover off. Trace the wires.</div></div><div class="shp-game"><canvas width="${Wd * 2}" height="${Hd * 2}" style="width:${Wd}px;height:${Hd}px"></canvas><div class="shp-side"><h3>BYPASS</h3><p>Cut <b style="color:#ffd23d">${o.cut.join('</b> and <b style="color:#ffd23d">')}</b>.<br><span class="warn">Never cut ${o.bad.join(' or ')}.</span></p><p class="st2"></p><p style="color:#8a94a2;font-size:12px">${GL.live({ kbm: 'Click a wire, or [[key:ArrowUp]][[key:ArrowDown]] and [[key:Space]]. [[key:Digit1]]–[[key:Digit6]] by left terminal.', pad: '[[UP]][[DOWN]] choose · [[A]] cut · [[B]] back off', touch: 'Tap a wire to cut it.' })}</p><button class="shp-btn">Back off</button></div></div>`, ctl);
       const cv = root.querySelector('canvas'), g = cv.getContext('2d'), st = root.querySelector('.st2'); root.querySelector('.shp-side button').onclick = () => ctl.onBack();
       const W = cv.width, H = cv.height, ly = (i) => H * (0.12 + 0.76 * i / (n - 1)), lx = W * 0.1, rx = W * 0.86;
       // each wire wanders through two random control columns so the paths cross
@@ -241,7 +242,7 @@ export class ShopUI {
       const N = o.pins; let pin = 0, t = Math.random() * 3, setH = [], miss = 0, flash = 0; const win = []; for (let i = 0; i < N; i++) win.push(0.25 + Math.random() * 0.5);
       const ctl = { pause: false, result: false, done: (r) => res(r), onBack: () => { ctl.result = false; this._close(); } };
       const Wd = Math.min(420, Math.floor(window.innerWidth * 0.55)), Hd = Math.min(250, Math.floor(window.innerHeight * (window.innerHeight < 520 ? 0.55 : 0.4)));
-      const root = this._show('shp-lockw', `<div class="shp-h"><h2>BACK DOOR LOCK</h2><div class="sub">Tension on. Set each pin at the shear line.</div></div><div class="shp-game"><canvas width="${Wd * 2}" height="${Hd * 2}" style="width:${Wd}px;height:${Hd}px"></canvas><div class="shp-side"><h3></h3><p class="pk"></p><p style="color:#8a94a2;font-size:12px">${G.input.lastDevice === 'pad' ? 'Ⓐ lift the pin when it lines up · Ⓑ stop' : G.input.lastDevice === 'touch' ? 'Tap when the pin crosses the green line.' : '<kbd>Space</kbd> or click when the pin crosses the green line. <kbd>Esc</kbd> stops.'}</p><button class="shp-btn">Stop</button></div></div>`, ctl);
+      const root = this._show('shp-lockw', `<div class="shp-h"><h2>BACK DOOR LOCK</h2><div class="sub">Tension on. Set each pin at the shear line.</div></div><div class="shp-game"><canvas width="${Wd * 2}" height="${Hd * 2}" style="width:${Wd}px;height:${Hd}px"></canvas><div class="shp-side"><h3></h3><p class="pk"></p><p style="color:#8a94a2;font-size:12px">${GL.live({ kbm: '[[key:Space]] or click when the pin crosses the green line. [[key:Escape]] stops.', pad: '[[A]] lift the pin when it lines up · [[B]] stop', touch: 'Tap when the pin crosses the green line.' })}</p><button class="shp-btn">Stop</button></div></div>`, ctl);
       const cv = root.querySelector('canvas'), g = cv.getContext('2d'), h3 = root.querySelector('h3'), pk = root.querySelector('.pk'); root.querySelector('.shp-side button').onclick = () => ctl.onBack();
       const W = cv.width, H = cv.height, pos = () => 0.5 + 0.45 * Math.sin(t * (2.2 + pin * 0.35));
       const press = () => {
@@ -269,7 +270,7 @@ export class ShopUI {
     return new Promise((res) => {
       let code = '', sel = 4; const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'OK'];
       const ctl = { pause: false, result: null, done: (r) => res(r), onBack: () => { ctl.result = null; this._close(); } };
-      const root = this._show('shp-kpw', `<div class="shp-h"><h2>ALARM KEYPAD</h2><div class="sub"></div></div><div class="shp-game"><div><div class="shp-lcd"></div><div class="shp-kp"></div></div><div class="shp-side"><h3>DISARM</h3><p class="kn"></p><p style="color:#8a94a2;font-size:12px">${G.input.lastDevice === 'pad' ? '✚ choose · Ⓐ press · Ⓑ back' : G.input.lastDevice === 'touch' ? '' : 'Type the digits, <kbd>Enter</kbd> to confirm, <kbd>Esc</kbd> to back away.'}</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="shp-btn pri" data-a="known" style="display:none"></button><button class="shp-btn" data-a="x">Back</button></div></div></div>`, ctl);
+      const root = this._show('shp-kpw', `<div class="shp-h"><h2>ALARM KEYPAD</h2><div class="sub"></div></div><div class="shp-game"><div><div class="shp-lcd"></div><div class="shp-kp"></div></div><div class="shp-side"><h3>DISARM</h3><p class="kn"></p><p style="color:#8a94a2;font-size:12px">${GL.live({ kbm: 'Type the digits, [[key:Enter]] to confirm, [[key:Escape]] to back away.', pad: '[[DPAD]] choose · [[A]] press · [[B]] back', touch: '' })}</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="shp-btn pri" data-a="known" style="display:none"></button><button class="shp-btn" data-a="x">Back</button></div></div></div>`, ctl);
       root.querySelector('.sub').textContent = o.sub || ''; const lcd = root.querySelector('.shp-lcd'), kp = root.querySelector('.shp-kp'), kn = root.querySelector('.kn');
       kn.innerHTML = o.known ? `You know the code: <b style="color:#ffd23d;font-size:20px;letter-spacing:3px">${o.known}</b>` : 'You don\'t know the code. Three wrong tries and it goes off.';
       const kb = root.querySelector('[data-a=known]'); if (o.known) { kb.style.display = ''; kb.textContent = 'ENTER ' + o.known; kb.onclick = () => { code = o.known; submit(); }; }
@@ -300,7 +301,7 @@ export class ShopUI {
     this.rec.classList.toggle('on', show && !!this.recOn); if (this.recOn && this._recTxt !== this.recOn) { this._recTxt = this.recOn; this.rec.lastChild.textContent = this.recOn; }
     this.lootEl.classList.toggle('on', show && !!this.lootTxt); if (this.lootTxt && this._lt !== this.lootTxt) { this._lt = this.lootTxt; this.lootEl.textContent = this.lootTxt; }
     const hint = show && !this.cur ? this.hint || '' : ''; if (hint !== this._h) { this._h = hint; this.hintEl.innerHTML = hint; this.hintEl.classList.toggle('on', !!hint); }
-    const tset = show && G.isTouch && !this.cur ? this.touchSet || '' : ''; if (tset !== this._ts) { this._ts = tset; this.tb.classList.toggle('on', !!tset); for (const k in this.tbtn) this.tbtn[k].style.display = tset.includes(k) ? '' : 'none'; }
+    const tset = show && G.isTouch && G.input.lastDevice === 'touch' && !this.cur ? this.touchSet || '' : ''; if (tset !== this._ts) { this._ts = tset; this.tb.classList.toggle('on', !!tset); for (const k in this.tbtn) this.tbtn[k].style.display = tset.includes(k) ? '' : 'none'; }
     void P;
   }
   takeTouch(id) { const v = !!this.touchHit[id]; this.touchHit[id] = false; return v; }
