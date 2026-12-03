@@ -1,4 +1,5 @@
-// Vehicles: arcade-sim physics, collisions, damage and instanced rendering.
+// Vehicles: damage, AI-facing state and instanced rendering. Near the player every car is a rigid body (vehphys.js on
+// the engine in src/engine/physics.js); far traffic keeps the light kinematic lane model below.
 import * as THREE from 'three';
 import { G } from '../g.js';
 import { clamp, damp, sign, obbOverlap, closestOnObb, pick, rand, TAU } from '../util.js';
@@ -6,6 +7,9 @@ import { VT, buildVehicleGeometry, wheelGeometry, hubGeometry, paintVehicleAtlas
 export { MOD_SLOTS, randomMods } from './vehicleTypes.js';
 import { groundHeight, isWater, WATER_Y, surfaceAt } from '../world/map.js';
 import { TEX } from '../world/textures.js';
+import { installPhysics } from './physapi.js';
+import { bikeUpright } from './vehphys.js';
+import { PropPhysics } from '../world/propphys.js';
 
 const CAP = 30, MAXV = 100;
 const GEAR_F = [0, 0.17, 0.33, 0.52, 0.74, 1.02];
@@ -37,7 +41,11 @@ export class Vehicle {
     this.hw = s.hw; this.hl = s.hl; this.mass = s.mass; this.smokeT = 0; this.engineOn = true; this.tireBurst = 0;
     this.age = 0; this.dist = 0; this.wantedCrime = false; this.groundVy = 0; this.stillT = 0;
     this.pitchV = 0; this.rollV = 0; this.stunT = 0; this.lift = 0; this.wheelie = 0; this.ax = 0; this.lockT = 0;
+    // full orientation (chassis), per-wheel grip multiplier (0..1, set by tyre damage) and tyre state (0 intact, 1 flat, 2 rim)
+    this.q = new THREE.Quaternion().setFromEuler(_e.set(0, yaw, 0)); this.wheelGrip = s.kind === 'bike' ? [1, 1] : [1, 1, 1, 1]; this.tyreState = s.kind === 'bike' ? [0, 0] : [0, 0, 0, 0];
+    this.ph = null; // rigid-body state while simulated (vehphys.js)
   }
+  get dynamic() { return !!(this.ph && this.ph.on); }
   get fx() { return Math.sin(this.yaw); }
   get fz() { return Math.cos(this.yaw); }
   kmh() { return Math.abs(this.vf) * 3.6; }
@@ -57,7 +65,10 @@ export class Vehicle {
   explode() {
     if (this.exploded) return;
     this.exploded = true; this.dead = true; this.engineOn = false; this.burning = 0; this.char = 1; this.siren = false; this.lights = false;
-    this.vy = 6; this.onGround = false; this.angVel += rand(-2, 2);
+    if (G.phys) { // the blast lifts the wreck from underneath, off centre, so it tumbles
+      const m = this.mass * 1000, b = G.phys.bodyOf(this);
+      if (b) G.phys.impulse(this, rand(-0.8, 0.8) * m, 7.5 * m, rand(-0.8, 0.8) * m, b.x + b.r0 * rand(-0.7, 0.7) + b.r2 * rand(-1, 1), b.y - 0.3, b.z + b.r6 * rand(-0.7, 0.7) + b.r8 * rand(-1, 1));
+    } else { this.vy = 6; this.onGround = false; this.angVel += rand(-2, 2); }
     if (G.combat) G.combat.explosion(this.x, this.y + 0.8, this.z, 9, 260, this.lastHitBy, this);
     this.removeT = 70;
     if (this.ai && this.ai.onDestroyed) this.ai.onDestroyed();
@@ -65,16 +76,17 @@ export class Vehicle {
   }
   impact(imp, cx, cz, other) {
     if (imp < 2.2) return;
-    const dmg = Math.pow(imp - 2, 1.45) * 5.5 * (other && other.mass ? clamp(other.mass / this.mass, 0.4, 1.6) : 1);
+    const arm = this.tune && this.tune.armour > 0 ? this.tune.armour : 1; // mod-shop armour divides crash damage and crush
+    const dmg = Math.pow(imp - 2, 1.45) * 5.5 * (other && other.mass ? clamp(other.mass / this.mass, 0.4, 1.6) : 1) / arm;
     this.damage(dmg, other && other.isPlayer ? 'player' : null);
     const lf = (cx - this.x) * this.fx + (cz - this.z) * this.fz;
-    if (lf > 0) this.crushF = Math.min(1, this.crushF + imp * 0.012); else this.crushR = Math.min(1, this.crushR + imp * 0.012);
+    if (lf > 0) this.crushF = Math.min(1, this.crushF + imp * 0.012 / arm); else this.crushR = Math.min(1, this.crushR + imp * 0.012 / arm);
     if (G.audio) G.audio.playAt(imp > 9 ? 'crash' : 'bump', cx, this.y + 0.6, cz, clamp(imp / 18, 0.15, 1));
     if (G.particles && imp > 5) { G.particles.burst('spark', cx, this.y + 0.6, cz, Math.min(14, 3 + imp * 0.6), 5); if (imp > 10) G.particles.burst('debris', cx, this.y + 0.7, cz, 6, 6); }
     if (this.isPlayer && G.cam) G.cam.shake(clamp(imp / 30, 0.05, 0.7));
     // a hard hit unsettles the chassis: less grip, no stability help, so the car spins and slides for a moment
     const st0 = this.isPlayer || (other && other.isPlayer) ? 7 : 11; // AI-on-AI scrapes shouldn't turn into pile-ups
-    if (imp > st0) { this.stunT = Math.max(this.stunT || 0, clamp((imp - st0 + 1) * 0.07, 0, 1.3)); this.rollV += (Math.random() - 0.5) * clamp(imp * 0.05, 0, 1); this.pitchV += clamp(imp * 0.03, 0, 0.6) * (lf > 0 ? 1 : -1); }
+    if (imp > st0) { this.stunT = Math.max(this.stunT || 0, clamp((imp - st0 + 1) * (this.dynamic ? 0.1 : 0.07), 0, this.dynamic ? 1.8 : 1.3)); if (!this.dynamic) { this.rollV += (Math.random() - 0.5) * clamp(imp * 0.05, 0, 1); this.pitchV += clamp(imp * 0.03, 0, 0.6) * (lf > 0 ? 1 : -1); } }
     if (this.ai && this.ai.onHit) this.ai.onHit(imp, other);
   }
 
@@ -82,6 +94,7 @@ export class Vehicle {
     const s = this.s;
     this.age += dt;
     if (this.hornT > 0) this.hornT -= dt;
+    if (this.ph && this.ph.on) { this._updateDyn(dt); return; }
     if (this.tumble && G.destruction && G.destruction.tumbleStep(this, dt)) return; // [destruction] a wreck rolling over (fallback until G.phys)
     if (!this.awake) { this.speed = 0; this.vf = 0; this.slip = 0; this.screech = 0; return; }
     let fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
@@ -181,6 +194,17 @@ export class Vehicle {
     const lo = GEAR_F[g - 1] * top * 0.8, hi = GEAR_F[g] * top;
     this.rpm = damp(this.rpm, clamp(0.22 + 0.78 * (av - lo) / (hi - lo), 0.18, 1) * (0.75 + 0.25 * Math.abs(thr)) + (!this.onGround && thr > 0 ? 0.3 : 0) + (this.screech > 0.5 && thr > 0.5 ? 0.12 : 0), 7, dt);
     // ---- damage states
+    if (this.burning > 0 && !this.exploded) { this.burning += dt; if (this.burning > 5.5) this.explode(); }
+    if (this.removeT > 0) { this.removeT -= dt; if (this.removeT <= 0) this.remove = true; }
+  }
+  // per frame while a rigid body (the motion itself is stepped in vehphys.js): timers, water, fire
+  _updateDyn(dt) {
+    if (this.stunT > 0) this.stunT -= dt;
+    this.dist += this.speed * dt;
+    const ph = this.ph;
+    if (this.inWater) { this.waterT += dt; if (this.waterT > 1.6 && this.engineOn) { this.engineOn = false; } if (this.waterT > 12 && !this.isPlayer) this.removeT = 0.01; if (ph.waterT <= 0 && ph.nGround >= 3) this.inWater = false; }
+    if (ph.S.bike && ph.down && this.driver && ph.downT > 0.5) bikeUpright(this);
+    this.wheelSpin = ph.w[ph.w.length - 1].rot;
     if (this.burning > 0 && !this.exploded) { this.burning += dt; if (this.burning > 5.5) this.explode(); }
     if (this.removeT > 0) { this.removeT -= dt; if (this.removeT <= 0) this.remove = true; }
   }
@@ -736,6 +760,10 @@ export class Vehicles {
       this.blobs = new THREE.InstancedMesh(bg, this.blobMat, MAXV); this.blobs.count = 0; this.blobs.frustumCulled = false; this.blobs.renderOrder = 1; scene.add(this.blobs);
     }
     this._near = []; this.onDestroyed = null;
+    installPhysics();
+    try { G.vphys.warmup((t, x, z, yaw) => new Vehicle(t, x, z, yaw)); } catch (e) { console.warn('physics warmup', e); }
+    G.propPhys = new PropPhysics(scene);
+    G.vphys.extraPre.push((h) => G.propPhys.step(h));
   }
   spawn(type, x, z, yaw = 0, opts = {}) {
     if (!VT[type]) type = 'calder';
@@ -752,6 +780,7 @@ export class Vehicles {
   }
   removeVehicle(v) {
     const i = this.list.indexOf(v); if (i >= 0) this.list.splice(i, 1);
+    if (G.vphys) G.vphys.remove(v);
     v.removed = true;
     if (v.ai && v.ai.onRemoved) v.ai.onRemoved();
     if (v.driver && v.driver !== 'player' && v.driver.onVehicleRemoved) v.driver.onVehicleRemoved();
@@ -770,13 +799,21 @@ export class Vehicles {
       const v = this.list[i]; if (v === skip) continue;
       const dx = p.x - v.x, dz = p.z - v.z, rr = v.hl + r + 0.5;
       if (dx * dx + dz * dz > rr * rr) continue;
-      if (y > v.y + v.s.H + 0.2 || y + 1.7 < v.y) continue;
-      const d2 = closestOnObb(p.x, p.z, v.x, v.z, v.hw, v.hl, v.yaw, _cp);
+      let ox = v.x, oz = v.z, hw = v.hw, hl = v.hl;
+      if (v.ph && v.ph.on) { // the body box as it lies (on its side, on its roof)
+        const b = v.ph.body, cy = b.y + b.r3 * b.ox + b.r4 * b.oy + b.r5 * b.oz, ey = Math.abs(b.r3) * b.hx + Math.abs(b.r4) * b.hy + Math.abs(b.r5) * b.hz;
+        if (y > cy + ey + 0.2 || y + 1.7 < cy - ey) continue;
+        ox = b.x + b.r0 * b.ox + b.r1 * b.oy + b.r2 * b.oz; oz = b.z + b.r6 * b.ox + b.r7 * b.oy + b.r8 * b.oz;
+        const fl = Math.hypot(b.r2, b.r8) || 1, f0 = b.r2 / fl, f2 = b.r8 / fl, l0 = f2, l2 = -f0;
+        hl = Math.abs(b.r0 * f0 + b.r6 * f2) * b.hx + Math.abs(b.r1 * f0 + b.r7 * f2) * b.hy + Math.abs(b.r2 * f0 + b.r8 * f2) * b.hz;
+        hw = Math.abs(b.r0 * l0 + b.r6 * l2) * b.hx + Math.abs(b.r1 * l0 + b.r7 * l2) * b.hy + Math.abs(b.r2 * l0 + b.r8 * l2) * b.hz;
+      } else if (y > v.y + v.s.H + 0.2 || y + 1.7 < v.y) continue;
+      const d2 = closestOnObb(p.x, p.z, ox, oz, hw, hl, v.yaw, _cp);
       if (!_cp.inside && d2 >= r * r) continue;
       let nx, nz, depth;
       if (_cp.inside) { // exit through the nearest side
         const fxv = Math.sin(v.yaw), fzv = Math.cos(v.yaw), lx = fzv, lz = -fxv;
-        const pf = v.hl - Math.abs(_cp.lf), pl = v.hw - Math.abs(_cp.lr);
+        const pf = hl - Math.abs(_cp.lf), pl = hw - Math.abs(_cp.lr);
         if (pl < pf) { const sg = _cp.lr >= 0 ? 1 : -1; nx = lx * sg; nz = lz * sg; depth = pl + r; } else { const sg = _cp.lf >= 0 ? 1 : -1; nx = fxv * sg; nz = fzv * sg; depth = pf + r; }
       } else { const d = Math.sqrt(d2) || 0.001; nx = (p.x - _cp.x) / d; nz = (p.z - _cp.z) / d; depth = r - d; }
       p.x += nx * depth; p.z += nz * depth;
@@ -800,11 +837,19 @@ export class Vehicles {
   }
 
   update(dt) {
+    const L0 = this.list;
+    // far traffic: the kinematic lane model (a couple of substeps at low frame rates)
     const sub = dt > 1 / 40 ? 2 : 1, h = dt / sub;
     for (let k = 0; k < sub; k++) {
-      for (let i = 0; i < this.list.length; i++) this.list[i].update(h);
+      for (let i = 0; i < L0.length; i++) { const v = L0[i]; if (!(v.ph && v.ph.on)) v.update(h); }
       this._collidePairs();
     }
+    for (let i = 0; i < L0.length; i++) { const v = L0[i]; if (v.ph && v.ph.on) v.update(dt); }
+    // near the player: rigid bodies on a fixed 120 Hz step, drawn interpolated
+    if (G.propPhys) G.propPhys.frame(dt);
+    G.vphys.update(dt, L0);
+    if (G.propPhys) G.propPhys.draw();
+    this._underCar();
     const cx = G.camera.position.x, cz = G.camera.position.z;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const v = this.list[i];
@@ -827,12 +872,27 @@ export class Vehicles {
       if (G.particles && v.screech > 0.3 && v.onGround) { v.tsT = (v.tsT || 0) - dt; if (v.tsT <= 0) { v.tsT = 0.05; const bx = v.x - Math.sin(v.yaw) * v.s.wb * 0.5, bz = v.z - Math.cos(v.yaw) * v.s.wb * 0.5; G.particles.spawn(surfaceAt(v.x, v.z) >= 2 ? 'dust' : 'tire', bx + rand(-0.7, 0.7), v.y + 0.15, bz + rand(-0.7, 0.7), v.vx * 0.2, 0.6, v.vz * 0.2); } }
     }
   }
+  // a rigid car rolling over someone lying in the road feels the bump
+  _underCar() {
+    const P = G.player, PL = G.peds ? G.peds.list : null; if (!PL) return;
+    for (const v of G.vphys.dyn) {
+      const ph = v.ph; if (v.speed < 2.5 || ph.body.sleeping || (v.x - P.x) ** 2 + (v.z - P.z) ** 2 > 3600 || ph.S.bike) continue;
+      for (let i = 0; i < PL.length; i++) {
+        const p = PL[i]; if (p.vehicle || p.removed || !(p.dead || p.downT > 0) || p.air) continue;
+        const dx = p.x - v.x, dz = p.z - v.z; if (dx * dx + dz * dz > (v.hl + 1) ** 2) continue;
+        for (let k = 0; k < ph.w.length; k++) {
+          const W = ph.w[k]; if (!W.contact) continue; const wx = W.cx - p.x, wz = W.cz - p.z;
+          if (wx * wx + wz * wz < 0.3 && G.time - (p._underT || 0) > 0.35) { p._underT = G.time; const b = ph.body; G.phys.impulse(v, 0, ph.S.m * 0.55, 0, W.cx, W.cy, W.cz); b.vx *= 0.985; b.vz *= 0.985; if (G.audio) G.audio.playAt('bodyHit', p.x, p.y + 0.3, p.z, 0.5); if (v.isPlayer && G.cam) G.cam.shake(0.18); if (!p.dead && p.damage) p.damage(v.speed * 2.2, v.isPlayer ? P : v.driver, 'car', 0, 0); }
+        }
+      }
+    }
+  }
   _collidePairs() {
     const L = this.list, n = L.length;
     for (let i = 0; i < n; i++) {
-      const a = L[i];
+      const a = L[i]; if (a.ph && a.ph.on) continue;
       for (let j = i + 1; j < n; j++) {
-        const b = L[j];
+        const b = L[j]; if (b.ph && b.ph.on) continue;
         if (!a.awake && !b.awake) continue;
         const dx = a.x - b.x, dz = a.z - b.z, rr = a.hl + b.hl + 0.3;
         if (dx * dx + dz * dz > rr * rr) continue;
@@ -894,14 +954,20 @@ export class Vehicles {
       const nearT = v._hi || v.isPlayer; if (nearT && this.heroLOD && !bt.hi && !wantHero) wantHero = v.type;
       const hi = nearT && !!bt.hi && bt.nh < CAP, mid = !hi && !!bt.mid && (nearT || d2 < mid2) && bt.nm < CAP; if (!hi && !mid && bt.nl >= CAP) continue;
       const g = this.geo[v.type], s = v.s, bike = s.kind === 'bike', vs = this._vis(v, dt), md = vs.md;
-      // chassis matrix and body matrix (weight transfer, heave, a corner on its hub). v.q (a quaternion) replaces yaw/pitch/roll when set.
-      const wg = vs.wgone, tiltP = bike ? 0 : (wg[0] + wg[1] - wg[2] - wg[3]) * 0.05, tiltR = bike ? 0 : (wg[1] + wg[3] - wg[0] - wg[2]) * 0.06, sink = (wg[0] + wg[1] + wg[2] + wg[3]) * 0.05 + (v.tireBurst && !bike ? s.wr * 0.16 : 0);
-      if (v.q) _q.copy(v.q); else { _e.set(v.pitch, v.yaw, v.roll); _q.setFromEuler(_e); }
-      _p.set(v.x, v.y, v.z); _s.set(1, 1, 1); _m.compose(_p, _q, _s);
-      const lt = v.landedT !== undefined ? T - v.landedT : 9, heave = (lt < 0.8 ? -0.07 * Math.exp(-6 * lt) * Math.cos(17 * lt) : 0) + (v.onGround ? 0 : 0.04);
-      if (v.q) { _e.set(v.bodyPitch + tiltP, 0, v.bodyRoll + tiltR); _q2.setFromEuler(_e); _q.multiply(_q2); } else { _e.set(v.pitch + v.bodyPitch + tiltP, v.yaw, v.roll + v.bodyRoll + tiltR); _q.setFromEuler(_e); }
-      _s.set(1, v.exploded ? 0.86 : 1, 1); _p.set(0, v.exploded ? -0.06 : heave - sink - (v.tune && v.tune.ride || 0), 0) /* TUNE: lowered suspension */.applyQuaternion(_q).add(_v3.set(v.x, v.y, v.z)); _m2.compose(_p, _q, _s);
-      if (bike) _m.copy(_m2);
+      // chassis matrix from the full orientation v.q, and the body matrix on top of it. A rigid car (src/entities/vehphys.js)
+      // has real suspension, weight transfer and lost wheels, so its body adds nothing; far kinematic cars build v.q from
+      // yaw / ground pitch / roll and add the sprung body pitch and roll, heave and the missing-wheel tilt.
+      const dyn = !!(v.ph && v.ph.on);
+      if (!dyn) { _e.set(v.pitch, v.yaw, v.roll); v.q.setFromEuler(_e); }
+      _q.copy(v.q); _p.set(v.x, v.y, v.z); _s.set(1, 1, 1); _m.compose(_p, _q, _s);
+      if (dyn) { _s.set(1, v.exploded ? 0.86 : 1, 1); _p.set(0, v.exploded ? -0.06 : 0, 0).applyQuaternion(_q).add(_v3.set(v.x, v.y, v.z)); _m2.compose(_p, _q, _s); }
+      else {
+        const wg = vs.wgone, tiltP = bike ? 0 : (wg[0] + wg[1] - wg[2] - wg[3]) * 0.05, tiltR = bike ? 0 : (wg[1] + wg[3] - wg[0] - wg[2]) * 0.06, sink = (wg[0] + wg[1] + wg[2] + wg[3]) * 0.05 + (v.tireBurst && !bike ? s.wr * 0.16 : 0);
+        const lt = v.landedT !== undefined ? T - v.landedT : 9, heave = (lt < 0.8 ? -0.07 * Math.exp(-6 * lt) * Math.cos(17 * lt) : 0) + (v.onGround ? 0 : 0.04);
+        _e.set(v.bodyPitch + tiltP, 0, v.bodyRoll + tiltR); _q2.setFromEuler(_e); _q.multiply(_q2);
+        _s.set(1, v.exploded ? 0.86 : 1, 1); _p.set(0, v.exploded ? -0.06 : heave - sink - (v.tune && v.tune.ride || 0) /* TUNE: lowered suspension */, 0).applyQuaternion(_q).add(_v3.set(v.x, v.y, v.z)); _m2.compose(_p, _q, _s);
+        if (bike) _m.copy(_m2);
+      }
       const upright = _m2.elements[5] > 0.6;
       // ---- lamp state: the shader works out each lamp from these bits (blink and siren phases match the glow sprites)
       const alive = !v.dead && !v.exploded, on = v.lights && alive, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
@@ -947,14 +1013,17 @@ export class Vehicles {
       // ---- wheels
       if (d2 < 200 * 200) {
         const ws = hi ? this._wheelSet(md.rim || g.wheelKey) : this.wheelSets.lod, W = ws.im.instanceMatrix.array, cap = ws.im.instanceMatrix.count, ww = g.wheelW, r = s.wr, drop = v.onGround ? 0 : Math.min(0.08, (v.airTime || 0) * 0.5), spin = v.wheelSpin % TAU;
-        const WF = ws.im.userData.aWf.array, hubs = hi && !bike && this.hubs, HB = hubs ? hubs.instanceMatrix.array : null, tw = md.tyreW;
+        const WF = ws.im.userData.aWf.array, hubs = hi && !bike && this.hubs, HB = hubs ? hubs.instanceMatrix.array : null, tw = md.tyreW, wyD = dyn ? v.wheelY : null;
         if (hubs) _c2.setHex(g.caliper);
         for (let k = 0; k < g.wheels.length; k++) {
-          if (ws.n >= cap) break; if (vs.wgone[k]) continue; const w = g.wheels[k], ty = vs.tyre[k] || ((v.tireBurst && !bike) || v.exploded ? 1 : 0), wy = ty === 2 ? r * 0.7 : ty === 1 ? r * 0.84 : r;
-          _m3.makeTranslation(w[0], wy - drop, w[1]); _m3.premultiply(_m);
-          if (w[2] && v.steer !== 0) { _m2b.makeRotationY(v.steer); _m3.multiply(_m2b); }
+          if (ws.n >= cap) break; if (vs.wgone[k]) continue;
+          // physics wheel wi (twin rear wheels follow their side): its tyre state, suspension travel, steer and spin on a rigid car
+          const w = g.wheels[k], wi = k < 4 ? k : (k & 1 ? 3 : 2), ty = Math.max(vs.tyre[k] || 0, v.tyreState ? v.tyreState[wi] || 0 : 0) || ((v.tireBurst && !bike) || v.exploded ? 1 : 0), wy = ty === 2 ? r * 0.7 : ty === 1 ? r * 0.84 : r;
+          _m3.makeTranslation(w[0], wyD && wyD[wi] !== undefined ? wyD[wi] : wy - drop, w[1]); _m3.premultiply(_m); // a rigid car's hub is where its suspension put it
+          const sa = dyn ? (v.wheelSteer[wi] || 0) : w[2] ? v.steer : 0;
+          if (sa !== 0) { _m2b.makeRotationY(sa); _m3.multiply(_m2b); }
           if (hubs && this.hn < 160) { const e = _m3.elements, q = this.hn * 16, ca = hubs.userData.aCal.array, c3 = this.hn * 3; HB[q] = e[0] * ww; HB[q + 1] = e[1] * ww; HB[q + 2] = e[2] * ww; HB[q + 3] = 0; HB[q + 4] = e[4] * r; HB[q + 5] = e[5] * r; HB[q + 6] = e[6] * r; HB[q + 7] = 0; HB[q + 8] = e[8] * r; HB[q + 9] = e[9] * r; HB[q + 10] = e[10] * r; HB[q + 11] = 0; HB[q + 12] = e[12]; HB[q + 13] = e[13]; HB[q + 14] = e[14]; HB[q + 15] = 1; ca[c3] = _c2.r; ca[c3 + 1] = _c2.g; ca[c3 + 2] = _c2.b; this.hn++; }
-          _m2b.makeRotationX(spin); _m3.multiply(_m2b);
+          _m2b.makeRotationX(dyn ? (v.wheelRot[wi] || 0) % TAU : spin); _m3.multiply(_m2b);
           const e = _m3.elements, q = ws.n * 16;
           W[q] = e[0] * ww; W[q + 1] = e[1] * ww; W[q + 2] = e[2] * ww; W[q + 3] = 0; W[q + 4] = e[4] * r; W[q + 5] = e[5] * r; W[q + 6] = e[6] * r; W[q + 7] = 0; W[q + 8] = e[8] * r; W[q + 9] = e[9] * r; W[q + 10] = e[10] * r; W[q + 11] = 0; W[q + 12] = e[12]; W[q + 13] = e[13]; W[q + 14] = e[14]; W[q + 15] = 1;
           const f4 = ws.n * 4; WF[f4] = ty; WF[f4 + 1] = v.exploded ? 1 : 0; WF[f4 + 2] = md.rimColor; WF[f4 + 3] = tw;
@@ -1158,6 +1227,16 @@ const byDist = (a, b) => a._d2 - b._d2;
 
 // ray vs vehicle box (uses body box from ground clearance to roof)
 function rayObbLocal(ox, oy, oz, dx, dy, dz, v) {
+  if (v.ph && v.ph.on) { // ray into the body frame, then a slab test on the box
+    const b = v.ph.body, cx = b.x + b.r0 * b.ox + b.r1 * b.oy + b.r2 * b.oz, cy = b.y + b.r3 * b.ox + b.r4 * b.oy + b.r5 * b.oz, cz = b.z + b.r6 * b.ox + b.r7 * b.oy + b.r8 * b.oz;
+    const px = ox - cx, py = oy - cy, pz = oz - cz;
+    const o0 = px * b.r0 + py * b.r3 + pz * b.r6, o1 = px * b.r1 + py * b.r4 + pz * b.r7, o2 = px * b.r2 + py * b.r5 + pz * b.r8;
+    const d0 = dx * b.r0 + dy * b.r3 + dz * b.r6, d1 = dx * b.r1 + dy * b.r4 + dz * b.r7, d2 = dx * b.r2 + dy * b.r5 + dz * b.r8;
+    let t0 = 0, t1 = Infinity;
+    const sl = (o, d, h) => { if (Math.abs(d) < 1e-8) return Math.abs(o) <= h; let a = (-h - o) / d, c = (h - o) / d; if (a > c) { const t = a; a = c; c = t; } if (a > t0) t0 = a; if (c < t1) t1 = c; return t0 <= t1; };
+    if (!sl(o0, d0, b.hx) || !sl(o1, d1, b.hy) || !sl(o2, d2, b.hz)) return -1;
+    return t0;
+  }
   const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), rx = fz, rz = -fx;
   const px = ox - v.x, pz = oz - v.z;
   const lof = px * fx + pz * fz, lor = px * rx + pz * rz, ldf = dx * fx + dz * fz, ldr = dx * rx + dz * rz;
