@@ -37,7 +37,7 @@ const CRIMES = {
 const CALL_KIND = { gunfire: 'shooting', body: 'murder' };
 // seconds out of sight before each level clears (the clock runs faster outside the search area, after a car swap
 // nobody saw, or indoors where nobody saw you go)
-export const EVADE_T = [0, 24, 40, 58, 82, 105];
+export const EVADE_T = [0, 28, 42, 60, 84, 108];
 const HEAT_LEVEL = [0, 0.01, 3, 6.5, 11, 17];
 const _d = { x: 0, z: 0 };
 
@@ -167,7 +167,7 @@ export class Police {
       if (p.role !== 'civ' || p.dead || p.vehicle || p.removed || p.hostile || p.state === 'attack' || p.state === 'scripted' || p.state === 'follow' || p.noCall) continue;
       const dx = p.x - x, dz = p.z - z, d2 = dx * dx + dz * dz; if (d2 > R2) continue;
       if (p.calling) { if (dist2(p.callX, p.callZ, x, z) < 40) busy++; continue; }
-      if (p.fleeThen === 'call') { busy++; continue; }
+      if (p.fleeThen === 'call' || (p.wantCall && G.time - p.wantCall.t < 20)) { busy++; continue; }
       // a good look: a clear line, and for a quiet crime, not facing away (or close enough to hear it)
       const d = Math.sqrt(d2), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
       if (!c.loud && d > 7 && (-dx * fx - dz * fz) / d < -0.2) continue;
@@ -179,7 +179,8 @@ export class Police {
       max = 2;
     }
     if (busy >= max) return;
-    cand.sort((a, b) => a._cd - b._cd);
+    const calmS = (p) => (p.state === 'walk' || p.state === 'idle' || p.state === 'stand' || p.state === 'gawk' || p.state === 'wait' || p.state === 'group' || p.state === 'sit' ? 0 : 30);
+    cand.sort((a, b) => a._cd + calmS(a) - b._cd - calmS(b)); // a bystander who is not running picks up the phone first
     let n = busy;
     for (const p of cand) {
       if (n >= max) break;
@@ -191,8 +192,8 @@ export class Police {
       const calm = p.state === 'walk' || p.state === 'idle' || p.state === 'stand' || p.state === 'gawk' || p.state === 'wait' || p.state === 'group' || p.state === 'act' || p.state === 'sit';
       if (calm && !owner) p.callCops(type, x, z);
       else { // running first: the call starts once they feel safe (a few seconds)
-        p.alarmKind = type; p.fleeThen = 'call'; p._witness();
-        if (p.state === 'flee') p.fleeTime = Math.min(p.fleeTime || 9, p.stateT + rand(2.5, 4)); else if (p.state !== 'cower' && p.state !== 'hide') p.callCops(type, x, z);
+        p.alarmKind = type; p.wantCall = { type, x, z, t: G.time }; p._witness();
+        if (p.state !== 'flee' && p.state !== 'cower' && p.state !== 'hide') { p.wantCall = null; p.callCops(type, x, z); }
       }
     }
   }

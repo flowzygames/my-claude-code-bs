@@ -923,7 +923,8 @@ export class Ped {
         if (near) { this.fleeHT -= dt; if (this.fleeHT <= 0) { this.fleeHT = rand(0.45, 0.8); fleeHeading(this, this.fleeX, this.fleeZ, _fh); this.fhx = _fh.x; this.fhz = _fh.z; } dx = this.fhx; dz = this.fhz; } else { dx /= d; dz /= d; }
         this._moveTo(this.x + dx * 10, this.z + dz * 10, this.fleeWalk ? this.walkSpeed * 1.5 : this.runSpeed, dt); anim = this.fleeWalk ? 'walk' : this.panicT > 0 ? 'panic' : 'run';
         ch.lookAt = this.stateT < 1.2 || (this.stateT % 3.2 > 2.6) ? (this._lkp || (this._lkp = { x: 0, y: 0, z: 0 })) : null; if (ch.lookAt) { ch.lookAt.x = this.fleeX; ch.lookAt.y = this.y + 1.4; ch.lookAt.z = this.fleeZ; }
-        if (this.stateT > (this.fleeTime || 10) || d > 85) { this.block = null; if (this.fleeThen === 'call' && !this.dead) { this.fleeThen = null; this.callCops(this.alarmKind || 'shooting', this.fleeX, this.fleeZ); } else this.setState('walk'); }
+        const wc = this.wantCall && G.time - this.wantCall.t < 25 ? this.wantCall : null; // police.js: a witness who means to phone it in, once clear
+        if (this.stateT > (wc ? Math.min(this.fleeTime || 10, 3.5) : this.fleeTime || 10) || d > 85) { this.block = null; if (wc && !this.dead) { this.wantCall = null; this.fleeThen = null; this.callCops(wc.type, wc.x, wc.z); } else if (this.fleeThen === 'call' && !this.dead) { this.fleeThen = null; this.callCops(this.alarmKind || 'shooting', this.fleeX, this.fleeZ); } else this.setState('walk'); }
         break;
       }
       case 'hide': { // behind a car or a bin, down low, until the shooting stops
