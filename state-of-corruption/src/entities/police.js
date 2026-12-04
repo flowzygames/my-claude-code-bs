@@ -120,8 +120,11 @@ export class Police {
     this._sight(1.5);
     if (cop.role === 'cop') this._engage(cop);
   }
+  // the player is inside a building whose street door is at (x,z) (buildings.js, shops.js): if they saw him go in they
+  // stake out the door and come in after him for a while; if nobody saw, it is a good place to lie low
+  indoors(x, z) { if (this.level > 0 && this.seenIn && G.time - (this.seenT || 0) < 45) { this.lastSeen.x = x; this.lastSeen.z = z; this.unseenT = Math.min(this.unseenT, 3); } }
   // eyes on the suspect right now
-  _sight(hold = 0) { const P = G.player; this.seen = true; this.unseenT = 0; this.blind = false; this.lastSeen.x = P.x; this.lastSeen.z = P.z; this.reportT = Math.max(this.reportT, hold); this.seenCar = P.inVehicle ? P.vehicle : null; this.swapped = false; this.inUnseen = false; this.seenIn = !!P.interior; }
+  _sight(hold = 0) { const P = G.player; this.seen = true; this.unseenT = 0; this.blind = false; this.lastSeen.x = P.x; this.lastSeen.z = P.z; this.reportT = Math.max(this.reportT, hold); this.seenCar = P.inVehicle ? P.vehicle : null; this.swapped = false; this.inUnseen = false; this.seenIn = !!P.interior; this.seenT = G.time; }
   // do they know where he is? (in sight, or lost a moment ago; never when all they have is a caller's address)
   knows() { return this.seen || (this.unseenT < 2.5 && !this.blind); }
   // no stars: the officer who gave a warning keeps an eye on the player, a patrol checking a report looks for him at the

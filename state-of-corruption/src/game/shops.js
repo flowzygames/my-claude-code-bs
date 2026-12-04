@@ -1000,7 +1000,7 @@ export class Shops {
   }
   _policeTick(dt) {
     const pol = G.police, P = G.player; if (!pol) return;
-    if (this.cur && this.inside && pol.level > 0) { const f = this.front(this.cur.shop); pol.lastSeen.x = f.x; pol.lastSeen.z = f.z; pol.unseenT = Math.min(pol.unseenT, 3); }
+    if (this.cur && this.inside && pol.level > 0) { const f = this.front(this.cur.shop); pol.indoors(f.x, f.z); } // police.js: staked out only if they saw you go in
     const id = this.ident; if (!id) return;
     if (abs() > id.until) { this.ident = null; return; }
     if (pol.level > 0) { id.low = pol.seen ? 0 : id.low + dt; if (id.low < 90) pol.unseenT = Math.min(pol.unseenT, 18 + pol.level * 8 - 3); else if (!id.laid) { id.laid = true; G.hud.notify('LYING LOW', 'Nobody has seen you for a while. The heat can cool off now.', 'info', 5); } }
