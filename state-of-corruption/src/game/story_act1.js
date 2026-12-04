@@ -120,9 +120,10 @@ export function defineAct1(S) {
         // wide and wet: the warehouse, two cars nose to tail, the crew spilling out into the rain and onto their marks
         m.establish(hp, { r: 30, h: 13, r1: 12, h1: 2.6, dur: 7, lookY: 1.2, sweep: 0.25 });
         m.walk(P, vm.x, vm.z, { timeout: 3 }); m.walk(saint, sm.x, sm.z, { timeout: 3 }); m.walk(danny, dm.x, dm.z, { timeout: 3 });
-        m.walk(deke, km.x, km.z, { wait: false, then: () => { deke.ch.weapon = 'none'; m.pose(deke, animOr('lean', 'idle')); } });
+        const dw = m.walk(deke, km.x, km.z, { wait: false, then: () => { deke.ch.weapon = 'none'; m.pose(deke, animOr('lean', 'idle')); } });
         await m.say('SAINT', 'Out. Bags in the grey one. Move.', { ch: saint.ch });
         face(P, saint); face(saint, P); face(danny, P);
+        await Promise.race([dw, m.wait(2.2)]); deke.faceTarget = P; // he says it once he has stopped and turned round, not over his shoulder on the move
         m.frame('cu', deke, P, { dur: 6 });
         await m.say('DEKE', 'Whole district lit up before we touched the glass, boss. Somebody sang.', { ch: deke.ch });
         // Saint hands the bag off to Deke and turns on Vincent
@@ -186,8 +187,10 @@ export function defineAct1(S) {
       await m.wait(1.2);
       await m.say('COP', 'Driver! Engine off! Hands out the window! Do it now!', { fx: 'radio' });
       sting('sad');
-      m.carShot(car, 'side', { dur: 10, fov: 30, fov1: 24 });
+      m.carShot(car, 'side', { dur: 7, fov: 30, fov1: 25 });
       await m.say('VINCENT', 'Saint\'s lawyer never showed. Neither did Saint.');
+      // through the glass, the red and blue crawling over his face, pushing in as he says it
+      m.carShot(car, 'windscreen', { dur: 7, fov: 30, fov1: 22 });
       await m.say('VINCENT', 'I did five years. Danny wrote me forty letters. I answered three.');
       await m.fade(1, 1.4); air2.stop();
       P.leaveVehicle(true); P.ch.visible = false;

@@ -198,7 +198,7 @@ function buildShot(type, S, O, N, flip, k, alt = 0) {
   return { pos, to, fov, fov1, comp, focus: Math.hypot(tgt.x - pos.x, tgt.y - pos.y, tgt.z - pos.z), look: compose(pos, tgt, fov, comp.sx, comp.sy), subj: comp.a };
 }
 // is this camera position usable: not in a wall, a body or a car, with a clear view of the subject and nobody standing in the way
-function clearCam(pos, look, actors, fg, subj, carOk) {
+function clearCam(pos, look, actors, fg, subj, carOk, hardOnly = false) {
   const c = G.col; if (!c) return true;
   if (pos.y < groundHeight(pos.x, pos.z) + 0.22) return false;
   if (c.pointBlocked(pos.x, pos.z, 0.26, pos.y - 0.25, pos.y + 0.25)) return false;
@@ -216,6 +216,7 @@ function clearCam(pos, look, actors, fg, subj, carOk) {
     if (qx * qx + qz * qz < 0.3 * 0.3 && yy > by + 0.3 && yy < by + 1.95) return false;
   }
   if (G.vehicles) for (const v of G.vehicles.list) { if (v === carOk) continue; const dx = pos.x - v.x, dz = pos.z - v.z; if (dx * dx + dz * dz > 64) continue; const s = Math.sin(v.yaw), co = Math.cos(v.yaw), lz = dx * s + dz * co, lx = dx * co - dz * s; if (Math.abs(lz) < v.s.L / 2 + 0.35 && Math.abs(lx) < v.s.W / 2 + 0.35 && pos.y < v.y + v.s.H + 0.3) return false; }
+  if (hardOnly) return !roomBlocks(pos, tg, true);
   // street furniture, cars and passers-by between the lens and the face (a bin in front of a close-up, a parked van)
   if (occluded(pos, tg, carOk, actors)) return false;
   // a car bonnet filling the bottom of a close shot: the line to the subject's waist must clear any car near the lens
@@ -262,10 +263,10 @@ function roomGroups() {
   const root = G.scene && (G._ivRoot || (G._ivRoot = G.scene.getObjectByName('interiors'))); if (!root) return null;
   const out = []; for (const g of root.children) if (g.visible) out.push(g); return out.length ? out : null;
 }
-function roomBlocks(pos, tg) {
+function roomBlocks(pos, tg, centreOnly = false) {
   const gs = roomGroups(); if (!gs) return false;
   _ro.set(pos.x, pos.y, pos.z); _rd.set(tg.x - pos.x, tg.y - pos.y, tg.z - pos.z); const L = _rd.length(); if (L < 0.4) return false; _rd.multiplyScalar(1 / L);
-  _rc.set(_ro, _rd); _rc.near = 0.05; _rc.far = L - 0.35; if (_rc.intersectObjects(gs, true).length) return true;
+  _rc.set(_ro, _rd); _rc.near = 0.05; _rc.far = L - 0.35; if (_rc.intersectObjects(gs, true).length) return true; if (centreOnly) return false;
   const rx = -_rd.z, rz = _rd.x, rl = Math.hypot(rx, rz) || 1;
   for (const [h, v] of [[0.55, 0], [-0.55, 0], [0.3, -0.3], [-0.3, -0.3]]) {
     const d = new THREE.Vector3(_rd.x + rx / rl * h, _rd.y + v, _rd.z + rz / rl * h).normalize();
@@ -655,6 +656,8 @@ export class MissionCtx {
       }
       if (sc > bs) { bs = sc; best = sh; }
     }
+    // nothing clean: the best position that at least sees the face (a prop or a car edge in frame beats a crane shot of the pavement)
+    if (!best) { for (const [flip, k, alt] of tries) { const sh = buildShot(type, S, O, N, flip * (o.side || 1), k * (o.dist || 1), alt); if (!clearCam(sh.pos, sh.look, list, fg, sh.subj, o.car, true)) continue; const sc = -Math.abs(k - 1) * 2.2 - alt * 0.25 - (flip < 0 ? 2.5 : 0); if (sc > bs) { bs = sc; best = sh; } } }
     if (!best && type !== 'high') { for (const alt of [0, 1, 2]) { const sh = buildShot('high', S, O, N, 1, 0.8, alt); if (clearCam(sh.pos, sh.look, list, null, sh.subj, o.car)) { best = sh; break; } } }
     best = best || first;
     if (best.to && !clearCam(best.to, best.look, list, fg, best.subj, o.car)) best.to = null;
@@ -854,7 +857,7 @@ export class MissionCtx {
     }
     // a staged scene that keeps its blocking (face: false) still has nobody talk to the back of someone's head: an actor
     // turned more than ~110 degrees away from the person they are listening or talking to squares up to them
-    const turnTo = (a, t) => { if (t && a === this.P && !this.pins.has(a) && !dir.noTurn && !a.inVehicle && !this.walks.length) { const want = Math.atan2(t.x - a.x, t.z - a.z); if (Math.abs(Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw))) > 1.9) this._pTurn = t; return; } if (!t || a === this.P || this.pins.has(a) || dir.noTurn || st.o.face !== false || !a.ch || a.vehicle) return; const want = Math.atan2(t.x - a.x, t.z - a.z), y = a.ch.yaw ?? a.yaw; if (Math.abs(Math.atan2(Math.sin(want - y), Math.cos(want - y))) > 1.9) a.faceTarget = t; };
+    const turnTo = (a, t) => { if (t && a === this.P && !this.pins.has(a) && !dir.noTurn && !a.inVehicle && !this.walks.length) { const want = Math.atan2(t.x - a.x, t.z - a.z); if (Math.abs(Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw))) > 1.5) this._pTurn = t; return; } if (!t || a === this.P || this.pins.has(a) || dir.noTurn || st.o.face !== false || !a.ch || a.vehicle) return; const want = Math.atan2(t.x - a.x, t.z - a.z), y = a.ch.yaw ?? a.yaw; if (Math.abs(Math.atan2(Math.sin(want - y), Math.cos(want - y))) > 1.5) a.faceTarget = t; };
     if (st) for (const a of st.list) { if (a && a !== S) turnTo(a, S); else if (a) turnTo(a, O); }
     if (st) for (const a of st.list) { if (!a.ch) continue; if (a !== S) { if (a.ch.gest === 'talk') a.ch.gest = ''; if (a._talkBase) { a._talkBase = false; a.idleAnim = 'idle'; } if (S) { a.lookTo = S; if (a !== this.P && !this.pins.has(a) && st.o.face !== false && !dir.noTurn) a.faceTarget = S; } } else if (O) { a.lookTo = O; if (a !== this.P && !this.pins.has(a) && st.o.face !== false && !dir.noTurn) a.faceTarget = O; } }
     const type = dir.shot || this._autoShot(S, text, dir);
@@ -955,7 +958,9 @@ export class MissionCtx {
     if (pt) { if (!this.cineOn || P.inVehicle || this.walks.length || this.pins.has(P) || pt.removed) this._pTurn = null; else { const want = Math.atan2(pt.x - P.x, pt.z - P.z); P.yaw = dampAngle(P.yaw, want, 4.5, G.dt); if (P.ch) P.ch.yaw = P.yaw; if (Math.abs(Math.atan2(Math.sin(want - P.yaw), Math.cos(want - P.yaw))) < 0.08) this._pTurn = null; } }
     // a line spoken in a car outside a staged scene: the speaker looks across at the other front seat (the driver only
     // glances when the car is moving)
-    const sl = this._sayLook; if (sl) { const c = sl.a.ch; if (c && !sl.b.removed && sl.a.vehicle && (sl.parked || G.time < sl.until)) c.lookAt = eyeOf(sl.b, c._lk || (c._lk = {})); else if (c && c.lookAt === c._lk) c.lookAt = null; }
+    const sl = this._sayLook; if (sl) { const c = sl.a.ch; if (c && !sl.b.removed && sl.a.vehicle && (sl.parked || G.time < sl.until)) { // the head turn is taken in the car's frame (a seated body's own yaw can be stale)
+        const v = sl.a.vehicle, o = sl.b === P ? P.ch : sl.b.ch, ox = o ? o.x : sl.b.x, oz = o ? o.z : sl.b.z, rel = Math.atan2(ox - c.x, oz - c.z) - v.yaw, a = (c.yaw || 0) + rel, L = c._lk || (c._lk = {});
+        L.x = c.x + Math.sin(a) * 1.2; L.z = c.z + Math.cos(a) * 1.2; L.y = (c.y || 0) + 1.1; c.lookAt = L; } else if (c && c.lookAt === c._lk) c.lookAt = null; }
     if (st) for (const a of st.list) { const c = a && a.ch; if (!c) continue; const t = a.lookTo; c.lookAt = t ? eyeOf(t, c._lk || (c._lk = {})) : null; }
     if (this.voiceCh && !G.voice) this.voiceCh.talk = 0.4 + 0.4 * Math.sin(G.time * 19) * Math.sin(G.time * 5.3);
     if (this.cineOn && !this.armed && this.P.ch && !this.P.inVehicle) this.P.ch.weapon = 'none'; // hands empty in scenes unless the script says otherwise
