@@ -449,6 +449,7 @@ export class ModShops {
     else if (leaf === 'wash') { v.dist = 0; if (v.vis) v.vis.dirt0 = 0; if (G.audio) G.audio.play('spray', 0.5); }
     // paint over the wanted level
     let hot = false; if ((leaf === 'color' || leaf === 'finish') && G.police && G.police.level > 0 && G.police.level <= 3) { G.police.clear(true); hot = true; }
+    if ((leaf === 'color' || leaf === 'finish') && v.hot) { v.hot = null; hot = true; } // a car reported stolen no longer matches the description
     // the car is yours now
     let reg = null; if (G.garage) { reg = G.garage.recFor(v); if (!reg && !v.mission) { reg = G.garage.register(v); if (reg) this.ui.note(`Registered to you and insured with Harbor Mutual. Kept at ${G.economy.PROPS[reg.home] ? G.economy.PROPS[reg.home].name : 'your safehouse'}.`); } if (reg) G.garage.sync(v); }
     this.ui.flash(L.kind === 'service' ? (leaf === 'repair' ? 'REPAIRED' : 'WASHED') : 'PURCHASED');

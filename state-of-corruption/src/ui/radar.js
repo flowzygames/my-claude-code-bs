@@ -126,7 +126,9 @@ export class Radar {
       // police and hostiles
       for (const p of G.peds.list) {
         if (p.dead || p.hidden && !p.vehicle) continue;
-        if (p.role === 'cop' && pol && (pol.level > 0 || (P.items && P.items.has('scanner')))) { toS(p.x, p.z, q); edge(q); if (!q.out) { ctx.fillStyle = '#0b0d11'; ctx.beginPath(); ctx.arc(q.x, q.y, 4.6, 0, 7); ctx.fill(); ctx.fillStyle = Math.sin(G.time * 10) > 0 ? '#5a9bff' : '#ff4a4a'; ctx.beginPath(); ctx.arc(q.x, q.y, 3.3, 0, 7); ctx.fill(); } }
+        // a witness phoning the police: a pulsing red phone
+        if (p.calling && p.state === 'call' && p.alarmByP !== false) { toS(p.x, p.z, q); edge(q); if (!q.out) { const r = 5.2 + Math.sin(G.time * 7) * 1.2; ctx.fillStyle = 'rgba(255,74,58,0.35)'; ctx.beginPath(); ctx.arc(q.x, q.y, r + 3, 0, 7); ctx.fill(); drawBadge(ctx, '#ff4a3a', '☎', q.x, q.y, 6.2, null, k); } continue; }
+        if (p.role === 'cop' && pol && (pol.level > 0 || (p.unit && p.unit.kind === 'invest') || (P.items && P.items.has('scanner')))) { toS(p.x, p.z, q); edge(q); if (!q.out) { ctx.fillStyle = '#0b0d11'; ctx.beginPath(); ctx.arc(q.x, q.y, 4.6, 0, 7); ctx.fill(); ctx.fillStyle = Math.sin(G.time * 10) > 0 ? '#5a9bff' : '#ff4a4a'; ctx.beginPath(); ctx.arc(q.x, q.y, 3.3, 0, 7); ctx.fill(); } }
         else if (p.hostile && p.blip !== false) { toS(p.x, p.z, q); edge(q); if (!q.out) { ctx.fillStyle = '#0b0d11'; ctx.beginPath(); ctx.arc(q.x, q.y, 4.8, 0, 7); ctx.fill(); ctx.fillStyle = '#ff3b3b'; ctx.beginPath(); ctx.arc(q.x, q.y, 3.5, 0, 7); ctx.fill(); } }
       }
       if (pol && pol.heli && pol.heli.active) { toS(pol.heli.x, pol.heli.z, q); edge(q); drawBadge(ctx, '#5a9bff', q.out ? '' : '✈', q.x, q.y, 6.5, null, k); }
