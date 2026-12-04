@@ -231,7 +231,7 @@ export class Taxi {
       if (c.pushAt != null && dk < c.pushAt - 30) { c.pushAt = null; drv.ignoreTraffic = false; }
       c.slow = v.speed < 0.5 && dk < 22 ? (c.slow || 0) + dt : 0;
       if (c.slow > 4 && dk > 4.5 && !c.refree) { c.refree = true; c.slow = 0; const k3 = kerbFree({ ...c.kerb }); if (k3.x !== c.kerb.x || k3.z !== c.kerb.z) { c.kerb = k3; this._route(drv, k3, SPEED); } }
-      if ((dk < 8 && v.speed < 1.2) || (drv.wps.length === 0 && dk < 14) || c.slow > 6) {
+      if ((dk < 8 && v.speed < 1.2) || (drv.wps.length === 0 && dk < 14 && v.speed < 2.5) || c.slow > 6) {
         c.state = 'wait'; c.wait = 0; drv.halt(1e9); v.hazard = true; const tt = c.t + (c.tAll || 0); this.stat.arrivals.push(+tt.toFixed(1)); c.arriveT = tt;
         if (G.audio) G.audio.horn(v); c.honk = 1.2;
         G.hud.help({ kbm: 'Your taxi is here. Hold [[action]] by the back door to get in.', pad: 'Your taxi is here. Hold [[action]] by the back door to get in.', touch: 'Your taxi is here. Hold the ENTER button by the back door.' }, 6);
@@ -344,7 +344,7 @@ export class Taxi {
     }
     if (id === 'stop') { this._stopHere(); }
   }
-  _cycle() { this.view = (this.view + 1) % 3; this.cam = null; if (G.hud && G.hud.flashLabel) G.hud.flashLabel(['CHASE', 'BACK SEAT', 'KERBSIDE'][this.view]); if (G.audio) G.audio.play('click', 0.3); }
+  _cycle() { this.view = (this.view + 1) % 3; this.cam = null; if (G.hud && G.hud.flashLabel) G.hud.flashLabel(['CHASE', 'BACK SEAT', 'LOW ANGLE'][this.view]); if (G.audio) G.audio.play('click', 0.3); }
   // fade out, the kerb at the far end, the clock moves on by the time the trip would have taken
   _skip(left, price) {
     const r = this.ride, P = G.player; if (!r || r.skipping) return; r.skipping = true; this.stat.skips = (this.stat.skips || 0) + 1;
@@ -449,7 +449,7 @@ export class Taxi {
   }
   // the player rides with the cab: the body sits in the back (character seat pass), the position follows the car
   _place() { const r = this.ride, P = G.player, v = r.v; P.x = v.x; P.z = v.z; P.y = v.y; P.yaw = v.yaw; P.vx = P.vz = P.vy = 0; }
-  // the passenger camera: behind the cab (orbit with the look stick), the back seat, or a low kerbside angle
+  // the passenger camera: behind the cab (orbit with the look stick), the back seat, or a low front angle from the road side
   _camera(dt, snap = false) {
     const r = this.ride, v = r.v, cam = G.cam, inp = G.input; if (!cam) return;
     if (inp.hit('camera') && !(G.hud && G.hud.phoneOpen) && !(G.shops && G.shops.ui && G.shops.ui.open)) this._cycle();
@@ -458,10 +458,10 @@ export class Taxi {
     const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), y = v.y;
     let px, py, pz, lx, ly, lz, fov = 60;
     if (this.view === 0) { const a = v.yaw + Math.PI + this.orbit, d = 7.6, h = 2.6 + this.pitchO * 5; px = v.x + Math.sin(a) * d; pz = v.z + Math.cos(a) * d; py = y + h; lx = v.x + fx * 2.5; ly = y + 1.1; lz = v.z + fz * 2.5; fov = 58; }
-    else if (this.view === 1) { v.local(-0.42, -0.62, _d); px = _d.x; pz = _d.z; py = y + 1.18; const a = v.yaw + this.orbit * 0.6; lx = px + Math.sin(a) * 10; lz = pz + Math.cos(a) * 10; ly = py - 0.35 + this.pitchO * 4; fov = 66; }
-    else { v.local(-(v.hw + 2.4), v.hl + 2.2, _d); px = _d.x; pz = _d.z; py = y + 0.75; lx = v.x - fx * 0.5; ly = y + 1.0; lz = v.z - fz * 0.5; fov = 50; }
+    else if (this.view === 1) { v.local(-0.4, -1.05, _d); px = _d.x; pz = _d.z; py = y + 1.12; const a = v.yaw + this.orbit * 0.6; lx = px + Math.sin(a) * 10; lz = pz + Math.cos(a) * 10; ly = py - 0.35 + this.pitchO * 4; fov = 66; }
+    else { v.local(v.hw + 2.1, v.hl + 2.6, _d); px = _d.x; pz = _d.z; py = y + 0.8; lx = v.x - fx * 0.5; ly = y + 1.0; lz = v.z - fz * 0.5; fov = 50; }
     // keep the chase camera out of walls: pull in along the line to the car
-    if (this.view === 0 && G.col && G.col.lineOfSight && !G.col.lineOfSight(v.x, y + 1.6, v.z, px, py, pz)) { for (let t = 0.85; t > 0.25; t -= 0.12) { const qx = v.x + (px - v.x) * t, qz = v.z + (pz - v.z) * t; if (G.col.lineOfSight(v.x, y + 1.6, v.z, qx, py, qz)) { px = qx; pz = qz; break; } } }
+    if (this.view !== 1 && G.col && G.col.lineOfSight && !G.col.lineOfSight(v.x, y + 1.6, v.z, px, py, pz)) { for (let t = 0.85; t > 0.25; t -= 0.12) { const qx = v.x + (px - v.x) * t, qz = v.z + (pz - v.z) * t; if (G.col.lineOfSight(v.x, y + 1.6, v.z, qx, py, qz)) { px = qx; pz = qz; break; } } }
     const c = this.cam || (this.cam = { p: new THREE.Vector3(px, py, pz), l: new THREE.Vector3(lx, ly, lz) });
     if (snap || this.view === 1) { c.p.set(px, py, pz); c.l.set(lx, ly, lz); }
     else { const k = 1 - Math.exp(-dt * 7), kl = 1 - Math.exp(-dt * 12); c.p.x += (px - c.p.x) * k; c.p.y += (py - c.p.y) * k; c.p.z += (pz - c.p.z) * k; c.l.x += (lx - c.l.x) * kl; c.l.y += (ly - c.l.y) * kl; c.l.z += (lz - c.l.z) * kl; }
