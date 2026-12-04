@@ -271,7 +271,7 @@ export class Hud {
       const kb = G.input.lastDevice === 'kbm', pad = G.input.lastDevice === 'pad', K = (a) => (kb || pad ? GL.actGlyph(a, 'foot') : '');
       if (P.interact && P.interact.prompt) pr = K('action') + ' ' + (typeof P.interact.prompt === 'function' ? P.interact.prompt() : P.interact.prompt);
       else if (P.cover) { const C = P.cover, T = G.isTouch && !kb && !pad; pr = T ? `${C.low ? 'AIM pops up over cover' : C.edge ? 'AIM leans out' : 'Slide to an edge to lean out'} · FIRE blind-fires` : `${K('cover')} Leave cover · ${K('aim')} ${C.low ? 'Pop up and aim' : C.edge ? 'Peek and aim' : 'Move to an edge to peek'} · ${K('fire')} Blind fire`; }
-      else if (P.state === 'foot' && !P.interior) { const v = P.findVehicle(); if (v) pr = K('action') + (v.driver && v.driver !== 'player' && !v.driver.dead ? ' Jack ' : ' Enter ') + v.s.name; this._nearVeh = v; }
+      else if (P.state === 'foot' && !P.interior) { const v = P.findVehicle(); if (v) pr = (G.taxi && G.taxi.prompt(v, K)) || K('action') + (v.driver && v.driver !== 'player' && !v.driver.dead ? ' Jack ' : ' Enter ') + v.s.name; this._nearVeh = v; }
       if (G.isTouch) G.input.setTouchContext(P.wheelOpen ? 'wheel' : P.inVehicle ? 'car' : 'foot', { action: P.inVehicle ? 'EXIT' : (P.interact && P.interact.prompt) ? 'USE' : (pr && !P.cover ? 'ENTER' : ''), sub: G.activities && G.activities.subAvailable(), cover: !!P.cover, aim: !!P.aiming, armed: w.ranged && !P.interiorNoWeapons });
     } else if (G.isTouch) G.input.setTouchContext(P.wheelOpen ? 'wheel' : 'none');
     if (pr !== this._pr) { this._pr = pr; e.prompt.innerHTML = pr; e.prompt.classList.toggle('on', !!pr); }

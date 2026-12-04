@@ -998,18 +998,18 @@ export class Shops {
       x.fillStyle = '#fff1d6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 76px Rajdhani, Arial Narrow, Arial, sans-serif'; x.fillText('GUNS · AMMO · ARMOR', w / 2, h / 2 + 3);
     });
     const mB = new THREE.MeshBasicMaterial({ map: blade, toneMapped: false, color: 0xd8d8d8 }), mN = new THREE.MeshBasicMaterial({ map: banner, toneMapped: false, color: 0xd0d0d0 }), mF = new THREE.MeshStandardMaterial({ color: 0x1c1a18, roughness: 0.6, metalness: 0.5 });
-    const gBlade = new THREE.PlaneGeometry(1.1, 2.2), gBan = new THREE.PlaneGeometry(6.4, 0.8), gArm = new THREE.BoxGeometry(0.08, 0.08, 1.7), gFrame = new THREE.BoxGeometry(1.2, 2.3, 0.1);
+    const gBlade = new THREE.PlaneGeometry(1.45, 2.9), gBan = new THREE.PlaneGeometry(6.6, 0.82), gArm = new THREE.BoxGeometry(0.08, 0.08, 2.1), gFrame = new THREE.BoxGeometry(1.57, 3.02, 0.1), gBanBack = new THREE.BoxGeometry(6.8, 0.96, 0.12);
     this.gunSignRoot = new THREE.Group(); this.gunSignRoot.name = 'gun store signs'; this.scene.add(this.gunSignRoot);
     for (const e of this.list) {
       if (e.kind !== 'gunshop' || !e.poi || !POI[e.poi]) continue;
       const p = POI[e.poi], dx = p.dir.x, dz = p.dir.z, tx = dz, tz = -dx, w = p.w || 16, y0 = M.groundHeight(p.front.x, p.front.z);
       const g = new THREE.Group(); g.position.set(p.door.x, y0, p.door.z); g.rotation.y = Math.atan2(dx, dz); this.gunSignRoot.add(g);
       // the blade: perpendicular to the wall at one end of the frontage, both faces printed
-      const bx = w / 2 - 1.3, bl = new THREE.Group(); bl.position.set(bx, 3.35, 1.05); bl.rotation.y = Math.PI / 2; g.add(bl);
+      const bx = w / 2 - 1.3, bl = new THREE.Group(); bl.position.set(bx, 3.25, 1.25); bl.rotation.y = Math.PI / 2; g.add(bl);
       const fr = new THREE.Mesh(gFrame, mF); bl.add(fr); const f1 = new THREE.Mesh(gBlade, mB); f1.position.z = 0.056; bl.add(f1); const f2 = new THREE.Mesh(gBlade, mB); f2.position.z = -0.056; f2.rotation.y = Math.PI; bl.add(f2);
-      for (const yy of [0.95, -0.95]) { const a = new THREE.Mesh(gArm, mF); a.position.set(bx, 3.35 + yy, 0.85); g.add(a); }
+      for (const yy of [1.3, -1.3]) { const a = new THREE.Mesh(gArm, mF); a.position.set(bx, 3.25 + yy, 1.05); g.add(a); }
       // the banner over the windows, below the name sign
-      const bn = new THREE.Mesh(gBan, mN); bn.position.set(0, 3.55, 0.12); g.add(bn);
+      const bb = new THREE.Mesh(gBanBack, mF); bb.position.set(0, 4.22, 0.42); g.add(bb); const bn = new THREE.Mesh(gBan, mN); bn.position.set(0, 4.22, 0.49); g.add(bn);
       void tx; void tz;
     }
     this.gunSignRoot.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); }); this.gunSignRoot.updateMatrixWorld(true);

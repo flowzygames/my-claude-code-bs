@@ -145,7 +145,7 @@ export class Taxi {
     }
     // places: set the GPS (pad and touch friendly)
     const a2 = row('◎', 'Places', 'Set your GPS, or tell the driver once you\'re in');
-    for (const p of places()) { if (p.id === 'way' || p.id === 'obj') continue; btn(a2, p.label.replace('Nearest ', ''), () => { G.hud.setWaypoint(p.x, p.z); G.hud.pickupText('GPS: ' + p.label.toLowerCase()); if (G.audio) G.audio.play('select', 0.4); }); }
+    for (const p of places()) { if (p.id === 'way' || p.id === 'obj') continue; btn(a2, 'GPS: ' + p.label.replace('Nearest ', ''), () => { G.hud.setWaypoint(p.x, p.z); G.hud.pickupText('GPS: ' + p.label.toLowerCase()); if (G.audio) G.audio.play('select', 0.4); }); }
   }
 
   // ================================================================ calling a cab
@@ -245,6 +245,8 @@ export class Taxi {
     if (this.tap && this.tap.v === v && G.time - this.tap.t < 2.5) { this.tap = null; if (v.cab === 'called') this.cancel(null, true); return false; } // a second tap: take the cab
     this.hold = { v, t: 0 }; return true;
   }
+  // the context prompt next to a cab (hud.js): hold to ride in the back, tap twice to take it
+  prompt(v, K) { if (!this.isCab(v)) return null; const g = K('action'); return `Hold ${g} Ride in the back` + (this.tap && this.tap.v === v && G.time - this.tap.t < 2.5 ? ` · tap ${g} again to take the cab` : ''); }
   isCab(v) { const d = v && v.driver; return !!(v && !v.removed && !v.dead && v.type === 'cabbie' && d && d !== 'player' && !d.dead && !d.removed && v.owner !== 'police' && v.owner !== 'mission' && !v.mission && (!v.ai || (!v.ai.out && !v.ai.bailed && v.ai.panicT <= 0)) && !this.ride); }
   _holdTick(dt) {
     const h = this.hold, P = G.player, inp = G.input, v = h.v;
@@ -374,7 +376,7 @@ export class Taxi {
       if (!ok) { x = v.x - Math.sin(v.yaw) * (v.hl + 1); z = v.z - Math.cos(v.yaw) * (v.hl + 1); }
       P.teleport(x, z, v.yaw);
     } else if (!P.dead) { P.teleport(P.x, P.z, P.yaw); }
-    if (G.cam) { G.cam.endCine(); G.cam.snapBehind(P.yaw); }
+    if (G.cam && !(G.missions && G.missions.ctx && G.missions.ctx.cineOn) && G.mode !== 'cutscene') { G.cam.endCine(); G.cam.snapBehind(P.yaw); } // (a mission's own shot is left alone)
     if (G.audio && !P.inVehicle && !P.interior) G.audio.setMusic('off');
     if (G.audio && why !== 'never') G.audio.play('door', 0.5);
     this.panel.classList.remove('on');
