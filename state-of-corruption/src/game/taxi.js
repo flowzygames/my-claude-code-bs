@@ -246,11 +246,10 @@ export class Taxi {
   // player.js asks this when the enter button is pressed next to a vehicle: true = the cab's ours, don't carjack it
   claimsEnter(v) {
     if (!this.isCabbie(v)) return false;
-    if (this.tap && this.tap.v === v && G.time - this.tap.t < 2.5) { this.tap = null; if (v.cab === 'called') this.cancel(null, true); return false; } // a second tap: take the cab
-    this.hold = { v, t: 0 }; return true;
+    this.hold = { v, t: 0, side: G.player._vside || 1 }; return true; // a hold rides, a quick double tap takes the cab (_holdTick)
   }
   // the context prompt next to a cab (hud.js): hold to ride in the back, tap twice to take it
-  prompt(v, K) { if (!this.isCabbie(v)) return null; const g = K('action'); return `Hold ${g} Ride in the back` + (this.tap && this.tap.v === v && G.time - this.tap.t < 2.5 ? ` · tap ${g} again to take the cab` : ''); }
+  prompt(v, K) { if (!this.isCabbie(v)) return null; const g = K('action'); return `Hold ${g} Ride in the back · double-tap ${g} Take the cab`; }
   // any cab with a cabbie at the wheel: a tap never takes it (even when he's spooked); a hold asks for a ride
   isCabbie(v) { const d = v && v.driver; return !!(v && !v.removed && !v.dead && v.type === 'cabbie' && d && d !== 'player' && !d.dead && !d.removed && v.owner !== 'police' && v.owner !== 'mission' && !v.mission && !this.ride); }
   isCab(v) { const d = v && v.driver; return !!(v && !v.removed && !v.dead && v.type === 'cabbie' && d && d !== 'player' && !d.dead && !d.removed && v.owner !== 'police' && v.owner !== 'mission' && !v.mission && (!v.ai || (!v.ai.out && !v.ai.bailed && v.ai.panicT <= 0)) && !this.ride); }
@@ -263,9 +262,11 @@ export class Taxi {
       if (h.t >= 0.42) { this.hold = null; if (this.isCab(v)) this.board(v); else { G.hud.help(G.police && G.police.level > 0 ? 'No cab will take you with the police after you.' : 'The driver is too spooked to stop for anyone.', 3); this.tap = { v, t: G.time }; } }
       return;
     }
-    // a tap
-    this.hold = null; this.tap = { v, t: G.time };
-    G.hud.help({ kbm: '<b>Hold</b> [[action]] to ride in the back · tap it again to take the cab.', pad: '<b>Hold</b> [[action]] to ride in the back · tap it again to take the cab.', touch: '<b>Hold</b> ENTER to ride in the back · tap again to take the cab.' }, 4);
+    // a tap: the second of two quick taps takes the cab, the way any car is taken
+    this.hold = null;
+    if (this.tap && this.tap.v === v && G.time - this.tap.t < 0.75) { this.tap = null; if (v.cab === 'called' && this.call && this.call.v === v) this.cancel(null, true); P._vside = h.side; P.leaveCover && P.leaveCover(); P.startEnter(v); return; }
+    this.tap = { v, t: G.time };
+    G.hud.help({ kbm: '<b>Hold</b> [[action]] to ride in the back · tap it twice to take the cab.', pad: '<b>Hold</b> [[action]] to ride in the back · tap it twice to take the cab.', touch: '<b>Hold</b> ENTER to ride in the back · tap twice to take the cab.' }, 4);
   }
   board(v) {
     const why = this.why(true); if (why) { G.hud.help(why, 4); if (v.driver && v.driver.say && G.police && G.police.level > 0) v.driver.say('rage', true); return false; }
