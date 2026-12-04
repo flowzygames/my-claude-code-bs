@@ -226,8 +226,10 @@ float vn3( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2
   float along = dot( q, T0 ); vec3 perp = q - T0 * along;
   ${curly ? 'perp += T0 * 0.0; along *= 3.0; perp += vec3( sin( along * 0.9 ), cos( along * 0.7 ), sin( along * 0.8 ) ) * 0.6;' : ''}
   float s1 = vn3( perp * 2.6 + T0 * along * 0.06 ), s2 = vn3( perp * 6.5 + T0 * along * 0.12 + 3.1 ), cl = vn3( perp * 0.55 + T0 * along * 0.03 + 7.7 );
-  float strand = clamp( 0.45 * s1 + 0.3 * s2 + 0.35 * cl - 0.05, 0.0, 1.0 );
-  diffuseColor.rgb = diffuse * mix( 0.55, 1.12, strand ) * mix( 0.72, 1.0, smoothstep( 0.0015, 0.008, vSh.y ) );
+  // strand detail fades out with distance (a high-contrast pattern turned into stripes at mid range)
+  float fw = clamp( length( fwidth( q ) ) * 0.6, 0.0, 1.0 );
+  float strand = clamp( mix( 0.5 * s1 + 0.32 * s2 + 0.2 * cl - 0.01, 0.5, fw ), 0.0, 1.0 );
+  diffuseColor.rgb = diffuse * mix( 0.7, 1.08, strand ) * mix( 0.78, 1.0, smoothstep( 0.0015, 0.008, vSh.y ) );
   float cov = smoothstep( 0.04, 0.55, vSh.x ) * mix( 0.55, 1.25, strand ) + smoothstep( 0.6, 0.9, vSh.x );
   ${a2c ? 'diffuseColor.a = clamp( cov, 0.0, 1.0 );' : 'if ( heroCut( clamp( cov, 0.0, 1.0 ), 0.5 ) ) discard; diffuseColor.a = 1.0;'}
   gHNoise = strand;`)
