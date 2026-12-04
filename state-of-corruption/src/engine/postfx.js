@@ -308,3 +308,66 @@ void main(){
 }`;
 export const FS_ADAPT = `uniform sampler2D tCur, tPrev; uniform float uK, uReset; varying vec2 vUv;
 void main(){ float c = texture2D(tCur, vec2(0.5)).r, p = texture2D(tPrev, vec2(0.5)).r; if (isnan(p) || isinf(p)) p = c; float o = uReset > 0.5 ? c : mix(p, c, uK); if (isnan(o) || isinf(o)) o = log(0.18); gl_FragColor = vec4(o, 0.0, 0.0, 1.0); }`;
+
+// ---- output upscale: an edge-adaptive 12-tap upscale (after AMD's FSR 1 "EASU") from the render resolution to the screen,
+// working on the finished, display-encoded picture. It estimates the local edge direction and length from luma, stretches a
+// Lanczos-like kernel along the edge and clamps to the nearest 2x2 texels so it never rings. Cost: 12 taps per screen pixel.
+export const FS_EASU = `uniform sampler2D tSrc; uniform vec2 uInSize, uInPx; varying vec2 vUv;
+vec3 tap(vec2 p) { return texture2D(tSrc, (p + 0.5) * uInPx).rgb; }
+float lu(vec3 c) { return c.g + 0.5 * (c.r + c.b); }
+void setF(inout vec2 dir, inout float len, float w, float lA, float lB, float lC, float lD, float lE) {
+  float dc = lD - lC, cb = lC - lB, lenX = max(abs(dc), abs(cb)); lenX = lenX > 0.0 ? 1.0 / lenX : 0.0;
+  float dirX = lD - lB; dir.x += dirX * w; lenX = clamp(abs(dirX) * lenX, 0.0, 1.0); len += lenX * lenX * w;
+  float ec = lE - lC, ca = lC - lA, lenY = max(abs(ec), abs(ca)); lenY = lenY > 0.0 ? 1.0 / lenY : 0.0;
+  float dirY = lE - lA; dir.y += dirY * w; lenY = clamp(abs(dirY) * lenY, 0.0, 1.0); len += lenY * lenY * w;
+}
+void tapW(inout vec3 aC, inout float aW, vec2 off, vec2 dir, vec2 len2, float lob, float clp, vec3 c) {
+  vec2 v = vec2(off.x * dir.x + off.y * dir.y, -off.x * dir.y + off.y * dir.x) * len2;
+  float d2 = min(dot(v, v), clp);
+  float wB = 0.4 * d2 - 1.0, wA = lob * d2 - 1.0; wB *= wB; wA *= wA; wB = 1.5625 * wB - 0.5625;
+  float w = wB * wA; aC += c * w; aW += w;
+}
+void main(){
+  vec2 pp = vUv * uInSize - 0.5, fp = floor(pp); pp -= fp;
+  vec3 b = tap(fp + vec2(0.0, -1.0)), c = tap(fp + vec2(1.0, -1.0));
+  vec3 e = tap(fp + vec2(-1.0, 0.0)), f = tap(fp), g = tap(fp + vec2(1.0, 0.0)), h = tap(fp + vec2(2.0, 0.0));
+  vec3 i = tap(fp + vec2(-1.0, 1.0)), j = tap(fp + vec2(0.0, 1.0)), k = tap(fp + vec2(1.0, 1.0)), l = tap(fp + vec2(2.0, 1.0));
+  vec3 n = tap(fp + vec2(0.0, 2.0)), o = tap(fp + vec2(1.0, 2.0));
+  float bL = lu(b), cL = lu(c), eL = lu(e), fL = lu(f), gL = lu(g), hL = lu(h), iL = lu(i), jL = lu(j), kL = lu(k), lL = lu(l), nL = lu(n), oL = lu(o);
+  vec2 dir = vec2(0.0); float len = 0.0;
+  setF(dir, len, (1.0 - pp.x) * (1.0 - pp.y), bL, eL, fL, gL, jL);
+  setF(dir, len, pp.x * (1.0 - pp.y), cL, fL, gL, hL, kL);
+  setF(dir, len, (1.0 - pp.x) * pp.y, fL, iL, jL, kL, nL);
+  setF(dir, len, pp.x * pp.y, gL, jL, kL, lL, oL);
+  float dr = dot(dir, dir); bool zro = dr < 1.0 / 32768.0; dir = zro ? vec2(1.0, 0.0) : dir * inversesqrt(dr);
+  len = len * 0.5; len *= len;
+  float stretch = dot(dir, dir) / max(abs(dir.x), abs(dir.y));
+  vec2 len2 = vec2(1.0 + (stretch - 1.0) * len, 1.0 - 0.5 * len);
+  float lob = 0.5 + (0.21 - 0.5) * len, clp = 1.0 / lob;
+  vec3 aC = vec3(0.0); float aW = 0.0;
+  tapW(aC, aW, vec2(0.0, -1.0) - pp, dir, len2, lob, clp, b); tapW(aC, aW, vec2(1.0, -1.0) - pp, dir, len2, lob, clp, c);
+  tapW(aC, aW, vec2(-1.0, 1.0) - pp, dir, len2, lob, clp, i); tapW(aC, aW, vec2(0.0, 1.0) - pp, dir, len2, lob, clp, j);
+  tapW(aC, aW, vec2(0.0, 0.0) - pp, dir, len2, lob, clp, f); tapW(aC, aW, vec2(-1.0, 0.0) - pp, dir, len2, lob, clp, e);
+  tapW(aC, aW, vec2(1.0, 1.0) - pp, dir, len2, lob, clp, k); tapW(aC, aW, vec2(2.0, 1.0) - pp, dir, len2, lob, clp, l);
+  tapW(aC, aW, vec2(2.0, 0.0) - pp, dir, len2, lob, clp, h); tapW(aC, aW, vec2(1.0, 0.0) - pp, dir, len2, lob, clp, g);
+  tapW(aC, aW, vec2(1.0, 2.0) - pp, dir, len2, lob, clp, o); tapW(aC, aW, vec2(0.0, 2.0) - pp, dir, len2, lob, clp, n);
+  vec3 mn = min(min(f, g), min(j, k)), mx = max(max(f, g), max(j, k));
+  vec3 r = aW > 1.0e-5 ? aC / aW : f;
+  gl_FragColor = vec4(clamp(r, mn, mx), 1.0);
+}`;
+// ---- contrast-adaptive sharpening at screen resolution (after FSR 1 "RCAS"): a 5-tap negative lobe sized per pixel so
+// the result never leaves its neighbours' range; then film grain at screen resolution (grain drawn before an upscale
+// would be blown up into blotches).
+export const FS_RCAS = `uniform sampler2D tSrc; uniform vec2 uPx; uniform float uSharp, uGrain, uTime; varying vec2 vUv;
+float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+void main(){
+  vec3 b = texture2D(tSrc, vUv - vec2(0.0, uPx.y)).rgb, d = texture2D(tSrc, vUv - vec2(uPx.x, 0.0)).rgb, e = texture2D(tSrc, vUv).rgb;
+  vec3 f = texture2D(tSrc, vUv + vec2(uPx.x, 0.0)).rgb, h = texture2D(tSrc, vUv + vec2(0.0, uPx.y)).rgb;
+  vec3 mn4 = min(min(b, d), min(f, h)), mx4 = max(max(b, d), max(f, h));
+  vec3 hitMin = min(mn4, e) / (4.0 * mx4 + 1.0e-4), hitMax = (1.0 - max(mx4, e)) / (4.0 * mn4 - 4.0 - 1.0e-4);
+  vec3 lobeRGB = max(-hitMin, hitMax);
+  float lobe = max(-0.1875, min(max(lobeRGB.r, max(lobeRGB.g, lobeRGB.b)), 0.0)) * uSharp;
+  vec3 c = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
+  c += (h12(gl_FragCoord.xy + fract(uTime * 7.31) * vec2(131.0, 71.0)) - 0.5) * uGrain;
+  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;

@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { G } from '../g.js';
-import { VS, FS_AO, FS_AO_BLUR, FS_SSR, FS_COMPOSE, FS_TAA, FS_DOF, FS_MB, FS_LUM, FS_ADAPT } from './postfx.js';
+import { VS, FS_AO, FS_AO_BLUR, FS_SSR, FS_COMPOSE, FS_TAA, FS_DOF, FS_MB, FS_LUM, FS_ADAPT, FS_EASU, FS_RCAS } from './postfx.js';
 import { CityLOD, PropCull, SHADOW_LAYER } from './lod.js';
-import { LightFx } from './lightfx.js';
+import { LightFx, LampShadow } from './lightfx.js';
 import { EnvProbe } from './probe.js';
 import { TEX } from '../world/textures.js';
 
@@ -268,7 +268,7 @@ void main(){
   // eye adaptation around the art-directed exposure: a dark room opens up, a bright street settles
   if (uAdaptOn > 0.5) { float la = texture2D(tAdapt, vec2(0.5)).r; float ad = isnan(la) || isinf(la) ? uKey : exp(la); c *= clamp(pow(uKey / max(ad, 1.0e-3), uAdaptK), 0.7, 1.5); }
   c = TONEMAP(c);
-  c = linearToOutputTexel(vec4(c, 1.0)).rgb;
+  c = sRGBTransferOETF(vec4(c, 1.0)).rgb; // display-encoded on the screen and in the 8-bit target the upscaler reads
   // grade in display space: lift / gamma / gain, saturation, contrast, split toning, vignette, grain
   c = pow(max(c * uGain + uLift * (1.0 - c), vec3(0.0)), 1.0 / uGamma);
   float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -286,15 +286,23 @@ const bloomState = { strength: 0.5, threshold: 1.0, knee: 0.6 }; // exposed as G
 const _size = new THREE.Vector2(), _v = new THREE.Vector3(), _proj = new THREE.Matrix4(), _projInv = new THREE.Matrix4(), _vp = new THREE.Matrix4(), _lastCam = new THREE.Vector3(1e9, 0, 0), _lastDir = new THREE.Vector3(0, 0, -1);
 const HALTON = [[0.5, 0.3333], [0.25, 0.6667], [0.75, 0.1111], [0.125, 0.4444], [0.625, 0.7778], [0.375, 0.2222], [0.875, 0.5556], [0.0625, 0.8889]];
 let basePR = 1;
-const lod = { city: null, props: null, fx: null, probe: null, tried: false };
+const lod = { city: null, props: null, fx: null, probe: null, lamp: null, tried: false };
 
+// The picture is rendered at the internal resolution (q.pixelRatio x CSS size) and drawn to a canvas at the output
+// resolution; when the two differ the last passes upscale (edge-adaptive) and sharpen at screen resolution.
+function internalSize(out) { const q = G.quality; out.set(Math.max(1, Math.floor(window.innerWidth * q.pixelRatio)), Math.max(1, Math.floor(window.innerHeight * q.pixelRatio))); return out; }
+function outRatio() {
+  const q = G.quality; if (!post.on || q.upscale === false) return q.pixelRatio;
+  const dpr = window.devicePixelRatio || 1, area = Math.max(1, window.innerWidth * window.innerHeight);
+  return Math.max(q.pixelRatio, Math.min(dpr, Math.sqrt((q.outBudget || 4.2e6) / area)));
+}
 function makeRT(w, h, extra) { return new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false, ...extra }); }
 function mat(fs, uniforms, extra) { return new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending, ...extra }); }
 const depthU = () => ({ tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uInvView: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Matrix4() }, uView: { value: new THREE.Matrix4() }, uNear: { value: 0.35 }, uFar: { value: 1000 } });
 
 function buildPost() {
   const r = G.renderer, q = G.quality;
-  r.getDrawingBufferSize(_size);
+  internalSize(_size);
   const w = _size.x, h = _size.y;
   let samples = Math.min(q.msaa, r.capabilities.maxSamples || 0);
   try { if (window.__MSAA != null) samples = Math.min(+window.__MSAA, r.capabilities.maxSamples || 0); } catch (e) { /* ignore */ }
@@ -306,6 +314,16 @@ function buildPost() {
   if (!complete(post.mips[0])) throw new Error('half-float render targets are not renderable');
   post.sceneRT = scene();
   if (samples > 0 && !complete(post.sceneRT)) { post.sceneRT.dispose(); samples = 0; post.sceneRT = scene(); }
+  // Alpha-to-coverage needs a multisampled target; the HDR target here has none, so hair cards and other cut-out edges would
+  // step. Instead the edge's coverage (from the alpha gradient across the pixel) is dithered per pixel; the temporal
+  // resolve, whose sub-pixel jitter moves the edge every frame, averages the dither into a soft edge.
+  if (samples === 0 && !patchFogChunks.a2c) {
+    patchFogChunks.a2c = true;
+    THREE.ShaderChunk.alphatest_fragment = THREE.ShaderChunk.alphatest_fragment.replace(/diffuseColor\.a = smoothstep\( alphaTest, alphaTest \+ fwidth\( diffuseColor\.a \), diffuseColor\.a \);\s*if \( diffuseColor\.a == 0\.0 \) discard;/,
+      `float socCov = clamp( ( diffuseColor.a - alphaTest ) / max( fwidth( diffuseColor.a ), 1.0e-4 ) * 0.5 + 0.5, 0.0, 1.0 );
+	if ( socCov <= fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;
+	diffuseColor.a = 1.0;`);
+  }
   if (!complete(post.sceneRT)) throw new Error('HDR scene target is not renderable');
   post.shaftRT = q.shafts ? makeRT(post.mips[1].width, post.mips[1].height) : null;
   post.quad = new FullScreenQuad(null);
@@ -371,11 +389,12 @@ function buildPost() {
       uLift: { value: new THREE.Vector3(0, 0, 0) }, uGamma: { value: new THREE.Vector3(1, 1, 1) }, uGain: { value: new THREE.Vector3(1, 1, 1) },
     },
   });
+  for (const k in post.m) post.m[k].name = { ao: 'ssao', aoBlur: 'ssao blur', ssr: 'reflections', comp: 'compose', taa: 'temporal aa', dof: 'depth of field', mb: 'motion blur', lum: 'luminance', adapt: 'adaptation', pre: 'bloom prefilter', down: 'bloom down', up: 'bloom up', shafts: 'light shafts', fin: 'tone map + grade' }[k] || k;
   post.aoOn = !!R.ao; post.ssrOn = !!R.ssr; post.shaftsOn = !!q.shafts; post.bloomOn = !!q.bloom; post.cloudsOn = !!q.clouds; post.on = true; post.reset = true;
 }
 function sizePost() {
   if (!post.sceneRT) return;
-  const r = G.renderer; r.getDrawingBufferSize(_size);
+  const r = G.renderer; internalSize(_size);
   const w = _size.x, h = _size.y, R = post.rt, q = G.quality;
   post.sceneRT.setSize(w, h);
   let mw = w >> 1, mh = h >> 1;
@@ -388,8 +407,20 @@ function sizePost() {
   if (R.taa) { R.taa[0].setSize(w, h); R.taa[1].setSize(w, h); }
   if (R.dof) R.dof.setSize(hw, hh);
   if (R.mb) R.mb.setSize(w, h);
+  sizeUpscale(w, h);
   post.reset = true;
 }
+// output upscale targets: an 8-bit copy of the finished picture at render resolution and the upscaled one at screen size
+function sizeUpscale(w, h) {
+  const r = G.renderer, R = post.rt; r.getDrawingBufferSize(_v2);
+  const ow = _v2.x, oh = _v2.y, need = post.on && (ow > w * 1.03 || oh > h * 1.03);
+  post.up = need; post.outW = ow; post.outH = oh;
+  if (!need) return;
+  const b8 = { type: THREE.UnsignedByteType };
+  if (!R.ldr) { R.ldr = makeRT(w, h, b8); R.up = makeRT(ow, oh, b8); post.m.easu = mat(FS_EASU, { tSrc: { value: null }, uInSize: { value: new THREE.Vector2() }, uInPx: { value: new THREE.Vector2() } }); post.m.rcas = mat(FS_RCAS, { tSrc: { value: null }, uPx: { value: new THREE.Vector2() }, uSharp: { value: 0.8 }, uGrain: { value: 0.01 }, uTime: { value: 0 } }); post.m.easu.name = 'upscale (edge-adaptive)'; post.m.rcas.name = 'sharpen + grain (screen)'; }
+  R.ldr.setSize(w, h); R.up.setSize(ow, oh);
+}
+const _v2 = new THREE.Vector2();
 
 export function initRenderer() {
   G.isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
@@ -415,7 +446,7 @@ export function initRenderer() {
   G.scene.add(G.camera);
   // the HDR chain needs float colour buffers; without them fall back to drawing straight to the screen
   if (q.post && !(r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float'))) { q.post = q.bloom = q.shafts = false; q.ao = q.ssr = 0; q.depth = false; }
-  if (q.post) { try { buildPost(); } catch (e) { console.warn('post-processing unavailable', e); post.on = false; for (const m of post.mips) m.dispose(); if (post.sceneRT) post.sceneRT.dispose(); post.mips = []; post.sceneRT = null; r.setRenderTarget(null); q.post = q.bloom = q.shafts = false; q.ao = q.ssr = 0; } }
+  if (q.post) { try { buildPost(); resize(); } catch (e) { console.warn('post-processing unavailable', e); post.on = false; for (const m of post.mips) m.dispose(); if (post.sceneRT) post.sceneRT.dispose(); post.mips = []; post.sceneRT = null; r.setRenderTarget(null); q.post = q.bloom = q.shafts = false; q.ao = q.ssr = 0; } }
   G.bloom = bloomState;
   G.post = PostAPI;
   buildLadder();
@@ -426,6 +457,13 @@ export function initRenderer() {
     tonemap(name) { if (post.m.fin) { post.m.fin.defines.TONEMAP = name; post.m.fin.needsUpdate = true; } },
     debugAO(on) { post.debugAO = !!on; },
     finishLod() { if (lod.city && !lod.city.done) lod.city.step(1e9); return !!(lod.city && lod.city.done); },
+    // the height in pixels of the picture the scene is drawn into (screen-sized point sprites scale by it)
+    get renderH() { return post.sceneRT ? post.sceneRT.height : G.renderer.domElement.height; },
+    get renderW() { return post.sceneRT ? post.sceneRT.width : G.renderer.domElement.width; },
+    get outputSize() { return [G.renderer.domElement.width, G.renderer.domElement.height]; },
+    get upscaling() { return !!post.up; },
+    passPixels, memory: gpuMemory,
+    pinScale(k) { if (G.dynRes && G.dynRes.pin) G.dynRes.pin(k); },
   };
 }
 
@@ -435,7 +473,7 @@ export function resetPostAfterLoss() { post.reset = true; post.adaptReset = true
 
 export function resize() {
   const w = window.innerWidth, h = window.innerHeight;
-  G.renderer.setPixelRatio(G.quality.pixelRatio);
+  G.renderer.setPixelRatio(outRatio());
   G.renderer.setSize(w, h, false);
   G.camera.aspect = w / h; G.camera.updateProjectionMatrix();
   sizePost();
@@ -447,6 +485,7 @@ function describePasses() {
   if (q.shadows && !q.shadowsOff) p.unshift('shadow map ' + q.shadowMap + (q.cascade && G.sky && G.sky.sun2 && G.sky.sun2.castShadow ? ' + far cascade ' + q.cascade : ''));
   if (lod.city) p.unshift('city lod ' + (lod.city.done ? 'ready' : 'building'));
   if (lod.probe && lod.probe.on) p.unshift('reflection probe ' + lod.probe.size);
+  if (lod.lamp && lod.lamp.light.intensity > 0) p.unshift('street lamp spot light + shadow ' + lod.lamp.light.shadow.mapSize.x);
   if (post.on) {
     if (post.aoOn && R.ao) p.push('ssao ' + (q.ao >= 3 ? 'full' : 'half') + '-res ' + post.m.ao.defines.AO_SAMPLES + ' taps + blur');
     if (post.ssrOn && R.ssr) p.push('screen-space reflections (wet ground, water) ' + post.m.ssr.defines.SSR_STEPS + ' steps');
@@ -469,6 +508,33 @@ function pass(material, target, src, texelW, texelH) {
   post.quad.material = material;
   r.setRenderTarget(target);
   post.quad.render(r);
+  if (post.rec) post.rec.push([material.name || 'pass', target ? target.width * target.height : r.domElement.width * r.domElement.height]);
+}
+// pixels shaded per pass in the last frame (G.gfx.passPixels()): [name, pixels] in drawing order, plus the total
+function passPixels() {
+  const L = (post.recLast || []).slice(), q = G.quality, S = post.sceneRT;
+  if (q.shadows && !q.shadowsOff && G.sky && G.sky.sun.castShadow) L.unshift(['shadow map (depth)', q.shadowMap * q.shadowMap]);
+  if (lod.lamp && lod.lamp.light.intensity > 0 && lod.lamp.light.castShadow) L.unshift(['street lamp shadow (depth)', lod.lamp.light.shadow.mapSize.x ** 2]);
+  if (G.sky && G.sky.sun2 && G.sky.sun2.castShadow) L.unshift(['far cascade (every ' + (q.level >= 3 ? 4 : 8) + ' frames)', Math.round(q.cascade * q.cascade / (q.level >= 3 ? 4 : 8))]);
+  if (S) L.splice(L.findIndex((x) => !/shadow|cascade/.test(x[0])), 0, ['scene (HDR + depth)', S.width * S.height]);
+  const total = L.reduce((a, x) => a + x[1], 0);
+  return { internal: S ? S.width + 'x' + S.height : '-', output: G.renderer.domElement.width + 'x' + G.renderer.domElement.height, passes: L.map((x) => x[0] + ' ' + (x[1] / 1e6).toFixed(3) + ' MP'), totalMP: +(total / 1e6).toFixed(2) };
+}
+// rough GPU memory of render targets, textures and geometry (MB)
+function gpuMemory() {
+  const rts = new Set(), add = (t) => { if (t && t.isRenderTarget) rts.add(t); };
+  add(post.sceneRT); add(post.shaftRT); post.mips.forEach(add);
+  for (const k in post.rt) { const v = post.rt[k]; if (Array.isArray(v)) v.forEach(add); else add(v); }
+  let rtB = 0; for (const t of rts) { const bpp = t.texture.type === THREE.HalfFloatType ? 8 : 4; rtB += t.width * t.height * (bpp + (t.depthTexture ? 4 : 0)) * (t.samples > 1 ? t.samples : 1); }
+  let shB = 0; G.scene.traverse((o) => { if (o.isLight && o.shadow && o.shadow.map) shB += o.shadow.map.width * o.shadow.map.height * 4; });
+  const tex = new Set(), geo = new Set();
+  const addT = (m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) tex.add(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k].value; if (v && v.isTexture) tex.add(v); } };
+  G.scene.traverse((o) => { if (o.geometry) geo.add(o.geometry); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(addT); });
+  for (const k in TEX) { const v = TEX[k]; if (v && v.isTexture) tex.add(v); }
+  let txB = 0; for (const t of tex) { if (t.isRenderTargetTexture) continue; const im = t.image; if (!im) continue; const w = im.width || 0, h = im.height || 0, d = im.depth || 1; txB += w * h * d * 4 * (t.generateMipmaps !== false && !t.isDataTexture ? 1.33 : 1) * (t.isCubeTexture ? 6 : 1); }
+  let gB = 0; for (const g of geo) { for (const k in g.attributes) { const a = g.attributes[k]; gB += a.array ? a.array.byteLength : 0; } if (g.index) gB += g.index.array.byteLength; }
+  const MB = (b) => +(b / 1048576).toFixed(1);
+  return { renderTargetsMB: MB(rtB), shadowMapsMB: MB(shB), texturesMB: MB(txB), textureCount: tex.size, geometryMB: MB(gB), geometries: geo.size };
 }
 function setDepthU(u, cam) {
   u.tDepth.value = post.sceneRT.depthTexture; u.uInvProj.value.copy(_projInv); u.uProj.value.copy(_proj); u.uView.value.copy(cam.matrixWorldInverse); u.uInvView.value.copy(cam.matrixWorld); u.uNear.value = cam.near; u.uFar.value = cam.far;
@@ -481,6 +547,7 @@ function lodStep(cam, dt) {
     try { lod.city = new CityLOD(G.world, G.quality); } catch (e) { console.warn('city lod unavailable', e); }
     try { lod.props = new PropCull(G.props, G.scene, G.quality); } catch (e) { console.warn('prop culling unavailable', e); }
     try { lod.fx = new LightFx(G.scene, G.quality); } catch (e) { console.warn('light cones unavailable', e); }
+    try { if (G.quality.post) lod.lamp = new LampShadow(G.scene, G.quality); } catch (e) { console.warn('lamp light unavailable', e); }
     try { if (G.quality.probe) lod.probe = new EnvProbe(G.renderer, G.quality); } catch (e) { console.warn('reflection probe unavailable', e); }
     const sh = G.sky.sun.shadow; sh.camera.layers.set(0); sh.camera.layers.enable(SHADOW_LAYER);
     // the far cascade draws only the merged city casters, prop shadow sets and landmarks (layer 1), not people and cars
@@ -493,6 +560,7 @@ function lodStep(cam, dt) {
   if (lod.city) lod.city.update(cam);
   if (lod.props) lod.props.update(cam, dt);
   if (lod.fx) lod.fx.update(cam, dt);
+  if (lod.lamp) lod.lamp.update(cam, dt);
   if (lod.probe) lod.probe.update(cam, dt, lod.city);
 }
 
@@ -541,7 +609,7 @@ export function render(dt) {
   try { lodStep(cam, dt); } catch (e) { if ((G.errCount = (G.errCount || 0) + 1) < 20) console.error(e); }
   if (!post.on) { r.setRenderTarget(null); r.render(G.scene, cam); G.drawCalls = r.info.render.calls; G.tris = r.info.render.triangles; try { flatWatch(r, dt); } catch (e) { /* ignore */ } return; }
   const S = post.sceneRT, M = post.mips, f = post.m.fin.uniforms, R = post.rt, D = !!S.depthTexture;
-  post.frame++;
+  post.frame++; post.recLast = post.rec; post.rec = [];
   // camera cut (teleport, cutscene shot change): drop the history
   cam.updateMatrixWorld();
   cam.getWorldDirection(_v);
@@ -568,7 +636,7 @@ export function render(dt) {
     b.uDir.value.set(0, 1 / R.ao.height); pass(post.m.aoBlur, R.ao, R.ao2.texture);
   }
   // 3. reflections in wet ground and water
-  const ssrOn = post.ssrOn && R.ssr && D && sky && !sky.interior;
+  const ssrOn = post.ssrOn && R.ssr && D && sky && !sky.interior && !(q.ssrWet && wet < 0.04); // (handheld: only while the ground is wet)
   if (ssrOn) {
     const u = post.m.ssr.uniforms; setDepthU(u, cam); u.tScene.value = S.texture; u.tNoise.value = TEX.noise || null; u.uPx.value.set(1 / S.width, 1 / S.height);
     const pr = lod.probe && lod.probe.ready && lod.probe.on ? lod.probe.rt.texture : null; u.tEnv.value = pr; u.uEnv.value = pr ? 1 : 0;
@@ -669,9 +737,17 @@ export function render(dt) {
   if (sky && sky.sunScreen) { f.uSun.value.set(sky.sunScreen.x, sky.sunScreen.y); f.uFlare.value = sky.sunScreen.flare; f.uDusk.value = sky.dusk || 0; if (sky.sunScreen.color) f.uFlareCol.value.copy(sky.sunScreen.color); } else f.uFlare.value = 0;
   if (post.m.fin.defines.LENS) { f.tDirt.value = TEX.noise || null; }
   if (post.debugAO && R.ao) { f.tScene.value = R.ao.texture; }
-  post.quad.material = post.m.fin;
-  r.setRenderTarget(null);
-  post.quad.render(r);
+  // 12. at a render resolution below the screen's: the graded picture goes to an 8-bit target, is upscaled along its
+  // edges to the screen and sharpened there, with the grain added at screen resolution
+  const up = post.up && R.ldr && !post.debugAO, grain = f.uGrain.value;
+  f.uSharp.value = up ? 0 : q.level >= 3 ? 0.55 : 0.45; if (up) f.uGrain.value = 0;
+  pass(post.m.fin, up ? R.ldr : null);
+  if (up) {
+    const e = post.m.easu.uniforms; e.uInSize.value.set(R.ldr.width, R.ldr.height); e.uInPx.value.set(1 / R.ldr.width, 1 / R.ldr.height);
+    pass(post.m.easu, R.up, R.ldr.texture);
+    const c = post.m.rcas.uniforms; c.uPx.value.set(1 / R.up.width, 1 / R.up.height); c.uGrain.value = grain; c.uTime.value = f.uTime.value; c.uSharp.value = q.rcas != null ? q.rcas : 0.8;
+    pass(post.m.rcas, null, R.up.texture);
+  }
   try { flatWatch(r, dt); } catch (e) { /* ignore */ }
   r.autoClear = true;
   // last frame's (unjittered) view-projection for reprojection

@@ -1,6 +1,7 @@
 // Street furniture & vegetation: chunked instanced meshes, light glows, traffic signals and breakable props.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { G } from '../g.js';
 import { TEX } from './textures.js';
 import { groundHeight, nodeList, lightState, DIRS, vHalf, hHalf, V_CLASS, H_CLASS, SIDEWALK } from './map.js';
@@ -23,8 +24,11 @@ function colored(geo, hex, uvFn = null) {
   if (uvFn) setUV(g, uvFn);
   return g;
 }
-const box = (w, h, d, x, y, z, hex, ry = 0, uvFn = null) => { const g = new THREE.BoxGeometry(w, h, d); if (ry) g.rotateY(ry); g.translate(x, y, z); return colored(g, hex, uvFn); };
-const cyl = (r0, r1, h, x, y, z, hex, seg = 6, uvFn = null) => { const g = new THREE.CylinderGeometry(r0, r1, h, seg); g.translate(x, y, z); return colored(g, hex, uvFn); };
+// (full-detail set: solid parts get rounded edges that catch a highlight, instead of six razor-sharp faces)
+const bevelBox = (w, h, d) => { const m = Math.min(w, h, d); return HI && m >= 0.06 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(0.025, m * 0.2)) : new THREE.BoxGeometry(w, h, d); };
+const box = (w, h, d, x, y, z, hex, ry = 0, uvFn = null) => { const g = bevelBox(w, h, d); if (ry) g.rotateY(ry); g.translate(x, y, z); return colored(g, hex, uvFn); };
+let HI = false; // full-detail set: round parts get twice the sides (up to 16), so posts, bins and hydrants read round up close
+const cyl = (r0, r1, h, x, y, z, hex, seg = 6, uvFn = null) => { const g = new THREE.CylinderGeometry(r0, r1, h, HI ? Math.max(seg, Math.min(16, seg * 2)) : seg); g.translate(x, y, z); return colored(g, hex, uvFn); };
 // a tilted cylinder from point a to point b (branches, braces, handles)
 function limb(ax, ay, az, bx, by, bz, r0, r1, hex, seg = 5, uvFn = null) {
   const dx = bx - ax, dy = by - ay, dz = bz - az, len = Math.hypot(dx, dy, dz) || 1;
@@ -60,7 +64,26 @@ function tris(pts, hexes, uvFn = PLAIN) {
   return g;
 }
 
+// Baked contact shading for street furniture: darker toward the ground and under overhangs, a touch lighter on top, so a
+// bin or a bench sits on the pavement instead of floating, even where screen-space occlusion is off.
+function bakeContact(g) {
+  const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color; if (!p || !n || !c) return g;
+  g.computeBoundingBox(); const y0 = g.boundingBox.min.y;
+  for (let i = 0; i < p.count; i++) {
+    const h = p.getY(i) - y0, ny = n.getY(i);
+    let k = 0.5 + 0.5 * Math.min(1, Math.max(0, h / 0.45)) ** 0.7;
+    if (ny < -0.5) k *= 0.72; else if (ny > 0.6) k *= 1.06;
+    c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
+  }
+  return g;
+}
+const NO_BAKE = new Set(['tree', 'tree2', 'oak', 'cypress', 'pine', 'palm', 'bush', 'hedge', 'flowers', 'tuft', 'rock', 'planter', 'picket', 'fence', 'pole', 'lamp', 'lampDeco', 'tlight1', 'tlight2', 'tlight3', 'scaffold']);
 function makeGeos(lo) {
+  HI = !lo; const g = makeGeos0(lo); HI = false;
+  if (!lo) for (const k in g) if (!NO_BAKE.has(k)) bakeContact(g[k]);
+  return g;
+}
+function makeGeos0(lo) {
   const g = {}, d1 = lo ? 0 : 1;
   const PL = PLAIN;
   // ---- street lighting and signals. Lamp arm points along local +z.
@@ -70,7 +93,15 @@ function makeGeos(lo) {
   g.tlight1 = tl(4.6); g.tlight2 = tl(7.4); g.tlight3 = tl(10.6);
   // ---- sidewalk furniture
   g.hydrant = mergeGeometries([cyl(0.13, 0.16, 0.6, 0, 0.3, 0, 0xc83228, 6), cyl(0.09, 0.13, 0.16, 0, 0.68, 0, 0xc83228, 6), cyl(0.18, 0.18, 0.06, 0, 0.05, 0, 0xa02820, 6), box(0.46, 0.12, 0.12, 0, 0.42, 0, 0xb02a22)]);
-  g.trash = mergeGeometries([cyl(0.3, 0.26, 0.9, 0, 0.45, 0, 0x2f4a3a, 8), cyl(0.2, 0.33, 0.18, 0, 0.99, 0, 0x22362a, 8), box(0.3, 0.16, 0.02, 0, 0.6, 0.29, 0xd8d8d0)]);
+  g.trash = lo ? mergeGeometries([cyl(0.3, 0.26, 0.9, 0, 0.45, 0, 0x2f4a3a, 8), cyl(0.2, 0.33, 0.18, 0, 0.99, 0, 0x22362a, 8), box(0.3, 0.16, 0.02, 0, 0.6, 0.29, 0xd8d8d0)])
+    : (() => { // lathe profile: foot, tapered body with two raised bands, rolled rim, domed lid with an open mouth on the side
+      const prof = [[0.0, 0.0], [0.255, 0.0], [0.27, 0.03], [0.262, 0.06], [0.268, 0.2], [0.282, 0.22], [0.282, 0.26], [0.272, 0.28], [0.29, 0.6], [0.304, 0.62], [0.304, 0.66], [0.294, 0.68], [0.3, 0.86], [0.318, 0.875], [0.318, 0.905], [0.3, 0.915]].map(([r, y]) => new THREE.Vector2(r, y));
+      const body = colored(new THREE.LatheGeometry(prof, 16), 0x2f4a3a);
+      const lidP = [[0.31, 0.9], [0.322, 0.93], [0.3, 0.97], [0.24, 1.03], [0.14, 1.07], [0.0, 1.08]].map(([r, y]) => new THREE.Vector2(r, y));
+      const lid = colored(new THREE.LatheGeometry(lidP, 16), 0x22362a);
+      const mouth = box(0.34, 0.1, 0.06, 0, 0.99, 0.25, 0x0a0d0b), lip = box(0.38, 0.025, 0.08, 0, 1.05, 0.26, 0x1c2c22);
+      return mergeGeometries([body, lid, mouth, lip, box(0.24, 0.15, 0.012, 0, 0.45, 0.284, 0xd8d8d0), box(0.18, 0.03, 0.014, 0, 0.48, 0.286, 0x2a6a3a)]);
+    })();
   const slats = [box(1.8, 0.05, 0.46, 0, 0.46, 0, 0x7a5230), box(1.8, 0.14, 0.04, 0, 0.66, -0.26, 0x7a5230), box(1.8, 0.14, 0.04, 0, 0.86, -0.3, 0x7a5230)];
   g.bench = mergeGeometries([...slats, box(0.06, 0.45, 0.5, -0.8, 0.22, 0, 0x2a2a2e), box(0.06, 0.45, 0.5, 0.8, 0.22, 0, 0x2a2a2e), box(0.06, 0.5, 0.06, -0.8, 0.72, -0.28, 0x2a2a2e), box(0.06, 0.5, 0.06, 0.8, 0.72, -0.28, 0x2a2a2e), box(0.06, 0.05, 0.4, -0.8, 0.68, -0.02, 0x2a2a2e), box(0.06, 0.05, 0.4, 0.8, 0.68, -0.02, 0x2a2a2e)]);
   g.mailbox = mergeGeometries([box(0.5, 0.6, 0.5, 0, 0.72, 0, 0x2a4a9a), box(0.5, 0.1, 0.4, 0, 1.07, 0, 0x2a4a9a), box(0.5, 0.06, 0.26, 0, 1.15, 0, 0x2a4a9a), box(0.1, 0.42, 0.1, -0.18, 0.21, 0.18, 0x22283a), box(0.1, 0.42, 0.1, 0.18, 0.21, -0.18, 0x22283a), box(0.34, 0.08, 0.02, 0, 0.9, 0.26, 0x16182a)]);
@@ -248,8 +279,10 @@ export class Props {
     const lowQ = G.quality.level < 1;
     const geos = this.geos = makeGeos(lowQ);
     const lod = this.lodGeos = lowQ ? null : makeGeos(true);
-    this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    this.matDS = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    // painted metal, wood and plastic: a soft specular and the sky's reflection instead of flat Lambert (Low keeps Lambert)
+    const pm = (side) => (lowQ ? new THREE.MeshLambertMaterial({ vertexColors: true, side }) : new THREE.MeshStandardMaterial({ vertexColors: true, side, roughness: 0.62, metalness: 0.05, envMapIntensity: 0.6 }));
+    this.mat = pm(THREE.FrontSide);
+    this.matDS = pm(THREE.DoubleSide);
     // foliage: leaf / bark atlas, baked shading in vertex colours and a gentle sway in the wind
     this.leafU = { uTime: { value: 0 }, uWind: { value: 1 } };
     const leafMat = (side) => {
@@ -278,6 +311,8 @@ export class Props {
     }
     this.root = new THREE.Group(); this.root.name = 'props'; scene.add(this.root);
     const shadowTypes = new Set(['tree', 'tree2', 'oak', 'cypress', 'pine', 'palm', 'lamp', 'busstop', 'dumpster', 'phone', 'cart', 'pole', 'planter', 'scaffold', 'hedge']);
+    // street furniture at the eye's level casts too (one instanced draw per kind and chunk in the shadow pass)
+    if (!lowQ) for (const t of ['trash', 'bench', 'hydrant', 'mailbox', 'newsbox', 'bollard', 'cafeTable', 'aframe', 'barrel', 'crate', 'bikerack', 'lampDeco', 'tlight1', 'tlight2', 'tlight3', 'sign', 'streetSign', 'meter', 'umbrella', 'barrier', 'pallet', 'bags']) shadowTypes.add(t);
     this.lodMeshes = []; this.lodNear = G.quality.level >= 3 ? 170 : G.quality.level >= 2 ? 95 : 1; this.smallFar = G.quality.level >= 3 ? 280 : G.quality.level >= 2 ? 190 : 150;
     for (const [k, arr] of groups) {
       const type = k.split('|')[0];
@@ -440,7 +475,7 @@ export class Props {
     const n = clamp(night, 0, 1);
     this.glowMat.uniforms.uNight.value = n;
     if (G.scene.fog) { this.glowMat.uniforms.fogDensity.value = G.scene.fog.density || 0.001; }
-    this.glowMat.uniforms.uScale.value = G.renderer.domElement.height * 0.55;
+    this.glowMat.uniforms.uScale.value = (G.gfx ? G.gfx.renderH : G.renderer.domElement.height) * 0.55;
     this.poolMat.opacity = n * (0.34 + (G.sky ? G.sky.wetness * 0.3 : 0));
     const pv = n > 0.02;
     for (const pm of this.poolMeshes) pm.visible = pv;

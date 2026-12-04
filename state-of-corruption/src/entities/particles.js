@@ -341,7 +341,7 @@ export class Particles {
     this.flash(x, y + 2, z, 620 * size, 0.32, 0xffa050, 70);
   }
   update(dt, cam) {
-    const h = G.renderer.domElement.height, sky = G.sky, low = G.quality.level === 0;
+    const h = (G.gfx ? G.gfx.renderH : G.renderer.domElement.height), sky = G.sky, low = G.quality.level === 0;
     for (const P of [this.norm, this.add]) { P.mat.uniforms.uScale.value = h * 0.9; P.mat.uniforms.uMax.value = h * 0.62; }
     if (sky) { // smoke and dust take the colour of the light they sit in
       const L = this.norm.mat.uniforms.uLight.value;

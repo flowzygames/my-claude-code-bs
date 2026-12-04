@@ -122,6 +122,17 @@ function sideGeom(o, s) {
   return { ax: o.x0, az: o.z0, len: o.z1 - o.z0, tx: 0, tz: 1, dx: -1, dz: 0 };
 }
 const PX = (g, t, u) => g.ax + g.tx * t + g.dx * u, PZ = (g, t, u) => g.az + g.tz * t + g.dz * u;
+// A blade sign standing out from the wall: a dark panel framed by a neon tube, with a couple of strokes of lettering in
+// tube across it, rather than a solid block of light.
+function bladeNeon(b, g, t, ya, yb, nc, dr) {
+  obox(b, 'flat', g, t - 0.06, t + 0.06, 0.36, 1.3, ya, yb, DARK, true);
+  const c = mulc(nc, 0.55), T = 0.032, u0 = 0.44, u1 = 1.22, y0 = ya + 0.08, y1 = yb - 0.08, tb = (ua, ub, za, zb) => obox(b, 'neon', g, t - 0.075, t + 0.075, ua, ub, za, zb, c, false, 4);
+  tb(u0, u1, y1 - T, y1); tb(u0, u1, y0, y0 + T); tb(u0, u0 + T, y0, y1); tb(u1 - T, u1, y0, y1);
+  // (its own hash, not the block's random stream: the city's layout must not shift)
+  let hs = Math.abs(Math.sin(PX(g, t, 0) * 12.9898 + PZ(g, t, 0) * 78.233 + ya * 3.1)) * 43758.5453; const rnd = () => { hs = (hs * 9301 + 49297) % 233280; return hs / 233280; };
+  const rows = rnd() < 0.5 ? 2 : 1; void dr;
+  for (let r = 0; r < rows; r++) { const yc = rows === 1 ? (y0 + y1) / 2 : y0 + (y1 - y0) * (r ? 0.66 : 0.34), n = 2 + Math.floor(rnd() * 3); let u = u0 + 0.1; for (let k = 0; k < n && u < u1 - 0.14; k++) { const w = 0.1 + rnd() * 0.1; tb(u, Math.min(u + w, u1 - 0.1), yc - T / 2, yc + T / 2); tb(u, u + T, yc - 0.07, yc + 0.07); u += w + 0.06; } }
+}
 function obox(b, mat, g, t0, t1, u0, u1, ya, yb, col = WHITE, slab = false, tile = 4, o = null) {
   const xa = PX(g, t0, u0), xb = PX(g, t1, u1), za = PZ(g, t0, u0), zb = PZ(g, t1, u1);
   const x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), z0 = Math.min(za, zb), z1 = Math.max(za, zb);
@@ -286,14 +297,14 @@ function shopfront(b, o, st, s, y0, r, dr, tint) {
     if (o.sign !== false && !pk.closed && k !== signBay) {
       const sw = Math.min(bw - 1.2, dr.range(2.8, 4.2));
       if (sw > 2 && (!sign || Math.abs(tc - sign.t) > (sw + sign.sw) / 2 + 0.4)) signBoard(b, g, pk.name, tc, y0 + sh + 0.36, sw, dr);
-      else if (sign && dr.chance(0.6)) { const nc = dr.pick(NEON), t = t0 + 0.5; obox(b, 'flat', g, t - 0.06, t + 0.06, 0.36, 1.3, y0 + 2.95, y0 + 3.75, DARK, true); obox(b, 'neon', g, t - 0.08, t + 0.08, 0.5, 1.2, y0 + 3.08, y0 + 3.62, mulc(nc, 0.45), false, 4, { noTop: true }); }
+      else if (sign && dr.chance(0.6)) bladeNeon(b, g, t0 + 0.5, y0 + 2.95, y0 + 3.75, dr.pick(NEON), dr);
     }
-    if (o.sign !== false && dr.chance(0.1)) { const nc = dr.pick(NEON), t = t0 + 0.02; obox(b, 'flat', g, t - 0.06, t + 0.06, 0.36, 1.3, y0 + 2.95, y0 + 3.75, DARK, true); obox(b, 'neon', g, t - 0.08, t + 0.08, 0.5, 1.2, y0 + 3.08, y0 + 3.62, mulc(nc, 0.45), false, 4, { noTop: true }); }
+    if (o.sign !== false && dr.chance(0.1)) bladeNeon(b, g, t0 + 0.02, y0 + 2.95, y0 + 3.75, dr.pick(NEON), dr);
     if (dr.chance(0.3)) G.props.addGlow(PX(g, tc, 0.7), y0 + 3.2, PZ(g, tc, 0.7), dr.chance(0.7) ? 0xffe2b8 : 0xdcecff, 4.5);
     if (o.single || pk.closed) continue;
     // the door: a metal frame standing proud of the glass, a header and a worn concrete threshold
     const d0 = pk.door === 1 ? t0 + 0.3 : t0 + bw - 0.3 - 1.1, d1 = d0 + 1.1, dt = (d0 + d1) / 2;
-    if (G.quality.level >= 2) {
+    if (G.quality.level >= 2 || G.quality.handheld) {
       obox(b, 'flat', g, d0 - 0.07, d0 + 0.02, e, e + 0.1, y0, y0 + 2.46, fc, false, 4, FRONT3(g));
       obox(b, 'flat', g, d1 - 0.02, d1 + 0.07, e, e + 0.1, y0, y0 + 2.46, fc, false, 4, FRONT3(g));
       obox(b, 'flat', g, d0 - 0.07, d1 + 0.07, e, e + 0.12, y0 + 2.4, y0 + 2.52, fc, false, 4, { sides: FRONT3(g).sides, bottom: true });
@@ -308,7 +319,7 @@ function shopfront(b, o, st, s, y0, r, dr, tint) {
     const side = pk.door === 1 ? d1 + 0.9 : d0 - 0.9, yawOut = Math.atan2(g.dx, g.dz);
     if (dr.chance(AFRAME[pk.kind] ?? 0.15)) G.props.add('aframe', PX(g, side, 1.35), PZ(g, side, 1.35), yawOut + dr.range(-0.25, 0.25));
     if ((pk.kind === 'cafe' || pk.kind === 'restaurant' || pk.kind === 'bar') && dr.chance(0.55)) { const tt = pk.door === 1 ? t0 + bw * 0.72 : t0 + bw * 0.28; G.props.add('cafeTable', PX(g, tt, 2.0), PZ(g, tt, 2.0), yawOut + Math.PI / 2 + dr.range(-0.3, 0.3)); }
-    if ((did === 'NARROWS' || did === 'AZURE') && dr.chance(0.3)) { const nc = dr.pick(NEON), t = pk.door === 1 ? t0 + bw - 0.35 : t0 + 0.35; obox(b, 'flat', g, t - 0.06, t + 0.06, 0.36, 1.25, y0 + 3.0, y0 + 3.9, DARK, true); obox(b, 'neon', g, t - 0.08, t + 0.08, 0.48, 1.15, y0 + 3.1, y0 + 3.8, mulc(nc, 0.5), false, 4, { noTop: true }); G.props.addGlow(PX(g, t, 0.9), y0 + 3.45, PZ(g, t, 0.9), 0xffffff, 2.5); }
+    if ((did === 'NARROWS' || did === 'AZURE') && dr.chance(0.3)) { const nc = dr.pick(NEON), t = pk.door === 1 ? t0 + bw - 0.35 : t0 + 0.35; bladeNeon(b, g, t, y0 + 3.0, y0 + 3.9, nc, dr); G.props.addGlow(PX(g, t, 0.9), y0 + 3.45, PZ(g, t, 0.9), 0xffffff, 2.5); }
     registerShop({
       id: 'shop_' + (blk ? blk.bi + '_' + blk.bj : 'x') + '_' + Math.round(o.x0) + '_' + Math.round(o.z0) + '_' + s + k,
       x: +ex.toFixed(2), z: +ez.toFixed(2), dirX: g.dx, dirZ: g.dz, w: +bw.toFixed(2), kind: pk.kind, name: pk.name, district: did,

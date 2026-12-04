@@ -90,3 +90,49 @@ export class LightFx {
     this.heads.count = n; this.heads.visible = n > 0; if (n) { this.heads.instanceMatrix.needsUpdate = true; this.heads.instanceColor.needsUpdate = true; }
   }
 }
+
+// One street lamp that really lights and shadows: at night the lamp head nearest the player (in front of the camera) gets a
+// shadow-casting spot light, so the player, cars and street furniture under it throw shadows across its pool. It hands over
+// to the next lamp with a short fade; by day it is dark and its shadow map is not redrawn. The light stays in the scene all
+// the time (adding or removing a light would recompile every material).
+export class LampShadow {
+  constructor(scene, q) {
+    this.q = q; this.on = true;
+    const l = this.light = new THREE.SpotLight(0xffc48a, 0, 20, 0.92, 0.75, 2);
+    const ms = q.level >= 2 ? 1024 : 512;
+    l.castShadow = !!q.shadows; l.shadow.mapSize.set(ms, ms);
+    l.shadow.camera.near = 0.4; l.shadow.camera.far = 24; l.shadow.bias = -0.0006; l.shadow.normalBias = 0.035; l.shadow.radius = 2; l.shadow.autoUpdate = false;
+    l.position.set(0, -500, 0); l.target.position.set(0, -510, 0);
+    scene.add(l); scene.add(l.target);
+    this.cur = null; this.want = null; this.k = 0; this.t = 0;
+  }
+  update(cam, dt) {
+    const sky = G.sky, l = this.light; if (!sky) return;
+    const night = this.on && !sky.interior ? sky.lampsOn : 0;
+    if ((this.t -= dt) <= 0 && G.props && G.props.glows) {
+      this.t = 0.3; let best = null, bd = 26 * 26;
+      const P = G.player, v = P && P.vehicle, fx = v ? v.x : P ? P.x : cam.position.x, fz = v ? v.z : P ? P.z : cam.position.z;
+      cam.getWorldDirection(_f);
+      for (const g of G.props.glows) {
+        if (!g.pool || !g.alive) continue;
+        const dx = g.x - fx, dz = g.z - fz; let d2 = dx * dx + dz * dz; if (d2 > bd * 2) continue;
+        if (dx * _f.x + dz * _f.z < 0) d2 *= 1.8; // prefer the lamp ahead
+        if (g === this.cur) d2 *= 0.7; // and the one already lit (no flicker between two equals)
+        if (d2 < bd) { bd = d2; best = g; }
+      }
+      this.want = night > 0.05 ? best : null;
+    }
+    // fade out, move, fade in
+    if (this.want !== this.cur) {
+      this.k = Math.max(0, this.k - dt * 4);
+      if (this.k <= 0) {
+        this.cur = this.want;
+        if (this.cur) { const g = this.cur, gy = g.gy ?? (g.gy = groundHeight(g.x, g.z)); l.position.set(g.x, g.y - 0.25, g.z); l.target.position.set(g.x, gy, g.z); l.updateMatrixWorld(); l.target.updateMatrixWorld(); l.shadow.needsUpdate = true; }
+      }
+    } else if (this.cur) this.k = Math.min(1, this.k + dt * 3);
+    const I = this.cur && this.cur.alive ? this.k * night : 0, big = this.cur && this.cur.size > 6;
+    l.intensity = I * 140 * (1 + sky.w.fog * 0.3);
+    l.color.setRGB(1.0, big ? 0.74 : 0.84, big ? 0.48 : 0.62);
+    if (l.castShadow) l.shadow.autoUpdate = I > 0.01;
+  }
+}

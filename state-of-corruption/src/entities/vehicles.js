@@ -666,7 +666,7 @@ function vehMaterial(mode, tex, tu) {
   if (mode === 'glass') m = env ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.05, transparent: true, depthWrite: true, envMapIntensity: 1.5, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })
     : new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 220, specular: 0xbbbbbb, transparent: true, opacity: 0.66, depthWrite: false });
   else if (!env) m = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 120, specular: 0xa0a0a0, map: tex.atlas });
-  else if (mode === 'body' && Q.level >= 2) m = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.045, envMapIntensity: 1.25, map: tex.atlas });
+  else if (mode === 'body' && (Q.level >= 2 || Q.handheld)) m = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.045, envMapIntensity: 1.25, map: tex.atlas });
   else m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.3, envMapIntensity: 1.2, map: tex.atlas, ...(mode === 'wheel' && Q.level >= 1 ? { normalMap: tex.tread, normalScale: new THREE.Vector2(0.9, 0.9) } : {}) });
   return vehPatch(m, mode, tu);
 }
@@ -1062,7 +1062,7 @@ export class Vehicles {
     for (const k in this.wheelSets) { const ws = this.wheelSets[k]; ws.im.count = ws.n; if (ws.n) ws.im.instanceMatrix.needsUpdate = true; }
     this.occ.count = this.on; if (this.on) { this.occ.instanceMatrix.needsUpdate = true; this.occSkin.needsUpdate = this.occShirt.needsUpdate = this.occHair.needsUpdate = true; }
     const gg = this.glows.geometry; gg.setDrawRange(0, this.gn); if (this.gn) { gg.attributes.position.needsUpdate = true; gg.attributes.color.needsUpdate = true; gg.attributes.size.needsUpdate = true; }
-    this.glowMat.uniforms.uScale.value = G.renderer.domElement.height * 0.55; if (G.scene && G.scene.fog && G.scene.fog.density !== undefined) this.glowMat.uniforms.fogDensity.value = G.scene.fog.density;
+    this.glowMat.uniforms.uScale.value = (G.gfx ? G.gfx.renderH : G.renderer.domElement.height) * 0.55; if (G.scene && G.scene.fog && G.scene.fog.density !== undefined) this.glowMat.uniforms.fogDensity.value = G.scene.fog.density;
     const wet = sky ? sky.wetness || 0 : 0;
     this.beams.count = bn; if (bn) this.beams.instanceMatrix.needsUpdate = true; this.beamMat.opacity = (0.26 + wet * 0.2) * night;
     this.tails.count = tn; if (tn) this.tails.instanceMatrix.needsUpdate = true; this.tailMat.opacity = (0.04 + wet * 0.03) * night; // additive in HDR: keep it a faint wash, bloom does the rest
