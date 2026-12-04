@@ -317,9 +317,9 @@ function buildGarments(probe) {
       return [pts, [ang * 0.15, y], [0, -1, 0], [0, 0, o.kind, o.flag || 0], w];
     }, axisOut);
   };
-  mk('garm_skirt', (B) => hang(B, { y0: 1.0, y1: 0.6, t: 0.006, flare: 0.22, legs: 0.55, kind: 8 }));
+  mk('garm_skirt', (B) => hang(B, { y0: 1.0, y1: 0.6, t: 0.009, flare: 0.26, legs: 0.55, kind: 8 }));
   mk('garm_dress', (B) => hang(B, { y0: 0.96, y1: 0.56, t: 0.005, flare: 0.26, legs: 0.5, kind: 8, flag: 1 }));
-  mk('garm_coat', (B) => hang(B, { y0: 0.95, y1: 0.5, t: 0.02, flare: 0.13, legs: 0.6, kind: 7, open: 0.3, nv: 12 }));
+  mk('garm_coat', (B) => hang(B, { y0: 0.95, y1: 0.5, t: 0.026, flare: 0.19, legs: 0.6, kind: 7, open: 0.3, nv: 12 })); // flared enough that a standing thigh never pokes through the front panels
   // shirt collar: a stand around the neck that folds over, with points at the front
   mk('garm_collar', (B) => { // stand + fall built from the neck, so it never reaches for the shoulders
     B.grid(36, 3, false, (u, v) => {
