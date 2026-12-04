@@ -2,6 +2,7 @@
 // procedural clothing layers on the body surface, a painted face, eyes, hair and garment shells.
 // Patches the built-in materials so lighting, shadows, fog and the project's tone mapping keep working.
 import * as THREE from 'three';
+import { DITHER_U } from './heroshader.js';
 
 export const BONE_TEXELS = 108, ROW = 128, PARAMS = 20;
 
@@ -22,6 +23,9 @@ struct CLay { int layer; float thick; float edge; };
 CLay cLayer(vec4 body, vec4 part, int row) {
   CLay o; o.layer = 0; o.thick = 0.0; o.edge = 1.0;
   float y = body.x, ang = body.y, t = body.z, cls = body.w, hand = part.z, head = part.y;
+  // subdivision blends the class across the seam between the torso (0) and the legs (2): the band in between came out
+  // as 1 (an arm) and wore the shirt's sleeve round the tops of the thighs. Arms never reach below the wrists' height.
+  if (cls > 0.5 && cls < 1.5 && y < 0.95) cls = cls > 1.0 ? 2.0 : 0.0;
   vec4 P3 = cPar(row, 3), P4 = cPar(row, 4), P5 = cPar(row, 5), P7 = cPar(row, 7), P10 = cPar(row, 10), P11 = cPar(row, 11), P12 = cPar(row, 12);
   float shirtK = P3.w, jackK = P4.w, pantK = P5.w, vestK = P7.w;
   float sleeve = P10.x, hemY = P10.y, pantLen = P10.z, neck = P10.w, gap = P11.x, jHem = P11.y;
@@ -143,6 +147,7 @@ vec3 cBodySurface() {
   vec3 skin = P0.rgb, hair = P1.rgb;
   float part = cPart.x, head = cPart.y, side = cPart.w;
   float y = cBody.x, ang = cBody.y, t = cBody.z, cls = cBody.w;
+  if (cls > 0.5 && cls < 1.5 && y < 0.95) cls = cls > 1.0 ? 2.0 : 0.0; // the torso-leg seam is not an arm (see cLayer)
   float la = cls > 1.5 ? cUv.x / 0.075 : cUv.x / 0.045; // angle round the limb
   vec3 col = skin; cRough = 0.55; cWrap = 0.0; cSheen = 0.0; cSpec = 0.35; cSSS = vec3(0.0); cRim = 0.35; cHt = 0.0;
   float seed = P18.x;
@@ -540,7 +545,11 @@ export function charMaterial(kind, low, opts = {}) {
     f = f.replace('#include <common>', '#include <common>\n' + (body ? BODY_FS_DECL + BODY_SURFACE : ATT_FS_DECL + ATT_SURFACE + HAIR_SPEC) + LIGHT_HOOK);
     // surface colour
     f = f.replace('#include <color_fragment>', `vec3 cAlb = ${body ? 'cBodySurface' : 'cAttSurface'}(); diffuseColor.rgb = cAlb;${body ? '' : ' diffuseColor.a = cAlpha;'}`);
-    if (!body) f = f.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>');
+    // cut-out hair and lashes: the per-frame dither the temporal AA resolves into a soft edge (heroshader.js)
+    if (!body && opts.alphaTest) {
+      s.uniforms.uDitherOn = DITHER_U.uDitherOn; s.uniforms.uDitherT = DITHER_U.uDitherT;
+      f = f.replace('#include <common>', '#include <common>\nuniform float uDitherOn, uDitherT;').replace('#include <alphatest_fragment>', `if ( uDitherOn > 0.5 ) { float dn = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) + uDitherT * 0.618034 ); if ( diffuseColor.a < mix( 0.08, 0.92, dn ) ) discard; } else if ( diffuseColor.a < ${opts.alphaTest.toFixed(3)} ) discard;`);
+    }
     // normal perturbation from the procedural height field (derivative bump mapping)
     const bump = `{
       vec3 cdx = dFdx(-vViewPosition), cdy = dFdy(-vViewPosition);

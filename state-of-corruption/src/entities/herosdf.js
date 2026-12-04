@@ -132,7 +132,7 @@ export function sculpt(P) {
   J.int(plane(0, -1, -0.25, 0, mentY, chinZ - 0.01), 0.011);
   J.bound(0, -0.08, -0.03, 0.09);
   C.add(J, 0.014);
-  C.add(ell(0, chinY + 0.001, chinZ - 0.0115, 0.0165 * P.chinW, 0.0135 * P.chinH, 0.0118), 0.009);
+  C.add(ell(0, chinY + 0.001, chinZ - 0.0125, 0.0185 * P.chinW, 0.0125 * P.chinH, 0.0115), 0.016); // a broad chin pad, blended in (a small one read as a ball)
   C.add(cap(0.047 * jw, -0.08 * fl, -0.066, 0.058 * hw, -0.036, -0.072, 0.0095, 0.0095, { sym: true }), 0.014);
   C.add(ell(0, -0.064 * fl, -0.052, 0.047 * jw, 0.04 * fl, 0.046), 0.02);
   // jowls and a soft under-chin with weight and age. The masses grow from inside the jaw as jo rises (a full-size

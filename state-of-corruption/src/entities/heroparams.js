@@ -93,7 +93,7 @@ export function castParams(id, look = {}) {
   P.hairStyle = e.hairStyle || look.hairStyle || 'short';
   if (P.hat) P.hlFront = Math.max(P.hlFront, 0.06);
   // the game's tone curve adds saturation: take some out of the skin so it reads as skin, not tan paint
-  { const c = P.skin, r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255, l = r * 0.3 + g * 0.55 + b * 0.15, k = 0.72; P.skin = (Math.round(l + (r - l) * k) << 16) | (Math.round(l + (g - l) * k) << 8) | Math.round(l + (b - l) * k); }
+  { const c = P.skin, r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255, l = r * 0.3 + g * 0.55 + b * 0.15, k = 0.8; P.skin = (Math.round(l + (r - l) * k) << 16) | (Math.round(l + (g - l) * k) << 8) | Math.round(l + (b - l) * k); }
   // the scatter colour of the skin: redder and wider on fair skin
   const mel = P.melanin; P.scatter = [0.6 - 0.18 * mel, 0.24 - 0.06 * mel, 0.13 - 0.03 * mel];
   P.lashC = P.male > 0.5 ? 0x140e0a : 0x0c0806;
