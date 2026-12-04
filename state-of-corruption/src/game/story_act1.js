@@ -433,11 +433,12 @@ export function defineAct1(S) {
         // ---- the unit: shutter up, the letter
         m.cine(true, { blend: 0.9 });
         m.walk(P, unit.x, unit.z, { timeout: 1.6, yaw: st.faceYaw + Math.PI, anim: 'kneel' }); if (G.audio) G.audio.play('door', 0.6);
-        m.shot({ x: unit.x + 3.2, y: 1.7, z: unit.z + st.dir.z * 4.2 - 1 }, { x: unit.x, y: 0.9, z: unit.z }, { to: { x: unit.x + 2.2, y: 1.2, z: unit.z + st.dir.z * 3 - 1 }, dur: 9, fov: 38, sway: 0.4, light: P });
+        // out on the row, the shutter going up and him kneeling into the dark of the unit, the camera drifting in
+        { const ax = st.dir.z, az = -st.dir.x; m.shot({ x: unit.x + st.dir.x * 4.2 + ax * 2.6, y: 1.6, z: unit.z + st.dir.z * 4.2 + az * 2.6 }, { x: unit.x, y: 0.9, z: unit.z }, { to: { x: unit.x + st.dir.x * 3.0 + ax * 1.8, y: 1.3, z: unit.z + st.dir.z * 3.0 + az * 1.8 }, dur: 9, fov: 36, sway: 0.4, light: P, comp: { a: P, sx: 0.12, sy: 0.02 } }); }
         await m.say('VINCENT', 'My name on the envelope. He still dots the i with a circle.', { ch: P.ch });
         // over his shoulder, down onto the letter in his hands
         { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), lx = fz, lz = -fx, by = P.y;
-          m.shot({ x: P.x - fx * 0.55 + lx * 0.35, y: by + 1.75, z: P.z - fz * 0.55 + lz * 0.35 }, { x: P.x + fx * 0.45, y: by + 0.75, z: P.z + fz * 0.45 }, { to: { x: P.x - fx * 0.45 + lx * 0.3, y: by + 1.62, z: P.z - fz * 0.45 + lz * 0.3 }, dur: 9, fov: 34, sway: 0.3, light: P, focus: 1.1 }); }
+          m.shot({ x: P.x - fx * 0.4 + lx * 0.62, y: by + 1.5, z: P.z - fz * 0.4 + lz * 0.62 }, { x: P.x + fx * 0.4, y: by + 0.72, z: P.z + fz * 0.4 }, { to: { x: P.x - fx * 0.3 + lx * 0.55, y: by + 1.42, z: P.z - fz * 0.3 + lz * 0.55 }, dur: 9, fov: 36, sway: 0.3, light: P, focus: 1.0 }); } // over his shoulder, not over the crown of his head
         P.ch.weapon = 'phone'; m.armed = true; sting('sad');
         await m.say('DANNY', 'Vin. If you are reading this, I was right, and I am sorry. About more than you know.');
         m.frame('cu', P, null, { dur: 16, dist: 0.9, push: 0.12 });
@@ -458,7 +459,7 @@ export function defineAct1(S) {
         m.cine(true);
         m.shot({ x: unit.x + st.dir.x * 3 - st.dir.z * 2, y: 1.5, z: unit.z + st.dir.z * 3 + st.dir.x * 2 }, { x: u1.v.x, y: 1.0, z: u1.v.z }, { lookEnt: u1.v, lookH: 1.0, dur: 3, fov: 30, sway: 1.0, light: null });
         await m.wait(1.6);
-        if (roof.length) { const r0 = roof[0]; m.shot({ x: P.x + st.dir.x * 1.5, y: P.y + 1.2, z: P.z + st.dir.z * 1.5 }, { x: r0.x, y: r0.y + 1.4, z: r0.z }, { dur: 2.5, fov: 36, sway: 1.1, light: null }); await m.say('THUG', 'That\'s him! Saint wants the laptop, and he wants him breathing! Mostly!', { ch: r0.ch }); }
+        if (roof.length) { const r0 = roof[0]; m.shot({ x: P.x + st.dir.x * 1.5, y: P.y + 1.2, z: P.z + st.dir.z * 1.5 }, { x: r0.x, y: r0.y + 1.4, z: r0.z }, { dur: 2.5, fov: 22, sway: 1.1, light: null }); await m.say('THUG', 'That\'s him! Saint wants the laptop, and he wants him breathing! Mostly!', { ch: r0.ch }); }
         m.cine(false);
         m.banter([['VINCENT', 'Somebody paid a lot of men to sit on one storage unit.']]);
         const all = [...u1.crew, ...u2.crew, ...roof];
