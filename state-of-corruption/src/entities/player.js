@@ -365,7 +365,7 @@ export class Player {
     this.statDist += sp * dt;
     this._sync();
     // vehicle entry
-    if (!locked && inp.hit('action') && !this.interact && !this.interior) { const v = this.findVehicle(); if (v) this.startEnter(v); }
+    if (!locked && inp.hit('action') && !this.interact && !this.interior) { const v = this.findVehicle(); if (v && !(G.taxi && G.taxi.claimsEnter(v))) this.startEnter(v); } // a cab with a cabbie: hold to ride (game/taxi.js)
   }
   _land(gh) {
     const vy = this.vy;
