@@ -198,7 +198,8 @@ void main(){
 export const FS_TAA = `${DEPTH}
 uniform sampler2D tCur, tHist; uniform mat4 uPrevVP; uniform vec2 uPx; uniform float uFeedback, uReset;
 varying vec2 vUv;
-vec3 tmap(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
+vec3 fin3(vec3 c) { return vec3(isnan(c.r) || isinf(c.r) ? 0.0 : c.r, isnan(c.g) || isinf(c.g) ? 0.0 : c.g, isnan(c.b) || isinf(c.b) ? 0.0 : c.b); }
+vec3 tmap(vec3 c) { c = clamp(fin3(c), 0.0, 6.0e4); return c / (1.0 + max(c.r, max(c.g, c.b))); }
 vec3 itmap(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), 1.0e-3); }
 vec3 toY(vec3 c) { return vec3(0.25 * c.r + 0.5 * c.g + 0.25 * c.b, 0.5 * c.r - 0.5 * c.b, -0.25 * c.r + 0.5 * c.g - 0.25 * c.b); }
 vec3 fromY(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
@@ -210,7 +211,7 @@ vec3 hist(vec2 uv) {
   vec2 t0 = (tc - 1.0) * uPx, t3 = (tc + 2.0) * uPx, t12 = (tc + o12) * uPx;
   vec3 r = texture2D(tHist, vec2(t12.x, t0.y)).rgb * (w12.x * w0.y) + texture2D(tHist, vec2(t0.x, t12.y)).rgb * (w0.x * w12.y) + texture2D(tHist, t12).rgb * (w12.x * w12.y) + texture2D(tHist, vec2(t3.x, t12.y)).rgb * (w3.x * w12.y) + texture2D(tHist, vec2(t12.x, t3.y)).rgb * (w12.x * w3.y);
   float ws = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
-  return max(r / ws, vec3(0.0));
+  return max(fin3(r / ws), vec3(0.0));
 }
 void main(){
   vec4 c4 = texture2D(tCur, vUv); vec3 c = tmap(c4.rgb);
@@ -239,7 +240,7 @@ void main(){
   float ma = max(a.x, max(a.y, a.z));
   if (ma > 1.0) h = cen + dv / ma;
   vec3 o = mix(toY(c), h, fb);
-  gl_FragColor = vec4(itmap(max(fromY(o), vec3(0.0))), 1.0);
+  gl_FragColor = vec4(fin3(itmap(max(fin3(fromY(o)), vec3(0.0)))), 1.0);
 }`;
 
 // ---- depth of field (cutscenes): background blur gathered on a golden-angle disc at half resolution -----------------
@@ -299,10 +300,11 @@ void main(){
   for (int y = 0; y < 8; y++) for (int x = 0; x < 12; x++) {
     vec2 uv = (vec2(float(x), float(y)) + 0.5) / vec2(12.0, 8.0);
     float cw = 1.0 - 0.6 * length(uv - 0.5);
-    vec3 c = texture2D(tSrc, uv).rgb;
-    s += log(dot(c, vec3(0.2126, 0.7152, 0.0722)) + 0.004) * cw; w += cw;
+    vec3 c = texture2D(tSrc, uv).rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    if (isnan(l) || isinf(l)) continue;
+    s += log(clamp(l, 0.0, 6.0e4) + 0.004) * cw; w += cw;
   }
-  gl_FragColor = vec4(s / w, 0.0, 0.0, 1.0);
+  gl_FragColor = vec4(w > 0.0 ? s / w : log(0.18), 0.0, 0.0, 1.0);
 }`;
 export const FS_ADAPT = `uniform sampler2D tCur, tPrev; uniform float uK, uReset; varying vec2 vUv;
-void main(){ float c = texture2D(tCur, vec2(0.5)).r, p = texture2D(tPrev, vec2(0.5)).r; gl_FragColor = vec4(uReset > 0.5 ? c : mix(p, c, uK), 0.0, 0.0, 1.0); }`;
+void main(){ float c = texture2D(tCur, vec2(0.5)).r, p = texture2D(tPrev, vec2(0.5)).r; if (isnan(p) || isinf(p)) p = c; float o = uReset > 0.5 ? c : mix(p, c, uK); if (isnan(o) || isinf(o)) o = log(0.18); gl_FragColor = vec4(o, 0.0, 0.0, 1.0); }`;

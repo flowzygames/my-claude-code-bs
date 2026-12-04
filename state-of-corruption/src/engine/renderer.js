@@ -202,8 +202,9 @@ uniform vec3 uShadowTint, uHighTint, uShaftCol, uFlareCol, uLift, uGamma, uGain;
 varying vec2 vUv; varying float vVis;
 float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float lum(vec3 c){ float l = dot(c, vec3(0.299, 0.587, 0.114)); return l / (1.0 + l); }
+vec3 fin3(vec3 c) { return vec3(isnan(c.r) || isinf(c.r) ? 0.0 : c.r, isnan(c.g) || isinf(c.g) ? 0.0 : c.g, isnan(c.b) || isinf(c.b) ? 0.0 : c.b); }
 void main(){
-  vec3 c = texture2D(tScene, vUv).rgb;
+  vec3 c = fin3(texture2D(tScene, vUv).rgb);
   #ifdef FXAA
     vec3 nw = texture2D(tScene, vUv + uTexel * vec2(-1.0, -1.0)).rgb, ne = texture2D(tScene, vUv + uTexel * vec2(1.0, -1.0)).rgb, sw = texture2D(tScene, vUv + uTexel * vec2(-1.0, 1.0)).rgb, se = texture2D(tScene, vUv + uTexel * vec2(1.0, 1.0)).rgb;
     float lM = lum(c), lNW = lum(nw), lNE = lum(ne), lSW = lum(sw), lSE = lum(se);
@@ -231,7 +232,7 @@ void main(){
     c.r = mix(c.r, texture2D(tScene, vUv - o).r, 0.85); c.b = mix(c.b, texture2D(tScene, vUv + o).b, 0.85);
   }
   #endif
-  vec3 bl = texture2D(tBloom, vUv).rgb * uBloom;
+  c = fin3(c); vec3 bl = fin3(texture2D(tBloom, vUv).rgb) * uBloom;
   c += bl;
   #ifdef LENS
   {  // smudges on the lens light up around bright lights
@@ -265,7 +266,7 @@ void main(){
   }
   c = max(c, vec3(0.0));
   // eye adaptation around the art-directed exposure: a dark room opens up, a bright street settles
-  if (uAdaptOn > 0.5) { float ad = exp(texture2D(tAdapt, vec2(0.5)).r); c *= clamp(pow(uKey / max(ad, 1.0e-3), uAdaptK), 0.7, 1.5); }
+  if (uAdaptOn > 0.5) { float la = texture2D(tAdapt, vec2(0.5)).r; float ad = isnan(la) || isinf(la) ? uKey : exp(la); c *= clamp(pow(uKey / max(ad, 1.0e-3), uAdaptK), 0.7, 1.5); }
   c = TONEMAP(c);
   c = linearToOutputTexel(vec4(c, 1.0)).rgb;
   // grade in display space: lift / gamma / gain, saturation, contrast, split toning, vignette, grain
@@ -428,6 +429,10 @@ export function initRenderer() {
   };
 }
 
+// after the browser gave a lost context back: the targets are re-made and the history (TAA, eye adaptation, SSR) starts
+// over instead of blending with nothing (gfxreset.js)
+export function resetPostAfterLoss() { post.reset = true; post.adaptReset = true; post.ssrClear = false; post.dofFocus = 0; _lastCam.set(1e9, 0, 0); sizePost(); }
+
 export function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   G.renderer.setPixelRatio(G.quality.pixelRatio);
@@ -491,14 +496,50 @@ function lodStep(cam, dt) {
   if (lod.probe) lod.probe.update(cam, dt, lod.city);
 }
 
+// ---- safety net against a screen that goes one flat colour while the game runs on underneath (a non-finite number in a
+// light, the exposure or the screen effects' history makes every pixel black, or the night grade's blue). Lights with a
+// non-finite setting are put right every frame; and once a second a few pixels of the finished frame are read: a picture
+// that stays one flat colour for three seconds of normal play gets the lights, exposure and history started over.
+const _lights = []; let _lightsT = 0, _flatN = 0, _chkT = 0; const _px = new Uint8Array(4);
+function sanitizeLights(dt) {
+  if ((_lightsT -= dt) <= 0) { _lightsT = 2; _lights.length = 0; G.scene.traverse((o) => { if (o.isLight) _lights.push(o); }); }
+  for (const l of _lights) {
+    if (!Number.isFinite(l.intensity)) { l.intensity = 0; G.lightHeals = (G.lightHeals || 0) + 1; }
+    const p = l.position; if (!Number.isFinite(p.x + p.y + p.z)) { p.set(0, -500, 0); l.intensity = 0; G.lightHeals = (G.lightHeals || 0) + 1; }
+    const c = l.color; if (!Number.isFinite(c.r + c.g + c.b)) { c.setRGB(1, 1, 1); G.lightHeals = (G.lightHeals || 0) + 1; }
+    if (l.distance !== undefined && !Number.isFinite(l.distance)) l.distance = 0;
+  }
+}
+function flatWatch(r, dt) {
+  if ((_chkT -= dt) > 0) return; _chkT = 1;
+  const gl = r.getContext(); if (gl.isContextLost()) return;
+  const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight; let mn = 765, mx = 0, sum = 0;
+  for (const [u, v] of [[0.2, 0.25], [0.5, 0.5], [0.8, 0.3], [0.3, 0.75], [0.75, 0.8]]) { gl.readPixels(Math.floor(W * u), Math.floor(H * v), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, _px); const t = _px[0] + _px[1] + _px[2]; mn = Math.min(mn, t); mx = Math.max(mx, t); sum += t; }
+  const normal = G.mode === 'play' && !(G.hud && G.hud.fadeV > 0.3) && !(G.inworld && G.inworld.lift && G.inworld.lift.R);
+  _flatN = mx - mn < 6 && normal ? _flatN + 1 : 0;
+  if (_flatN >= 3) { _flatN = 0; rescueScreen(); }
+}
+export function rescueScreen() {
+  G.screenRescues = (G.screenRescues || 0) + 1; if (G.screenRescues < 4) console.warn('the picture stayed flat: lights, exposure and screen history started over');
+  post.exposure = G.sky && G.sky.grade && Number.isFinite(G.sky.grade.exposure) ? G.sky.grade.exposure : 1; post.reset = true; post.adaptReset = true; post.ssrClear = false;
+  for (const l of _lights) { if (!Number.isFinite(l.intensity)) l.intensity = 0; }
+  if (G.cam && G.cam._heal) G.cam._heal();
+}
+
 export function render(dt) {
   const r = G.renderer, sky = G.sky, cam = G.camera, q = G.quality;
   r.info.reset();
+  try { sanitizeLights(dt || 0.016); } catch (e) { /* ignore */ }
   const gr = sky && sky.grade;
   // exposure follows the grade smoothly (cuts between a dark room and the street ease in instead of popping)
+  // (exposure is smoothed frame to frame, so one non-finite value would stay for good: every pixel black, or the night
+  // grade's blue. Start it over from the grade.)
+  if (!(dt >= 0 && dt < 1)) dt = 1 / 60;
+  if (!Number.isFinite(post.exposure) || post.exposure <= 0) post.exposure = gr && Number.isFinite(gr.exposure) && gr.exposure > 0 ? gr.exposure : 1;
+  if (gr && !(Number.isFinite(gr.exposure) && gr.exposure > 0)) gr.exposure = 1;
   if (gr) { const k = 1 - Math.exp(-dt / (gr.exposure > post.exposure ? 0.45 : 0.9)); post.exposure += (gr.exposure - post.exposure) * (post.reset ? 1 : k); post.gradeExp = 1 + ((GO.o.exposure ?? 1) - 1) * GO.w; r.toneMappingExposure = post.exposure * post.gradeExp; }
   try { lodStep(cam, dt); } catch (e) { if ((G.errCount = (G.errCount || 0) + 1) < 20) console.error(e); }
-  if (!post.on) { r.setRenderTarget(null); r.render(G.scene, cam); G.drawCalls = r.info.render.calls; G.tris = r.info.render.triangles; return; }
+  if (!post.on) { r.setRenderTarget(null); r.render(G.scene, cam); G.drawCalls = r.info.render.calls; G.tris = r.info.render.triangles; try { flatWatch(r, dt); } catch (e) { /* ignore */ } return; }
   const S = post.sceneRT, M = post.mips, f = post.m.fin.uniforms, R = post.rt, D = !!S.depthTexture;
   post.frame++;
   // camera cut (teleport, cutscene shot change): drop the history
@@ -631,6 +672,7 @@ export function render(dt) {
   post.quad.material = post.m.fin;
   r.setRenderTarget(null);
   post.quad.render(r);
+  try { flatWatch(r, dt); } catch (e) { /* ignore */ }
   r.autoClear = true;
   // last frame's (unjittered) view-projection for reprojection
   post.prevVP.multiplyMatrices(_proj, cam.matrixWorldInverse);
@@ -644,7 +686,7 @@ const GO = { o: {}, w: 0, target: 0, fade: 0.6 };
 const _gv = new THREE.Vector3();
 function v3(x, d) { return x == null ? null : Array.isArray(x) ? _gv.set(x[0], x[1], x[2]) : typeof x === 'number' ? _gv.set(x, x, x) : x.isColor ? _gv.set(x.r, x.g, x.b) : _gv.set(x.x, x.y, x.z); }
 function applyGradeOverride(f, dt) {
-  GO.w += (GO.target - GO.w) * Math.min(1, dt / Math.max(0.02, GO.fade) * 3);
+  GO.w += (GO.target - GO.w) * Math.min(1, dt / Math.max(0.02, GO.fade) * 3); if (!Number.isFinite(GO.w)) GO.w = GO.target || 0;
   if (Math.abs(GO.w - GO.target) < 0.002) GO.w = GO.target;
   const w = GO.w, o = GO.o; if (w <= 0) return;
   const mixN = (u, k) => { if (o[k] != null) u.value += (o[k] - u.value) * w; };

@@ -465,6 +465,10 @@ export class InWorld {
     if (s && s.prov.depth) tgt = clamp(s.prov.depth(s, P.x, P.z) / 1.6, 0, 1) * 0.85;
     const sc = P.inVehicle ? null : this.at(cx, cz, cy);
     if (sc && sc.prov.depth) { tgt = Math.max(tgt, clamp(sc.prov.depth(sc, cx, cz) / 1.6, 0, 1)); s = s || sc; }
+    // (a depth that comes back non-finite, from a room plan missing a size, must not get into k: k is smoothed frame to
+    // frame, so it would stay non-finite and take the sky's grade and exposure with it: a black or blue screen)
+    if (!Number.isFinite(tgt)) { tgt = 0; this.stats.badDepth = (this.stats.badDepth || 0) + 1; }
+    if (!Number.isFinite(this.k)) this.k = 0;
     this.k += (tgt - this.k) * Math.min(1, dt * 3.2);
     if (Math.abs(this.k - tgt) < 0.002) this.k = tgt;
     const look = s && s.look ? s.look : this._look;

@@ -282,8 +282,14 @@ let FSQ = null;
 function quad() { if (!FSQ) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)); FSQ = new THREE.Mesh(g, null); FSQ.frustumCulled = false; } return FSQ; }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Bake the three skin maps for a hero. S: shading parameters from heroparams (colours in sRGB hex).
-export function bakeSkin(renderer, H, S, size = 1024) {
+// Bake the three skin maps for a hero. S: shading parameters from heroparams (colours in sRGB hex). The maps live only
+// on the GPU, so each bake is remembered and redrawn into the same targets if the browser loses the graphics context
+// (rebakeSkins, from gfxreset.js). into: the targets of an earlier bake, to redraw.
+const BAKES = [];
+export function rebakeSkins(renderer) {
+  for (let i = BAKES.length - 1; i >= 0; i--) { const b = BAKES[i]; if (b.targets.some((t) => t._gone)) { BAKES.splice(i, 1); continue; } bakeSkin(renderer, b.H, b.S, b.size, b.targets); }
+}
+export function bakeSkin(renderer, H, S, size = 1024, into = null) {
   const ex = vertexExtras(H);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', H.geo.attributes.position); g.setAttribute('normal', H.geo.attributes.normal); g.setAttribute('uv', H.geo.attributes.uv);
@@ -318,12 +324,13 @@ export function bakeSkin(renderer, H, S, size = 1024) {
   const tmpA = new THREE.WebGLRenderTarget(size, size, { type: THREE.UnsignedByteType, depthBuffer: false }), tmpB = tmpA.clone();
   const out = [];
   for (let m = 0; m < 3; m++) {
-    const final = mk(m === 0), passes = 7; let src = rt.textures[m];
+    const final = into ? into[m] : mk(m === 0), passes = 7; let src = rt.textures[m];
     for (let i = 0; i < passes; i++) { const dst = i === passes - 1 ? final : i % 2 ? tmpB : tmpA; dil.uniforms.tSrc.value = src; renderer.setRenderTarget(dst); renderer.render(qs, cam); src = dst.texture; }
     out.push(final);
   }
   renderer.setRenderTarget(prevRT); renderer.setClearColor(prevClear, prevA); renderer.autoClear = prevAuto;
   rt.dispose(); tmpA.dispose(); tmpB.dispose(); mat.dispose(); dil.dispose(); g.dispose();
+  if (!into) { for (const t of out) { const d = t.dispose.bind(t); t.dispose = () => { t._gone = true; d(); }; } BAKES.push({ H, S, size, targets: out }); }
   const [alb, nrm, pack] = out.map((r) => r.texture);
   alb.colorSpace = THREE.SRGBColorSpace;
   return { alb, nrm, pack, targets: out, bytes: size * size * 4 * 3 * 1.33 };

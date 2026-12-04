@@ -95,9 +95,28 @@ export class Cam {
   }
 
   update(dt) {
+    if (!(dt >= 0 && dt < 1)) dt = 1 / 60;
     this._update(dt);
     // springs run on real time, so the blend keeps its pace in slow motion
     if (this.bl) this._applyBlend(clamp(dt / Math.max(0.05, G.timeScale ?? 1), 0, 0.1) * (this.blendRate ?? 1)); // blendRate: tests slow it down to film it
+    this._heal();
+  }
+  // a non-finite number anywhere in the rig is carried from frame to frame by its filters, and a camera at NaN draws
+  // nothing (the screen is just the grade's colour, black by day and blue at night): start the rig over behind the player
+  _heal() {
+    const c = this.cam, p = c.position, q = c.quaternion, fin = Number.isFinite;
+    const rigOk = fin(this.yaw + this.pitch + this.dist + this.curDist + this.fov + this.vYaw + this.vPitch + this.side + this.lift + this.roll + this.pv.x + this.pv.y + this.pv.z + this.pvV.x + this.pvV.y + this.pvV.z + this.imp.x + this.imp.y + this.imp.z + this.impV.x + this.impV.y + this.impV.z + this._pvx + this._pvy + this._pvz);
+    if (rigOk && fin(p.x + p.y + p.z + q.x + q.y + q.z + q.w + c.fov)) return;
+    const P = G.player, px = P && fin(P.x) ? P.x : 0, py = P && fin(P.y) ? P.y : 0, pz = P && fin(P.z) ? P.z : 0, yaw = P && fin(P.yaw) ? P.yaw : 0;
+    this.yaw = yaw + Math.PI; this.pitch = 0.22; this.dist = this.curDist = 4.4; this.fov = 62; this.vYaw = this.yaw; this.vPitch = 0.22; this.side = 0.42; this.lift = 0.35; this.roll = 0;
+    for (const o of [this.pv, this.pvV, this.imp, this.impV]) { o.x = 0; o.y = 0; o.z = 0; }
+    this.pv.x = px; this.pv.y = py + 1.6; this.pv.z = pz; this._pvx = this._pvy = this._pvz = 0; this.recoilP = this.recoilY = this.kick = 0; this.shakeAmt = 0;
+    for (const o of [this.aimV, this.sideV, this.distV, this.fovV, this.liftV]) if (o) o.k = 0;
+    this.bl = null; this.first = true;
+    if (this.cine && !fin(this.cine.pos.x + this.cine.pos.y + this.cine.pos.z + this.cine.look.x + this.cine.look.y + this.cine.look.z)) { this.cine.pos.set(px - Math.sin(yaw) * 4, py + 2, pz - Math.cos(yaw) * 4); this.cine.look.set(px, py + 1.4, pz); }
+    p.set(px - Math.sin(yaw) * 4.4, py + 2.2, pz - Math.cos(yaw) * 4.4); c.up.set(0, 1, 0); c.lookAt(px, py + 1.4, pz);
+    if (!fin(c.fov)) c.fov = 62; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    G.camHeals = (G.camHeals || 0) + 1; if (G.camHeals < 4) console.warn('camera went non-finite: put back behind the player');
   }
   _update(dt) {
     const cam = this.cam, P = G.player, inp = G.input;

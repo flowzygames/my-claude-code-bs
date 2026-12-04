@@ -866,6 +866,20 @@ export class VehiclePhysics {
   _syncIn(v) {
     const ph = v.ph, b = ph.body, s = ph.sync; if (!s) return;
     let moved = false;
+    // a body that has gone non-finite would freeze the car and carry the camera with it (a black or empty screen):
+    // put it back at its last good pose, at rest, wheels and steering reset
+    if (!Number.isFinite(b.x + b.y + b.z + b.qx + b.qy + b.qz + b.qw + b.vx + b.vy + b.vz + b.wx + b.wy + b.wz)) {
+      const ok = Number.isFinite(s.x + s.y + s.z + s.yaw), x = ok ? s.x : Number.isFinite(v.x) ? v.x : 0, z = ok ? s.z : Number.isFinite(v.z) ? v.z : 0, yaw = ok ? s.yaw : 0;
+      const y = (ok ? s.y : groundHeight(x, z)) + 0.05, oy = ph.S.cgH;
+      b.setYPR(yaw, 0, 0); b.x = x + b.r1 * oy; b.y = y + b.r4 * oy; b.z = z + b.r7 * oy;
+      b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0; b.px = b.x; b.py = b.y; b.pz = b.z; b.pqx = b.qx; b.pqy = b.qy; b.pqz = b.qz; b.pqw = b.qw; b.cacheX = 1e9;
+      for (const W of ph.w) { W.x = 0; W.xp = 0; W.ws = 0; W.steer = 0; W.yRender = W.r; }
+      ph.steerU = 0; ph.rDes = 0; ph.gripK = 1; ph.lean = 0; ph.bikeYaw = 0; v.steer = 0;
+      v.x = x; v.y = y; v.z = z; v.yaw = yaw; v.vx = v.vy = v.vz = 0; v.angVel = 0;
+      s.x = x; s.y = y; s.z = z; s.vx = s.vy = s.vz = 0;
+      G.physHeals = (G.physHeals || 0) + 1; if (G.physHeals < 4) console.warn('vehicle body was non-finite: reset to its last good pose');
+      return;
+    }
     if (!Number.isFinite(v.x) || !Number.isFinite(v.z)) { v.x = s.x; v.z = s.z; }
     if (!Number.isFinite(v.y)) v.y = groundHeight(v.x, v.z);
     if (!Number.isFinite(v.vx) || !Number.isFinite(v.vz) || !Number.isFinite(v.vy)) { v.vx = s.vx; v.vy = s.vy; v.vz = s.vz; }

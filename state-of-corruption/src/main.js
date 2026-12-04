@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G } from './g.js';
 import { initRenderer, render, resize, adaptQuality } from './engine/renderer.js';
+import { installGfxReset } from './engine/gfxreset.js';
 import { Input } from './engine/input.js';
 import { initTextures } from './world/textures.js';
 import { Collision } from './world/collision.js';
@@ -30,6 +31,7 @@ function boot() {
   loadSettingsEarly();
   try { const q = window.__QUALITY || new URLSearchParams(location.search).get('q'); if (q) G.settings.quality = q; } catch (e) { /* ignore */ }
   initRenderer();
+  installGfxReset(); // a lost graphics context pauses the game and is rebuilt when it comes back (gfxreset.js)
   applyCrowdBudget(G.quality); // how many people and animals this preset can afford (pedtypes.js)
   G.input = new Input(G.renderer.domElement);
   initTextures(G.renderer, G.quality);
@@ -70,7 +72,7 @@ function frame(now) {
   const inp = G.input; inp.beginFrame(dt);
   if (G.preUpdate) G.preUpdate(dt);
   const sim = G.mode === 'play' || G.mode === 'cutscene' || G.mode === 'intro' || G.mode === 'menu';
-  if (sim && !G.paused) {
+  if (sim && !G.paused && !G.gfxLost) { // (nothing moves while the browser has taken the graphics away: gfxreset.js)
     const sdt = dt * (G.timeScale ?? 1);
     G.time += sdt;
     const t0 = performance.now();
@@ -89,6 +91,9 @@ function step(dt) {
   if (G.missions) G.missions.update(dt);
   if (G.cutscene) G.cutscene.update(dt);
   P.update(dt);
+  // the player at a non-finite position takes the camera with it (an empty screen): back to the last good spot
+  if (Number.isFinite(P.x + P.y + P.z)) { const o = G._pOk || (G._pOk = {}); o.x = P.x; o.y = P.y; o.z = P.z; }
+  else if (G._pOk && !P.inVehicle) { P.teleport(G._pOk.x, G._pOk.z, Number.isFinite(P.yaw) ? P.yaw : 0, G._pOk.y); G.physHeals = (G.physHeals || 0) + 1; if (G.physHeals < 4) console.warn('player position was non-finite: put back'); }
   G.combat.update(dt);
   G.peds.update(dt);
   G.traffic.update(dt);

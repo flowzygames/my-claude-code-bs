@@ -340,6 +340,7 @@ export class Sky {
   // The street stays lit and visible through the windows; room light, fog and grade blend in with k.
   setBlend(k, tint = 0xfff0dc, level = 1.0) {
     if (this.remoteInterior) return;
+    if (!Number.isFinite(k)) k = 0; if (!Number.isFinite(level)) level = 1;
     this.inK = k; this.interior = k > 0.5;
     if (k > 0) { if (tint !== this._bt) { this._bt = tint; this._inTint = (this._inTint || new THREE.Color()).set(tint); } this._inLevel = level; this.amb.color.copy(this._inTint); }
     this.amb.intensity = k * (level * 0.62 + 0.3);
