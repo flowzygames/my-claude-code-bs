@@ -138,11 +138,17 @@ const LENS = {
 const v3 = (x, y, z) => ({ x, y, z });
 // A candidate shot of subject S (optionally against O). N is the side of the conversation axis the camera lives on.
 // alt picks a variation (angle and distance) when the first choice is blocked. Returns { pos, to, fov, fov1, comp, focus, look }.
-function buildShot(type, S, O, N, flip, k, alt = 0) {
+function buildShot(type, S, O, N, flip, k, alt = 0, eyeLine = false) {
   const e = eyeOf(S), o = O && O !== S ? eyeOf(O) : null;
   let ux, uz, d;
   if (o) { ux = o.x - e.x; uz = o.z - e.z; d = Math.hypot(ux, uz) || 1; ux /= d; uz /= d; }
   else { const y = S.ch ? S.ch.yaw : (S.yaw || 0); ux = Math.sin(y); uz = Math.cos(y); d = 2.2; }
+  // two people side by side looking out at something (a rail, the sea, a windscreen) are not facing each other: a single
+  // is shot from where the face actually points, turned a little towards the other person, never from beside the ear
+  if (o && !eyeLine && (type === 'cu' || type === 'ecu' || type === 'low' || type === 'high')) {
+    const y = S.ch ? S.ch.yaw : (S.yaw || 0), fx = Math.sin(y), fz = Math.cos(y);
+    if (fx * ux + fz * uz < 0.35) { const bx = fx + ux * 0.45, bz = fz + uz * 0.45, bl = Math.hypot(bx, bz) || 1; ux = bx / bl; uz = bz / bl; }
+  }
   let nx = -uz, nz = ux;
   if (N && nx * N.x + nz * N.z < 0) { nx = -nx; nz = -nz; }
   nx *= flip; nz *= flip;
@@ -160,8 +166,9 @@ function buildShot(type, S, O, N, flip, k, alt = 0) {
       break;
     }
     case 'ots': { // over the listener's shoulder: their head and shoulder soft in the near third, the speaker sharp in the far one
-      const b = (1.08 + 0.14 * (alt % 2)) * k, sd = 0.5 + 0.08 * ((alt >> 1) % 2);
-      pos = v3(o.x + ux * b + nx * sd, o.y + 0.04, o.z + uz * b + nz * sd);
+      // a listener standing over someone seated: wider of the shoulder and lower, or their back fills the frame
+      const low = e.y < o.y - 0.3, b = (1.08 + 0.14 * (alt % 2)) * k, sd = 0.5 + 0.08 * ((alt >> 1) % 2) + (low ? 0.32 : 0);
+      pos = v3(o.x + ux * b + nx * sd, low ? (e.y + o.y) / 2 + 0.1 : o.y + 0.04, o.z + uz * b + nz * sd);
       to = v3(pos.x + nx * 0.1 - ux * 0.06, pos.y, pos.z + nz * 0.1 - uz * 0.06); comp.sx = L.sx; sideOf = [ux, uz];
       break;
     }
@@ -192,7 +199,7 @@ function buildShot(type, S, O, N, flip, k, alt = 0) {
   return { pos, to, fov, fov1, comp, focus: Math.hypot(tgt.x - pos.x, tgt.y - pos.y, tgt.z - pos.z), look: compose(pos, tgt, fov, comp.sx, comp.sy), subj: comp.a };
 }
 // is this camera position usable: not in a wall, a body or a car, with a clear view of the subject and nobody standing in the way
-function clearCam(pos, look, actors, fg, subj, carOk) {
+function clearCam(pos, look, actors, fg, subj, carOk, hardOnly = false) {
   const c = G.col; if (!c) return true;
   if (pos.y < groundHeight(pos.x, pos.z) + 0.22) return false;
   if (c.pointBlocked(pos.x, pos.z, 0.26, pos.y - 0.25, pos.y + 0.25)) return false;
@@ -210,7 +217,79 @@ function clearCam(pos, look, actors, fg, subj, carOk) {
     if (qx * qx + qz * qz < 0.3 * 0.3 && yy > by + 0.3 && yy < by + 1.95) return false;
   }
   if (G.vehicles) for (const v of G.vehicles.list) { if (v === carOk) continue; const dx = pos.x - v.x, dz = pos.z - v.z; if (dx * dx + dz * dz > 64) continue; const s = Math.sin(v.yaw), co = Math.cos(v.yaw), lz = dx * s + dz * co, lx = dx * co - dz * s; if (Math.abs(lz) < v.s.L / 2 + 0.35 && Math.abs(lx) < v.s.W / 2 + 0.35 && pos.y < v.y + v.s.H + 0.3) return false; }
+  if (hardOnly) return !roomBlocks(pos, tg, true);
+  // street furniture, cars and passers-by between the lens and the face (a bin in front of a close-up, a parked van)
+  if (occluded(pos, tg, carOk, actors)) return false;
+  // a car bonnet filling the bottom of a close shot: the line to the subject's waist must clear any car near the lens
+  if (subj && G.vehicles) { const wy = baseY(subj) + 0.75, L = Math.hypot(tg.x - pos.x, tg.z - pos.z); if (L < 9) { const w = { x: tg.x, y: wy, z: tg.z }; for (const v of G.vehicles.list) { if (v === carOk || v.removed || Math.hypot(v.x - pos.x, v.z - pos.z) > L + 3) continue; if (segHitsCar(pos, w, v)) return false; } } }
+  if (roomBlocks(pos, tg)) return false;
   return true;
+}
+// rough heights of street props, for deciding whether one stands between the lens and a face
+const PROP_H = { lamp: 8, lampDeco: 5, tlight1: 6, tlight2: 6, tlight3: 6, pole: 8, sign: 3, streetSign: 3, tree: 7, tree2: 7, oak: 8, cypress: 8, pine: 8, palm: 9, busstop: 2.7, phone: 2.3, dumpster: 1.6, cart: 1.8, scaffold: 6, planter: 1.2 };
+// is anything solid but not in the collision boxes (props, cars, people not in the scene) on the segment from the lens to t?
+// carOk: a car the shot is meant to be in. Thin poles only count close to the lens (they read as a stripe further out).
+export function occluded(pos, t, carOk = null, actors = null) {
+  const dx = t.x - pos.x, dy = t.y - pos.y, dz = t.z - pos.z, L2 = dx * dx + dz * dz, L = Math.sqrt(L2) || 1;
+  if (L < 0.3) return false;
+  const along = (x, z) => ((x - pos.x) * dx + (z - pos.z) * dz) / L2, off = (x, z, u) => Math.hypot(pos.x + dx * u - x, pos.z + dz * u - z);
+  if (G.props && G.props.near) {
+    const mx = (pos.x + t.x) / 2, mz = (pos.z + t.z) / 2;
+    for (const p of G.props.near(mx, mz, L / 2 + 1.2, [])) {
+      const r = (p.def.r || 0.3) * (p.scale || 1); if (r <= 0) continue;
+      const u = along(p.x, p.z); if (u < 0.02 || u > 0.93) continue;
+      if (r < 0.25 && (u * L > 4.5 || L > 12)) continue;
+      if (off(p.x, p.z, u) > r + 0.1) continue;
+      const yy = pos.y + dy * u, h = (PROP_H[p.type] || 1.15) * (p.scale || 1);
+      if (yy > p.y - 0.1 && yy < p.y + h) return true;
+    }
+  }
+  if (G.vehicles) for (const v of G.vehicles.list) {
+    if (v === carOk || v.removed) continue; const u = along(v.x, v.z); if (u < 0.02 || u > 0.95) continue;
+    const s = Math.sin(v.yaw), c = Math.cos(v.yaw), px = pos.x + dx * u - v.x, pz = pos.z + dz * u - v.z, lz = px * s + pz * c, lx = px * c - pz * s;
+    if (Math.abs(lz) < v.s.L / 2 + 0.1 && Math.abs(lx) < v.s.W / 2 + 0.1 && pos.y + dy * u < (v.y || 0) + v.s.H + 0.05) return true;
+  }
+  if (G.peds) for (const p of G.peds.list) {
+    if (p.removed || p.vehicle || (actors && actors.includes(p)) || p === G.player) continue; const u = along(p.x, p.z); if (u < 0.04 || u > 0.92) continue;
+    if (off(p.x, p.z, u) > 0.34) continue; const by = baseY(p), yy = pos.y + dy * u; if (yy > by + 0.2 && yy < by + 1.9) return true;
+  }
+  return false;
+}
+// Indoors the furniture is drawn but mostly not in the collision boxes (a till on the counter, a pie case, a lamp): cast
+// real rays against the room on screen. The line to the face must be clear, and nothing may sit right in front of the
+// lens at the edges of the picture (a dark slab across a third of the frame).
+const _rc = new THREE.Raycaster(), _ro = new THREE.Vector3(), _rd = new THREE.Vector3(), _rv = new THREE.Vector3();
+const FRAME_RAYS = []; for (const h of [-0.34, -0.17, 0.17, 0.34]) for (const v of [-0.22, 0, 0.12]) FRAME_RAYS.push([h, v]); FRAME_RAYS.push([0, -0.24]);
+function roomGroups() {
+  if (!(G.player && G.player.interior) && !(G.sky && G.sky.interior)) return null;
+  const root = G.scene && (G._ivRoot || (G._ivRoot = G.scene.getObjectByName('interiors'))); if (!root) return null;
+  const out = []; for (const g of root.children) if (g.visible) out.push(g); return out.length ? out : null;
+}
+function roomBlocks(pos, tg, centreOnly = false) {
+  const gs = roomGroups(); if (!gs) return false;
+  _ro.set(pos.x, pos.y, pos.z); _rd.set(tg.x - pos.x, tg.y - pos.y, tg.z - pos.z); const L = _rd.length(); if (L < 0.4) return false; _rd.multiplyScalar(1 / L);
+  _rc.set(_ro, _rd); _rc.near = 0.05; _rc.far = L - 0.35; if (_rc.intersectObjects(gs, true).length) return true;
+  // and back from the face to the lens: a lens sitting inside a panel only shows from this side (faces are one-sided)
+  _rv.set(tg.x, tg.y, tg.z); _rc.set(_rv, _rd.clone().negate()); _rc.near = 0.3; _rc.far = L + 0.12; if (_rc.intersectObjects(gs, true).length) return true;
+  if (centreOnly) return false;
+  // a close shot also wants the chest: a booth back or a counter edge across the bottom of the face reads as a wall
+  if (L < 5) { const d = new THREE.Vector3(tg.x - pos.x, tg.y - 0.42 - pos.y, tg.z - pos.z), l = d.length(); _rc.set(_ro, d.multiplyScalar(1 / l)); _rc.near = 0.05; _rc.far = l - 0.35; if (_rc.intersectObjects(gs, true).length) return true; }
+  const rx = -_rd.z, rz = _rd.x, rl = Math.hypot(rx, rz) || 1;
+  for (const [h, v] of FRAME_RAYS) { // inside the frame of a 25-35 degree lens
+    const d = new THREE.Vector3(_rd.x + rx / rl * h, _rd.y + v, _rd.z + rz / rl * h).normalize();
+    _rc.set(_ro, d); _rc.near = 0.05; _rc.far = Math.min(1.7, L * 0.45); if (_rc.intersectObjects(gs, true).length) return true;
+  }
+  return false;
+}
+function segHitsCar(pos, t, v) {
+  const s = Math.sin(v.yaw), c = Math.cos(v.yaw);
+  for (let u = 0.05; u < 0.9; u += 0.07) { const px = pos.x + (t.x - pos.x) * u - v.x, pz = pos.z + (t.z - pos.z) * u - v.z, y = pos.y + (t.y - pos.y) * u, lz = px * s + pz * c, lx = px * c - pz * s; if (Math.abs(lz) < v.s.L / 2 && Math.abs(lx) < v.s.W / 2 && y < (v.y || 0) + v.s.H) return true; }
+  return false;
+}
+// how much room there is behind the subject (seen from pos): metres from their eyes to the first wall, capped at 30
+function depthBehind(pos, e) {
+  const c = G.col; if (!c) return 30; let dx = e.x - pos.x, dy = e.y - pos.y, dz = e.z - pos.z; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+  const h = c.raycast(e.x + dx * 0.4, e.y + dy * 0.4, e.z + dz * 0.4, dx, dy, dz, 30); return h ? h.t + 0.4 : 30;
 }
 
 // ------------------------------------------------------------------ the cutscene light rig
@@ -250,12 +329,12 @@ export class CineRig {
     const kr = tight ? 0.5 : 1.35, rr = tight ? 0.55 : 1.15;
     key.position.set(e.x + kx * kr, e.y + (tight ? 0.22 : 0.42), e.z + kz * kr);
     key.color.setHex(M.key); key.distance = tight ? 1.8 : 7; key.decay = tight ? 2 : 1.7;
-    key.intensity = this.amt * M.k * (0.55 + 3.6 * dark) * (tight ? 0.32 : 1);
+    key.intensity = this.amt * M.k * ((wide ? 0.55 : 1.5) + 3.6 * dark) * (tight ? 0.32 : 1); // by day a close shot still needs a key to model the face against the sun
     // rim: behind the subject on the other side, higher
     const ra = -0.55, rx = -dx * Math.cos(ra) + dz * Math.sin(ra), rz = -dx * Math.sin(ra) - dz * Math.cos(ra);
     this.rim.position.set(e.x + rx * rr, e.y + (tight ? 0.3 : 0.85), e.z + rz * rr);
     this.rim.distance = tight ? 1.6 : 7;
-    this.rim.color.setHex(M.rim); this.rim.intensity = this.amt * M.r * (0.35 + 5.4 * dark) * (tight ? 0.35 : 1);
+    this.rim.color.setHex(M.rim); this.rim.intensity = this.amt * M.r * ((wide ? 0.35 : 1.1) + 5.4 * dark) * (tight ? 0.35 : 1);
   }
 }
 
@@ -459,10 +538,12 @@ export class MissionCtx {
   cine(on, o = {}) {
     const P = this.P; this._held = null; if (this.cineOn === on) return; this.cineOn = on; this._cutT = 0;
     const dark = G.hud.fadeV > 0.3 || G.hud.fadeTarget > 0.3, bl = o.blend ?? (on ? 1.0 : 0.9);
-    G.hud.setCinema(on); P.controlLocked = on; G.police.disabled = on || this.noPolice; P.godMode = on || this.god; G.mode = on ? 'cutscene' : 'play';
+    G.hud.setCinema(on); P.controlLocked = on;
+    G.police.disabled = on || this.noPolice; P.godMode = on || this.god; G.mode = on ? 'cutscene' : 'play';
+    if (G.cam) G.cam.dofPull = on ? 0.06 : undefined; // focus lands on each new shot at the cut (the shots themselves glide and rack)
     if (on) {
       P.vx = P.vz = 0; if (P.vehicle && !this._auto) { P.vehicle.throttle = 0; P.vehicle.brakeIn = 1; }
-      this.skipTalk = false; this._chat = null; this.sys.flushChat();
+      this.skipTalk = false; this._chat = null; this.sys.flushChat(); this._clearSet();
       G.menus.showSkip(true, () => { this.skipTalk = true; this.skipLine = true; hush(); });
       if (bl > 0 && !dark && G.cam.blendIn && (G.cam.mode !== 'cine' || G.cam.blending)) G.cam.blendIn(bl); else if (G.cam.bl) G.cam.bl = null;
     } else {
@@ -471,6 +552,26 @@ export class MissionCtx {
       G.cam.endCine(); if (G.cam.snapBehind) G.cam.snapBehind(P.vehicle ? P.vehicle.yaw : P.yaw);
       if (bl > 0 && !dark && wasCine && G.cam.blendOut) G.cam.blendOut(bl); else if (G.cam.bl) G.cam.bl = null;
       G.hud.clearSubtitle(); this.shotAnim = null; G.menus.showSkip(false); if (P.vehicle) P.vehicle.brakeIn = 0; hush();
+    }
+  }
+  // a place / time credit in the corner of the picture, cleared by itself after `hold` seconds (a later credit wins)
+  credit(small, big = '', hold = 4) {
+    const tok = this._creditTok = {}; G.menus.credit(small, big);
+    if (big && hold > 0) this.later(hold, () => { const c = G.menus.credits; if (this._creditTok === tok && (!c || (c.textContent || '').includes(big))) G.menus.credit('', ''); });
+  }
+  // Clear the set: passers-by close to the scene stroll on, away from it, instead of wandering through the shots
+  // (anyone the scene uses, a person the story knows, or someone in a car is left alone).
+  _clearSet() {
+    const P = this.P; if (!G.peds || !P) return;
+    for (const p of G.peds.list) {
+      if (p.removed || p.dead || p.persist || p.person || p.vehicle || p.leader || p.role !== 'civ' || p.hostile || this.peds.includes(p)) continue;
+      const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz); if (d > 11 || d < 0.01) continue;
+      const a0 = Math.atan2(dx, dz);
+      for (const da of [0, 0.6, -0.6, 1.2, -1.2]) {
+        const x = P.x + Math.sin(a0 + da) * 24, z = P.z + Math.cos(a0 + da) * 24;
+        if (G.col && (G.col.pointBlocked(x, z, 0.4) || !G.col.lineOfSight(p.x, baseY(p) + 1, p.z, x, baseY(p) + 1, z))) continue;
+        p.goTo(x, z, false, (q) => { if (!q.removed && q.state === 'goto') q.setState('walk'); }, 1.5); break;
+      }
     }
   }
   // the colour of the cutscene light: night | day | warm | neon | cool | dawn | storm | fire (null = pick from the place and the hour)
@@ -487,7 +588,7 @@ export class MissionCtx {
     }
     const prev = this.shotAnim;
     this.shotAnim = { p0: new THREE.Vector3(pos.x, pos.y, pos.z), l0: new THREE.Vector3(look.x, look.y, look.z), p1: o.to ? new THREE.Vector3(o.to.x, o.to.y, o.to.z) : null, l1: o.toLook ? new THREE.Vector3(o.toLook.x, o.toLook.y, o.toLook.z) : null, t: 0, dur: o.dur || 4, fov, fov1: o.fov1 || fov, ease: o.ease !== false, sway: o.sway ?? 0.35, roll: o.roll || 0, ent: o.ent || null, lookEnt: o.lookEnt || null, lookH: o.lookH ?? 1.0,
-      comp: o.comp || null, ce: null, focus: o.focus || 0, tight: !!o.tight, light: o.light !== undefined ? o.light : (o.comp ? o.comp.a : o.lookEnt || null), wide: o.wide ?? (!o.comp && !o.lookEnt && !o.light), follow: o.follow || null, n: (prev ? prev.n : 0) + 1 };
+      comp: o.comp || null, ce: null, focus: o.focus || 0, focusEnt: null, fcur: 0, kind: o.kind || null, t0: G.time, tight: !!o.tight, light: o.light !== undefined ? o.light : (o.comp ? o.comp.a : o.lookEnt || null), wide: o.wide ?? (!o.comp && !o.lookEnt && !o.light), follow: o.follow || null, n: (prev ? prev.n : 0) + 1 };
     if (!prev || (prev.light !== this.shotAnim.light)) this.sys.rig.snap();
     this._applyShot(0);
     return this.shotAnim;
@@ -517,6 +618,8 @@ export class MissionCtx {
       const L = compose(_a, s.ce, fov, s.comp.sx || 0, s.comp.sy ?? 0.14, _cl); _b.set(L.x, L.y, L.z);
       if (!focus) focus = Math.hypot(s.ce.x - _a.x, s.ce.y - _a.y, s.ce.z - _a.z);
     }
+    // rack focus: a held two-shot pulls focus to whoever is talking
+    if (s.focusEnt && !s.focusEnt.removed) { const f = eyeOf(s.focusEnt, _cl), fd = Math.hypot(f.x - _a.x, f.y - _a.y, f.z - _a.z); s.fcur = s.fcur ? damp(s.fcur, fd, 2.6, dt) : (focus || fd); focus = s.fcur; }
     G.cam.setCine(_a, _b, fov, s.roll, s.sway, -1, focus || _a.distanceTo(_b));
     this.sys.rig.update(dt, _a, s.light, this.cineOn, s.wide, s.tight);
   }
@@ -537,28 +640,49 @@ export class MissionCtx {
   }
   // framed shot of an actor: type = cu | ecu | ots | two | wide | low | high | profile | back.
   // o: { dur, push (0-0.4 extra dolly in), still, hand (handheld), fov, dist, side, sway, light }
+  // Coverage is chosen, not just found: every candidate position that can see the subject is scored for depth behind
+  // them (no faces flat against a wall), for staying on our side of the line, for not repeating the last angle on the
+  // same person (no jump cuts) and for staying near the lens' natural distance; the best one is used.
   frame(type, S, O = null, o = {}) {
     const st = this.st, list = st ? st.list : [S, O].filter(Boolean);
     const N = st ? st.N : null, fg = type === 'ots' ? O : type === 'back' ? S : null;
-    let best = null, ok = false;
+    let best = null, bs = -1e9, nOk = 0, first = null;
     const tries = [];
     for (const flip of [1, -1]) for (const k of [1, 0.84, 1.18, 0.7]) for (let alt = 0; alt < 5; alt++) tries.push([flip, k, alt]);
     for (const [flip, k, alt] of tries) {
-      const sh = buildShot(type, S, O, N, flip * (o.side || 1), k * (o.dist || 1), alt);
-      if (clearCam(sh.pos, sh.look, list, fg, sh.subj, o.car)) { if (sh.to && !clearCam(sh.to, sh.look, list, fg, sh.subj, o.car)) sh.to = null; best = sh; ok = true; break; }
-      best = best || sh;
+      if (nOk >= 7 || (nOk >= 3 && flip < 0 && best && best.flip > 0)) break;
+      const sh = buildShot(type, S, O, N, flip * (o.side || 1), k * (o.dist || 1), alt, !!(st && st.o.eyeLine));
+      first = first || sh;
+      if (!clearCam(sh.pos, sh.look, list, fg, sh.subj, o.car)) continue;
+      nOk++; sh.flip = flip;
+      const tg = sh.subj ? eyeOf(sh.subj) : sh.look;
+      let sc = -Math.abs(k - 1) * 2.2 - alt * 0.25 - (flip < 0 ? 2.5 : 0);
+      if (type !== 'wide' && type !== 'high') { const db = depthBehind(sh.pos, tg); sc += Math.min(db, 12) * 0.32 - (db < 1.6 ? 2.5 : 0); }
+      for (const prev of (this._framed && this._framed.get(sh.subj)) || []) { if (G.time - prev.t > 40) continue; // the same person again: a new angle or a clearly different size
+        const a0 = Math.atan2(prev.pos.x - tg.x, prev.pos.z - tg.z), a1 = Math.atan2(sh.pos.x - tg.x, sh.pos.z - tg.z), da = Math.abs(Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)));
+        const sizeK = Math.abs(Math.log((prev.fov * prev.d) / (sh.fov * Math.hypot(sh.pos.x - tg.x, sh.pos.z - tg.z) || 1)));
+        if (da < 0.3 && sizeK < 0.35) sc -= prev === this._lastFrame ? 3.5 : 2.5; else if (da < 0.3) sc -= 1;
+      }
+      if (sc > bs) { bs = sc; best = sh; }
     }
-    if (!ok && type !== 'high') { for (const alt of [0, 1, 2]) { const sh = buildShot('high', S, O, N, 1, 0.8, alt); if (clearCam(sh.pos, sh.look, list, null, sh.subj, o.car)) { best = sh; break; } } }
+    // nothing clean: the best position that at least sees the face (a prop or a car edge in frame beats a crane shot of the pavement)
+    if (!best) { for (const [flip, k, alt] of tries) { const sh = buildShot(type, S, O, N, flip * (o.side || 1), k * (o.dist || 1), alt, !!(st && st.o.eyeLine)); if (!clearCam(sh.pos, sh.look, list, fg, sh.subj, o.car, true)) continue; const sc = -Math.abs(k - 1) * 2.2 - alt * 0.25 - (flip < 0 ? 2.5 : 0); if (sc > bs) { bs = sc; best = sh; } } }
+    if (!best && type !== 'high') { for (const alt of [0, 1, 2]) { const sh = buildShot('high', S, O, N, 1, 0.8, alt); if (clearCam(sh.pos, sh.look, list, null, sh.subj, o.car)) { best = sh; break; } } }
+    best = best || first;
+    if (best.to && !clearCam(best.to, best.look, list, fg, best.subj, o.car)) best.to = null;
     let to = o.still ? null : best.to, fov1 = o.fov1 || (o.fov ? o.fov : best.fov1);
     if (o.push) { const e = this._compTarget(best.comp, {}); to = { x: lerp(best.pos.x, e.x, o.push), y: lerp(best.pos.y, e.y, o.push * 0.6), z: lerp(best.pos.z, e.z, o.push) }; fov1 = (o.fov || best.fov) * (1 - o.push * 0.35); if (!clearCam(to, best.look, list, fg, best.subj, o.car)) to = best.to; }
-    this.shot(best.pos, best.look, { fov: o.fov || best.fov, fov1, to, dur: o.dur || 8, sway: o.hand ? 1.15 : o.sway ?? 0.45, comp: best.comp, light: o.light !== undefined ? o.light : best.comp.b ? best.comp.a : best.comp.a, wide: type === 'wide' });
+    this.shot(best.pos, best.look, { fov: o.fov || best.fov, fov1, to, dur: o.dur || 8, sway: o.hand ? 1.15 : o.sway ?? 0.45, comp: best.comp, light: o.light !== undefined ? o.light : best.comp.b ? best.comp.a : best.comp.a, wide: type === 'wide', kind: type });
+    const tg = best.subj ? eyeOf(best.subj) : best.look;
+    this._lastFrame = { subj: best.subj, pos: best.pos, fov: o.fov || best.fov, d: Math.hypot(best.pos.x - tg.x, best.pos.z - tg.z), t: G.time };
+    const fm = this._framed || (this._framed = new Map()), hist = fm.get(best.subj) || []; hist.unshift(this._lastFrame); if (hist.length > 2) hist.length = 2; fm.set(best.subj, hist);
     return best;
   }
   // circle a point: crane / orbit / establishing moves
   orbit(c, o = {}) {
     const r = o.r || 8, a0 = o.a0 ?? 0, a1 = o.a1 ?? a0 + 0.5, h0 = o.h ?? 2.5, h1 = o.h1 ?? h0, ly = o.lookY ?? 1.4, r1 = o.r1 ?? r, cy = c.y ?? groundHeight(c.x, c.z);
     const p = (a, rr, h) => ({ x: c.x + Math.sin(a) * rr, y: cy + h, z: c.z + Math.cos(a) * rr });
-    this.shot(p(a0, r, h0), { x: c.x, y: cy + ly, z: c.z }, { to: p(a1, r1, h1), toLook: o.lookY1 != null ? { x: c.x, y: cy + o.lookY1, z: c.z } : null, dur: o.dur || 6, fov: o.fov || 40, fov1: o.fov1, ease: o.ease ?? false, sway: o.sway ?? 0.25, light: o.light || null });
+    this.shot(p(a0, r, h0), { x: c.x, y: cy + ly, z: c.z }, { to: p(a1, r1, h1), toLook: o.lookY1 != null ? { x: c.x, y: cy + o.lookY1, z: c.z } : null, dur: o.dur || 6, fov: o.fov || 40, fov1: o.fov1, ease: o.ease ?? false, sway: o.sway ?? 0.25, light: o.light || null, kind: 'orbit' });
   }
   // An establishing crane on a place: starts high and wide, booms down towards `c` (a point or a POI). Searches the compass
   // for a line of sight that clears the buildings. o: { r, h, r1, h1, a (preferred bearing), dur, fov, lookY, credit: [title, sub] }
@@ -575,14 +699,14 @@ export class MissionCtx {
     }
     if (!best) best = [{ x: pt.x + Math.sin(base) * r, y: cy + h + 12, z: pt.z + Math.cos(base) * r }, { x: pt.x + Math.sin(base) * r1, y: cy + h1 + 6, z: pt.z + Math.cos(base) * r1 }];
     const look = { x: pt.x, y: cy + ly + (o.lookUp || 0), z: pt.z };
-    this.shot(best[0], { x: pt.x, y: cy + (o.lookY0 ?? ly + 3), z: pt.z }, { to: best[1], toLook: look, dur: o.dur || 7, fov: o.fov || 44, fov1: o.fov1 || (o.fov || 44) * 0.9, sway: 0.18, light: null, wide: true });
-    if (o.credit) G.menus.credit(o.credit[0], o.credit[1] || '');
+    this.shot(best[0], { x: pt.x, y: cy + (o.lookY0 ?? ly + 3), z: pt.z }, { to: best[1], toLook: look, dur: o.dur || 7, fov: o.fov || 44, fov1: o.fov1 || (o.fov || 44) * 0.9, sway: 0.18, light: null, wide: true, kind: 'establish' });
+    if (o.credit) this.credit(o.credit[0], o.credit[1] || '', o.creditHold ?? 4);
   }
   // a dolly that travels beside an actor: the walk-and-talk. o: { side (1 left of them, -1 right), dist, ahead, h, fov, with (a second actor), dur, sx, sy }
   track(ent, o = {}) {
     // o.at: frame someone else (a following shot over the walker's shoulder, towards where they are going)
     const e = eyeOf(ent), side = o.side || 1, comp = { a: o.at || ent, b: o.with || null, sx: o.sx ?? -0.12 * side, sy: o.sy ?? 0.14 };
-    return this.shot(e, e, { follow: { ent, side, dist: o.dist ?? 2.7, ahead: o.ahead ?? 1.7, h: o.h ?? (e.y - baseY(ent) - 0.12), k: o.k }, comp, fov: o.fov || 34, dur: o.dur || 12, sway: o.sway ?? 0.55, light: o.at || ent });
+    return this.shot(e, e, { follow: { ent, side, dist: o.dist ?? 2.7, ahead: o.ahead ?? 1.7, h: o.h ?? (e.y - baseY(ent) - 0.12), k: o.k }, comp, fov: o.fov || 34, dur: o.dur || 12, sway: o.sway ?? 0.55, light: o.at || ent, kind: 'track' });
   }
   // Shots in and around a vehicle, framed on the people in its seats (the shot rides with the car).
   // kind: windscreen (both front seats through the glass) | driver (from the passenger seat) | passenger (from the driver's seat)
@@ -611,7 +735,7 @@ export class MissionCtx {
     if (subj) { const sj = subj; light = () => { const sn = Math.sin(v.yaw), cs = Math.cos(v.yaw); return { x: v.x + sn * sj.z + cs * sj.x, y: v.y + sj.y, z: v.z + cs * sj.z - sn * sj.x }; }; }
     const focus = subj ? Math.hypot(pos.x - subj.x, pos.y - subj.y, pos.z - subj.z) : Math.hypot(pos.x, pos.z);
     const inside = kind === 'driver' || kind === 'passenger' || kind === 'dash' || kind === 'rear' || kind === 'windscreen';
-    return this.shot(pos, look, { ent: v, to: o.still ? null : (o.to || to), fov: o.fov || fov, fov1: o.fov1, dur: o.dur || 8, sway: o.sway ?? (v.speed > 2 ? 0.9 : 0.35), light, focus, wide: !subj, tight: inside || kind === 'side' || kind === 'sidep' });
+    return this.shot(pos, look, { ent: v, to: o.still ? null : (o.to || to), fov: o.fov || fov, fov1: o.fov1, dur: o.dur || 8, sway: o.sway ?? (v.speed > 2 ? 0.9 : 0.35), light, focus, wide: !subj, tight: inside || kind === 'side' || kind === 'sidep', kind: 'car:' + kind });
   }
   // ---- checkpoints: on a retry the mission resumes from the last one it passed
   // m.before(n) is true while checkpoint n has not been reached (wrap the section that leads up to it).
@@ -714,11 +838,17 @@ export class MissionCtx {
     G.hud.subtitle(who, text, SPEAKERS[who] || '#ffd23d', dur + 0.4);
     if (!(d > 0) && G.audio) G.audio.play('tick', 0.07);
     this.voiceCh = o.ch || null;
-    let t = dur, armed = 0, cut = o.cut || null; this.skipLine = false; this.tap = false;
-    await this.until(() => { t -= G.dt; armed += G.dt; if (cut && armed > dur * cut.at) { const f = cut.fn; cut = null; try { f(); } catch (e) { console.error(e); } } if (armed > 0.3 && (advancePressed() || this.tap)) this.skipLine = true; this.tap = false; return t <= 0 || this.skipLine || this.skipTalk; });
+    this._sayLook = null;
+    if (!this.st && o.ch && !o.fx) { // who is talking, and who sits beside them
+      const P = this.P, a = o.ch === P.ch ? P : this.peds.find((q) => q.ch === o.ch), v = a && (a === P ? P.vehicle : a.vehicle);
+      if (v) { const occ = [v.driver === 'player' ? P : v.driver, ...(v.passengers || [])].filter((q) => q && q !== a && q.ch && typeof q === 'object' && q.x !== undefined); const b = occ[0];
+        if (b) this._sayLook = { a, b, parked: v.speed < 2, until: G.time + 1.3 }; }
+    }
+    let t = dur, armed = 0; const cues = [o.cut, ...(o.cues || [])].filter(Boolean); this.skipLine = false; this.tap = false;
+    await this.until(() => { t -= G.dt; armed += G.dt; for (let i = cues.length - 1; i >= 0; i--) if (armed > dur * cues[i].at) { const f = cues[i].fn; cues.splice(i, 1); try { f(); } catch (e) { console.error(e); } } if (armed > 0.3 && (advancePressed() || this.tap)) this.skipLine = true; this.tap = false; return t <= 0 || this.skipLine || this.skipTalk; });
     if (this.skipLine || this.skipTalk) hush();
     if (this.voiceCh && !G.voice) this.voiceCh.talk = 0;
-    this.voiceCh = null;
+    this.voiceCh = null; if (this._sayLook) { const c = this._sayLook.a.ch; if (c && c.lookAt === c._lk) c.lookAt = null; this._sayLook = null; }
   }
   line(who, text, o = {}) { return this.say(who, text, o); }
   // A directed line inside a staged scene. dir: { shot, to, gest, expr, anim, fx, fov, side, dist, do, after, pause }
@@ -731,21 +861,29 @@ export class MissionCtx {
     let O = null;
     if (st && S) O = (dir.to && st.actors[dir.to]) || (st.last && st.last !== S ? st.last : null) || (st.prev && st.prev !== S ? st.prev : null) || st.list.find((a) => a !== S) || null;
     if (S && S.ch) {
-      S.ch.gest = dir.gest ?? 'talk'; if (dir.expr) S.ch.expr = dir.expr;
+      S.ch.gest = dir.gest ?? ''; if (dir.expr) S.ch.expr = dir.expr; // no gesture named: the rig picks its own as the line goes (explain, beats on the stresses, a shrug, rests)
       if (dir.anim) this.pose(S, dir.anim);
       else if (S !== this.P && !this.pins.has(S) && (!S.idleAnim || S.idleAnim === 'idle')) { S._talkBase = true; S.idleAnim = 'talk'; }
     }
+    // a staged scene that keeps its blocking (face: false) still has nobody talk to the back of someone's head: an actor
+    // turned more than ~110 degrees away from the person they are listening or talking to squares up to them
+    const turnTo = (a, t) => { if (t && a === this.P && !this.pins.has(a) && !dir.noTurn && !a.inVehicle && !this.walks.length) { const want = Math.atan2(t.x - a.x, t.z - a.z); if (Math.abs(Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw))) > 1.5) this._pTurn = t; return; } if (!t || a === this.P || this.pins.has(a) || dir.noTurn || st.o.face !== false || !a.ch || a.vehicle) return; const want = Math.atan2(t.x - a.x, t.z - a.z), y = a.ch.yaw ?? a.yaw; if (Math.abs(Math.atan2(Math.sin(want - y), Math.cos(want - y))) > 1.5) a.faceTarget = t; };
+    if (st) for (const a of st.list) { if (a && a !== S) turnTo(a, S); else if (a) turnTo(a, O); }
     if (st) for (const a of st.list) { if (!a.ch) continue; if (a !== S) { if (a.ch.gest === 'talk') a.ch.gest = ''; if (a._talkBase) { a._talkBase = false; a.idleAnim = 'idle'; } if (S) { a.lookTo = S; if (a !== this.P && !this.pins.has(a) && st.o.face !== false && !dir.noTurn) a.faceTarget = S; } } else if (O) { a.lookTo = O; if (a !== this.P && !this.pins.has(a) && st.o.face !== false && !dir.noTurn) a.faceTarget = O; } }
     const type = dir.shot || this._autoShot(S, text, dir);
     const tense = dir.push ?? ((dir.expr === 'angry' || dir.expr === 'fear') && (type === 'cu' || type === 'ecu' || type === 'low') ? 0.12 : 0);
     if (typeof type === 'function') type();
     else if (type !== 'hold' && S) { if (type === 'react' && O) this.frame('cu', O, S, dir); else this.frame(type === 'react' ? 'cu' : type, S, O, { ...dir, push: tense || dir.push }); }
-    else if (type === 'hold' && S && this.shotAnim && this.shotAnim.comp && this.shotAnim.comp.b) this.shotAnim.light = S; // a held two-shot: the light finds whoever is talking
+    else if (type === 'hold' && S && this.shotAnim && this.shotAnim.comp && !this.shotAnim.follow && G.time - this.shotAnim.t0 > 9 && !dir.keepHold) this.frame(this.shotAnim.comp.b ? 'cu' : O ? 'two' : 'cu', S, O, { dur: 8 }); // a framed shot held too long: a fresh angle
+    else if (type === 'hold' && S && this.shotAnim && this.shotAnim.comp && this.shotAnim.comp.b) { this.shotAnim.light = S; this.shotAnim.focusEnt = S; } // a held two-shot: the light and the focus find whoever is talking
     // long lines on automatic coverage cut away to the listener for the second half
     let cut = null;
-    if ((!dir.shot || dir.react) && !dir.noCut && S && O && st && text.length > 92 && O.ch && !O.hidden) cut = { at: 0.56, fn: () => { if (!this.skipTalk && this.cineOn) this.frame('cu', O, S, { dur: 7, still: true }); } };
+    if ((((!dir.shot || dir.react) && text.length > 92) || (typeof dir.shot === 'string' && dir.shot !== 'hold' && text.length > 125)) && !dir.noCut && S && O && st && O.ch && !O.hidden) cut = { at: text.length > 125 ? 0.6 : 0.56, fn: () => { if (!this.skipTalk && this.cineOn) this.frame('cu', O, S, { dur: 7, still: true }); } };
+    // the listener takes it in: a nod on every other longer line that is not a threat or a fright
+    const cues = [];
+    if (S && O && O.ch && O !== S && st && text.length >= 48 && dir.expr !== 'angry' && dir.expr !== 'fear' && st.n % 2 === 1) cues.push({ at: 0.6, fn: () => { if (O.ch && !O.ch.gest && !this.skipTalk) { O.ch.gest = 'nod'; this.later(1.2, () => { if (O.ch && O.ch.gest === 'nod') O.ch.gest = ''; }); } } });
     if (dir.pause) await this.wait(dir.pause);
-    await this.say(who, text, { ch: S && S.ch, fx: dir.fx, dur: dir.dur, cut });
+    await this.say(who, text, { ch: S && S.ch, fx: dir.fx, dur: dir.dur, cut, cues });
     if (S && S.ch) S.ch.gest = '';
     if (st && S) { if (st.last !== S) st.prev = st.last; st.last = S; } if (st) st.n++;
     if (dir.after) dir.after();
@@ -811,6 +949,8 @@ export class MissionCtx {
   _update(dt) {
     const H = this._held;
     if (H) { if (!this.cineOn || this.shotAnim !== H.shot || G.hud.fadeTarget > 0.3) this._held = null; else if (G.time - H.t > 0.3) { this._held = null; this.cine(false); } }
+    // a place credit or caption never outstays its welcome: off after 4.5 s on screen, whoever put it up
+    const cr = G.menus && G.menus.credits; if (cr && cr.classList.contains('on')) { this._crT = (this._crT || 0) + dt; if (this._crT > 4.5) { G.menus.credit('', ''); this._crT = 0; } } else this._crT = 0;
     for (let i = this.timers.length - 1; i >= 0; i--) { const k = this.timers[i]; k.t -= dt; if (k.t <= 0) { this.timers.splice(i, 1); try { k.fn(); } catch (e) { console.error(e); } } }
     if (this._cutT > 0 && !this.cineOn) { this._cutT -= dt; if (this._cutT <= 0) { this._cutT = 0; this.shotAnim = null; G.cam.endCine(); if (G.cam.blendOut) G.cam.blendOut(0.55); } }
     this._applyShot(dt);
@@ -823,6 +963,14 @@ export class MissionCtx {
   _late() {
     for (const [e, p] of this.pins) { if (e.removed) continue; e.x = p.x; e.z = p.z; e.y = p.y; e.yaw = p.yaw; e.vx = e.vz = 0; const c = e.ch; if (c) { c.x = p.x; c.y = p.y; c.z = p.z; c.yaw = p.yaw; if (p.anim) c.anim = p.anim; } }
     const st = this.st;
+    // Vincent squares up to whoever he is talking to (a turn, not a snap)
+    const pt = this._pTurn, P = this.P;
+    if (pt) { if (!this.cineOn || P.inVehicle || this.walks.length || this.pins.has(P) || pt.removed) this._pTurn = null; else { const want = Math.atan2(pt.x - P.x, pt.z - P.z); P.yaw = dampAngle(P.yaw, want, 4.5, G.dt); if (P.ch) P.ch.yaw = P.yaw; if (Math.abs(Math.atan2(Math.sin(want - P.yaw), Math.cos(want - P.yaw))) < 0.08) this._pTurn = null; } }
+    // a line spoken in a car outside a staged scene: the speaker looks across at the other front seat (the driver only
+    // glances when the car is moving)
+    const sl = this._sayLook; if (sl) { const c = sl.a.ch; if (c && !sl.b.removed && sl.a.vehicle && (sl.parked || G.time < sl.until)) { // the head turn is taken in the car's frame (a seated body's own yaw can be stale)
+        const v = sl.a.vehicle, o = sl.b === P ? P.ch : sl.b.ch, ox = o ? o.x : sl.b.x, oz = o ? o.z : sl.b.z, rel = Math.atan2(ox - c.x, oz - c.z) - v.yaw, a = (c.yaw || 0) + rel, L = c._lk || (c._lk = {});
+        L.x = c.x + Math.sin(a) * 1.2; L.z = c.z + Math.cos(a) * 1.2; L.y = (c.y || 0) + 1.1; c.lookAt = L; } else if (c && c.lookAt === c._lk) c.lookAt = null; }
     if (st) for (const a of st.list) { const c = a && a.ch; if (!c) continue; const t = a.lookTo; c.lookAt = t ? eyeOf(t, c._lk || (c._lk = {})) : null; }
     if (this.voiceCh && !G.voice) this.voiceCh.talk = 0.4 + 0.4 * Math.sin(G.time * 19) * Math.sin(G.time * 5.3);
     if (this.cineOn && !this.armed && this.P.ch && !this.P.inVehicle) this.P.ch.weapon = 'none'; // hands empty in scenes unless the script says otherwise

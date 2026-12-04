@@ -1,7 +1,7 @@
 // ACT ONE — HOMECOMING. The prologue (the Castellan job, five years ago) and the first five missions.
 // Every spoken line is written as an upper-case speaker id followed by the text, both plain string literals.
 import { G } from '../g.js';
-import { POI } from '../world/map.js';
+import { POI, groundHeight } from '../world/map.js';
 import { dist2 } from '../util.js';
 import { sting, animOr } from './missions.js';
 import { cast, at, lane, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, autopilot, scriptedHeli, rooftopGunman, flipCar, onSet, exterior, beat, opening, greet, toDoor, adopt, adoptProp, walkTalk, backToWork } from './storykit.js';
@@ -120,9 +120,10 @@ export function defineAct1(S) {
         // wide and wet: the warehouse, two cars nose to tail, the crew spilling out into the rain and onto their marks
         m.establish(hp, { r: 30, h: 13, r1: 12, h1: 2.6, dur: 7, lookY: 1.2, sweep: 0.25 });
         m.walk(P, vm.x, vm.z, { timeout: 3 }); m.walk(saint, sm.x, sm.z, { timeout: 3 }); m.walk(danny, dm.x, dm.z, { timeout: 3 });
-        m.walk(deke, km.x, km.z, { wait: false, then: () => { deke.ch.weapon = 'none'; m.pose(deke, animOr('lean', 'idle')); } });
+        const dw = m.walk(deke, km.x, km.z, { wait: false, then: () => { deke.ch.weapon = 'none'; m.pose(deke, animOr('lean', 'idle')); } });
         await m.say('SAINT', 'Out. Bags in the grey one. Move.', { ch: saint.ch });
         face(P, saint); face(saint, P); face(danny, P);
+        await Promise.race([dw, m.wait(2.2)]); deke.faceTarget = P; // he says it once he has stopped and turned round, not over his shoulder on the move
         m.frame('cu', deke, P, { dur: 6 });
         await m.say('DEKE', 'Whole district lit up before we touched the glass, boss. Somebody sang.', { ch: deke.ch });
         // Saint hands the bag off to Deke and turns on Vincent
@@ -150,7 +151,7 @@ export function defineAct1(S) {
         sw.drv.haltT = 0; sw.drv.setRoute([{ x: hp.park.x - 120, z: hp.park.z }, { x: hp.park.x - 260, z: hp.park.z }], 17);
         if (G.audio) G.audio.play('wanted', 0.6);
         m.frame('back', P, sw.v.driver && sw.v.driver.ch ? sw.v.driver : null, { dur: 4, still: true });
-        await m.wait(2.6);
+        await m.wait(1.9);
         m.frame('cu', P, null, { dur: 6, push: 0.18 });
         await m.say('VINCENT', 'Okay. Loud.', { ch: P.ch });
         P.enterVehicle(car, true);
@@ -186,8 +187,10 @@ export function defineAct1(S) {
       await m.wait(1.2);
       await m.say('COP', 'Driver! Engine off! Hands out the window! Do it now!', { fx: 'radio' });
       sting('sad');
-      m.carShot(car, 'side', { dur: 10, fov: 30, fov1: 24 });
+      m.carShot(car, 'side', { dur: 7, fov: 30, fov1: 25 });
       await m.say('VINCENT', 'Saint\'s lawyer never showed. Neither did Saint.');
+      // through the glass, the red and blue crawling over his face, pushing in as he says it
+      m.carShot(car, 'windscreen', { dur: 7, fov: 30, fov1: 22 });
       await m.say('VINCENT', 'I did five years. Danny wrote me forty letters. I answered three.');
       await m.fade(1, 1.4); air2.stop();
       P.leaveVehicle(true); P.ch.visible = false;
@@ -234,20 +237,26 @@ export function defineAct1(S) {
           // the bus pulls in
           P.teleport(stop.x, stop.z, 0); P.ch.visible = false;
           m.cine(true);
-          const bus = m.driven('metro', bx, bz - 70, depot.parkYaw, { kind: 'worker' }, { color: 0x2a6a9a }); bus.drv.ignoreTraffic = true; bus.drv.setRoute([{ x: bx, z: bz }], 9);
-          m.shot({ x: bx - 6.5, y: 1.2, z: bz + 12 }, { x: bx, y: 2.0, z: bz - 40 }, { toLook: { x: bx - 1, y: 1.6, z: bz }, dur: 9, fov: 36, sway: 0.3 });
-          G.menus.credit('The Narrows', 'Five years later');
-          await m.fade(0, 1.4);
-          await m.until(() => dist2(bus.v.x, bus.v.z, bx, bz) < 5 || m.skipTalk, 12);
+          const fx0 = Math.sin(depot.parkYaw), fz0 = Math.cos(depot.parkYaw), sx0 = depot.dir.x, sz0 = depot.dir.z;
+          const bus = m.driven('metro', bx - fx0 * 40, bz - fz0 * 40, depot.parkYaw, { kind: 'worker' }, { color: 0x2a6a9a }); bus.drv.ignoreTraffic = true; bus.drv.setRoute([{ x: bx, z: bz }], 10);
+          // open on movement: low in the far lane, the bus rolling at us down a street that goes on for blocks, the lens
+          // panning with it as it pulls in to the kerb
+          const c0 = { x: bx + fx0 * 15 - sx0 * 2.5, y: groundHeight(bx, bz) + 0.7, z: bz + fz0 * 15 - sz0 * 2.5 };
+          m.shot(c0, { x: bus.v.x, y: 1.6, z: bus.v.z }, { to: { x: c0.x - sx0 * 0.6 - fx0 * 1.4, y: c0.y + 0.55, z: c0.z - sz0 * 0.6 - fz0 * 1.4 }, lookEnt: bus.v, lookH: 1.7, dur: 6.5, fov: 34, sway: 0.4, light: null, kind: 'establish' });
+          m.credit('The Narrows', 'Five years later', 3.6);
+          await m.fade(0, 1.0);
+          await m.until(() => dist2(bus.v.x, bus.v.z, bx, bz) < 5 || m.skipTalk, 5.5);
           bus.drv.halt(99999); bus.v.x = bx; bus.v.z = bz; bus.v.vx = bus.v.vz = 0; bus.v.locked = true;
           if (G.audio) G.audio.playAt('door', bx, 1, bz, 0.8);
-          G.menus.credit('', '');
-          await m.wait(0.7);
+          await m.wait(0.35);
           // he steps down off the bus and looks at the street he grew up on
           const off = { x: stop.x - depot.dir.x * 1.4, z: stop.z - depot.dir.z * 1.4 };
           m.put(P, off.x, off.z, Math.atan2(depot.dir.x, depot.dir.z)); P.ch.visible = true;
           m.frame('low', P, null, { dur: 7 });
+          // two steps out onto the pavement, and he turns to look back up the street he grew up on (and the close-up gets
+          // the whole street behind him instead of the depot wall)
           await m.walk(P, stop.x + depot.dir.x * 0.6, stop.z + depot.dir.z * 0.6, { timeout: 3 });
+          m._pTurn = { x: P.x - fx0 * 30, z: P.z - fz0 * 30 }; await m.wait(0.5);
           m.frame('cu', P, null, { dur: 8, push: 0.1 });
           await m.say('VINCENT', 'Five years. They moved the bus stop, and nothing else.', { ch: P.ch });
           m.cine(false);
@@ -424,15 +433,17 @@ export function defineAct1(S) {
         // ---- the unit: shutter up, the letter
         m.cine(true, { blend: 0.9 });
         m.walk(P, unit.x, unit.z, { timeout: 1.6, yaw: st.faceYaw + Math.PI, anim: 'kneel' }); if (G.audio) G.audio.play('door', 0.6);
-        m.shot({ x: unit.x + 3.2, y: 1.7, z: unit.z + st.dir.z * 4.2 - 1 }, { x: unit.x, y: 0.9, z: unit.z }, { to: { x: unit.x + 2.2, y: 1.2, z: unit.z + st.dir.z * 3 - 1 }, dur: 9, fov: 38, sway: 0.4, light: P });
+        // out on the row, the shutter going up and him kneeling into the dark of the unit, the camera drifting in
+        { const ax = st.dir.z, az = -st.dir.x; m.shot({ x: unit.x + st.dir.x * 4.2 + ax * 2.6, y: 1.6, z: unit.z + st.dir.z * 4.2 + az * 2.6 }, { x: unit.x, y: 0.9, z: unit.z }, { to: { x: unit.x + st.dir.x * 3.0 + ax * 1.8, y: 1.3, z: unit.z + st.dir.z * 3.0 + az * 1.8 }, dur: 9, fov: 36, sway: 0.4, light: P, comp: { a: P, sx: 0.12, sy: 0.02 } }); }
         await m.say('VINCENT', 'My name on the envelope. He still dots the i with a circle.', { ch: P.ch });
         // over his shoulder, down onto the letter in his hands
         { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), lx = fz, lz = -fx, by = P.y;
-          m.shot({ x: P.x - fx * 0.55 + lx * 0.35, y: by + 1.75, z: P.z - fz * 0.55 + lz * 0.35 }, { x: P.x + fx * 0.45, y: by + 0.75, z: P.z + fz * 0.45 }, { to: { x: P.x - fx * 0.45 + lx * 0.3, y: by + 1.62, z: P.z - fz * 0.45 + lz * 0.3 }, dur: 9, fov: 34, sway: 0.3, light: P, focus: 1.1 }); }
+          m.shot({ x: P.x - fx * 0.95 + lx * 0.8, y: by + 1.45, z: P.z - fz * 0.95 + lz * 0.8 }, { x: P.x + fx * 0.45, y: by + 0.7, z: P.z + fz * 0.45 }, { to: { x: P.x - fx * 0.8 + lx * 0.72, y: by + 1.38, z: P.z - fz * 0.8 + lz * 0.72 }, dur: 9, fov: 36, sway: 0.3, light: P, focus: 1.0 }); } // over his shoulder, not over the crown of his head
         P.ch.weapon = 'phone'; m.armed = true; sting('sad');
         await m.say('DANNY', 'Vin. If you are reading this, I was right, and I am sorry. About more than you know.');
         m.frame('cu', P, null, { dur: 16, dist: 0.9, push: 0.12 });
         await m.say('DANNY', 'Meridian is washing the Harbor money through City Hall. I have the proof. A reporter named Elena Reyes has half. This laptop is the other half.');
+        m.frame('profile', P, null, { dur: 10, push: 0.06 }); // a new angle for the second half of the letter
         await m.say('DANNY', 'Do not go to Saint. Whatever he tells you. Whatever he offers. I will explain everything. I should have explained it five years ago.');
         m.frame('ecu', P, null, { dur: 6, push: 0.1 });
         await m.say('VINCENT', 'Five years ago you were nineteen, kid. What did you have to explain?', { ch: P.ch });
@@ -449,7 +460,7 @@ export function defineAct1(S) {
         m.cine(true);
         m.shot({ x: unit.x + st.dir.x * 3 - st.dir.z * 2, y: 1.5, z: unit.z + st.dir.z * 3 + st.dir.x * 2 }, { x: u1.v.x, y: 1.0, z: u1.v.z }, { lookEnt: u1.v, lookH: 1.0, dur: 3, fov: 30, sway: 1.0, light: null });
         await m.wait(1.6);
-        if (roof.length) { const r0 = roof[0]; m.shot({ x: P.x + st.dir.x * 1.5, y: P.y + 1.2, z: P.z + st.dir.z * 1.5 }, { x: r0.x, y: r0.y + 1.4, z: r0.z }, { dur: 2.5, fov: 36, sway: 1.1, light: null }); await m.say('THUG', 'That\'s him! Saint wants the laptop, and he wants him breathing! Mostly!', { ch: r0.ch }); }
+        if (roof.length) { const r0 = roof[0]; m.shot({ x: P.x + st.dir.x * 1.5, y: P.y + 1.2, z: P.z + st.dir.z * 1.5 }, { x: r0.x, y: r0.y + 1.4, z: r0.z }, { dur: 2.5, fov: 22, sway: 1.1, light: null }); await m.say('THUG', 'That\'s him! Saint wants the laptop, and he wants him breathing! Mostly!', { ch: r0.ch }); }
         m.cine(false);
         m.banter([['VINCENT', 'Somebody paid a lot of men to sit on one storage unit.']]);
         const all = [...u1.crew, ...u2.crew, ...roof];
@@ -509,13 +520,14 @@ export function defineAct1(S) {
           const saint = cast(m, 'saint', ...I.at(2.6, 4.6), I.yaw(Math.PI / 2)), deke = cast(m, 'deke', ...I.at(7.9, 2.6), I.yaw(-1.2), { anim: 'idle' }); if (deke.ch) deke.ch.gest = 'arms';
           m.seat(saint, ...I.at(2.6, 4.6), I.yaw(Math.PI / 2), { y: 0.06 });
           m.put(P, ...I.at(5.0, 7.4), I.yaw(Math.PI));
-          m.shot(I.p3(8.9, 2.1, 3.4), I.p3(3.0, 1.2, 5.2), { to: I.p3(8.4, 1.9, 4.1), dur: 9, fov: 44, sway: 0.4, light: saint });
+          // the room, wide, Saint holding court on the sofa as the door opens (framed on him, whatever the room's layout)
+          m.frame('wide', saint, P, { dur: 9 });
           await m.fade(0, 0.6);
           const w = m.walk(P, ...I.at(4.1, 5.85), { timeout: 6 });
           m.stage({ VINCENT: P, SAINT: saint, DEKE: deke }, { face: false, noMaster: true });
           await m.d('SAINT', 'There he is! Somebody turn that down! My brother is home, and I want to hear him say something ungrateful!', { shot: 'hold', gest: 'wave', expr: 'smile', after: () => { if (G.audio) G.audio.setMusic('clubOut'); } });
           // from the glass, Vincent walking in past the table with Saint at the edge of frame
-          m.shot(I.p3(6.3, 1.7, 1.5), I.p3(4.4, 1.45, 6.3), { fov: 36, dur: 6, sway: 0.4, light: P });
+          m.frame('two', P, saint, { dur: 6 });
           await m.d('SAINT', 'Vincent Cross. Five years, and you still walk in like the building owes you money.', { shot: 'hold', to: 'VINCENT' });
           await w; face(P, saint); face(deke, P);
           await m.d('VINCENT', 'Marcus.', { shot: 'low', to: 'SAINT', gest: '', push: 0.1 });

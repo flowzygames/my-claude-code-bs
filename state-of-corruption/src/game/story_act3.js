@@ -5,7 +5,7 @@ import { POI } from '../world/map.js';
 import * as M from '../world/map.js';
 import { dist2, rand, chance, pick, clamp } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { cast, look, at, face, inside, gangCar, deploy, chase, arriveAndDeploy, crewDriver, escort, roadNear, onSet, autopilot, flipCar, scriptedHeli, waves, beat, opening, greet, toDoor, adopt, adoptProp, backToWork, findPerson, companion, skipTo, walkTalk } from './storykit.js';
+import { cast, look, at, face, inside, gangCar, deploy, chase, arriveAndDeploy, crewDriver, escort, roadNear, onSet, autopilot, flipCar, scriptedHeli, waves, beat, opening, greet, toDoor, adopt, adoptProp, backToWork, findPerson, companion, skipTo, walkTalk, reel } from './storykit.js';
 
 // the turnout on Ocean Drive below Cape Light, and the rock itself
 const TURNOUT = { x: 2, z: 1876 }, ROCK = { x: -56, z: 1893 };
@@ -261,8 +261,13 @@ export function defineAct3(S) {
       m.cine(true, { blend: 1.0 }); m.mood('cool');
       m.frame('two', danny, P, { dur: 7 });
       await m.walk(P, danny.x + 0.3, danny.z + 1.9, { timeout: 4, yaw: Math.PI, anim: 'kneel' });
+      // the reveal plays on faces: Danny looking up at the brother he has not seen in five years, then Vincent
+      danny.lookTo = P; if (danny.ch) danny.ch.lookAt = { x: P.x, y: (P.y || 0) + 1.1, z: P.z };
+      m.frame('cu', danny, P, { dur: 7, push: 0.12 });
       await m.say('DANNY', 'Vin? You came back. You actually came back.', { ch: danny.ch });
+      m.frame('cu', P, danny, { dur: 6, push: 0.06 });
       await m.say('VINCENT', 'I got your letter. Can you walk?', { ch: P.ch });
+      if (danny.ch) danny.ch.lookAt = null;
       danny.setState('stand'); m.pose(danny, 'idle'); m.pose(P, 'idle'); face(danny, P);
       await m.say('DANNY', 'I can run. Vin, listen. Before anything else, I have to', { ch: danny.ch });
       const sx = danny.x + 6.5, sz = danny.z + 8.5;
@@ -417,7 +422,7 @@ export function defineAct3(S) {
         ['DANNY', 'The key is in my head. Forty million dollars, and every wire that proves where it came from. Aldane. Brandt. Lang. Saint.', { shot: 'two', expr: 'neutral' }],
         ['DANNY', 'Okafor and Elena can publish, and burn it all down. Or we keep it. The money, the leverage, the whole city on a string. Or you forget all of it, and go and finish things with Saint.', { shot: 'cu' }],
         ['DANNY', 'I have made every big choice in this family for five years, and I was wrong every time. This one is yours.', { shot: 'ecu', gest: '' }],
-      ], { face: false, side: -1, keep: true });
+      ], { face: false, side: -1, keep: true, eyeLine: true }); // side by side looking out to sea: singles from along the line between them, the water behind
       const opts = [{ label: 'REVENGE — Saint Hale answers for all of it.', hint: 'Assault the Hale estate' }];
       const canPower = S.trust.petrov >= 20 || S.trust.saint >= 20, canRed = S.trust.okafor >= 15;
       opts.push({ label: canPower ? 'POWER — Take the throne. The money stays ours.' : 'POWER — (No one would follow you. Earn Petrov\'s or Saint\'s trust.)', hint: canPower ? 'Seize Club Elysium and deal with Lang' : 'Unavailable' });
@@ -521,14 +526,19 @@ export function defineAct3(S) {
       await epilogueOpen(m);
       G.sky.setTime(6.3); G.sky.setWeather('clear', true, true); P.teleport(1300, 1700, 0); P.ch.visible = false;
       await m.fade(0, 1.5); sting('sad');
-      m.shot({ x: 1340, y: 26, z: 2230 }, { x: 1300, y: 20, z: 2040 }, { fov: 44, to: { x: 1400, y: 60, z: 2330 }, toLook: { x: 1000, y: 80, z: 1100 }, dur: 22, ease: false, sway: 0.15 });
-      if (S.flags.saintDead) await m.say('VINCENT', 'Marcus Hale died on the airport road, still explaining himself.');
-      else await m.say('VINCENT', 'They found Saint where I left him. Okafor got her arrest. I got to keep my hands the way they were.');
-      await m.say('VINCENT', 'Lang kept her tower. Aldane kept his podium. The Harbor project broke ground in the spring.');
-      if (S.flags.mayor === 'left') await m.say('VINCENT', 'Aldane walked the four miles. He tells it now as a story about courage.');
-      await m.say('VINCENT', 'Danny and I took the Brigand over the Halloran at sunrise. He drove. I let him.');
-      if (jx) await m.say('VINCENT', 'Jax sends pictures of the garage. He is painting it the wrong blue. Rosa says to leave him alone.');
-      await m.say('VINCENT', 'I came home to bury one man. The city didn\'t even slow down to watch.');
+      // the bridge at sunrise, the tower, the Narrows waking up
+      await reel(m, [
+        () => m.shot({ x: 1340, y: 26, z: 2230 }, { x: 1300, y: 20, z: 2040 }, { fov: 44, to: { x: 1380, y: 48, z: 2300 }, toLook: { x: 1100, y: 70, z: 1500 }, dur: 11, ease: false, sway: 0.15, kind: 'aerial' }),
+        () => m.establish(POI.meridian, { r: 70, h: 60, r1: 40, h1: 90, lookY: 40, lookY0: 20, dur: 10, fov: 46 }),
+        () => m.establish(POI.rosa, { r: 30, h: 14, r1: 14, h1: 4, dur: 10, lookY: 2.4 }),
+      ], [
+        S.flags.saintDead ? ['VINCENT', 'Marcus Hale died on the airport road, still explaining himself.'] : ['VINCENT', 'They found Saint where I left him. Okafor got her arrest. I got to keep my hands the way they were.'],
+        ['VINCENT', 'Lang kept her tower. Aldane kept his podium. The Harbor project broke ground in the spring.'],
+        S.flags.mayor === 'left' ? ['VINCENT', 'Aldane walked the four miles. He tells it now as a story about courage.'] : null,
+        ['VINCENT', 'Danny and I took the Brigand over the Halloran at sunrise. He drove. I let him.'],
+        jx ? ['VINCENT', 'Jax sends pictures of the garage. He is painting it the wrong blue. Rosa says to leave him alone.'] : null,
+        ['VINCENT', 'I came home to bury one man. The city didn\'t even slow down to watch.'],
+      ]);
       await credits(m, 'REVENGE');
       m.reward(20000, 300);
     } });
@@ -607,13 +617,20 @@ export function defineAct3(S) {
       await epilogueOpen(m);
       G.sky.setTime(21.5); G.sky.setWeather('clear', true, true); P.teleport(860, 960, 0); P.ch.visible = false;
       await m.fade(0, 1.5); sting('low');
-      m.shot({ x: 700, y: 120, z: 1100 }, { x: 860, y: 180, z: 850 }, { fov: 40, to: { x: 780, y: 250, z: 960 }, toLook: { x: 600, y: 20, z: 1300 }, dur: 24, ease: false, sway: 0.15 });
-      await m.say('VINCENT', 'They gave me an office on the fortieth floor. You can see the Narrows from it, if you lean.');
-      await m.say('VINCENT', 'Petrov has his docks. Lang has her mayor. I have everything Saint had. Including the look on his face.');
-      await m.say('VINCENT', 'Danny took a job in another city. He writes every week. I have answered three.');
-      if (S.flags.jax === 'gone') await m.say('VINCENT', 'Jax never came back. Rosa still sets out his plate on Sundays.');
-      await m.say('VINCENT', 'Rosa still pours my coffee. She doesn\'t sit down with me any more.');
-      await m.say('VINCENT', 'Dad used to say an engine doesn\'t care who turns the key. It turns out a city doesn\'t either.');
+      // the tower at night, the docks, the club, and last of all the diner he can't go into any more
+      await reel(m, [
+        () => m.shot({ x: 700, y: 120, z: 1100 }, { x: 860, y: 180, z: 850 }, { fov: 40, to: { x: 760, y: 190, z: 1000 }, toLook: { x: 860, y: 200, z: 850 }, dur: 10, ease: false, sway: 0.15, kind: 'aerial' }),
+        () => m.establish(POI.halcyon, { r: 40, h: 20, r1: 18, h1: 6, dur: 9, lookY: 2 }),
+        () => m.establish(POI.elysium, { r: 36, h: 14, r1: 15, h1: 3, dur: 9, lookY: 3 }),
+        () => m.establish(POI.rosa, { r: 28, h: 10, r1: 12, h1: 2.6, dur: 10, lookY: 2.2 }),
+      ], [
+        ['VINCENT', 'They gave me an office on the fortieth floor. You can see the Narrows from it, if you lean.'],
+        ['VINCENT', 'Petrov has his docks. Lang has her mayor. I have everything Saint had. Including the look on his face.'],
+        ['VINCENT', 'Danny took a job in another city. He writes every week. I have answered three.'],
+        S.flags.jax === 'gone' ? ['VINCENT', 'Jax never came back. Rosa still sets out his plate on Sundays.'] : null,
+        ['VINCENT', 'Rosa still pours my coffee. She doesn\'t sit down with me any more.'],
+        ['VINCENT', 'Dad used to say an engine doesn\'t care who turns the key. It turns out a city doesn\'t either.'],
+      ]);
       await credits(m, 'POWER');
       m.reward(75000, 400);
     } });
@@ -727,13 +744,19 @@ export function defineAct3(S) {
       await epilogueOpen(m);
       G.sky.setTime(7.4); G.sky.setWeather('clear', true, true); const g = POI.crossauto; P.teleport(g.front.x, g.front.z + 3, 0); P.ch.visible = false;
       await m.fade(0, 1.5); sting('warm');
-      m.shot({ x: g.door.x + g.dir.x * 24 + 12, y: 3.2, z: g.door.z + g.dir.z * 24 }, { x: g.door.x, y: 4.2, z: g.door.z }, { fov: 40, to: { x: g.door.x + g.dir.x * 15 + 5, y: 2.2, z: g.door.z + g.dir.z * 15 }, dur: 24, sway: 0.15 });
-      await m.say('NEWS', 'Mayor Thomas Aldane resigned this morning. Police Chief Harlan Brandt and Meridian chief executive Victoria Lang were arraigned on sixty-one counts.', { fx: 'radio' });
-      await m.say('VINCENT', 'Saint took a plea. Twenty years. He sends postcards. I don\'t answer. I keep them, though.');
-      await m.say('VINCENT', 'The city gave the garage back. Danny does the books. I do the engines. Rosa does the yelling.');
-      if (S.flags.photos === 'okafor') await m.say('VINCENT', 'Okafor framed the picture of Pruitt and his envelope. It hangs over her desk.');
-      if (S.flags.jax === 'forgiven') await m.say('VINCENT', 'Jax works the front. Rosa makes him wash dishes on Sundays. He says it\'s the best deal he ever got.');
-      await m.say('VINCENT', 'Port Valencia isn\'t clean. It\'s just a little harder to buy. Some mornings, that\'s enough.');
+      // the paper on the street, the diner, and home: the garage with the shutter up
+      await reel(m, [
+        () => m.establish(POI.ledger, { r: 34, h: 16, r1: 15, h1: 3, dur: 10, lookY: 3 }),
+        () => m.establish(POI.rosa, { r: 28, h: 10, r1: 12, h1: 2.6, dur: 10, lookY: 2.2 }),
+        () => m.shot({ x: g.door.x + g.dir.x * 24 + 12, y: 3.2, z: g.door.z + g.dir.z * 24 }, { x: g.door.x, y: 4.2, z: g.door.z }, { fov: 40, to: { x: g.door.x + g.dir.x * 15 + 5, y: 2.2, z: g.door.z + g.dir.z * 15 }, dur: 12, sway: 0.15 }),
+      ], [
+        ['NEWS', 'Mayor Thomas Aldane resigned this morning. Police Chief Harlan Brandt and Meridian chief executive Victoria Lang were arraigned on sixty-one counts.', { fx: 'radio' }],
+        ['VINCENT', 'Saint took a plea. Twenty years. He sends postcards. I don\'t answer. I keep them, though.'],
+        ['VINCENT', 'The city gave the garage back. Danny does the books. I do the engines. Rosa does the yelling.'],
+        S.flags.photos === 'okafor' ? ['VINCENT', 'Okafor framed the picture of Pruitt and his envelope. It hangs over her desk.'] : null,
+        S.flags.jax === 'forgiven' ? ['VINCENT', 'Jax works the front. Rosa makes him wash dishes on Sundays. He says it\'s the best deal he ever got.'] : null,
+        ['VINCENT', 'Port Valencia isn\'t clean. It\'s just a little harder to buy. Some mornings, that\'s enough.'],
+      ]);
       await credits(m, 'REDEMPTION');
       m.reward(30000, 500);
     } });

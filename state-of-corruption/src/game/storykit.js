@@ -522,3 +522,14 @@ export async function beat(m, fn, o = {}) {
 }
 // a gameplay cutaway (no letterbox, the player keeps control): m.cutaway(entity | point, { dur, lookH, fov })
 export const cutaway = (m, what, o) => m.cutaway(what, o);
+
+// An epilogue told over the city: voice-over lines spread across a few shots instead of one long hold (a new shot every
+// line or two). shots: functions that frame a shot; lines: [[NAME, 'text', { fx }], ...] (nulls are skipped).
+export async function reel(m, shots, lines) {
+  const L = lines.filter(Boolean), n = L.length, k = shots.length; let cur = -1;
+  for (let i = 0; i < n; i++) {
+    const j = Math.min(k - 1, Math.floor((i * k) / Math.max(1, n)));
+    if (j !== cur && !m.skipTalk) { cur = j; shots[j](); }
+    await m.say(L[i][0], L[i][1], L[i][2] || {});
+  }
+}
