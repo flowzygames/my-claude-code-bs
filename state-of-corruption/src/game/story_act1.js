@@ -438,11 +438,12 @@ export function defineAct1(S) {
         await m.say('VINCENT', 'My name on the envelope. He still dots the i with a circle.', { ch: P.ch });
         // over his shoulder, down onto the letter in his hands
         { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), lx = fz, lz = -fx, by = P.y;
-          m.shot({ x: P.x - fx * 0.4 + lx * 0.62, y: by + 1.5, z: P.z - fz * 0.4 + lz * 0.62 }, { x: P.x + fx * 0.4, y: by + 0.72, z: P.z + fz * 0.4 }, { to: { x: P.x - fx * 0.3 + lx * 0.55, y: by + 1.42, z: P.z - fz * 0.3 + lz * 0.55 }, dur: 9, fov: 36, sway: 0.3, light: P, focus: 1.0 }); } // over his shoulder, not over the crown of his head
+          m.shot({ x: P.x - fx * 0.95 + lx * 0.8, y: by + 1.45, z: P.z - fz * 0.95 + lz * 0.8 }, { x: P.x + fx * 0.45, y: by + 0.7, z: P.z + fz * 0.45 }, { to: { x: P.x - fx * 0.8 + lx * 0.72, y: by + 1.38, z: P.z - fz * 0.8 + lz * 0.72 }, dur: 9, fov: 36, sway: 0.3, light: P, focus: 1.0 }); } // over his shoulder, not over the crown of his head
         P.ch.weapon = 'phone'; m.armed = true; sting('sad');
         await m.say('DANNY', 'Vin. If you are reading this, I was right, and I am sorry. About more than you know.');
         m.frame('cu', P, null, { dur: 16, dist: 0.9, push: 0.12 });
         await m.say('DANNY', 'Meridian is washing the Harbor money through City Hall. I have the proof. A reporter named Elena Reyes has half. This laptop is the other half.');
+        m.frame('profile', P, null, { dur: 10, push: 0.06 }); // a new angle for the second half of the letter
         await m.say('DANNY', 'Do not go to Saint. Whatever he tells you. Whatever he offers. I will explain everything. I should have explained it five years ago.');
         m.frame('ecu', P, null, { dur: 6, push: 0.1 });
         await m.say('VINCENT', 'Five years ago you were nineteen, kid. What did you have to explain?', { ch: P.ch });
