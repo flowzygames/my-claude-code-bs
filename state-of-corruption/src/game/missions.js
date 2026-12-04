@@ -848,7 +848,7 @@ export class MissionCtx {
     let O = null;
     if (st && S) O = (dir.to && st.actors[dir.to]) || (st.last && st.last !== S ? st.last : null) || (st.prev && st.prev !== S ? st.prev : null) || st.list.find((a) => a !== S) || null;
     if (S && S.ch) {
-      S.ch.gest = dir.gest ?? 'talk'; if (dir.expr) S.ch.expr = dir.expr;
+      S.ch.gest = dir.gest ?? ''; if (dir.expr) S.ch.expr = dir.expr; // no gesture named: the rig picks its own as the line goes (explain, beats on the stresses, a shrug, rests)
       if (dir.anim) this.pose(S, dir.anim);
       else if (S !== this.P && !this.pins.has(S) && (!S.idleAnim || S.idleAnim === 'idle')) { S._talkBase = true; S.idleAnim = 'talk'; }
     }
@@ -865,7 +865,7 @@ export class MissionCtx {
     else if (type === 'hold' && S && this.shotAnim && this.shotAnim.comp && this.shotAnim.comp.b) { this.shotAnim.light = S; this.shotAnim.focusEnt = S; } // a held two-shot: the light and the focus find whoever is talking
     // long lines on automatic coverage cut away to the listener for the second half
     let cut = null;
-    if ((!dir.shot || dir.react) && !dir.noCut && S && O && st && text.length > 92 && O.ch && !O.hidden) cut = { at: 0.56, fn: () => { if (!this.skipTalk && this.cineOn) this.frame('cu', O, S, { dur: 7, still: true }); } };
+    if ((((!dir.shot || dir.react) && text.length > 92) || (typeof dir.shot === 'string' && dir.shot !== 'hold' && text.length > 125)) && !dir.noCut && S && O && st && O.ch && !O.hidden) cut = { at: text.length > 125 ? 0.6 : 0.56, fn: () => { if (!this.skipTalk && this.cineOn) this.frame('cu', O, S, { dur: 7, still: true }); } };
     // the listener takes it in: a nod on every other longer line that is not a threat or a fright
     const cues = [];
     if (S && O && O.ch && O !== S && st && text.length >= 48 && dir.expr !== 'angry' && dir.expr !== 'fear' && st.n % 2 === 1) cues.push({ at: 0.6, fn: () => { if (O.ch && !O.ch.gest && !this.skipTalk) { O.ch.gest = 'nod'; this.later(1.2, () => { if (O.ch && O.ch.gest === 'nod') O.ch.gest = ''; }); } } });
