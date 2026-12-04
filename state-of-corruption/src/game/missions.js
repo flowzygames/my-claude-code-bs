@@ -138,14 +138,14 @@ const LENS = {
 const v3 = (x, y, z) => ({ x, y, z });
 // A candidate shot of subject S (optionally against O). N is the side of the conversation axis the camera lives on.
 // alt picks a variation (angle and distance) when the first choice is blocked. Returns { pos, to, fov, fov1, comp, focus, look }.
-function buildShot(type, S, O, N, flip, k, alt = 0) {
+function buildShot(type, S, O, N, flip, k, alt = 0, eyeLine = false) {
   const e = eyeOf(S), o = O && O !== S ? eyeOf(O) : null;
   let ux, uz, d;
   if (o) { ux = o.x - e.x; uz = o.z - e.z; d = Math.hypot(ux, uz) || 1; ux /= d; uz /= d; }
   else { const y = S.ch ? S.ch.yaw : (S.yaw || 0); ux = Math.sin(y); uz = Math.cos(y); d = 2.2; }
   // two people side by side looking out at something (a rail, the sea, a windscreen) are not facing each other: a single
   // is shot from where the face actually points, turned a little towards the other person, never from beside the ear
-  if (o && (type === 'cu' || type === 'ecu' || type === 'low' || type === 'high')) {
+  if (o && !eyeLine && (type === 'cu' || type === 'ecu' || type === 'low' || type === 'high')) {
     const y = S.ch ? S.ch.yaw : (S.yaw || 0), fx = Math.sin(y), fz = Math.cos(y);
     if (fx * ux + fz * uz < 0.35) { const bx = fx + ux * 0.45, bz = fz + uz * 0.45, bl = Math.hypot(bx, bz) || 1; ux = bx / bl; uz = bz / bl; }
   }
@@ -651,7 +651,7 @@ export class MissionCtx {
     for (const flip of [1, -1]) for (const k of [1, 0.84, 1.18, 0.7]) for (let alt = 0; alt < 5; alt++) tries.push([flip, k, alt]);
     for (const [flip, k, alt] of tries) {
       if (nOk >= 7 || (nOk >= 3 && flip < 0 && best && best.flip > 0)) break;
-      const sh = buildShot(type, S, O, N, flip * (o.side || 1), k * (o.dist || 1), alt);
+      const sh = buildShot(type, S, O, N, flip * (o.side || 1), k * (o.dist || 1), alt, !!(st && st.o.eyeLine));
       first = first || sh;
       if (!clearCam(sh.pos, sh.look, list, fg, sh.subj, o.car)) continue;
       nOk++; sh.flip = flip;
@@ -666,7 +666,7 @@ export class MissionCtx {
       if (sc > bs) { bs = sc; best = sh; }
     }
     // nothing clean: the best position that at least sees the face (a prop or a car edge in frame beats a crane shot of the pavement)
-    if (!best) { for (const [flip, k, alt] of tries) { const sh = buildShot(type, S, O, N, flip * (o.side || 1), k * (o.dist || 1), alt); if (!clearCam(sh.pos, sh.look, list, fg, sh.subj, o.car, true)) continue; const sc = -Math.abs(k - 1) * 2.2 - alt * 0.25 - (flip < 0 ? 2.5 : 0); if (sc > bs) { bs = sc; best = sh; } } }
+    if (!best) { for (const [flip, k, alt] of tries) { const sh = buildShot(type, S, O, N, flip * (o.side || 1), k * (o.dist || 1), alt, !!(st && st.o.eyeLine)); if (!clearCam(sh.pos, sh.look, list, fg, sh.subj, o.car, true)) continue; const sc = -Math.abs(k - 1) * 2.2 - alt * 0.25 - (flip < 0 ? 2.5 : 0); if (sc > bs) { bs = sc; best = sh; } } }
     if (!best && type !== 'high') { for (const alt of [0, 1, 2]) { const sh = buildShot('high', S, O, N, 1, 0.8, alt); if (clearCam(sh.pos, sh.look, list, null, sh.subj, o.car)) { best = sh; break; } } }
     best = best || first;
     if (best.to && !clearCam(best.to, best.look, list, fg, best.subj, o.car)) best.to = null;

@@ -422,7 +422,7 @@ export function defineAct3(S) {
         ['DANNY', 'The key is in my head. Forty million dollars, and every wire that proves where it came from. Aldane. Brandt. Lang. Saint.', { shot: 'two', expr: 'neutral' }],
         ['DANNY', 'Okafor and Elena can publish, and burn it all down. Or we keep it. The money, the leverage, the whole city on a string. Or you forget all of it, and go and finish things with Saint.', { shot: 'cu' }],
         ['DANNY', 'I have made every big choice in this family for five years, and I was wrong every time. This one is yours.', { shot: 'ecu', gest: '' }],
-      ], { face: false, side: -1, keep: true });
+      ], { face: false, side: -1, keep: true, eyeLine: true }); // side by side looking out to sea: singles from along the line between them, the water behind
       const opts = [{ label: 'REVENGE — Saint Hale answers for all of it.', hint: 'Assault the Hale estate' }];
       const canPower = S.trust.petrov >= 20 || S.trust.saint >= 20, canRed = S.trust.okafor >= 15;
       opts.push({ label: canPower ? 'POWER — Take the throne. The money stays ours.' : 'POWER — (No one would follow you. Earn Petrov\'s or Saint\'s trust.)', hint: canPower ? 'Seize Club Elysium and deal with Lang' : 'Unavailable' });
