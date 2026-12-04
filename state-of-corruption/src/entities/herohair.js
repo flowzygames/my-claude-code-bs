@@ -5,7 +5,7 @@
 // (a dense inner layer that hides the scalp, then thinner, looser ones) give volume and broken silhouettes. Brow and
 // beard hairs are short cards rooted on skin vertices; they copy those vertices' morph deltas, so they follow the face.
 import * as THREE from 'three';
-import { hairMaterial, shellMaterial } from './heroshader.js';
+import { hairMaterial, shellMaterial, hairVolumeMaterial } from './heroshader.js';
 import { hairTexture } from './herotex.js';
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -114,6 +114,19 @@ function scalpRoots(H, P, spacing, R, filter) {
 
 // ---------------------------------------------------------------------------------------------------------------
 const WHORL = [0.012, 0.106, -0.112];
+// the hair's mass over the scalp (metres above the skin), by style: fuller on top, a lift at the front
+const TOP = (p) => smooth(0.025, 0.105, p[1]), FRONT = (p) => smooth(-0.075, -0.005, p[2]);
+const VOL = {
+  short: (p) => 0.0042 + 0.0085 * TOP(p) + 0.005 * TOP(p) * FRONT(p),
+  slick: (p) => 0.0034 + 0.0062 * TOP(p) + 0.002 * FRONT(p) * TOP(p),
+  curly: (p) => 0.0075 + 0.0115 * TOP(p) + 0.003 * FRONT(p),
+  natural: (p) => 0.0105 + 0.0125 * TOP(p),
+  bob: (p) => 0.0055 + 0.0075 * TOP(p),
+  bun: (p) => 0.0032 + 0.0026 * TOP(p),
+  ponytail: (p) => 0.0032 + 0.0026 * TOP(p),
+  balding: (p) => 0.0018 + 0.001 * TOP(p),
+  spiky: (p) => 0.0042 + 0.0035 * TOP(p),
+};
 function styleOf(P) {
   const s = P.hairStyle, part = P.part ?? 0.025;
   const away = (p) => v3.sub(p, WHORL);
@@ -147,19 +160,25 @@ export function buildHair(H, P, o = {}) {
   const S = styleOf(P);
   if (S) {
     const C = new Cards(), hl = (p) => (!P.hat || p[1] < hatLine(p, P) + 0.004) && (!S.only || S.only(p));
-    for (let li = 0; li < S.layers.length; li++) {
-      const [spacing, off, shade] = S.layers[li];
-      const roots = scalpRoots(H, P, spacing, R, hl);
+    // the mass: a solid, strand-shaded shell whose edge dissolves into the hairline (hats press it flat)
+    const vol = VOL[P.hairStyle] && !S.crop ? (P.hat ? (p) => Math.min(0.003, VOL[P.hairStyle](p)) : VOL[P.hairStyle]) : null;
+    if (vol) { const g = volumeGeometry(H, P, vol, (p, n) => v3.norm(S.flow(p, n || [0, 1, 0])), hl); if (g) push('volume', g, hairVolumeMaterial({ color: P.hair, a2c: o.a2c, curly: S.tex === 'curly', specAmt: P.hairSpec ?? (S.tex === 'curly' ? 0.4 : 0.85) }), true, true); }
+    const layers = vol ? S.layers.slice(1) : S.layers;
+    for (let li = 0; li < layers.length; li++) {
+      const [spacing, off, shade] = layers[li];
+      const roots = scalpRoots(H, P, spacing * (vol ? 0.85 : 1), R, hl);
       for (const r of roots) {
-        let len = S.len(r.p) * (0.85 + R() * 0.3) * (li === 0 ? 0.92 : 1);
+        let len = S.len(r.p) * (0.85 + R() * 0.3) * (li === 0 && !vol ? 0.92 : 1);
         if (P.hat) len = Math.min(len, 0.03);
         const jit = S.jitter || 0.15, ph = R() * 6;
         const flow = (p, n) => { const f = v3.norm(S.flow(p, n)); return v3.norm([f[0] + (R() - 0.5) * jit * 0.3, f[1] + (R() - 0.5) * jit * 0.2, f[2] + (R() - 0.5) * jit * 0.3]); };
         const front = S.frontLift && r.p[2] > -0.02 && r.p[1] < P.hlFront + 0.016 ? S.frontLift : 0;
-        const st = grow(r.p, r.n, flow, { off: off + li * 0.0008, len, segs: S.segs, steer: S.steer, grav: S.grav, lift: (S.lift || 0) + front, curl: S.curl || 0, ph, hug: front ? 0.15 : S.hug ?? 0.6 });
+        // over a volume the cards ride on its surface (a little inside it, so their roots never show)
+        const base = vol ? vol(r.p) * smooth(0.5, 1, hairCover(r.p, P)) * 0.8 : 0;
+        const st = grow(r.p, r.n, flow, { off: off * (vol ? 0.5 : 1) + base + li * 0.0008, len, segs: S.segs, steer: S.steer, grav: S.grav, lift: (S.lift || 0) + front, curl: S.curl || 0, ph, hug: front ? 0.15 : S.hug ?? 0.6 });
         if (S.besideFace) for (let i = 1; i < st.pts.length; i++) { const q = st.pts[i]; if (P.bangs && r.p[2] > -0.03 && Math.abs(r.p[0]) < 0.05) { if (q[1] < 0.026) { st.pts.length = Math.max(2, i); st.nrm.length = st.pts.length; break; } continue; } if (q[1] < 0.035 && q[2] > -0.045) { const ax = Math.abs(q[0]), need = 0.07 + 0.006 * (1 - Math.max(0, q[2] + 0.045) / 0.09); if (ax < need) q[0] = Math.sign(q[0] || 1) * need; } }
         if (S.curlIn) { const M = st.pts.length; for (let i = Math.floor(M * 0.7); i < M; i++) { const k = (i - M * 0.7) / (M * 0.3); st.pts[i] = [st.pts[i][0] * (1 - 0.12 * k * k), st.pts[i][1] + 0.004 * k * k, st.pts[i][2] + 0.006 * k * k]; } }
-        const w = S.w[0] * (1.15 - 0.2 * li) * (0.8 + R() * 0.4);
+        const w = S.w[0] * (1.15 - 0.2 * li) * (0.8 + R() * 0.4) * (vol ? 0.72 : 1); // finer locks over a volume
         C.add({ pts: st.pts, nrm: st.nrm, w0: w, w1: w * (S.w[1] / S.w[0]), layer: shade, twist: li > 0 ? (R() - 0.5) * 0.8 : 0 }, R);
       }
     }
@@ -207,6 +226,34 @@ export function buildHair(H, P, o = {}) {
   if (P.glasses) for (const g of glassesGeometry(H, P)) push(g.name, g.geo, g.mat, false, false);
   void hairTexture;
   return { meshes, tris };
+}
+
+// hair volume: the scalp triangles lifted by the style's thickness, fading to the skin (and to nothing) at the
+// hairline. Each vertex carries its rest root (for the strand noise), the flow direction and its coverage; morphs
+// follow the skin so the hairline moves with the brows.
+function volumeGeometry(H, P, thick, flow, keep) {
+  const pos = H.restPos, nrm = H.geo.attributes.normal.array, idx = H.geo.index.array, nV = H.I.nVert, grp = H.geo.groups[0];
+  const cov = new Map(), cOf = (v) => { if (!cov.has(v)) { const p = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]]; cov.set(v, keep(p) ? hairCover(p, P) : 0); } return cov.get(v); };
+  const tris = [];
+  for (let k = grp.start; k < grp.start + grp.count; k += 3) { const a = idx[k], b = idx[k + 1], c = idx[k + 2]; if (a >= nV || b >= nV || c >= nV) continue; if (Math.max(cOf(a), cOf(b), cOf(c)) > 0.03) tris.push(a, b, c); }
+  if (!tris.length) return null;
+  const verts = [...new Set(tris)], map = new Map(verts.map((v, i) => [v, i])), n = verts.length;
+  const Pp = new Float32Array(n * 3), RT = new Float32Array(n * 3), HT = new Float32Array(n * 3), SH = new Float32Array(n * 2), HR = new Float32Array(n * 2), anchor = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const v = verts[i], p = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]], nn = [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]], c = cOf(v);
+    const t = 0.0004 + thick(p) * smooth(0.0, 0.75, c);
+    Pp.set([p[0] + nn[0] * t, p[1] + nn[1] * t, p[2] + nn[2] * t], i * 3); RT.set(p, i * 3); HT.set(tangent(flow(p, nn), nn), i * 3);
+    SH[i * 2] = c; SH[i * 2 + 1] = t; HR[i * 2] = 0.85; HR[i * 2 + 1] = 0.5; anchor[i] = v;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(Pp, 3)); g.setAttribute('aRoot', new THREE.BufferAttribute(RT, 3)); g.setAttribute('aHT', new THREE.BufferAttribute(HT, 3));
+  g.setAttribute('aSh', new THREE.BufferAttribute(SH, 2)); g.setAttribute('aHR', new THREE.BufferAttribute(HR, 2)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  g.setIndex(tris.map((v) => map.get(v))); g.computeVertexNormals();
+  const mp = H.geo.morphAttributes.position;
+  g.morphAttributes.position = mp.map((src) => { const d = new Float32Array(n * 3); for (let k = 0; k < n; k++) { const a = anchor[k]; d[k * 3] = src.array[a * 3]; d[k * 3 + 1] = src.array[a * 3 + 1]; d[k * 3 + 2] = src.array[a * 3 + 2]; } const b = new THREE.BufferAttribute(d, 3); b.name = src.name; return b; });
+  g.morphTargetsRelative = true;
+  g.computeBoundingSphere(); g.boundingSphere.radius += 0.03;
+  return g;
 }
 
 // fur shells: the skin triangles where dens > 0, repeated in layers above the skin. Each vertex keeps its rest root

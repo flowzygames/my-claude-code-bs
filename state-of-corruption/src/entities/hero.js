@@ -17,7 +17,7 @@ import { G } from '../g.js';
 import { buildHero, SHAPES } from './heromesh.js';
 import { castParams, shadeParams, CAST_IDS } from './heroparams.js';
 import { bakeSkin } from './herotex.js';
-import { skinMaterial, eyeMaterial, eyeGeometry, lashMaterial, mouthMaterial, teethMaterial, tongueMaterial } from './heroshader.js';
+import { skinMaterial, eyeMaterial, eyeGeometry, lashMaterial, mouthMaterial, teethMaterial, tongueMaterial, DITHER_U } from './heroshader.js';
 import { buildHair } from './herohair.js';
 
 const SI = Object.fromEntries(SHAPES.map((s, i) => [s, i]));
@@ -99,6 +99,7 @@ export class Heroes {
   // ---------------------------------------------------------------------------------------------------------------
   update(dt, cam) {
     this.t += dt;
+    { const p = G.gfx && G.gfx.post; DITHER_U.uDitherOn.value = p && p.taaOn ? 1 : 0; DITHER_U.uDitherT.value = p ? p.frame % 64 : 0; }
     if (!this.enabled || !G.chars) { this._releaseAll(); return; }
     if (G.noRender) { // headless runs: keep building the cast's assets, attach nothing
       this._releaseAll();
@@ -113,7 +114,9 @@ export class Heroes {
     const want = [];
     for (const c of G.chars.list) {
       const id = this.castOf(c); if (!id) continue;
-      if (this.assets.get(id) === undefined) this.request(id, c.look);
+      const as = this.assets.get(id);
+      if (as === undefined) this.request(id, c.look);
+      else if (as && c.look.skin !== as.P.skin) { if (!c.look.castId) c.look.castId = id; c.look.skin = as.P.skin; } // the body (neck, chest, hands) wears the head's skin tone
       const node = c.headNode ? c.headNode() : null;
       const live = node && node.visible !== false && node.userData && node.userData.frame === G.frame;
       if (!live) continue;
@@ -167,7 +170,7 @@ export class Heroes {
       const e = new THREE.Mesh(this.eyeGeo, m); e.position.set(a.H.L.eye[0] * s, a.H.L.eye[1], a.H.L.eye[2]); e.name = 'heroEye'; face.add(e); eyes.push(e);
     }
     const hair = [];
-    for (const h of a.hair.meshes) { const m = new THREE.Mesh(h.geo, h.mat); m.castShadow = !!(G.quality && G.quality.shadows) && h.shadow; m.name = 'heroHair:' + h.name; if (h.morph) m.morphTargetInfluences = head.morphTargetInfluences; face.add(m); hair.push(m); }
+    for (const h of a.hair.meshes) { const m = new THREE.Mesh(h.geo, h.mat); m.castShadow = !!(G.quality && G.quality.shadows) && h.shadow; m.name = 'heroHair:' + h.name; if (h.mat.userData.depth) m.customDepthMaterial = h.mat.userData.depth; if (h.morph) m.morphTargetInfluences = head.morphTargetInfluences; face.add(m); hair.push(m); }
     this.scene.add(root);
     c.hideHead = true;
     const calls = a.H.geo.groups.length + 2 + a.hair.meshes.length;

@@ -153,23 +153,23 @@ void main(){
   vec3 base = uSkin;
   // melanin and blood variation at three scales
   float blot = fbm(p * 60.0 + uSeedV) - 0.5, mott = fbm(p * 240.0 + 3.0) - 0.5;
-  base *= 1.0 + blot * 0.1 + mott * 0.05;
+  base *= 1.0 + blot * 0.06 + mott * 0.025; // gentle: blotchy skin reads as dirt or bruising at close range
   // blood: cheeks, nose, ears, chin, and around the eyes
   float cheeks = exp(-pow((ax - 0.04) / 0.018, 2.0) - pow((p.y + 0.028) / 0.017, 2.0)) * smoothstep(-0.03, 0.0, p.z);
   float noseR = exp(-pow(ax / 0.012, 2.0) - pow((p.y - uNose.y) / 0.012, 2.0)) * smoothstep(0.0, 0.02, p.z);
   float chin = exp(-pow(ax / 0.016, 2.0) - pow((p.y + 0.1) / 0.012, 2.0)) * smoothstep(-0.01, 0.01, p.z);
   float eyesR = exp(-pow((ax - uEye.x + 0.014) / 0.006, 2.0) - pow(fy / 0.006, 2.0));
-  float blood = (0.55 * cheeks + 0.5 * noseR + 0.25 * chin + 0.6 * vEar + 0.35 * eyesR) * (0.6 + 0.8 * red) * (1.0 + 0.5 * (fbm(p * 140.0) - 0.5));
+  float blood = (0.5 * cheeks + 0.4 * noseR + 0.2 * chin + 0.5 * vEar + 0.12 * eyesR) * (0.6 + 0.8 * red) * (1.0 + 0.5 * (fbm(p * 140.0) - 0.5));
   vec3 bloodTint = mix(vec3(1.0, 0.55, 0.5), vec3(1.0, 0.78, 0.74), mel);
   base = mix(base, base * bloodTint * 1.04, clamp(blood * (1.0 - 0.6 * mel), 0.0, 0.85));
   // forehead and temples a little paler/yellower, neck slightly lighter and less red
   base *= mix(vec3(1.0), vec3(1.02, 1.0, 0.95), smoothstep(0.02, 0.05, fy) * (1.0 - mel * 0.5));
   // under-eye: thin skin over the orbicularis — darker and violet
   float uEyeM = exp(-pow((ax - uEye.x + 0.002) / 0.012, 2.0) - pow((fy + 0.0125) / 0.0045, 2.0)) * smoothstep(-0.01, 0.0, p.z - 0.0);
-  base = mix(base, base * mix(vec3(0.78, 0.68, 0.74), vec3(0.8, 0.72, 0.72), mel), clamp(uEyeM * (0.55 + 0.6 * age + 0.3 * mel), 0.0, 0.9));
+  base = mix(base, base * mix(vec3(0.86, 0.79, 0.82), vec3(0.87, 0.81, 0.8), mel), clamp(uEyeM * (0.22 + 0.3 * age + 0.15 * mel), 0.0, 0.6)); // a hint, not a black eye
   // upper lids and lid margins slightly darker / pinker
   float lidM = exp(-pow((ax - uEye.x) / 0.013, 2.0) - pow((fy - 0.0075) / 0.0045, 2.0));
-  base = mix(base, base * vec3(0.9, 0.8, 0.8), lidM * 0.45);
+  base = mix(base, base * vec3(0.92, 0.84, 0.84), lidM * 0.3);
   // perioral darkening on deeper skin
   float peri = exp(-pow(ax / 0.03, 2.0) - pow((p.y - uMouth.x) / 0.016, 2.0)) * (1.0 - lipM);
   base *= 1.0 - peri * 0.12 * mel;
@@ -203,8 +203,8 @@ void main(){
   float dots = (1.0 - smoothstep(0.0, 0.32, fc.x)) * step(0.3, fc.y);
   vec3 hairDark = uHair * 0.6 + vec3(0.004);
   float stub = uP1.z * br;
-  base = mix(base, base * mix(vec3(0.8, 0.82, 0.86), vec3(0.9), mel), clamp(stub * 0.75, 0.0, 1.0)); // shadow under the skin
-  base = mix(base, hairDark, clamp(stub * (dots * 0.5 + 0.12) + uP1.w * br * styleM * (0.55 + 0.45 * dots), 0.0, 0.95));
+  base = mix(base, base * mix(vec3(0.84, 0.85, 0.88), vec3(0.92), mel), clamp(stub * 0.6, 0.0, 1.0)); // shadow under the skin
+  base = mix(base, hairDark, clamp(stub * (dots * 0.22 + 0.08) + uP1.w * br * styleM * (0.55 + 0.45 * dots), 0.0, 0.95)); // fine, low-contrast dots: a dotted upper lip reads as dirt
   // eyebrows: strands along the hair direction
   vec2 bd; float bm = browMask(p, bd);
   vec2 bp = vec2(dot(p.xy, vec2(bd.y, -bd.x)), dot(p.xy, bd)) * 1000.0; // across, along (mm)
@@ -273,7 +273,7 @@ function vertexExtras(H) {
     let occ = 0, w = 1;
     if (v < H.nSkin) for (let i = 1; i <= 5; i++) { const hh = 0.0018 * i * i * 0.6; occ += w * Math.max(0, hh - clay.d(px + nx * hh, py + ny * hh, pz + nz * hh)) / hh; w *= 0.7; }
     else if (H.tag[v] === 5) occ = 0.1; else occ = 0.9; // ear relief is shaded by its normals; margins and inner lips are tucked away
-    AO[v * 2] = Math.max(0.15, 1 - occ * 0.62);
+    AO[v * 2] = Math.max(0.38, 1 - occ * 0.45); // the sculpt's own shading carries the depth; a strong baked cavity made sunken, bruised sockets
   }
   return { T, B, AO };
 }
