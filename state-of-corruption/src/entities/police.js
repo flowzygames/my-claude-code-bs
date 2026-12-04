@@ -144,7 +144,7 @@ export class Police {
     for (const p of G.peds.list) {
       if (p.role !== 'cop' || p.dead) continue;
       const d = dist2(p.x, p.z, P.x, P.z); if (d > 95) continue;
-      const inv = F && p.unit && p.unit.kind === 'invest', look = hot || (inv && dist2(P.x, P.z, F.x, F.z) < 32);
+      const inv = F && p.unit && p.unit.kind === 'invest' && dist2(p.unit.v.x, p.unit.v.z, F.x, F.z) < 45, look = hot || (inv && dist2(P.x, P.z, F.x, F.z) < 18); // still at the scene (a brisk walk away is enough)
       if (!look || !this.eyes(p, P.x, P.y + 1.3, P.z)) continue;
       if (hot) this.tally.hotSpotted++;
       this.heat = Math.max(this.heat, 0.3); this.lastCrime = hot ? CRIMES[hot.hot.type].label : CRIMES[F.type].label; this.onFile = null;
@@ -214,7 +214,7 @@ export class Police {
       if (c.tier === 'serious') { this.heat += c.heat * 0.5; let lvl = this.level; while (lvl < this.maxLevel && this.heat >= HEAT_LEVEL[lvl + 1]) lvl++; if (lvl > this.level) { const s = this.seen; this.setLevel(lvl); this.seen = s; this.reportT = 0; } }
       return;
     }
-    if (c.tier === 'minor') { this.onFile = { x, z, type, until: G.time + 100, see }; this._investigate(x, z); return; }
+    if (c.tier === 'minor') { if (caller && caller.callX !== undefined) { x = caller.callX; z = caller.callZ; } this.onFile = { x, z, type, until: G.time + 100, see }; this._investigate(x, z); return; } // the address where it happened
     if (c.tier === 'car') return;
     // serious: the stars come on, and the police start from where the caller says (not where the player is now)
     this.heat += c.heat; let lvl = Math.max(1, c.stars || 1);
@@ -239,7 +239,7 @@ export class Police {
   _investigate(x, z) {
     for (const u of this.units) if (u.kind === 'invest' && !u.gone && u.state !== 'leave') { u.tx = x; u.tz = z; return; } // the car already on its way takes it
     if (G.missions && G.missions.active) return;
-    const n = this._pickNode(x, z, 80, 170, 2) || this._pickNode(x, z, 95, 240) || this._pickNode(x, z, 80, 320, 4); if (!n) return;
+    const n = this._pickNode(x, z, 120, 230, 3) || this._pickNode(x, z, 90, 260) || this._pickNode(x, z, 80, 320, 4); if (!n) return;
     const u = this._makeUnit('cruiser', 2, n, Math.atan2(x - n.x, z - n.z), 'invest'); u.tx = x; u.tz = z; u.v.siren = false; u.v.lights = true;
     u.drv.mode = 'route'; if (!u.drv.driveTo(x, z, 19)) u.drv.pursue({ x, y: M.groundHeight(x, z), z, vx: 0, vz: 0, speed: 0 });
     this.units.push(u); this.tally.invest++;
