@@ -602,7 +602,7 @@ export class Ped {
   // on the phone to the police: what they saw (kind) and where; reported when the call goes through (police.js crime)
   // what was seen, and during which story mission (a call about something from before a mission started is dropped,
   // so a witness phoning in an old incident cannot fail a mission that asks you to keep the police out of it)
-  _witness() { this.alarmAt = G.time; this.alarmMs = G.missions ? G.missions.active || null : null; }
+  _witness() { this.alarmAt = G.time; this.alarmMs = G.missions ? G.missions.active || null : null; this.alarmEp = G.police ? G.police.epoch : 0; } // alarmEp: a call about something from before the police last stood down (bust, respawn, mission start) is dropped
   callCops(kind = 'shooting', x = G.player.x, z = G.player.z) {
     if (this.dead || this.vehicle) return; this._leaveAct(); this._dropCover(); if (G.time - (this.alarmAt ?? -99) > 45) this._witness();
     // a call takes 3-5 s: dial, say what and where. The caller backs off first and can be stopped (aim at them, hit them)
@@ -1822,7 +1822,7 @@ export class Peds {
     }
     for (const q of B.crowd) if (q.state === 'gawk' && chance(0.12) && q.barkT <= 0) q.say('fightCrowd');
     // somebody calls it in
-    if (!B.called && B.age > 6 && B.crowd.length) { const q = B.crowd.find((c) => c.temper !== 'nosy' && c.temper !== 'hothead') || null; if (q) { B.called = true; q.alarmByP = true; q.callCops('assault', P.x, P.z); } }
+    if (!B.called && B.age > 6 && B.crowd.length) { const q = B.crowd.find((c) => c.temper !== 'nosy' && c.temper !== 'hothead') || null; if (q) { B.called = true; q.alarmByP = true; q._witness(); q.callCops('assault', P.x, P.z); } }
     // a hard case steps in when the other guy is getting beaten
     if (!B.hero && B.age > 4 && B.victim && !B.victim.dead && B.victim.health < B.victim.maxHealth * 0.6) {
       const q = B.crowd.find((c) => c.state === 'gawk' && (c.temper === 'hothead' || (c.arch && TOUGH[c.arch.id])) && c.courage > 0.45);

@@ -50,7 +50,7 @@ export class Police {
     this.tacT = 0; this.contactT = 0; this.lostAt = 0; this.searchBark = false; this.backup = 0; this.backupT = 0; this.downSeen = new Set(); this.wantT = 0;
     // the report model: a warning an officer has given, a report on file (a minor call a patrol is checking), the car the
     // suspect was last seen in, and counters the tests read
-    this.warn = null; this.onFile = null; this.seenCar = null; this.swapped = false; this.inUnseen = false; this.callP = 1; this.blind = false;
+    this.warn = null; this.onFile = null; this.seenCar = null; this.swapped = false; this.inUnseen = false; this.callP = 1; this.blind = false; this.epoch = 0;
     this.tally = { calls: 0, stopped: 0, reports: 0, warnings: 0, invest: 0, hotSpotted: 0 }; // not saved: what the tests read
     this._buildHeli(scene); this._buildStrips(scene);
   }
@@ -66,7 +66,7 @@ export class Police {
   }
   clear(evaded = false) {
     if (this.level > 0 && evaded) { this.stat.evaded++; if (G.hud) G.hud.toast('HEAT LOST', 'The PVPD has lost your trail.', '#6fd08c'); if (G.economy) G.economy.addRep(this.level * 3); if (G.audio) G.audio.play('evade', 0.6); }
-    this.level = 0; this.heat = 0; this.unseenT = 0; this.bustT = 0; this.wantT = 0; this.backup = 0; this.searchBark = false; this.warn = null; this.onFile = null; this.blind = false; this.offQ = null;
+    this.level = 0; this.heat = 0; this.unseenT = 0; this.bustT = 0; this.wantT = 0; this.backup = 0; this.searchBark = false; this.warn = null; this.onFile = null; this.blind = false; this.offQ = null; this.epoch++;
     if (G.hud) G.hud.wantedChanged(0, false);
     for (const u of this.units) if (!u.kind) this._standDown(u);
     for (const p of G.peds.list) if (p.role === 'cop' && !p.dead && (p.state === 'attack' || p.state === 'arrest') && p.target === G.player) { p.target = null; p._dropCover(); p.cs = null; p.setState(p.vehicle ? 'stand' : p.leader ? 'group' : 'walk'); p.showWeapon(false); p.block = null; }
@@ -192,7 +192,7 @@ export class Police {
       let pr = (owner ? 0.85 : c.witness) * this.callP * (p.temper === 'timid' ? 0.6 : p.temper === 'nosy' ? 0.8 : p.temper === 'hothead' ? 0.5 : 1);
       if (!serious && !owner) pr *= 0.75;
       if (Math.random() > pr) continue;
-      n++; p.alarmByP = true; p.callCar = c.tier === 'car' ? (P.inVehicle ? P.vehicle : P.lastVehicle) || null : null;
+      n++; p.alarmByP = true; p.alarmEp = this.epoch; p.callCar = c.tier === 'car' ? (P.inVehicle ? P.vehicle : P.lastVehicle) || null : null;
       this._hint('call', 'Somebody saw that and is <b>calling the police</b>. Point a gun at them, or be gone before the call goes through.', 6);
       const calm = p.state === 'walk' || p.state === 'idle' || p.state === 'stand' || p.state === 'gawk' || p.state === 'wait' || p.state === 'group' || p.state === 'act' || p.state === 'sit';
       if (calm && !owner) p.callCops(type, x, z);
@@ -206,6 +206,7 @@ export class Police {
   report(kind, x, z, caller = null, see = false) {
     if (this.disabled || G.player.dead || this.lockLevel !== null) return;
     if (caller && caller.alarmByP === false) return; // they called about somebody else's shooting
+    if (caller && caller.alarmEp !== undefined && caller.alarmEp !== this.epoch) return; // about something from before the police stood down
     const type = CRIMES[kind] ? kind : CALL_KIND[kind] || 'shooting', c = CRIMES[type];
     this.tally.reports++; this.lastCrime = c.label;
     if (c.tier === 'car') { const v = caller && caller.callCar; if (v && !v.removed && !v.dead) this._flagCar(v, type); }
@@ -228,7 +229,7 @@ export class Police {
     if (this.disabled || p.alarmByP === false || (G.missions && (G.missions.active || null) !== (p.alarmMs || null))) return;
     const w = p.wantCall, c = p.calling;
     const kind = w ? w.type : c ? p.callKind : p.alarmKind || 'shooting', x = w ? w.x : c ? p.callX : p.fleeX ?? p.x, z = w ? w.z : c ? p.callZ : p.fleeZ ?? p.z;
-    (this.offQ || (this.offQ = [])).push({ t: c ? Math.max(0.5, (p.callDur || 4) - p.stateT) : rand(3.5, 5.5), kind, x, z, who: { alarmByP: true, callCar: p.callCar || null } });
+    (this.offQ || (this.offQ = [])).push({ t: c ? Math.max(0.5, (p.callDur || 4) - p.stateT) : rand(3.5, 5.5), kind, x, z, who: { alarmByP: true, callCar: p.callCar || null, alarmEp: p.alarmEp } });
   }
   // the car is described over the radio (make, colour): officers who get it in their sight start a chase
   _flagCar(v, type) {
