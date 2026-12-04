@@ -538,7 +538,8 @@ export class MissionCtx {
   cine(on, o = {}) {
     const P = this.P; this._held = null; if (this.cineOn === on) return; this.cineOn = on; this._cutT = 0;
     const dark = G.hud.fadeV > 0.3 || G.hud.fadeTarget > 0.3, bl = o.blend ?? (on ? 1.0 : 0.9);
-    G.hud.setCinema(on); P.controlLocked = on; G.police.disabled = on || this.noPolice; P.godMode = on || this.god; G.mode = on ? 'cutscene' : 'play';
+    G.hud.setCinema(on); P.controlLocked = on;
+    if (G.cam) G.cam.dofPull = on ? 0.06 : undefined; // focus lands on each new shot at the cut (the shots themselves glide and rack) G.police.disabled = on || this.noPolice; P.godMode = on || this.god; G.mode = on ? 'cutscene' : 'play';
     if (on) {
       P.vx = P.vz = 0; if (P.vehicle && !this._auto) { P.vehicle.throttle = 0; P.vehicle.brakeIn = 1; }
       this.skipTalk = false; this._chat = null; this.sys.flushChat(); this._clearSet();
