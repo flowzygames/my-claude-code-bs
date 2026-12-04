@@ -166,8 +166,9 @@ function buildShot(type, S, O, N, flip, k, alt = 0) {
       break;
     }
     case 'ots': { // over the listener's shoulder: their head and shoulder soft in the near third, the speaker sharp in the far one
-      const b = (1.08 + 0.14 * (alt % 2)) * k, sd = 0.5 + 0.08 * ((alt >> 1) % 2);
-      pos = v3(o.x + ux * b + nx * sd, o.y + 0.04, o.z + uz * b + nz * sd);
+      // a listener standing over someone seated: wider of the shoulder and lower, or their back fills the frame
+      const low = e.y < o.y - 0.3, b = (1.08 + 0.14 * (alt % 2)) * k, sd = 0.5 + 0.08 * ((alt >> 1) % 2) + (low ? 0.32 : 0);
+      pos = v3(o.x + ux * b + nx * sd, low ? (e.y + o.y) / 2 + 0.1 : o.y + 0.04, o.z + uz * b + nz * sd);
       to = v3(pos.x + nx * 0.1 - ux * 0.06, pos.y, pos.z + nz * 0.1 - uz * 0.06); comp.sx = L.sx; sideOf = [ux, uz];
       break;
     }
