@@ -109,8 +109,8 @@ function makeAsphalt() {
 function wearPaint(ctx, w, h, r, amount) {
   // scuffed, chipped paint: knock holes out of everything drawn so far in this layer
   ctx.save(); ctx.globalCompositeOperation = 'destination-out';
-  for (let i = 0; i < w * h / 420 * amount; i++) { ctx.fillStyle = `rgba(0,0,0,${0.3 + r.next() * 0.5})`; const s = (1.5 + r.next() * 4) * w / 512; ctx.beginPath(); ctx.ellipse(r.next() * w, r.next() * h, s, s * (0.4 + r.next() * 0.6), r.next() * 3.1, 0, 7); ctx.fill(); }
-  for (let i = 0; i < 22 * amount; i++) { const x = r.next() * w, y = r.next() * h, rad = (4 + r.next() * 18) * w / 512; const g = ctx.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+  for (let i = 0; i < w * h / 420 * amount; i++) { ctx.fillStyle = `rgba(0,0,0,${0.25 + r.next() * 0.45})`; const s = (1.2 + r.next() * 3.2) * w / 512; ctx.beginPath(); ctx.ellipse(r.next() * w, r.next() * h, s, s * (0.12 + r.next() * 0.3), r.next() * 3.1, 0, 7); ctx.fill(); } // (thin scuffs and chips, not round dots)
+  for (let i = 0; i < 22 * amount; i++) { const x = r.next() * w, y = r.next() * h, rad = (4 + r.next() * 18) * w / 512; const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rad); g.addColorStop(0, 'rgba(0,0,0,0.6)'); g.addColorStop(0.5, 'rgba(0,0,0,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.save(); ctx.translate(x, y); ctx.rotate((x * 7.31 + y * 3.17) % 3.14); ctx.scale(1.6, 0.4); ctx.fillRect(-rad, -rad, rad * 2, rad * 2); ctx.restore(); } // worn streaks, stretched
   ctx.restore();
 }
 // Road texture: u across the road (0 = left edge when travelling "up" the texture), v along 12m.

@@ -1,6 +1,7 @@
 // Street furniture & vegetation: chunked instanced meshes, light glows, traffic signals and breakable props.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { G } from '../g.js';
 import { TEX } from './textures.js';
 import { groundHeight, nodeList, lightState, DIRS, vHalf, hHalf, V_CLASS, H_CLASS, SIDEWALK } from './map.js';
@@ -23,7 +24,9 @@ function colored(geo, hex, uvFn = null) {
   if (uvFn) setUV(g, uvFn);
   return g;
 }
-const box = (w, h, d, x, y, z, hex, ry = 0, uvFn = null) => { const g = new THREE.BoxGeometry(w, h, d); if (ry) g.rotateY(ry); g.translate(x, y, z); return colored(g, hex, uvFn); };
+// (full-detail set: solid parts get rounded edges that catch a highlight, instead of six razor-sharp faces)
+const bevelBox = (w, h, d) => { const m = Math.min(w, h, d); return HI && m >= 0.06 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(0.025, m * 0.2)) : new THREE.BoxGeometry(w, h, d); };
+const box = (w, h, d, x, y, z, hex, ry = 0, uvFn = null) => { const g = bevelBox(w, h, d); if (ry) g.rotateY(ry); g.translate(x, y, z); return colored(g, hex, uvFn); };
 let HI = false; // full-detail set: round parts get twice the sides (up to 16), so posts, bins and hydrants read round up close
 const cyl = (r0, r1, h, x, y, z, hex, seg = 6, uvFn = null) => { const g = new THREE.CylinderGeometry(r0, r1, h, HI ? Math.max(seg, Math.min(16, seg * 2)) : seg); g.translate(x, y, z); return colored(g, hex, uvFn); };
 // a tilted cylinder from point a to point b (branches, braces, handles)
@@ -308,6 +311,8 @@ export class Props {
     }
     this.root = new THREE.Group(); this.root.name = 'props'; scene.add(this.root);
     const shadowTypes = new Set(['tree', 'tree2', 'oak', 'cypress', 'pine', 'palm', 'lamp', 'busstop', 'dumpster', 'phone', 'cart', 'pole', 'planter', 'scaffold', 'hedge']);
+    // street furniture at the eye's level casts too (one instanced draw per kind and chunk in the shadow pass)
+    if (!lowQ) for (const t of ['trash', 'bench', 'hydrant', 'mailbox', 'newsbox', 'bollard', 'cafeTable', 'aframe', 'barrel', 'crate', 'bikerack', 'lampDeco', 'tlight1', 'tlight2', 'tlight3', 'sign', 'streetSign', 'meter', 'umbrella', 'barrier', 'pallet', 'bags']) shadowTypes.add(t);
     this.lodMeshes = []; this.lodNear = G.quality.level >= 3 ? 170 : G.quality.level >= 2 ? 95 : 1; this.smallFar = G.quality.level >= 3 ? 280 : G.quality.level >= 2 ? 190 : 150;
     for (const [k, arr] of groups) {
       const type = k.split('|')[0];

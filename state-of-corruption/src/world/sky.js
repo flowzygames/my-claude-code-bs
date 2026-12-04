@@ -381,11 +381,11 @@ export class Sky {
     const ik = this.remoteInterior ? 0 : (this.inK || 0);
     if (!this.remoteInterior) {
       this.sun.color.copy(sunUp > 0.01 ? this.sunColor : K.moon);
-      this.sun.intensity = (sunUp > 0.01 ? lerp(0.0, 3.9, sunUp) * (1 + 0.45 * dusk * (1 - cl2)) * (1 - cl2 * 0.7) * (1 - dark * 0.35) : 0.55 * (1 - w.cloud * 0.5)) + this.flash * 2.5;
+      this.sun.intensity = (sunUp > 0.01 ? lerp(0.0, 3.9, sunUp) * (1 + 0.45 * dusk * (1 - cl2)) * (1 - cl2 * 0.7) * (1 - dark * 0.35) : 0.45 * (1 - w.cloud * 0.5)) + this.flash * 2.5;
       // sky fill: blue from above by day (cool shadows against warm sun), warm bounce from the ground
       this.hemi.color.copy(top).lerp(hor, 0.45).lerp(_c1.setRGB(0.6, 0.74, 1.0), 0.62 * this.daylight * (1 - cl2 * 0.6)).lerp(_c1.setRGB(0.92, 0.92, 0.92), 0.5 * cl2 * this.daylight).lerp(_c1.setRGB(0.42, 0.5, 0.72), this.night * 0.65);
       this.hemi.groundColor.setRGB(0.36, 0.31, 0.25).multiplyScalar(0.3 + 0.7 * this.daylight).lerp(_c1.copy(K.city).multiplyScalar(0.16), this.night * 0.7);
-      this.hemi.intensity = (lerp(1.0, 1.2, this.daylight) * (1 - dark * 0.2) * (1 - 0.2 * dusk * sunUp * (1 - cl2)) + w.cloud * 0.6 * this.daylight) * (G.quality.env ? 1 : 1.3) + this.night * w.cloud * 0.4 + this.flash * 2;
+      this.hemi.intensity = (lerp(0.7, 1.2, this.daylight) * (1 - dark * 0.2) * (1 - 0.2 * dusk * sunUp * (1 - cl2)) + w.cloud * 0.6 * this.daylight) * (G.quality.env ? 1 : 1.3) + this.night * w.cloud * 0.4 + this.flash * 2;
       if (ik > 0) { // inside a building in the city: the sun is the building's business, the room's own light takes over
         const lv = this._inLevel ?? 1;
         this.sun.intensity *= 1 - 0.85 * ik;
