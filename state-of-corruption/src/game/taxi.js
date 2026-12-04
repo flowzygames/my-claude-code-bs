@@ -144,8 +144,12 @@ export class Taxi {
       btn(a, 'Call a cab', () => this.callCab(), !!why);
     }
     // places: set the GPS (pad and touch friendly)
-    const a2 = row('◎', 'Places', 'Set your GPS, or tell the driver once you\'re in');
-    for (const p of places()) { if (p.id === 'way' || p.id === 'obj') continue; btn(a2, 'GPS: ' + p.label.replace('Nearest ', ''), () => { G.hud.setWaypoint(p.x, p.z); G.hud.pickupText('GPS: ' + p.label.toLowerCase()); if (G.audio) G.audio.play('select', 0.4); }); }
+    el('div', 'ph-empty', 'PLACES · set your GPS, or tell the driver once you\'re in', L).style.cssText = 'padding:8px 10px 2px;text-align:left;font-size:.8em;letter-spacing:.06em';
+    for (const p of places()) {
+      if (p.id === 'way' || p.id === 'obj') continue; const d = dist2(p.x, p.z, P.x, P.z);
+      const a = row(p.id === 'gun' ? '<svg viewBox="0 0 24 24" style="width:1em;height:1em"><path fill="#ffb03d" d="M2.2 6.6H21.6V10.9H13.6Q13.5 14 10.5 13.8L9.1 19.4H4.3L6.1 10.9H2.2Z"/></svg>' : '◎', p.label, `${p.sub} · ${fmtD(d)}`);
+      btn(a, 'Set GPS', () => { G.hud.setWaypoint(p.x, p.z); G.hud.pickupText('GPS: ' + p.label.toLowerCase()); if (G.audio) G.audio.play('select', 0.4); });
+    }
   }
 
   // ================================================================ calling a cab
@@ -241,20 +245,22 @@ export class Taxi {
   // ================================================================ boarding: hold to ride, tap twice to take the car
   // player.js asks this when the enter button is pressed next to a vehicle: true = the cab's ours, don't carjack it
   claimsEnter(v) {
-    if (!this.isCab(v)) return false;
+    if (!this.isCabbie(v)) return false;
     if (this.tap && this.tap.v === v && G.time - this.tap.t < 2.5) { this.tap = null; if (v.cab === 'called') this.cancel(null, true); return false; } // a second tap: take the cab
     this.hold = { v, t: 0 }; return true;
   }
   // the context prompt next to a cab (hud.js): hold to ride in the back, tap twice to take it
-  prompt(v, K) { if (!this.isCab(v)) return null; const g = K('action'); return `Hold ${g} Ride in the back` + (this.tap && this.tap.v === v && G.time - this.tap.t < 2.5 ? ` · tap ${g} again to take the cab` : ''); }
+  prompt(v, K) { if (!this.isCabbie(v)) return null; const g = K('action'); return `Hold ${g} Ride in the back` + (this.tap && this.tap.v === v && G.time - this.tap.t < 2.5 ? ` · tap ${g} again to take the cab` : ''); }
+  // any cab with a cabbie at the wheel: a tap never takes it (even when he's spooked); a hold asks for a ride
+  isCabbie(v) { const d = v && v.driver; return !!(v && !v.removed && !v.dead && v.type === 'cabbie' && d && d !== 'player' && !d.dead && !d.removed && v.owner !== 'police' && v.owner !== 'mission' && !v.mission && !this.ride); }
   isCab(v) { const d = v && v.driver; return !!(v && !v.removed && !v.dead && v.type === 'cabbie' && d && d !== 'player' && !d.dead && !d.removed && v.owner !== 'police' && v.owner !== 'mission' && !v.mission && (!v.ai || (!v.ai.out && !v.ai.bailed && v.ai.panicT <= 0)) && !this.ride); }
   _holdTick(dt) {
     const h = this.hold, P = G.player, inp = G.input, v = h.v;
-    if (!this.isCab(v) || P.inVehicle || P.dead || Math.hypot(v.x - P.x, v.z - P.z) > v.hl + 4) { this.hold = null; return; }
+    if (!this.isCabbie(v) || P.inVehicle || P.dead || Math.hypot(v.x - P.x, v.z - P.z) > v.hl + 4) { this.hold = null; return; }
     if (v.ai && v.ai.halt && v.ai.haltT < 2) v.ai.halt(2);
     if (inp.down('action')) {
       h.t += dt; G.hud.help(`Getting in the back… <b>${'▮'.repeat(Math.min(6, Math.ceil(h.t / 0.07)))}</b>`, 0.4);
-      if (h.t >= 0.42) { this.hold = null; this.board(v); }
+      if (h.t >= 0.42) { this.hold = null; if (this.isCab(v)) this.board(v); else { G.hud.help(G.police && G.police.level > 0 ? 'No cab will take you with the police after you.' : 'The driver is too spooked to stop for anyone.', 3); this.tap = { v, t: G.time }; } }
       return;
     }
     // a tap

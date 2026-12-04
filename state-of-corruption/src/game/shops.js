@@ -995,7 +995,7 @@ export class Shops {
     const banner = mk(1024, 128, (x, w, h) => {
       x.fillStyle = '#161210'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffb03d'; x.fillRect(0, 0, w, 8); x.fillRect(0, h - 8, w, 8);
       for (const sx of [70, w - 70]) { x.save(); x.translate(sx - 44, 22); x.scale(3.7, 3.7); x.fillStyle = '#ffb03d'; x.fill(pistol); x.restore(); }
-      x.fillStyle = '#fff1d6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 76px Rajdhani, Arial Narrow, Arial, sans-serif'; x.fillText('GUNS · AMMO · ARMOR', w / 2, h / 2 + 3);
+      x.fillStyle = '#fff1d6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 64px Rajdhani, Arial Narrow, Arial, sans-serif'; x.fillText('GUNS · AMMO · ARMOR', w / 2, h / 2 + 3);
     });
     const mB = new THREE.MeshBasicMaterial({ map: blade, toneMapped: false, color: 0xd8d8d8 }), mN = new THREE.MeshBasicMaterial({ map: banner, toneMapped: false, color: 0xd0d0d0 }), mF = new THREE.MeshStandardMaterial({ color: 0x1c1a18, roughness: 0.6, metalness: 0.5 });
     const gBlade = new THREE.PlaneGeometry(1.45, 2.9), gBan = new THREE.PlaneGeometry(6.6, 0.82), gArm = new THREE.BoxGeometry(0.08, 0.08, 2.1), gFrame = new THREE.BoxGeometry(1.57, 3.02, 0.1), gBanBack = new THREE.BoxGeometry(6.8, 0.96, 0.12);
