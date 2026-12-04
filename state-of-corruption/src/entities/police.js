@@ -60,7 +60,7 @@ export class Police {
     const up = n > this.level; this.level = n; this.heat = Math.max(this.heat, HEAT_LEVEL[n]);
     if (n === 0) { this.heat = 0; }
     if (up) { this.reportT = Math.max(this.reportT, 6); this.unseenT = 0; this.seen = true; this.lastSeen.x = G.player.x; this.lastSeen.z = G.player.z; this.flash = 1; this.stat.maxStars = Math.max(this.stat.maxStars, n); if (!silent && G.audio) G.audio.play('wanted', 0.6); if (n >= 2 && !silent) this._radio(n >= 3 ? 'copShoot' : 'copChase'); }
-    if (n > 0 && this.wantT === 0) this.wantT = G.time; if (n === 0) this.wantT = 0;
+    if (n > 0 && this.wantT === 0) { this.wantT = G.time; this._rally = true; } if (n === 0) this.wantT = 0;
     if (G.hud) G.hud.wantedChanged(n, up);
     if (G.missions) G.missions.emit('wanted', n);
   }
@@ -134,8 +134,8 @@ export class Police {
       const c = w.cop; if (G.time - w.t > 60 || !c || c.dead || c.removed) this.warn = null;
       else if (!c.vehicle && c.state === 'gawk' && G.time - w.t < 9) { c.gx = P.x; c.gz = P.z; }
     }
-    const hot = P.inVehicle && P.vehicle.hot ? P.vehicle : null;
-    if (hot && G.time - hot.hot.t > 300) hot.hot = null; // the description goes stale
+    let hot = P.inVehicle && P.vehicle.hot ? P.vehicle : null;
+    if (hot && G.time - hot.hot.t > 300) { hot.hot = null; hot = null; } // the description goes stale
     if (this.onFile && G.time > this.onFile.until) this.onFile = null;
     const F = this.onFile;
     for (const p of G.peds.list) {
@@ -619,6 +619,8 @@ export class Police {
     this._updateHeli(dt);
     this._updateStrips(dt);
     if (this.lockLevel !== null && this.level !== this.lockLevel) this.setLevel(this.lockLevel, true);
+    // the call goes out: officers on foot nearby head for the last known position at once (the arrest state sweeps it)
+    if (this._rally) { this._rally = false; if (this.level > 0 && !this.disabled) for (const p of G.peds.list) if (p.role === 'cop' && !p.dead && !p.vehicle && (p.beat || !p.persist) && p.state !== 'attack' && p.state !== 'arrest' && p.state !== 'scripted' && dist2(p.x, p.z, this.lastSeen.x, this.lastSeen.z) < 80) { this._engage(p); if (p.say) p.say(this.seen ? 'cop' : 'copSearch'); } }
     // who can see the suspect right now? (sight cones: see eyes())
     if (this.level > 0 && !P.dead) {
       this.scanT = (this.scanT || 0) - dt;
