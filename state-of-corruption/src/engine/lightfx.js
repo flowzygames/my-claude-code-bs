@@ -98,7 +98,7 @@ export class LightFx {
 export class LampShadow {
   constructor(scene, q) {
     this.q = q; this.on = true;
-    const l = this.light = new THREE.SpotLight(0xffc48a, 0, 24, 1.05, 0.55, 1.5);
+    const l = this.light = new THREE.SpotLight(0xffc48a, 0, 20, 0.92, 0.75, 2);
     const ms = q.level >= 2 ? 1024 : 512;
     l.castShadow = !!q.shadows; l.shadow.mapSize.set(ms, ms);
     l.shadow.camera.near = 0.4; l.shadow.camera.far = 24; l.shadow.bias = -0.0006; l.shadow.normalBias = 0.035; l.shadow.radius = 2; l.shadow.autoUpdate = false;
@@ -131,7 +131,7 @@ export class LampShadow {
       }
     } else if (this.cur) this.k = Math.min(1, this.k + dt * 3);
     const I = this.cur && this.cur.alive ? this.k * night : 0, big = this.cur && this.cur.size > 6;
-    l.intensity = I * 95 * (1 + sky.w.fog * 0.3);
+    l.intensity = I * 140 * (1 + sky.w.fog * 0.3);
     l.color.setRGB(1.0, big ? 0.74 : 0.84, big ? 0.48 : 0.62);
     if (l.castShadow) l.shadow.autoUpdate = I > 0.01;
   }
