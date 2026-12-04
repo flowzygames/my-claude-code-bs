@@ -1,7 +1,7 @@
 // ACT ONE — HOMECOMING. The prologue (the Castellan job, five years ago) and the first five missions.
 // Every spoken line is written as an upper-case speaker id followed by the text, both plain string literals.
 import { G } from '../g.js';
-import { POI } from '../world/map.js';
+import { POI, groundHeight } from '../world/map.js';
 import { dist2 } from '../util.js';
 import { sting, animOr } from './missions.js';
 import { cast, at, lane, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, autopilot, scriptedHeli, rooftopGunman, flipCar, onSet, exterior, beat, opening, greet, toDoor, adopt, adoptProp, walkTalk, backToWork } from './storykit.js';
@@ -234,15 +234,18 @@ export function defineAct1(S) {
           // the bus pulls in
           P.teleport(stop.x, stop.z, 0); P.ch.visible = false;
           m.cine(true);
-          const bus = m.driven('metro', bx, bz - 70, depot.parkYaw, { kind: 'worker' }, { color: 0x2a6a9a }); bus.drv.ignoreTraffic = true; bus.drv.setRoute([{ x: bx, z: bz }], 9);
-          m.shot({ x: bx - 6.5, y: 1.2, z: bz + 12 }, { x: bx, y: 2.0, z: bz - 40 }, { toLook: { x: bx - 1, y: 1.6, z: bz }, dur: 9, fov: 36, sway: 0.3 });
-          G.menus.credit('The Narrows', 'Five years later');
-          await m.fade(0, 1.4);
-          await m.until(() => dist2(bus.v.x, bus.v.z, bx, bz) < 5 || m.skipTalk, 12);
+          const fx0 = Math.sin(depot.parkYaw), fz0 = Math.cos(depot.parkYaw), sx0 = depot.dir.x, sz0 = depot.dir.z;
+          const bus = m.driven('metro', bx - fx0 * 46, bz - fz0 * 46, depot.parkYaw, { kind: 'worker' }, { color: 0x2a6a9a }); bus.drv.ignoreTraffic = true; bus.drv.setRoute([{ x: bx, z: bz }], 10);
+          // open on movement: low in the far lane, the bus rolling at us down a street that goes on for blocks, the lens
+          // panning with it as it pulls in to the kerb
+          const c0 = { x: bx + fx0 * 15 - sx0 * 2.5, y: groundHeight(bx, bz) + 0.7, z: bz + fz0 * 15 - sz0 * 2.5 };
+          m.shot(c0, { x: bus.v.x, y: 1.6, z: bus.v.z }, { to: { x: c0.x - sx0 * 0.6 - fx0 * 1.4, y: c0.y + 0.55, z: c0.z - sz0 * 0.6 - fz0 * 1.4 }, lookEnt: bus.v, lookH: 1.7, dur: 6.5, fov: 34, sway: 0.4, light: null, kind: 'establish' });
+          m.credit('The Narrows', 'Five years later', 3.6);
+          await m.fade(0, 1.0);
+          await m.until(() => dist2(bus.v.x, bus.v.z, bx, bz) < 5 || m.skipTalk, 7);
           bus.drv.halt(99999); bus.v.x = bx; bus.v.z = bz; bus.v.vx = bus.v.vz = 0; bus.v.locked = true;
           if (G.audio) G.audio.playAt('door', bx, 1, bz, 0.8);
-          G.menus.credit('', '');
-          await m.wait(0.7);
+          await m.wait(0.35);
           // he steps down off the bus and looks at the street he grew up on
           const off = { x: stop.x - depot.dir.x * 1.4, z: stop.z - depot.dir.z * 1.4 };
           m.put(P, off.x, off.z, Math.atan2(depot.dir.x, depot.dir.z)); P.ch.visible = true;
