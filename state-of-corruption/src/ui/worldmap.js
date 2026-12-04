@@ -9,7 +9,7 @@ import { clamp, el, dist2 } from '../util.js';
 import * as M from '../world/map.js';
 import { BLIP, roadRoute } from './hud.js';
 import { buildMapModel, prebuildMapModel, mapData, mapModel, paintMap, PAL } from './mapmodel.js';
-import { CATS, collectBlips, blipCard, drawBadge, catOf, kindOf, lighten } from './mapicons.js';
+import { CATS, collectBlips, blipCard, drawBadge, catOf, kindOf, lighten, glyphHTML, ensureTypes } from './mapicons.js';
 import { KINDS } from '../game/shopdata.js';
 import * as GL from './glyphs.js';
 
@@ -151,7 +151,7 @@ export class WorldMap {
     this.dom.ctrl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this._action(b.dataset.a); });
     this.dom.compass.addEventListener('click', () => { this.v.yaw = wrapA(this.v.yaw); this.fly = { yaw: 0 }; });
     for (const c of CATS) {
-      const b = el('button', 'wm-f', `<i style="background:${c.c}">${c.g}</i><span>${c.n}</span><em></em>`, this.dom.filters); b.dataset.c = c.id;
+      const b = el('button', 'wm-f', `<i style="background:${c.c}">${glyphHTML(c.g)}</i><span>${c.n}</span><em></em>`, this.dom.filters); b.dataset.c = c.id;
       b.onclick = () => this._toggleFilter(c.id);
     }
   }
@@ -599,11 +599,11 @@ export class WorldMap {
     } else if (c.items.length === 1) {
       const o = c.items[0], cd = o.label ? { title: o.label, sub: o.sub } : blipCard(o), me = this._me(), dd = Math.hypot(o.x - me.x, o.z - me.z), isWay = o.type === 'way';
       key = 'o' + (o.key ? (o.key.id || o.key.name || '') : '') + cd.title + (cd.sub || '') + Math.round(dd / 50);
-      html = `<div class="c-h"><i style="background:${o.color}">${o.glyph || ''}</i><div><b>${cd.title}</b>${cd.sub ? `<span>${cd.sub}</span>` : ''}</div></div>${cd.note ? `<div class="c-n">${cd.note}</div>` : ''}<div class="c-f"><em>${fmtDist(dd)}${M.streetAt(o.x, o.z) ? ' · ' + M.streetAt(o.x, o.z) : ''}</em><small>${act} ${isWay ? 'to clear' : 'to set waypoint'}</small></div>`;
+      html = `<div class="c-h"><i style="background:${o.color}">${glyphHTML(o.glyph)}</i><div><b>${cd.title}</b>${cd.sub ? `<span>${cd.sub}</span>` : ''}</div></div>${cd.note ? `<div class="c-n">${cd.note}</div>` : ''}<div class="c-f"><em>${fmtDist(dd)}${M.streetAt(o.x, o.z) ? ' · ' + M.streetAt(o.x, o.z) : ''}</em><small>${act} ${isWay ? 'to clear' : 'to set waypoint'}</small></div>`;
     } else {
       const it = c.items.slice(0, 6);
       key = 'c' + c.items.length + it.map((o) => o.type).join();
-      html = `<div class="c-l">${it.map((o) => { const cd = o.label ? { title: o.label, sub: o.sub } : blipCard(o); return `<div><i style="background:${o.color}">${o.glyph || ''}</i><b>${cd.title}</b><span>${cd.sub || ''}</span></div>`; }).join('')}${c.items.length > 6 ? `<div class="more">+${c.items.length - 6} more</div>` : ''}</div><div class="c-f"><small>${act} to zoom in</small></div>`;
+      html = `<div class="c-l">${it.map((o) => { const cd = o.label ? { title: o.label, sub: o.sub } : blipCard(o); return `<div><i style="background:${o.color}">${glyphHTML(o.glyph)}</i><b>${cd.title}</b><span>${cd.sub || ''}</span></div>`; }).join('')}${c.items.length > 6 ? `<div class="more">+${c.items.length - 6} more</div>` : ''}</div><div class="c-f"><small>${act} to zoom in</small></div>`;
     }
     if (key !== this._cardKey) { this._cardKey = key; card.innerHTML = html; }
     card.classList.add('on');
@@ -692,7 +692,7 @@ export class WorldMap {
     else if (k === 'Enter' || k === 'NumpadEnter') { e.preventDefault(); this._click(this.cursor.on ? this.cursor.x : (this._area().x0 + this._area().x1) / 2, this.cursor.on ? this.cursor.y : (this._area().y0 + this._area().y1) / 2); }
     else if (k === 'KeyL') this._action('side');
     else if (k === 'KeyN') { this.fly = { yaw: 0 }; }
-    else if (/^Digit[1-5]$/.test(k)) this._toggleFilter(CATS[+k.slice(5) - 1].id);
+    else if (/^Digit[1-6]$/.test(k)) this._toggleFilter(CATS[+k.slice(5) - 1].id);
   }
   _action(a) {
     const v = this.v, A = this._area(), cx = (A.x0 + A.x1) / 2, cy = (A.y0 + A.y1) / 2;
@@ -723,7 +723,7 @@ export class WorldMap {
     if (t) {
       const tx = t.obj ? t.obj.x : t.x, tz = t.obj ? t.obj.z : t.z, R = H.route, len = R ? polyLen(R) : Math.hypot(tx - me.x, tz - me.z), B = BLIP[t.type] || BLIP.dest;
       const mins = Math.max(1, Math.round(len / 13 / 60));
-      h = `<div class="mi-t"><i style="background:${t.color || B.c}">${t.glyph ?? B.g}</i>${t === H.waypoint ? 'Waypoint' : (t.name || 'Objective')}</div><div class="mi-d"><b>${fmtDist(len)}</b> by road · about ${mins} min driving</div><div class="mi-s">${M.streetAt(tx, tz) || ''}${M.districtAt(tx, tz) ? ' · ' + M.districtAt(tx, tz).name : ''}</div>`;
+      h = `<div class="mi-t"><i style="background:${t.color || B.c}">${glyphHTML(t.glyph ?? B.g)}</i>${t === H.waypoint ? 'Waypoint' : (t.name || 'Objective')}</div><div class="mi-d"><b>${fmtDist(len)}</b> by road · about ${mins} min driving</div><div class="mi-s">${M.streetAt(tx, tz) || ''}${M.districtAt(tx, tz) ? ' · ' + M.districtAt(tx, tz).name : ''}</div>`;
     }
     if (h !== this._tgtH) { this._tgtH = h; this.dom.tgt.innerHTML = h; this.dom.tgt.classList.toggle('on', !!h); }
     // counts per category
@@ -733,9 +733,9 @@ export class WorldMap {
   }
   _legend() {
     if (this._legendDone) return; this._legendDone = true;
-    const lg = this.dom.legend, groups = {};
-    for (const k of ['mission', 'dest', 'way', 'target', 'side', 'race', 'phone', 'safe', 'hospital', 'police', 'garage', 'air', 'biz', 'gun', 'clothes', 'store', 'food', 'car', 'spray', 'club']) { const c = catOf(k); (groups[c] = groups[c] || []).push(k); }
-    for (const c of CATS) { const ks = groups[c.id]; if (!ks) continue; el('div', 'lg-h', c.n, lg); for (const k of ks) { const B = BLIP[k]; el('div', '', `<i style="background:${B.c}">${B.g}</i>${['mission', 'dest', 'way', 'target'].includes(k) ? B.n : kindOf(k)}`, lg); } }
+    ensureTypes(); const lg = this.dom.legend, groups = {};
+    for (const k of ['mission', 'dest', 'way', 'target', 'side', 'race', 'phone', 'taxi', 'safe', 'hospital', 'police', 'garage', 'air', 'biz', 'gun', 'clothes', 'store', 'food', 'car', 'spray', 'club']) { const c = catOf(k); (groups[c] = groups[c] || []).push(k); }
+    for (const c of CATS) { const ks = groups[c.id]; if (!ks) continue; el('div', 'lg-h', c.n, lg); for (const k of ks) { const B = BLIP[k]; el('div', '', `<i style="background:${B.c}">${glyphHTML(B.g)}</i>${['mission', 'dest', 'way', 'target'].includes(k) ? B.n : kindOf(k)}`, lg); } }
     el('div', 'lg-h', 'Roads', lg);
     el('div', 'lg-road', `<b style="background:${PAL.road[3]}"></b>Expressway`, lg); el('div', 'lg-road', `<b style="background:${PAL.road[2]}"></b>Avenue`, lg); el('div', 'lg-road', `<b style="background:${PAL.road[1]}"></b>Street`, lg);
   }
@@ -743,7 +743,7 @@ export class WorldMap {
     const pad = this.cursor.pad, touch = G.isTouch && G.input.lastDevice === 'touch';
     const h = pad ? GL.fmt('[[LS]] cursor · [[RS]] rotate / tilt · [[LT]][[RT]] zoom · [[A]] waypoint · [[LB]] filters ([[LEFT]][[RIGHT]] pick) · [[Y]] find me · [[RB]] 2D/3D · [[B]] back', 'pad') // glyphs.js; buttons as input.js maps them while the map has the pad
       : touch ? 'Drag to move · pinch to zoom · twist to rotate · two fingers up or down to tilt · tap to set a waypoint'
-        : GL.fmt('Drag to move · wheel to zoom · right-drag or [[key:KeyQ]][[key:KeyE]] rotate, [[key:KeyR]][[key:KeyF]] tilt · click to set a waypoint · [[key:KeyV]] 2D/3D · [[key:KeyC]] find me · [[key:Digit1]]–[[key:Digit5]] filters', 'kbm');
+        : GL.fmt('Drag to move · wheel to zoom · right-drag or [[key:KeyQ]][[key:KeyE]] rotate, [[key:KeyR]][[key:KeyF]] tilt · click to set a waypoint · [[key:KeyV]] 2D/3D · [[key:KeyC]] find me · [[key:Digit1]]–[[key:Digit6]] filters', 'kbm');
     if (h !== this._helpH) { this._helpH = h; this.dom.help.innerHTML = h; }
   }
   _chrome() {

@@ -397,7 +397,7 @@ export function defineAct1(S) {
     } });
 
   // ====================================================================== 2 · LOOSE THREADS
-  def({ id: 'threads', title: 'Loose Threads', sub: 'Ironside', act: 'Act One', passNote: 'Iron Sights Armory will sell to you now.',
+  def({ id: 'threads', title: 'Loose Threads', sub: 'Ironside', act: 'Act One', passNote: 'Iron Sights will sell you the heavy stock now, at member prices.',
     onPass: () => { S.after('threads'); },
     restart() { const p = at(POI.jax, 4); G.player.teleport(p.x, p.z, POI.jax.faceYaw + Math.PI); },
     async run(m) {

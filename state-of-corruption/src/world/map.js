@@ -388,6 +388,12 @@ const POI_DEFS = [
   { id: 'gas1', name: 'BAYSIDE FUEL', bi: 15, bj: 13, side: 'W', w: 34, d: 28, h: 5, kind: null, shopKind: 'gas', style: 'gas', color: 0x2a6ab8, blip: null },
   { id: 'gas2', name: 'VOLTA GAS & GO', bi: 14, bj: 4, side: 'S', w: 34, d: 28, h: 5, kind: null, shopKind: 'gas', style: 'gas', color: 0xd83a2a, blip: null },
   { id: 'usedcars', name: 'BARGAIN MOTORS', bi: 11, bj: 14, side: 'N', w: 38, d: 30, h: 7, kind: null, shopKind: 'dealer', style: 'carlot', color: 0xe8e8ec, blip: null },
+  // --- the rest of the Iron Sights chain: a gun store in every district (game/shops.js; open 24 hours)
+  { id: 'gun4', name: 'IRON SIGHTS', bi: 2, bj: 10, side: 'S', w: 16, d: 14, h: 6, kind: 'gunshop', style: 'brick', color: 0x5a5148, blip: 'gun' },
+  { id: 'gun5', name: 'IRON SIGHTS', bi: 10, bj: 9, side: 'S', w: 16, d: 14, h: 7, kind: 'gunshop', style: 'brick', color: 0x4a4440, blip: 'gun' },
+  { id: 'gun6', name: 'IRON SIGHTS', bi: 9, bj: 2, side: 'S', w: 16, d: 14, h: 6, kind: 'gunshop', style: 'brick', color: 0x6a5a4c, blip: 'gun' },
+  { id: 'gun7', name: 'IRON SIGHTS', bi: 17, bj: 2, side: 'S', w: 16, d: 14, h: 6, kind: 'gunshop', style: 'brick', color: 0x5a5148, blip: 'gun' },
+  { id: 'gun8', name: 'IRON SIGHTS', bi: 18, bj: 7, side: 'W', w: 16, d: 14, h: 6, kind: 'gunshop', style: 'brick', color: 0x4e4a46, blip: 'gun' },
   // --- mod shops (game/modshop.js dresses the frontage: bay door, signs, lights; the building is plain industrial)
   { id: 'mod1', name: "SPARKPLUG SAL'S", bi: 8, bj: 15, side: 'S', w: 26, d: 22, h: 8, kind: null, style: 'modshop', color: 0x6a5642, blip: null },
   { id: 'mod2', name: 'TORQUE & TEMPER', bi: 15, bj: 10, side: 'N', w: 28, d: 24, h: 9, kind: null, style: 'modshop', color: 0x4a4e56, blip: null },
