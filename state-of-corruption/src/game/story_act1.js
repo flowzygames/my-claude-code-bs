@@ -520,13 +520,14 @@ export function defineAct1(S) {
           const saint = cast(m, 'saint', ...I.at(2.6, 4.6), I.yaw(Math.PI / 2)), deke = cast(m, 'deke', ...I.at(7.9, 2.6), I.yaw(-1.2), { anim: 'idle' }); if (deke.ch) deke.ch.gest = 'arms';
           m.seat(saint, ...I.at(2.6, 4.6), I.yaw(Math.PI / 2), { y: 0.06 });
           m.put(P, ...I.at(5.0, 7.4), I.yaw(Math.PI));
-          m.shot(I.p3(8.9, 2.1, 3.4), I.p3(3.0, 1.2, 5.2), { to: I.p3(8.4, 1.9, 4.1), dur: 9, fov: 44, sway: 0.4, light: saint });
+          // the room, wide, Saint holding court on the sofa as the door opens (framed on him, whatever the room's layout)
+          m.frame('wide', saint, P, { dur: 9 });
           await m.fade(0, 0.6);
           const w = m.walk(P, ...I.at(4.1, 5.85), { timeout: 6 });
           m.stage({ VINCENT: P, SAINT: saint, DEKE: deke }, { face: false, noMaster: true });
           await m.d('SAINT', 'There he is! Somebody turn that down! My brother is home, and I want to hear him say something ungrateful!', { shot: 'hold', gest: 'wave', expr: 'smile', after: () => { if (G.audio) G.audio.setMusic('clubOut'); } });
           // from the glass, Vincent walking in past the table with Saint at the edge of frame
-          m.shot(I.p3(6.3, 1.7, 1.5), I.p3(4.4, 1.45, 6.3), { fov: 36, dur: 6, sway: 0.4, light: P });
+          m.frame('two', P, saint, { dur: 6 });
           await m.d('SAINT', 'Vincent Cross. Five years, and you still walk in like the building owes you money.', { shot: 'hold', to: 'VINCENT' });
           await w; face(P, saint); face(deke, P);
           await m.d('VINCENT', 'Marcus.', { shot: 'low', to: 'SAINT', gest: '', push: 0.1 });
