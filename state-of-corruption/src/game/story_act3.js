@@ -261,8 +261,13 @@ export function defineAct3(S) {
       m.cine(true, { blend: 1.0 }); m.mood('cool');
       m.frame('two', danny, P, { dur: 7 });
       await m.walk(P, danny.x + 0.3, danny.z + 1.9, { timeout: 4, yaw: Math.PI, anim: 'kneel' });
+      // the reveal plays on faces: Danny looking up at the brother he has not seen in five years, then Vincent
+      danny.lookTo = P; if (danny.ch) danny.ch.lookAt = { x: P.x, y: (P.y || 0) + 1.1, z: P.z };
+      m.frame('cu', danny, P, { dur: 7, push: 0.12 });
       await m.say('DANNY', 'Vin? You came back. You actually came back.', { ch: danny.ch });
+      m.frame('cu', P, danny, { dur: 6, push: 0.06 });
       await m.say('VINCENT', 'I got your letter. Can you walk?', { ch: P.ch });
+      if (danny.ch) danny.ch.lookAt = null;
       danny.setState('stand'); m.pose(danny, 'idle'); m.pose(P, 'idle'); face(danny, P);
       await m.say('DANNY', 'I can run. Vin, listen. Before anything else, I have to', { ch: danny.ch });
       const sx = danny.x + 6.5, sz = danny.z + 8.5;
