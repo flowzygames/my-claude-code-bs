@@ -254,6 +254,8 @@ const VALE_GIVER = { poi: HIDEOUT, glyph: 'V', color: 0xe8c070, who: 'Vale', fwd
 // the giver as a person: what she is doing when you walk up, and what she says first (read by the giver system)
 const valeAt = (scene, greet, o = {}) => ({ ...VALE_GIVER, scene, greet, ...o });
 const backToLanes = () => { const p = at(HIDEOUT, 4); G.player.teleport(p.x, p.z, HIDEOUT.faceYaw + Math.PI); };
+// an insert on the cork board itself while Vale talks through the plan: a slow push across the cards and the string
+const boardShot = (m) => () => { const B = HX.board; if (!B || !B.m) return; const p = B.m.position; m.shot({ x: p.x - 1.3, y: 1.7, z: p.z + 2.7 }, { x: p.x - 0.5, y: 1.95, z: p.z }, { to: { x: p.x - 0.95, y: 1.82, z: p.z + 1.95 }, toLook: { x: p.x + 0.3, y: 1.95, z: p.z }, dur: 9, fov: 38, sway: 0.25, light: null, focus: 2.4, kind: 'insert' }); };
 // stage Vale at her board, and put Vincent in front of it
 function atBoard(m, X, Z, o = {}) {
   const vale = xcast(m, 'vale', X + 18.8, Z + 2.5, 0, { anim: animOr('arms', 'idle') });
@@ -585,7 +587,7 @@ function defineCountingHouse(S) {
           await m.d('IZZY', 'No names. I\'m on the laptop, because I don\'t do bowling alleys. Thirteen percent and their cameras will play yesterday on a loop.', { fx: 'phone', shot: () => m.frame('cu', neil, null, { dur: 5 }) });
           await m.d('VINCENT', 'Is thirteen a good price?', { shot: 'cu', to: 'VALE' });
           await m.d('VALE', 'It\'s a fair price. Fair is the most expensive word in the language.', { shot: 'cu', to: 'VINCENT' });
-          await m.d('VALE', 'Two ways in. We go in as the two a.m. pickup in their own truck, and leave before they notice it\'s ours. Or we use the truck as a door, and leave before they notice it\'s open.', { shot: 'two', to: 'VINCENT', gest: 'point' });
+          await m.d('VALE', 'Two ways in. We go in as the two a.m. pickup in their own truck, and leave before they notice it\'s ours. Or we use the truck as a door, and leave before they notice it\'s open.', { shot: boardShot(m), to: 'VINCENT', gest: 'point' });
           let c = H.approach === 'loud' ? 1 : 0;
           if (!H.approach) c = await m.choice('THE APPROACH', [
             { label: 'QUIET — The two a.m. pickup. Their uniforms, their truck.', hint: 'Stealth · They load the cart for you · A smaller haul' },
@@ -1649,7 +1651,7 @@ function defineProbableCause(S) {
           await m.d('IZZY', 'Don\'t make it weird.', { shot: 'ecu', to: 'VINCENT', gest: '' });
           await m.d('HOLLIS', 'Heard about your friend\'s diner. I don\'t need a cut for this one. I\'ll take it, I\'m not a saint. But I don\'t need it.', { shot: 'cu', to: 'VINCENT' });
           await m.d('RUDY', 'Benny ate at Rosa\'s once. He said the pie made him call his mother. Benny hates his mother.', { shot: 'cu', to: 'VINCENT' });
-          await m.d('VALE', 'The yacht. Two ways. We go aboard as the catering staff and walk the ledger out on a silver tray. Or we wait for the lights to go, and we go up the gangway like the Navy.', { shot: 'two', to: 'VINCENT', gest: 'point' });
+          await m.d('VALE', 'The yacht. Two ways. We go aboard as the catering staff and walk the ledger out on a silver tray. Or we wait for the lights to go, and we go up the gangway like the Navy.', { shot: boardShot(m), to: 'VINCENT', gest: 'point' });
           let c = H.approach === 'loud' ? 1 : 0;
           if (!H.approach) c = await m.choice('THE APPROACH', [
             { label: 'QUIET — Black tie. Serve the canapes, crack the safe in the dark.', hint: 'Stealth · Saint is aboard · The lights give you four minutes' },
