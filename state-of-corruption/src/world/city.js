@@ -1238,7 +1238,7 @@ function genSuburb(b, r, big) {
 
 // ---- points of interest (generic exterior)
 // POI shops and the business their windows show (they are also listed in world.shopDoors with poi: id)
-const POI_SHOP = { rosa: 'diner', cafe: 'cafe', jewel: 'jeweller', store1: 'store', store2: 'store', store3: 'store', store4: 'store', store5: 'store', gun1: 'gunshop', gun2: 'gunshop', gun3: 'gunshop', cloth1: 'clothes', cloth2: 'clothes', cloth3: 'clothes' };
+const POI_SHOP = { rosa: 'diner', cafe: 'cafe', jewel: 'jeweller', store1: 'store', store2: 'store', store3: 'store', store4: 'store', store5: 'store', gun1: 'gunshop', gun2: 'gunshop', gun3: 'gunshop', gun4: 'gunshop', gun5: 'gunshop', gun6: 'gunshop', gun7: 'gunshop', gun8: 'gunshop', cloth1: 'clothes', cloth2: 'clothes', cloth3: 'clothes' };
 function poiBuilding(p, r) {
   if (p.civic || p.shopKind) return buildCivic(ctx, p, r); // church, fire station, car park, gas stations, car lot (civic.js)
   const R = p.rect, b = B((R.x0 + R.x1) / 2, (R.z0 + R.z1) / 2);

@@ -18,6 +18,7 @@ import { Venues } from './venues.js';
 import { Buildings } from './buildings.js';
 import { ModShops } from './modshop.js';
 import { Garages } from './garage.js';
+import { Taxi } from './taxi.js';
 import { Events } from './events.js'; // random world events + emergency services (events.js)
 import { POI } from '../world/map.js';
 import { PadNav } from '../ui/padnav.js';
@@ -45,6 +46,7 @@ export function installGame() {
   void G.shops.int; // the shop builder, its atlases and pooled props, made while the game loads rather than at the first door
   G.modshops = new ModShops(G.scene); // car customisation (modshop.js)
   G.garage = new Garages(); // personal vehicles and safehouse garages (garage.js)
+  G.taxi = new Taxi(); // Valencia Cab Co.: call a cab from the phone, ride in the back (taxi.js)
   G.story = new Story();
   G.activities = new Activities();
   G.save = new Save();

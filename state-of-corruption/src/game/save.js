@@ -25,6 +25,7 @@ export class Save {
     for (const p of G.pickups.list.slice()) G.pickups.remove(p);
     A.placeLedgers(); this.lastSafe = 'safe1';
     if (G.shops) G.shops.reset();
+    if (G.taxi) G.taxi.reset();
     if (G.events) G.events.reset(); // world events stand down, their stats reset (events.js)
   }
   save(auto = false) {

@@ -66,7 +66,7 @@ export class Hud {
       <div class="radio"></div>
       <div class="barks"></div>
       <div class="wheel"><div class="wh-ring"></div><div class="wh-c"><div class="wh-n"></div><div class="wh-a"></div></div></div>
-      <div class="phone"><div class="ph-top"><b>9:41</b><span>PV-NET</span></div><div class="ph-tabs"><button data-t="msg">Messages</button><button data-t="calls">Calls</button><button data-t="car">Car</button></div><div class="ph-list"></div><div class="ph-foot">Close · N</div></div>
+      <div class="phone"><div class="ph-top"><b>9:41</b><span>PV-NET</span></div><div class="ph-tabs"><button data-t="msg">Messages</button><button data-t="calls">Calls</button><button data-t="car">Car</button><button data-t="taxi">Taxi</button></div><div class="ph-list"></div><div class="ph-foot">Close · N</div></div>
       <div class="lb lbt"></div><div class="lb lbb"></div>
       <div class="choice"></div>
       <div class="fade"></div>`, ui);
@@ -205,6 +205,7 @@ export class Hud {
       if (!this.msgLog.length) el('div', 'ph-empty', 'No messages yet.', L);
       for (let i = this.msgLog.length - 1; i >= 0; i--) { const m = this.msgLog[i]; el('div', 'ph-row', `<i class="n-${m.icon}">${ICONS[m.icon] || '✉'}</i><div><b>${m.title}</b><small>${m.clock}</small><p>${m.text}</p></div>`, L); }
     } else if (this.phoneTab === 'car') { if (G.garage) G.garage.renderPhone(L); // personal vehicles: deliver, locate, insurance (game/garage.js)
+    } else if (this.phoneTab === 'taxi') { if (G.taxi) G.taxi.renderPhone(L); // Valencia Cab Co. and the places list (game/taxi.js)
     } else {
       if (!this.callLog.length) el('div', 'ph-empty', 'No calls yet.', L);
       for (let i = this.callLog.length - 1; i >= 0; i--) { const c = this.callLog[i]; el('div', 'ph-row call', `<i>☎</i><div><b>${c.name}</b><small>${c.clock}</small>${c.lines.slice(0, 6).map((l) => `<p><em>${l[0]}</em> ${l[1]}</p>`).join('')}</div>`, L); }

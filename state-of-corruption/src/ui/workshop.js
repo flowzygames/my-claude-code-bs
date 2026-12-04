@@ -36,12 +36,13 @@ const css = () => { if (_css) return; _css = true; const s = document.createElem
 export function gunCounter(shops, I, tabs, byTab, price) {
   const P = G.player, cb = G.combat, lvl = G.economy.level();
   tabs.push({ id: 'side', label: 'Sidearms & melee' }, { id: 'long', label: 'Long guns' }, { id: 'heavy', label: 'Heavy & explosives' }, { id: 'a', label: 'Ammo & armour' }, { id: 'wk', label: 'Workshop' });
-  const item = (id) => {
-    const w = WEAPONS[id], own = cb.has(id), lock = lvl < (w.tier - 1), s = statsFor(id, null);
+  const vouched = !!G.economy.flags.gunshop; // heavy weapons and explosives once Jax has vouched for you (story: Loose Threads)
+  const item = (id, heavy = false) => {
+    const w = WEAPONS[id], own = cb.has(id), story = heavy && !vouched, lock = story || lvl < (w.tier - 1), s = statsFor(id, null);
     const kind = w.melee ? 'Melee' : w.thrown ? 'Throwable' : w.proj ? 'Launcher' : w.stun ? 'Less-lethal' : `${w.clip}-round ${w.auto ? 'automatic' : w.pellets ? (w.pump ? 'pump action' : 'shotgun') : w.bolt ? 'bolt action' : 'semi-auto'}`;
-    return { icon: weaponIconHTML(id) || '', name: w.name, desc: `${w.maker ? w.maker + ' · ' : ''}${kind}. ${w.desc || ''}`, price: own && !w.thrown ? 0 : price(w.price), label: own && !w.thrown ? 'OWNED' : lock ? 'MORE REP' : null, disabled: (own && !w.thrown) || lock, tag: lock ? 'Rank ' + w.tier : w.thrown && own ? 'Have ' + cb.inv[id].ammo : null, bars: w.ranged ? statBars(s).slice(0, 4) : w.melee ? statBars(s) : null, onBuy: () => { cb.give(id, w.thrown ? 1 : (w.ammoPack || 0) * 2); shops._bought(I); } };
+    return { icon: weaponIconHTML(id) || '', name: w.name, desc: `${w.maker ? w.maker + ' · ' : ''}${kind}. ${w.desc || ''}`, price: own && !w.thrown ? 0 : price(w.price), label: own && !w.thrown ? 'OWNED' : story ? 'NEEDS A REFERENCE' : lock ? 'MORE REP' : null, disabled: (own && !w.thrown) || lock, tag: story ? 'Jax can vouch for you' : lock ? 'Rank ' + w.tier : w.thrown && own ? 'Have ' + cb.inv[id].ammo : null, bars: w.ranged ? statBars(s).slice(0, 4) : w.melee ? statBars(s) : null, onBuy: () => { cb.give(id, w.thrown ? 1 : (w.ammoPack || 0) * 2); shops._bought(I); } };
   };
-  for (const t of ['side', 'long', 'heavy']) byTab[t] = () => GUN_STOCK[t].map(item);
+  for (const t of ['side', 'long', 'heavy']) byTab[t] = () => GUN_STOCK[t].map((id) => item(id, t === 'heavy'));
   byTab.a = () => {
     const items = [{ name: 'Body armour', desc: 'Kevlar vest. Absorbs most of what hits your torso.', price: price(GUN_ARMOR.price), disabled: P.armor >= 100, tag: P.armor >= 100 ? 'Full' : null, onBuy: () => { P.armor = 100; shops._bought(I); } }];
     for (const id of Object.keys(WEAPONS)) { const w = WEAPONS[id]; if (!w.ranged || !cb.has(id) || !w.ammoPrice) continue; items.push({ name: `${w.name} ×${w.ammoPack}`, desc: `You have ${cb.inv[id].ammo + cb.inv[id].clip}.`, price: price(w.ammoPrice), onBuy: () => { cb.addAmmo(id, w.ammoPack); shops._bought(I); } }); }

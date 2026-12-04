@@ -183,6 +183,7 @@ export class Player {
     // passive regeneration to a floor, out of combat
     if (this.health < 40 && G.time - this.lastDamageT > 7) this.health = Math.min(40, this.health + dt * 2.5);
 
+    if (this.riding) { this._clearMoves(); return; } // in the back of a cab (game/taxi.js places the player and the camera)
     if (this.state === 'vehicle') { this._clearMoves(); this.stamina = Math.min(1, this.stamina + dt * 0.3); this._updateVehicle(dt); return; }
     if (this.state === 'foot' && ch.physBusy) this.state = 'ragdoll'; // knocked off balance (charphys.js)
     if (this.state === 'ragdoll' && ch._rag && (ch.physBusy || ch.ragdoll)) { // the character physics carries the body until it is back up
@@ -533,7 +534,7 @@ export class Player {
     this.sprinting = false; this.onGround = true; this.vy = 0;
     this._sync();
     // a vehicle while in cover behind it: F still gets in
-    if (!this.controlLocked && inp.hit('action') && !this.interact && !this.interior) { const v = this.findVehicle(); if (v) { this.leaveCover(); this.startEnter(v); } }
+    if (!this.controlLocked && inp.hit('action') && !this.interact && !this.interior) { const v = this.findVehicle(); if (v && !(G.taxi && G.taxi.claimsEnter(v))) { this.leaveCover(); this.startEnter(v); } } // a cab with a driver: hold to ride (game/taxi.js)
   }
   _onVeh(x, z, v) { if (!v || v.removed) return false; closestOnObb(x, z, v.x, v.z, v.hw, v.hl, v.yaw, _cp); return _cp.inside; }
   // is the cover between us and a shooter at (sx,sz)?

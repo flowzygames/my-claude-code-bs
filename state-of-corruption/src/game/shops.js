@@ -25,7 +25,7 @@ import { TOWER_LOGOS } from '../world/textures.js';
 import { planShop, shopProvider } from './inplace.js';
 import { RNG, clamp, rand, randInt, pick, chance, dist2, wrapAngle, fmtMoney, fmtTime } from '../util.js';
 
-const POI_SHOPS = { store1: 'store', store2: 'store', store3: 'store', store4: 'store', store5: 'store', gun1: 'gunshop', gun2: 'gunshop', gun3: 'gunshop', cloth1: 'clothes', cloth2: 'clothes', cloth3: 'clothes', jewel: 'jeweller', cafe: 'cafe', rosa: 'diner' };
+const POI_SHOPS = { store1: 'store', store2: 'store', store3: 'store', store4: 'store', store5: 'store', gun1: 'gunshop', gun2: 'gunshop', gun3: 'gunshop', gun4: 'gunshop', gun5: 'gunshop', gun6: 'gunshop', gun7: 'gunshop', gun8: 'gunshop', cloth1: 'clothes', cloth2: 'clothes', cloth3: 'clothes', jewel: 'jeweller', cafe: 'cafe', rosa: 'diner' };
 const ALIAS = { jewelry: 'jeweller', jeweler: 'jeweller', guns: 'gunshop', gun: 'gunshop', clothing: 'clothes', boutique: 'clothes', deli: 'bodega', minimart: 'bodega', convenience: 'store', coffee: 'cafe', pub: 'bar', nails: 'salon', drugstore: 'pharmacy', lobby: 'hotel', fuel: 'gas', showroom: 'dealer', bookshop: 'books', fitness: 'gym' };
 // the world's shopfront kinds (facade.js SHOP_KINDS) and what is really behind each door: the sign decides between a bank,
 // a check-cashing window and an office; between a hotel, a cinema and a tower lobby; and some bars in the nightlife
@@ -190,7 +190,6 @@ export class Shops {
   useFront(e) {
     const P = G.player; if (!e || P.controlLocked || this.ui.open || P.inVehicle) return;
     if (G.police.level >= 2) { help('Not with the cops on your tail. <b>Lose the heat</b> first.', 3); return; }
-    if (e.kind === 'gunshop' && e.poi && !G.economy.flags.gunshop) { help('"Members only, pal." Jax in Ironside might vouch for you.', 4); return; }
     if (G.venues && G.venues.frontDoor(e)) return;
     const st = this.st(e); this._reopen(e, st);
     if (!this.isOpen(e)) { const sealed = st.closedUntil > abs(); help(sealed ? `<b>${e.name}</b> is sealed with police tape. It reopens tomorrow — the back door is round the side.` : `<b>${e.name}</b> is closed (${this.hoursText(e)}). The staff entrance is round the back.`, 5); SFX.bad(); return; }
@@ -598,7 +597,7 @@ export class Shops {
     if (m && m.day === day) return m.c; const c = {}; this.stockMem[e.id] = { day, c }; return c;
   }
   openCounter(I) {
-    const e = I.shop, K = I.K, P = G.player, pm = e.poi ? 1 : districtInfo(e.district).price, stock = this._stock(I);
+    const e = I.shop, K = I.K, P = G.player, pm = (e.poi ? 1 : districtInfo(e.district).price) * (e.kind === 'gunshop' && G.economy.flags.gunshop ? 0.9 : 1), stock = this._stock(I);
     let cat = CATALOG[K.cat]; if (typeof cat === 'function') cat = cat(e);
     const tabs = [], byTab = {};
     const left = (it) => (stock[it.id] ?? (stock[it.id] = it.stock >= 99 ? 99 : Math.max(0, Math.round(it.stock * rand(0.5, 1)))));
@@ -978,9 +977,25 @@ export class Shops {
     if (!this.inside) { this._outside(dt); this._walkIn(dt); this._blipTick(dt); this._hudOut(); }
     if (this._walk) this._walkTick(dt);
     if (G.buildings) G.buildings.update(dt);
+    this._gunTick(dt);
     if (this.bellAt) { if (G.time > this.bellAt.until) { this.bellAt = null; LOOPS.bell.set(false); } else if (!this.inside) LOOPS.bell.set(true, falloff(this.bellAt.x, 3, this.bellAt.z, 22) * 1.4); }
     const day = G.sky.dayCount; if (day !== this.lastDay) { if (this.lastDay >= 0 && P.items.has('burner')) setTimeout(() => this._tip(), 4000); this.lastDay = day; }
     for (let i = this.pend.length - 1; i >= 0; i--) { const q = this.pend[i]; if (abs() >= q.at) { this.pend.splice(i, 1); const e = this.byId.get(q.id); if (!e) continue; if (q.kind === 'tape') this.identify(e, 'the tape, found when they opened up'); else G.hud.notify('NEWS', `${e.name} was found cleaned out this morning. The PVPD has no suspects.`, 'info', 6); } }
+  }
+  // ---- Iron Sights: every gun store is on the radar and the map (interiors.js door markers, blip 'gun'); the nearest one
+  // also sits on the radar's edge wherever you are, and after the prologue a one-time hint points at the icon
+  gunStores() { return this.list.filter((e) => e.kind === 'gunshop'); }
+  nearestOf(kind, x = G.player.x, z = G.player.z) { let best = null, bd = Infinity; for (const e of this.list) { if (e.kind !== kind || !e.poi) continue; const d = dist2(e.x, e.z, x, z); if (d < bd) { bd = d; best = e; } } return best; }
+  _gunTick(dt) {
+    this._gunT = (this._gunT || 0) - dt; if (this._gunT > 0) return; this._gunT = 1;
+    const P = G.player; if (!this._gunMk) this._gunMk = G.markers.list.filter((m) => m.poi && m.poi.kind === 'gunshop' && m.blip);
+    const near = this.nearestOf('gunshop', this.px, this.pz); for (const m of this._gunMk) m.blip.far = !!near && m.poi.id === near.poi && dist2(m.x, m.z, P.x, P.z) > 140 * 140;
+    const E = G.economy, ok = G.mode === 'play' && !P.interior && !P.dead && !(G.missions && G.missions.active) && G.story && G.story.has && G.story.has('welcome') && !(G.hud && G.hud.cinema);
+    if (!ok || E.flags.gunHint) { this._gunHintT = 0; return; }
+    this._gunHintT = (this._gunHintT || 0) + 1; if (this._gunHintT < 25 || !near) return;
+    E.flags.gunHint = true; const d = Math.sqrt(dist2(near.x, near.z, P.x, P.z)), dn = M.districtAt(near.x, near.z);
+    G.hud.notify('IRON SIGHTS', `Gun stores are open 24 hours. Nearest: ${dn ? dn.name : 'nearby'}, ${d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m'} away.`, 'info', 9);
+    help({ kbm: 'Gun stores are the <b style="color:#ffb03d">orange pistol</b> on the radar and the map ([[key:KeyM]]). Pistols, ammo and armour from the first visit.', pad: 'Gun stores are the <b style="color:#ffb03d">orange pistol</b> on the radar and the map ([[BACK]]). Pistols, ammo and armour from the first visit.', touch: 'Gun stores are the <b style="color:#ffb03d">orange pistol</b> on the radar and the map. Pistols, ammo and armour from the first visit.' }, 8);
   }
   _ensure() { const P = G.player; if (!P) return false; if (!P.items) P.items = new Set(); if (!P.itemQty) P.itemQty = { pick: 0, charge: 0, jam: 0 }; if (!P.loot) P.loot = { cash: 0, items: [] }; return true; }
   _keys() {
