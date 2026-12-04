@@ -258,7 +258,7 @@ export function occluded(pos, t, carOk = null, actors = null) {
 // Indoors the furniture is drawn but mostly not in the collision boxes (a till on the counter, a pie case, a lamp): cast
 // real rays against the room on screen. The line to the face must be clear, and nothing may sit right in front of the
 // lens at the edges of the picture (a dark slab across a third of the frame).
-const _rc = new THREE.Raycaster(), _ro = new THREE.Vector3(), _rd = new THREE.Vector3();
+const _rc = new THREE.Raycaster(), _ro = new THREE.Vector3(), _rd = new THREE.Vector3(), _rv = new THREE.Vector3();
 const FRAME_RAYS = []; for (const h of [-0.34, -0.17, 0.17, 0.34]) for (const v of [-0.22, 0, 0.12]) FRAME_RAYS.push([h, v]); FRAME_RAYS.push([0, -0.24]);
 function roomGroups() {
   if (!(G.player && G.player.interior) && !(G.sky && G.sky.interior)) return null;
@@ -268,7 +268,10 @@ function roomGroups() {
 function roomBlocks(pos, tg, centreOnly = false) {
   const gs = roomGroups(); if (!gs) return false;
   _ro.set(pos.x, pos.y, pos.z); _rd.set(tg.x - pos.x, tg.y - pos.y, tg.z - pos.z); const L = _rd.length(); if (L < 0.4) return false; _rd.multiplyScalar(1 / L);
-  _rc.set(_ro, _rd); _rc.near = 0.05; _rc.far = L - 0.35; if (_rc.intersectObjects(gs, true).length) return true; if (centreOnly) return false;
+  _rc.set(_ro, _rd); _rc.near = 0.05; _rc.far = L - 0.35; if (_rc.intersectObjects(gs, true).length) return true;
+  // and back from the face to the lens: a lens sitting inside a panel only shows from this side (faces are one-sided)
+  _rv.set(tg.x, tg.y, tg.z); _rc.set(_rv, _rd.clone().negate()); _rc.near = 0.3; _rc.far = L + 0.12; if (_rc.intersectObjects(gs, true).length) return true;
+  if (centreOnly) return false;
   // a close shot also wants the chest: a booth back or a counter edge across the bottom of the face reads as a wall
   if (L < 5) { const d = new THREE.Vector3(tg.x - pos.x, tg.y - 0.42 - pos.y, tg.z - pos.z), l = d.length(); _rc.set(_ro, d.multiplyScalar(1 / l)); _rc.near = 0.05; _rc.far = l - 0.35; if (_rc.intersectObjects(gs, true).length) return true; }
   const rx = -_rd.z, rz = _rd.x, rl = Math.hypot(rx, rz) || 1;
