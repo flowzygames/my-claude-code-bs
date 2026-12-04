@@ -253,7 +253,10 @@ export function defineAct1(S) {
           const off = { x: stop.x - depot.dir.x * 1.4, z: stop.z - depot.dir.z * 1.4 };
           m.put(P, off.x, off.z, Math.atan2(depot.dir.x, depot.dir.z)); P.ch.visible = true;
           m.frame('low', P, null, { dur: 7 });
+          // two steps out onto the pavement, and he turns to look back up the street he grew up on (and the close-up gets
+          // the whole street behind him instead of the depot wall)
           await m.walk(P, stop.x + depot.dir.x * 0.6, stop.z + depot.dir.z * 0.6, { timeout: 3 });
+          m._pTurn = { x: P.x - fx0 * 30, z: P.z - fz0 * 30 }; await m.wait(0.5);
           m.frame('cu', P, null, { dur: 8, push: 0.1 });
           await m.say('VINCENT', 'Five years. They moved the bus stop, and nothing else.', { ch: P.ch });
           m.cine(false);

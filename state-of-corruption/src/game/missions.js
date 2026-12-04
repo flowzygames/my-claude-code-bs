@@ -268,9 +268,9 @@ function roomBlocks(pos, tg, centreOnly = false) {
   _ro.set(pos.x, pos.y, pos.z); _rd.set(tg.x - pos.x, tg.y - pos.y, tg.z - pos.z); const L = _rd.length(); if (L < 0.4) return false; _rd.multiplyScalar(1 / L);
   _rc.set(_ro, _rd); _rc.near = 0.05; _rc.far = L - 0.35; if (_rc.intersectObjects(gs, true).length) return true; if (centreOnly) return false;
   const rx = -_rd.z, rz = _rd.x, rl = Math.hypot(rx, rz) || 1;
-  for (const [h, v] of [[0.55, 0], [-0.55, 0], [0.3, -0.3], [-0.3, -0.3]]) {
+  for (const [h, v] of [[0.34, 0], [-0.34, 0], [0.34, -0.2], [-0.34, -0.2], [0.18, -0.24], [-0.18, -0.24]]) { // inside the frame of a 25-35 degree lens
     const d = new THREE.Vector3(_rd.x + rx / rl * h, _rd.y + v, _rd.z + rz / rl * h).normalize();
-    _rc.set(_ro, d); _rc.near = 0.05; _rc.far = Math.min(0.9, L * 0.4); if (_rc.intersectObjects(gs, true).length) return true;
+    _rc.set(_ro, d); _rc.near = 0.05; _rc.far = Math.min(1.7, L * 0.45); if (_rc.intersectObjects(gs, true).length) return true;
   }
   return false;
 }
@@ -638,7 +638,7 @@ export class MissionCtx {
     const st = this.st, list = st ? st.list : [S, O].filter(Boolean);
     const N = st ? st.N : null, fg = type === 'ots' ? O : type === 'back' ? S : null;
     let best = null, bs = -1e9, nOk = 0, first = null;
-    const prev = this._lastFrame, tries = [];
+    const tries = [];
     for (const flip of [1, -1]) for (const k of [1, 0.84, 1.18, 0.7]) for (let alt = 0; alt < 5; alt++) tries.push([flip, k, alt]);
     for (const [flip, k, alt] of tries) {
       if (nOk >= 7 || (nOk >= 3 && flip < 0 && best && best.flip > 0)) break;
@@ -649,10 +649,10 @@ export class MissionCtx {
       const tg = sh.subj ? eyeOf(sh.subj) : sh.look;
       let sc = -Math.abs(k - 1) * 2.2 - alt * 0.25 - (flip < 0 ? 2.5 : 0);
       if (type !== 'wide' && type !== 'high') { const db = depthBehind(sh.pos, tg); sc += Math.min(db, 12) * 0.32 - (db < 1.6 ? 2.5 : 0); }
-      if (prev && prev.subj === sh.subj && G.time - prev.t < 30) { // the same person again: a new angle or a clearly different size
+      for (const prev of (this._framed && this._framed.get(sh.subj)) || []) { if (G.time - prev.t > 40) continue; // the same person again: a new angle or a clearly different size
         const a0 = Math.atan2(prev.pos.x - tg.x, prev.pos.z - tg.z), a1 = Math.atan2(sh.pos.x - tg.x, sh.pos.z - tg.z), da = Math.abs(Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)));
         const sizeK = Math.abs(Math.log((prev.fov * prev.d) / (sh.fov * Math.hypot(sh.pos.x - tg.x, sh.pos.z - tg.z) || 1)));
-        if (da < 0.3 && sizeK < 0.35) sc -= 3.5; else if (da < 0.3) sc -= 1;
+        if (da < 0.3 && sizeK < 0.35) sc -= prev === this._lastFrame ? 3.5 : 2.5; else if (da < 0.3) sc -= 1;
       }
       if (sc > bs) { bs = sc; best = sh; }
     }
@@ -666,6 +666,7 @@ export class MissionCtx {
     this.shot(best.pos, best.look, { fov: o.fov || best.fov, fov1, to, dur: o.dur || 8, sway: o.hand ? 1.15 : o.sway ?? 0.45, comp: best.comp, light: o.light !== undefined ? o.light : best.comp.b ? best.comp.a : best.comp.a, wide: type === 'wide', kind: type });
     const tg = best.subj ? eyeOf(best.subj) : best.look;
     this._lastFrame = { subj: best.subj, pos: best.pos, fov: o.fov || best.fov, d: Math.hypot(best.pos.x - tg.x, best.pos.z - tg.z), t: G.time };
+    const fm = this._framed || (this._framed = new Map()), hist = fm.get(best.subj) || []; hist.unshift(this._lastFrame); if (hist.length > 2) hist.length = 2; fm.set(best.subj, hist);
     return best;
   }
   // circle a point: crane / orbit / establishing moves
