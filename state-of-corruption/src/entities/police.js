@@ -193,6 +193,7 @@ export class Police {
       if (!serious && !owner) pr *= 0.75;
       if (Math.random() > pr) continue;
       n++; p.alarmByP = true; p.callCar = c.tier === 'car' ? (P.inVehicle ? P.vehicle : P.lastVehicle) || null : null;
+      this._hint('call', 'Somebody saw that and is <b>calling the police</b>. Point a gun at them, or be gone before the call goes through.', 6);
       const calm = p.state === 'walk' || p.state === 'idle' || p.state === 'stand' || p.state === 'gawk' || p.state === 'wait' || p.state === 'group' || p.state === 'act' || p.state === 'sit';
       if (calm && !owner) p.callCops(type, x, z);
       else { // running first: the call starts once they feel safe (a few seconds)
@@ -238,7 +239,7 @@ export class Police {
   _investigate(x, z) {
     for (const u of this.units) if (u.kind === 'invest' && !u.gone && u.state !== 'leave') { u.tx = x; u.tz = z; return; } // the car already on its way takes it
     if (G.missions && G.missions.active) return;
-    const n = this._pickNode(x, z, 95, 240) || this._pickNode(x, z, 80, 320, 4); if (!n) return;
+    const n = this._pickNode(x, z, 80, 170, 2) || this._pickNode(x, z, 95, 240) || this._pickNode(x, z, 80, 320, 4); if (!n) return;
     const u = this._makeUnit('cruiser', 2, n, Math.atan2(x - n.x, z - n.z), 'invest'); u.tx = x; u.tz = z; u.v.siren = false; u.v.lights = true;
     u.drv.mode = 'route'; if (!u.drv.driveTo(x, z, 19)) u.drv.pursue({ x, y: M.groundHeight(x, z), z, vx: 0, vz: 0, speed: 0 });
     this.units.push(u); this.tally.invest++;
@@ -335,8 +336,9 @@ export class Police {
   }
   _spawnCar(type = 'cruiser', crew = 2) {
     // units come in from where the suspect is heading (and from the sides), not from behind a car they are tracking
-    const P = G.player, pv = P.inVehicle ? P.vehicle : null, lead = this.seen && pv ? clamp(pv.speed * 0.45, 0, 9) : 0;
-    const tx = this.lastSeen.x + (pv ? pv.vx * lead : 0), tz = this.lastSeen.z + (pv ? pv.vz * lead : 0);
+    // (ahead of a moving suspect by a few seconds, at most ~170 m, so they turn up in front of him round a corner)
+    const P = G.player, pv = P.inVehicle ? P.vehicle : null, mv = pv || P, sp = Math.hypot(mv.vx || 0, mv.vz || 0), lead = this.seen && sp > 2 ? Math.min(pv ? clamp(pv.speed * 0.45, 0, 9) : 5, 170 / sp) : 0;
+    const tx = this.lastSeen.x + (mv.vx || 0) * lead, tz = this.lastSeen.z + (mv.vz || 0) * lead;
     const first = !this.units.some((q) => !q.kind && !q.standDown && !q.v.dead), n = (first && this._pickNode(tx, tz, 85, 190, 2)) || this._pickNode(tx, tz, 110, 290, lead ? 2 : 3) || this._pickNode(this.lastSeen.x, this.lastSeen.z, 120, 320, 3); if (!n) return null;
     const u = this._makeUnit(type, crew, n, Math.atan2(this.lastSeen.x - n.x, this.lastSeen.z - n.z));
     u.drv.pursue(G.player); u.drv.tactic = 'tail';
