@@ -143,6 +143,12 @@ function buildShot(type, S, O, N, flip, k, alt = 0) {
   let ux, uz, d;
   if (o) { ux = o.x - e.x; uz = o.z - e.z; d = Math.hypot(ux, uz) || 1; ux /= d; uz /= d; }
   else { const y = S.ch ? S.ch.yaw : (S.yaw || 0); ux = Math.sin(y); uz = Math.cos(y); d = 2.2; }
+  // two people side by side looking out at something (a rail, the sea, a windscreen) are not facing each other: a single
+  // is shot from where the face actually points, turned a little towards the other person, never from beside the ear
+  if (o && (type === 'cu' || type === 'ecu' || type === 'low' || type === 'high')) {
+    const y = S.ch ? S.ch.yaw : (S.yaw || 0), fx = Math.sin(y), fz = Math.cos(y);
+    if (fx * ux + fz * uz < 0.35) { const bx = fx + ux * 0.45, bz = fz + uz * 0.45, bl = Math.hypot(bx, bz) || 1; ux = bx / bl; uz = bz / bl; }
+  }
   let nx = -uz, nz = ux;
   if (N && nx * N.x + nz * N.z < 0) { nx = -nx; nz = -nz; }
   nx *= flip; nz *= flip;
@@ -212,6 +218,7 @@ function clearCam(pos, look, actors, fg, subj, carOk) {
   if (G.vehicles) for (const v of G.vehicles.list) { if (v === carOk) continue; const dx = pos.x - v.x, dz = pos.z - v.z; if (dx * dx + dz * dz > 64) continue; const s = Math.sin(v.yaw), co = Math.cos(v.yaw), lz = dx * s + dz * co, lx = dx * co - dz * s; if (Math.abs(lz) < v.s.L / 2 + 0.35 && Math.abs(lx) < v.s.W / 2 + 0.35 && pos.y < v.y + v.s.H + 0.3) return false; }
   // street furniture, cars and passers-by between the lens and the face (a bin in front of a close-up, a parked van)
   if (occluded(pos, tg, carOk, actors)) return false;
+  if (roomBlocks(pos, tg)) return false;
   return true;
 }
 // rough heights of street props, for deciding whether one stands between the lens and a face
@@ -241,6 +248,26 @@ export function occluded(pos, t, carOk = null, actors = null) {
   if (G.peds) for (const p of G.peds.list) {
     if (p.removed || p.vehicle || (actors && actors.includes(p)) || p === G.player) continue; const u = along(p.x, p.z); if (u < 0.04 || u > 0.92) continue;
     if (off(p.x, p.z, u) > 0.34) continue; const by = baseY(p), yy = pos.y + dy * u; if (yy > by + 0.2 && yy < by + 1.9) return true;
+  }
+  return false;
+}
+// Indoors the furniture is drawn but mostly not in the collision boxes (a till on the counter, a pie case, a lamp): cast
+// real rays against the room on screen. The line to the face must be clear, and nothing may sit right in front of the
+// lens at the edges of the picture (a dark slab across a third of the frame).
+const _rc = new THREE.Raycaster(), _ro = new THREE.Vector3(), _rd = new THREE.Vector3();
+function roomGroups() {
+  if (!(G.player && G.player.interior) && !(G.sky && G.sky.interior)) return null;
+  const root = G.scene && (G._ivRoot || (G._ivRoot = G.scene.getObjectByName('interiors'))); if (!root) return null;
+  const out = []; for (const g of root.children) if (g.visible) out.push(g); return out.length ? out : null;
+}
+function roomBlocks(pos, tg) {
+  const gs = roomGroups(); if (!gs) return false;
+  _ro.set(pos.x, pos.y, pos.z); _rd.set(tg.x - pos.x, tg.y - pos.y, tg.z - pos.z); const L = _rd.length(); if (L < 0.4) return false; _rd.multiplyScalar(1 / L);
+  _rc.set(_ro, _rd); _rc.near = 0.05; _rc.far = L - 0.35; if (_rc.intersectObjects(gs, true).length) return true;
+  const rx = -_rd.z, rz = _rd.x, rl = Math.hypot(rx, rz) || 1;
+  for (const [h, v] of [[0.55, 0], [-0.55, 0], [0.3, -0.3], [-0.3, -0.3]]) {
+    const d = new THREE.Vector3(_rd.x + rx / rl * h, _rd.y + v, _rd.z + rz / rl * h).normalize();
+    _rc.set(_ro, d); _rc.near = 0.05; _rc.far = Math.min(0.9, L * 0.4); if (_rc.intersectObjects(gs, true).length) return true;
   }
   return false;
 }
@@ -812,6 +839,10 @@ export class MissionCtx {
       if (dir.anim) this.pose(S, dir.anim);
       else if (S !== this.P && !this.pins.has(S) && (!S.idleAnim || S.idleAnim === 'idle')) { S._talkBase = true; S.idleAnim = 'talk'; }
     }
+    // a staged scene that keeps its blocking (face: false) still has nobody talk to the back of someone's head: an actor
+    // turned more than ~110 degrees away from the person they are listening or talking to squares up to them
+    const turnTo = (a, t) => { if (!t || a === this.P || this.pins.has(a) || dir.noTurn || st.o.face !== false || !a.ch || a.vehicle) return; const want = Math.atan2(t.x - a.x, t.z - a.z), y = a.ch.yaw ?? a.yaw; if (Math.abs(Math.atan2(Math.sin(want - y), Math.cos(want - y))) > 1.9) a.faceTarget = t; };
+    if (st) for (const a of st.list) { if (a && a !== S) turnTo(a, S); else if (a) turnTo(a, O); }
     if (st) for (const a of st.list) { if (!a.ch) continue; if (a !== S) { if (a.ch.gest === 'talk') a.ch.gest = ''; if (a._talkBase) { a._talkBase = false; a.idleAnim = 'idle'; } if (S) { a.lookTo = S; if (a !== this.P && !this.pins.has(a) && st.o.face !== false && !dir.noTurn) a.faceTarget = S; } } else if (O) { a.lookTo = O; if (a !== this.P && !this.pins.has(a) && st.o.face !== false && !dir.noTurn) a.faceTarget = O; } }
     const type = dir.shot || this._autoShot(S, text, dir);
     const tense = dir.push ?? ((dir.expr === 'angry' || dir.expr === 'fear') && (type === 'cu' || type === 'ecu' || type === 'low') ? 0.12 : 0);
@@ -892,6 +923,8 @@ export class MissionCtx {
   _update(dt) {
     const H = this._held;
     if (H) { if (!this.cineOn || this.shotAnim !== H.shot || G.hud.fadeTarget > 0.3) this._held = null; else if (G.time - H.t > 0.3) { this._held = null; this.cine(false); } }
+    // a place credit or caption never outstays its welcome: off after 4.5 s on screen, whoever put it up
+    const cr = G.menus && G.menus.credits; if (cr && cr.classList.contains('on')) { this._crT = (this._crT || 0) + dt; if (this._crT > 4.5) { G.menus.credit('', ''); this._crT = 0; } } else this._crT = 0;
     for (let i = this.timers.length - 1; i >= 0; i--) { const k = this.timers[i]; k.t -= dt; if (k.t <= 0) { this.timers.splice(i, 1); try { k.fn(); } catch (e) { console.error(e); } } }
     if (this._cutT > 0 && !this.cineOn) { this._cutT -= dt; if (this._cutT <= 0) { this._cutT = 0; this.shotAnim = null; G.cam.endCine(); if (G.cam.blendOut) G.cam.blendOut(0.55); } }
     this._applyShot(dt);
