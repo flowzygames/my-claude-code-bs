@@ -7,26 +7,37 @@ import { clamp, rand, randInt, pick, chance, dist2, damp, dampAngle, TAU } from 
 import * as M from '../world/map.js';
 import { Driver, inView } from './traffic.js';
 import { BARKS } from './peds.js';
+import { PoliceHud } from '../ui/policehud.js';
 
-// stars: minimum wanted level the crime sets when reported; heat: added heat; witness: chance a bystander reports it
+// stars: minimum wanted level the crime sets when the police learn of it; heat: added heat; witness: chance a bystander
+// who saw it picks up the phone. tier: what a finished call does -
+//   minor   (a punch, running someone down, a fender bender): a patrol comes to have a look; stars only if it finds you there
+//   car     (taking a car): the car is reported stolen; an officer who spots that car starts the chase
+//   serious (guns, bodies, robbery, explosions): stars, with the search starting where the caller says
+// warn: an officer who sees it the first time warns instead (bark, walks over); doing it again in front of him is a star.
 const CRIMES = {
-  hitCar: { stars: 0, heat: 0.25, witness: 0, copOnly: true, label: 'Reckless driving' },
-  hitPed: { stars: 1, heat: 0.8, witness: 0.55, label: 'Hit and run' },
-  assault: { stars: 1, heat: 0.6, witness: 0.5, label: 'Assault' },
-  brandish: { stars: 1, heat: 0.4, witness: 0.45, label: 'Brandishing a weapon' },
-  theft: { stars: 1, heat: 0.5, witness: 0.3, label: 'Vehicle theft' },
-  carjack: { stars: 1, heat: 0.9, witness: 0.75, label: 'Carjacking' },
-  shooting: { stars: 1, heat: 0.35, witness: 0.6, label: 'Shots fired' },
-  robbery: { stars: 2, heat: 2.2, witness: 1, label: 'Armed robbery' },
-  murder: { stars: 2, heat: 1.6, witness: 0.85, label: 'Homicide' },
-  gangKill: { stars: 1, heat: 0.5, witness: 0.25, label: 'Gang violence' },
-  hitCop: { stars: 2, heat: 1.2, witness: 1, label: 'Assaulting an officer' },
-  stealCop: { stars: 2, heat: 1.5, witness: 1, label: 'Stolen police vehicle' },
-  shootCop: { stars: 3, heat: 1.2, witness: 1, label: 'Firing on officers' },
-  killCop: { stars: 3, heat: 2.6, witness: 1, label: 'Officer down' },
-  explosion: { stars: 3, heat: 2.5, witness: 1, label: 'Explosion' },
-  trespass: { stars: 2, heat: 1.5, witness: 1, label: 'Restricted area' },
+  hitCar: { stars: 0, heat: 0.25, witness: 0, copOnly: true, tier: 'minor', warn: true, label: 'Reckless driving' },
+  hitPed: { stars: 1, heat: 0.8, witness: 0.55, tier: 'minor', label: 'Hit and run' },
+  assault: { stars: 1, heat: 0.6, witness: 0.5, tier: 'minor', warn: true, label: 'Assault' },
+  brandish: { stars: 1, heat: 0.4, witness: 0.45, tier: 'serious', label: 'Brandishing a weapon' },
+  theft: { stars: 1, heat: 0.5, witness: 0.35, tier: 'car', label: 'Vehicle theft' },
+  carjack: { stars: 1, heat: 0.9, witness: 0.6, tier: 'car', label: 'Carjacking' },
+  shooting: { stars: 1, heat: 0.35, witness: 0.6, tier: 'serious', loud: true, label: 'Shots fired' },
+  robbery: { stars: 2, heat: 2.2, witness: 1, tier: 'serious', label: 'Armed robbery' },
+  murder: { stars: 2, heat: 1.6, witness: 0.85, tier: 'serious', label: 'Homicide' },
+  gangKill: { stars: 1, heat: 0.5, witness: 0.25, tier: 'serious', label: 'Gang violence' },
+  hitCop: { stars: 2, heat: 1.2, witness: 1, tier: 'serious', label: 'Assaulting an officer' },
+  stealCop: { stars: 2, heat: 1.5, witness: 1, tier: 'serious', label: 'Stolen police vehicle' },
+  shootCop: { stars: 3, heat: 1.2, witness: 1, tier: 'serious', loud: true, label: 'Firing on officers' },
+  killCop: { stars: 3, heat: 2.6, witness: 1, tier: 'serious', label: 'Officer down' },
+  explosion: { stars: 3, heat: 2.5, witness: 1, tier: 'serious', loud: true, label: 'Explosion' },
+  trespass: { stars: 2, heat: 1.5, witness: 1, tier: 'serious', label: 'Restricted area' },
 };
+// what a phoned-in kind (peds.js callCops) means
+const CALL_KIND = { gunfire: 'shooting', body: 'murder' };
+// seconds out of sight before each level clears (the clock runs faster outside the search area, after a car swap
+// nobody saw, or indoors where nobody saw you go)
+export const EVADE_T = [0, 28, 42, 60, 84, 108];
 const HEAT_LEVEL = [0, 0.01, 3, 6.5, 11, 17];
 const _d = { x: 0, z: 0 };
 
@@ -37,6 +48,10 @@ export class Police {
     this.heli = null; this.heliT = 0; this.lastCrime = ''; this.crimeCool = {}; this.evadeMsgT = 0; this.maxLevel = 5; this.stat = { evaded: 0, busts: 0, maxStars: 0 };
     this.reportT = 0; this.lastVel = { x: 0, z: 0 }; this.unitN = 0; this.callCool = 0; this.tipCool = 0; this.medicCool = 0; this.strips = []; this.stripPool = [];
     this.tacT = 0; this.contactT = 0; this.lostAt = 0; this.searchBark = false; this.backup = 0; this.backupT = 0; this.downSeen = new Set(); this.wantT = 0;
+    // the report model: a warning an officer has given, a report on file (a minor call a patrol is checking), the car the
+    // suspect was last seen in, and counters the tests read
+    this.warn = null; this.onFile = null; this.seenCar = null; this.swapped = false; this.inUnseen = false; this.callP = 1; this.blind = false; this.epoch = 0;
+    this.tally = { calls: 0, stopped: 0, reports: 0, warnings: 0, invest: 0, hotSpotted: 0 }; // not saved: what the tests read
     this._buildHeli(scene); this._buildStrips(scene);
   }
   get wanted() { return this.level; }
@@ -45,13 +60,13 @@ export class Police {
     const up = n > this.level; this.level = n; this.heat = Math.max(this.heat, HEAT_LEVEL[n]);
     if (n === 0) { this.heat = 0; }
     if (up) { this.reportT = Math.max(this.reportT, 6); this.unseenT = 0; this.seen = true; this.lastSeen.x = G.player.x; this.lastSeen.z = G.player.z; this.flash = 1; this.stat.maxStars = Math.max(this.stat.maxStars, n); if (!silent && G.audio) G.audio.play('wanted', 0.6); if (n >= 2 && !silent) this._radio(n >= 3 ? 'copShoot' : 'copChase'); }
-    if (n > 0 && this.wantT === 0) this.wantT = G.time; if (n === 0) this.wantT = 0;
+    if (n > 0 && this.wantT === 0) { this.wantT = G.time; this._rally = true; } if (n === 0) this.wantT = 0;
     if (G.hud) G.hud.wantedChanged(n, up);
     if (G.missions) G.missions.emit('wanted', n);
   }
   clear(evaded = false) {
     if (this.level > 0 && evaded) { this.stat.evaded++; if (G.hud) G.hud.toast('HEAT LOST', 'The PVPD has lost your trail.', '#6fd08c'); if (G.economy) G.economy.addRep(this.level * 3); if (G.audio) G.audio.play('evade', 0.6); }
-    this.level = 0; this.heat = 0; this.unseenT = 0; this.bustT = 0; this.wantT = 0; this.backup = 0; this.searchBark = false;
+    this.level = 0; this.heat = 0; this.unseenT = 0; this.bustT = 0; this.wantT = 0; this.backup = 0; this.searchBark = false; this.warn = null; this.onFile = null; this.blind = false; this.offQ = null; this.epoch++;
     if (G.hud) G.hud.wantedChanged(0, false);
     for (const u of this.units) if (!u.kind) this._standDown(u);
     for (const p of G.peds.list) if (p.role === 'cop' && !p.dead && (p.state === 'attack' || p.state === 'arrest') && p.target === G.player) { p.target = null; p._dropCover(); p.cs = null; p.setState(p.vehicle ? 'stand' : p.leader ? 'group' : 'walk'); p.showWeapon(false); p.block = null; }
@@ -78,26 +93,164 @@ export class Police {
   }
   // a line over the radio from an officer near the action (subtitled, voiced when close)
   _radio(cat) { const P = G.player; let best = null, bd = 1e9; for (const p of G.peds.list) { if (p.role !== 'cop' || p.dead) continue; const d = dist2(p.x, p.z, P.x, P.z); if (d < bd) { bd = d; best = p; } } if (best && bd < 120 && best.say) best.say(cat, true); }
+  // Something the player did at (x,z). The police only learn of it through their own eyes and ears (an officer who sees
+  // it, or hears a loud one) or a witness who finishes a phone call (report()). Nothing happens the same frame otherwise.
   crime(type, x, z) {
     if (this.disabled || G.player.dead) return;
     const c = CRIMES[type]; if (!c) return;
     if (this.lockLevel !== null) return;
     const now = G.time; if (this.crimeCool[type] && now - this.crimeCool[type] < (type === 'shooting' ? 0.6 : 0.25)) return; this.crimeCool[type] = now;
-    const cop = this.copSees(x, z, 70, c.heat >= 1 || type === 'shooting' || type === 'explosion' || type === 'shootCop');
-    let reported = !!cop;
-    if (!reported && !c.copOnly) {
-      // any bystander nearby?
-      let wit = 0; for (const p of G.peds.list) { if (p.dead || p.role !== 'civ' || p.hostile) continue; if (dist2(p.x, p.z, x, z) < 34) wit++; }
-      if (this.level > 0) reported = true; else if (wit > 0 && Math.random() < c.witness * Math.min(1, 0.5 + wit * 0.2)) reported = true;
+    const loud = !!c.loud || c.heat >= 1;
+    const cop = this.copSees(x, z, loud ? 95 : 70, loud);
+    if (cop) { this._sighted(type, c, cop, x, z); return; }
+    if (!c.copOnly) this._witnesses(type, c, x, z);
+  }
+  // an officer saw it (or heard it and looked): he knows exactly who and where
+  _sighted(type, c, cop, x, z) {
+    const P = G.player, now = G.time;
+    if (this.level === 0 && c.warn && !(this.onFile && now < this.onFile.until && dist2(this.onFile.x, this.onFile.z, P.x, P.z) < 60)) {
+      // first time: a warning. Again within the minute, in front of an officer: that is a star
+      if (!this.warn || now - this.warn.t > 60) { this._warn(cop, type); return; }
     }
-    if (!reported) return;
+    this.warn = null;
     this.heat += c.heat * (this.level >= 3 ? 0.7 : 1); this.lastCrime = c.label;
-    let lvl = Math.max(this.level, c.stars);
+    let lvl = Math.max(this.level, c.stars || 1);
     while (lvl < this.maxLevel && this.heat >= HEAT_LEVEL[lvl + 1]) lvl++;
     if (lvl > this.level) this.setLevel(lvl);
-    if (this.level > 0) { this.seen = true; this.unseenT = Math.min(this.unseenT, 2); this.lastSeen.x = x; this.lastSeen.z = z; this.reportT = cop ? 3 : 8; } // whoever phoned it in is still watching
-    // officers who saw it react immediately
-    if (cop && cop.role === 'cop' && this.level > 0) this._engage(cop);
+    this._sight(1.5);
+    if (cop.role === 'cop') this._engage(cop);
+  }
+  // the player is inside a building whose street door is at (x,z) (buildings.js, shops.js): if they saw him go in they
+  // stake out the door and come in after him for a while; if nobody saw, it is a good place to lie low
+  indoors(x, z) { if (this.level > 0 && this.seenIn && G.time - (this.seenT || 0) < 45) { this.lastSeen.x = x; this.lastSeen.z = z; this.unseenT = Math.min(this.unseenT, 3); } }
+  // eyes on the suspect right now
+  _sight(hold = 0) { const P = G.player; this.seen = true; this.unseenT = 0; this.blind = false; this.lastSeen.x = P.x; this.lastSeen.z = P.z; this.reportT = Math.max(this.reportT, hold); this.seenCar = P.inVehicle ? P.vehicle : null; this.swapped = false; this.inUnseen = false; this.seenIn = !!P.interior; this.seenT = G.time; }
+  // do they know where he is? (in sight, or lost a moment ago; never when all they have is a caller's address)
+  knows() { return this.seen || (this.unseenT < 2.5 && !this.blind); }
+  // no stars: the officer who gave a warning keeps an eye on the player, a patrol checking a report looks for him at the
+  // scene, and every officer looks out for a car that has been reported stolen
+  _calm(dt) {
+    const P = G.player;
+    this.calmT = (this.calmT || 0) - dt; if (this.calmT > 0) return; this.calmT = 0.4;
+    const w = this.warn;
+    if (w) {
+      const c = w.cop; if (G.time - w.t > 60 || !c || c.dead || c.removed) this.warn = null;
+      else if (!c.vehicle && c.state === 'gawk' && G.time - w.t < 9) { c.gx = P.x; c.gz = P.z; }
+    }
+    let hot = P.inVehicle && P.vehicle.hot ? P.vehicle : null;
+    if (hot && G.time - hot.hot.t > 300) { hot.hot = null; hot = null; } // the description goes stale
+    if (this.onFile && G.time > this.onFile.until) this.onFile = null;
+    const F = this.onFile;
+    for (const p of G.peds.list) {
+      if (p.role !== 'cop' || p.dead) continue;
+      const d = dist2(p.x, p.z, P.x, P.z); if (d > 95) continue;
+      const inv = F && p.unit && p.unit.kind === 'invest' && dist2(p.unit.v.x, p.unit.v.z, F.x, F.z) < 45, look = hot || (inv && dist2(P.x, P.z, F.x, F.z) < 18); // still at the scene (a brisk walk away is enough)
+      if (!look || !this.eyes(p, P.x, P.y + 1.3, P.z)) continue;
+      if (hot) this.tally.hotSpotted++;
+      this.heat = Math.max(this.heat, 0.3); this.lastCrime = hot ? CRIMES[hot.hot.type].label : CRIMES[F.type].label; this.onFile = null;
+      this.setLevel(1); this._sight(1.5); p.say(p.vehicle ? (hot ? 'megaphone' : 'copFound') : 'copFound', true);
+      if (!p.vehicle) this._engage(p);
+      return;
+    }
+  }
+  _warn(cop, type) {
+    const P = G.player; this.warn = { t: G.time, cop, type }; this.tally.warnings++;
+    if (cop.role !== 'cop') return;
+    if (cop.vehicle) cop.say(type === 'hitCar' ? 'megaphone' : 'copOrder', true);
+    else if (cop.state !== 'attack' && cop.state !== 'arrest') { cop._leaveAct(); cop.gawk(P.x, P.z, rand(6, 9), 'point', 3.2); cop.say('copOrder', true); }
+    this._hint('warn', 'An officer saw that. <b>Do it again in front of him</b> and you are wanted.', 5);
+  }
+  // nobody in uniform saw it: the people who did may phone it in. Most just run or stare; a few call, and the call
+  // takes a few seconds that the player can cut short (aim at them, hit them) or outlast (be gone before it goes through)
+  _witnesses(type, c, x, z) {
+    const P = G.player, serious = c.tier === 'serious', R = serious ? (c.loud ? 55 : 40) : 24, R2 = R * R;
+    let max = serious ? (c.loud ? 3 : 2) : 1, busy = 0;
+    const cand = this._cand || (this._cand = []); cand.length = 0;
+    for (const p of G.peds.list) {
+      if (p.role !== 'civ' || p.dead || p.vehicle || p.removed || p.hostile || p.state === 'attack' || p.state === 'scripted' || p.state === 'follow' || p.noCall) continue;
+      const dx = p.x - x, dz = p.z - z, d2 = dx * dx + dz * dz; if (d2 > R2) continue;
+      if (c.tier === 'minor' && G.time - (p.hitByPT ?? -99) < 3) continue; // the one who took the punch runs; a bystander calls
+      if (p.calling) { if (dist2(p.callX, p.callZ, x, z) < 40) busy++; continue; }
+      if (p.fleeThen === 'call' || (p.wantCall && G.time - p.wantCall.t < 20)) { busy++; continue; }
+      // a good look: a clear line, and for a quiet crime, not facing away (or close enough to hear it)
+      const d = Math.sqrt(d2), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+      if (!c.loud && d > 7 && (-dx * fx - dz * fz) / d < -0.2) continue;
+      if (!(d < 3 || G.col.lineOfSight(p.x, p.y + 1.6, p.z, x, P.y + 1.3, z)) && !(c.loud && d < 22)) continue;
+      p._cd = d; cand.push(p);
+    }
+    if (c.tier === 'car') { // the owner, thrown out of his own car, is the first to call
+      for (const p of G.peds.list) if (p.jackedV && p.role === 'civ' && p.state !== 'attack' && !p.dead && !p.calling && G.time - (p.jackedT || 0) < 2 && dist2(p.x, p.z, x, z) < 12 && !cand.includes(p)) { p._cd = 0; cand.unshift(p); }
+      max = 2;
+    }
+    if (busy >= max) return;
+    const calmS = (p) => (p.state === 'walk' || p.state === 'idle' || p.state === 'stand' || p.state === 'gawk' || p.state === 'wait' || p.state === 'group' || p.state === 'sit' ? 0 : 30);
+    cand.sort((a, b) => a._cd + calmS(a) - b._cd - calmS(b)); // a bystander who is not running picks up the phone first
+    let n = busy;
+    for (const p of cand) {
+      if (n >= max) break;
+      const owner = !!p.jackedV && G.time - (p.jackedT || 0) < 2;
+      let pr = (owner ? 0.85 : c.witness) * this.callP * (p.temper === 'timid' ? 0.6 : p.temper === 'nosy' ? 0.8 : p.temper === 'hothead' ? 0.5 : 1);
+      if (!serious && !owner) pr *= 0.75;
+      if (Math.random() > pr) continue;
+      n++; p.alarmByP = true; p.alarmEp = this.epoch; p.callCar = c.tier === 'car' ? (P.inVehicle ? P.vehicle : P.lastVehicle) || null : null;
+      this._hint('call', 'Somebody saw that and is <b>calling the police</b>. Point a gun at them, or be gone before the call goes through.', 6);
+      const calm = p.state === 'walk' || p.state === 'idle' || p.state === 'stand' || p.state === 'gawk' || p.state === 'wait' || p.state === 'group' || p.state === 'act' || p.state === 'sit';
+      if (calm && !owner) p.callCops(type, x, z);
+      else { // running first: the call starts once they feel safe (a few seconds)
+        p.alarmKind = type; p.wantCall = { type, x, z, t: G.time }; p._witness();
+        if (p.state !== 'flee' && p.state !== 'cower' && p.state !== 'hide') { p.wantCall = null; p.callCops(type, x, z); }
+      }
+    }
+  }
+  // a witness finished the call (peds.js _callDone). see: the caller could still see the player as he hung up
+  report(kind, x, z, caller = null, see = false) {
+    if (this.disabled || G.player.dead || this.lockLevel !== null) return;
+    if (caller && caller.alarmByP === false) return; // they called about somebody else's shooting
+    if (caller && caller.alarmEp !== undefined && caller.alarmEp !== this.epoch) return; // about something from before the police stood down
+    const type = CRIMES[kind] ? kind : CALL_KIND[kind] || 'shooting', c = CRIMES[type];
+    this.tally.reports++; this.lastCrime = c.label;
+    if (c.tier === 'car') { const v = caller && caller.callCar; if (v && !v.removed && !v.dead) this._flagCar(v, type); }
+    if (this.level > 0) { // already wanted: what the caller saw moves the search
+      if (!this.seen) { this.lastSeen.x = x; this.lastSeen.z = z; if (see) this.unseenT = Math.max(0, this.unseenT - 8); }
+      if (c.tier === 'serious') { this.heat += c.heat * 0.5; let lvl = this.level; while (lvl < this.maxLevel && this.heat >= HEAT_LEVEL[lvl + 1]) lvl++; if (lvl > this.level) { const s = this.seen; this.setLevel(lvl); this.seen = s; this.reportT = 0; } }
+      return;
+    }
+    if (c.tier === 'minor') { if (caller && caller.callX !== undefined) { x = caller.callX; z = caller.callZ; } this.onFile = { x, z, type, until: G.time + 100, see }; this._investigate(x, z); return; } // the address where it happened
+    if (c.tier === 'car') return;
+    // serious: the stars come on, and the police start from where the caller says (not where the player is now)
+    this.heat += c.heat; let lvl = Math.max(1, c.stars || 1);
+    while (lvl < this.maxLevel && this.heat >= HEAT_LEVEL[lvl + 1]) lvl++;
+    this.setLevel(lvl);
+    this.seen = false; this.reportT = 0; this.lastSeen.x = x; this.lastSeen.z = z; this.unseenT = 0; this.lostAt = G.time; this.searchBark = true; this.lastVel.x = this.lastVel.z = 0; this.seenCar = undefined;
+    this.blind = true; // no officer has had eyes on him yet
+  }
+  // a witness walked out of the simulated area mid-call (or before dialling): the call still goes through
+  offCall(p) {
+    if (this.disabled || p.alarmByP === false || (G.missions && (G.missions.active || null) !== (p.alarmMs || null))) return;
+    const w = p.wantCall, c = p.calling;
+    const kind = w ? w.type : c ? p.callKind : p.alarmKind || 'shooting', x = w ? w.x : c ? p.callX : p.fleeX ?? p.x, z = w ? w.z : c ? p.callZ : p.fleeZ ?? p.z;
+    (this.offQ || (this.offQ = [])).push({ t: c ? Math.max(0.5, (p.callDur || 4) - p.stateT) : rand(3.5, 5.5), kind, x, z, who: { alarmByP: true, callCar: p.callCar || null, alarmEp: p.alarmEp } });
+  }
+  // the car is described over the radio (make, colour): officers who get it in their sight start a chase
+  _flagCar(v, type) {
+    v.hot = { t: G.time, type }; this.hotCar = v;
+    if (G.player.vehicle === v || G.player.lastVehicle === v) this._hint('hot', 'This car has been <b>reported stolen</b>. Police who spot it will come after you. Swap cars out of sight, or get a respray.', 6);
+  }
+  // a patrol goes to the address to have a look (lights, no siren)
+  _investigate(x, z) {
+    for (const u of this.units) if (u.kind === 'invest' && !u.gone && u.state !== 'leave') { u.tx = x; u.tz = z; return; } // the car already on its way takes it
+    if (G.missions && G.missions.active) return;
+    const n = this._pickNode(x, z, 120, 230, 3) || this._pickNode(x, z, 90, 260) || this._pickNode(x, z, 80, 320, 4); if (!n) return;
+    const u = this._makeUnit('cruiser', 2, n, Math.atan2(x - n.x, z - n.z), 'invest'); u.tx = x; u.tz = z; u.v.siren = false; u.v.lights = true;
+    u.drv.mode = 'route'; if (!u.drv.driveTo(x, z, 19)) u.drv.pursue({ x, y: M.groundHeight(x, z), z, vx: 0, vz: 0, speed: 0 });
+    this.units.push(u); this.tally.invest++;
+    this._hint('invest', 'Somebody called it in. A patrol is coming to <b>check it out</b>: be gone when it gets there.', 5);
+  }
+  // one short first-time hint per kind (kept across sessions)
+  _hint(k, text, dur) {
+    if (!G.hud || G.noRender) return; const h = this._hints || (this._hints = (() => { try { return JSON.parse(localStorage.getItem('soc.polHints') || '{}'); } catch (e) { return {}; } })());
+    if (h[k]) return; h[k] = 1; try { localStorage.setItem('soc.polHints', JSON.stringify(h)); } catch (e) { /* private mode */ }
+    G.hud.help(text, dur);
   }
   // an armed criminal who is not the player: officers nearby open up, and a patrol car answers the call
   noteCriminal(ped) {
@@ -145,7 +298,7 @@ export class Police {
   _respond(p) {
     if (this.disabled || G.player.dead) return;
     if (this.level < p.stars) this.setLevel(p.stars);
-    if (!this.seen || this.reportT > 0) { this.lastSeen.x = p.x; this.lastSeen.z = p.z; this.seen = false; this.unseenT = 0; this.reportT = 0; }
+    if (!this.seen || this.reportT > 0) { this.lastSeen.x = p.x; this.lastSeen.z = p.z; this.seen = false; this.unseenT = 0; this.reportT = 0; this.blind = true; }
     const k = p.o.park, inside = G.player.interior && !G.player.interior.shop; // story interiors keep the street empty
     if (k && !inside) {
       const v = G.vehicles.spawn('cruiser', k.x, k.z, k.yaw, { owner: 'police', persist: true, siren: true, lights: true, parked: true }); const cops = [];
@@ -179,13 +332,15 @@ export class Police {
       c.enterVehicle(v, k); c.coverBias = v; cops.push(c);
     }
     const drv = new Driver(v, 'pursuit'); G.traffic.drivers.push(drv); drv.noRam = true;
-    return { v, drv, cops, state: 'pursue', t: 0, type, deployT: 0, kind, idx: this.unitN++ };
+    const u = { v, drv, cops, state: 'pursue', t: 0, type, deployT: 0, kind, idx: this.unitN++ }; for (const c of cops) c.unit = u;
+    return u;
   }
   _spawnCar(type = 'cruiser', crew = 2) {
     // units come in from where the suspect is heading (and from the sides), not from behind a car they are tracking
-    const P = G.player, pv = P.inVehicle ? P.vehicle : null, lead = this.seen && pv ? clamp(pv.speed * 0.45, 0, 9) : 0;
-    const tx = this.lastSeen.x + (pv ? pv.vx * lead : 0), tz = this.lastSeen.z + (pv ? pv.vz * lead : 0);
-    const n = this._pickNode(tx, tz, 110, 290, lead ? 2 : 3) || this._pickNode(this.lastSeen.x, this.lastSeen.z, 120, 320, 3); if (!n) return null;
+    // (ahead of a moving suspect by a few seconds, at most ~170 m, so they turn up in front of him round a corner)
+    const P = G.player, pv = P.inVehicle ? P.vehicle : null, mv = pv || P, sp = Math.hypot(mv.vx || 0, mv.vz || 0), lead = this.seen && sp > 2 ? Math.min(pv ? clamp(pv.speed * 0.45, 0, 9) : 5, 170 / sp) : 0;
+    const tx = this.lastSeen.x + (mv.vx || 0) * lead, tz = this.lastSeen.z + (mv.vz || 0) * lead;
+    const first = !this.units.some((q) => !q.kind && !q.standDown && !q.v.dead), n = (first && this._pickNode(tx, tz, 85, 190, 2)) || this._pickNode(tx, tz, 110, 290, lead ? 2 : 3) || this._pickNode(this.lastSeen.x, this.lastSeen.z, 120, 320, 3); if (!n) return null;
     const u = this._makeUnit(type, crew, n, Math.atan2(this.lastSeen.x - n.x, this.lastSeen.z - n.z));
     u.drv.pursue(G.player); u.drv.tactic = 'tail';
     this.units.push(u); this.tacT = 0; return u;
@@ -193,7 +348,7 @@ export class Police {
   // who does what: the closest car tails or goes for the PIT, the next boxes in or cuts across ahead, rams at four stars
   _assignTactics() {
     const P = G.player, pv = P.inVehicle ? P.vehicle : null, L = this.level, list = [];
-    if (!(this.seen || this.unseenT < 2.5)) return; // nobody knows where the suspect is: tactics wait for a sighting
+    if (!this.knows()) return; // nobody knows where the suspect is: tactics wait for a sighting
     for (const u of this.units) if (!u.kind && u.drv && u.state === 'pursue' && !u.standDown && !u.v.dead && !u.searching) list.push(u);
     list.sort((a, b) => dist2(a.v.x, a.v.z, P.x, P.z) - dist2(b.v.x, b.v.z, P.x, P.z));
     const chaseT = this.contactT; // how long they have had a car on the suspect
@@ -383,15 +538,21 @@ export class Police {
       }
       if (u.state === 'pursue') { v.siren = true; if (u.t > 60) { this._finish(u); return; } if (dist2(v.x, v.z, t.x, t.z) < 26 && v.speed < 9) this._deploy(u, t); }
       else if (u.state === 'deployed') { for (const c of u.cops) if (!c.dead && !c.vehicle && c.state !== 'attack') c.attack(t); if (u.t > 120) this._finish(u); }
-    } else if (u.kind === 'tip') {
+    } else if (u.kind === 'tip' || u.kind === 'invest') {
       if (u.state === 'pursue') { // rolling up quietly to have a look
         if (u.t > 70) { this._finish(u); return; }
+        if (this.level > 0) { u.kind = null; v.siren = true; u.drv.mode = 'pursuit'; u.drv.pursue(G.player); u.drv.tactic = 'tail'; return; } // it turned into a chase on the way
+        if (u.kind === 'invest' && dist2(v.x, v.z, u.tx, u.tz) < 70) u.drv.cap = 9; // creeping up the last block
         u.stillT = v.speed < 0.6 ? (u.stillT || 0) + dt : 0;
         if (dist2(v.x, v.z, u.tx, u.tz) < 18 || u.drv.wps.length === 0 || (u.stillT > 5 && u.t > 6)) {
           u.state = 'deployed'; u.t = 0; u.drv.halt(9999); let k = 0;
           for (const c of u.cops) { if (c.dead || !c.vehicle) continue; c.leaveVehicle(k % 2 === 0 ? 1 : -1); const a = rand(0, TAU); c.goTo(u.tx + Math.cos(a) * 4, u.tz + Math.sin(a) * 4, false, (p) => p.stand('idle'), 1.5); k++; }
         }
-      } else if (u.state === 'deployed') { if (u.t > 22 || this.level > 0) { if (this.level > 0) { u.kind = null; u.state = 'deployed'; for (const c of u.cops) if (!c.dead && !c.vehicle) this._engage(c); return; } this._finish(u); } }
+      } else if (u.state === 'deployed') {
+        // walk the scene: a few spots round the address, a look round at each
+        u.lookT = (u.lookT || 6) - dt;
+        if (u.lookT <= 0 && this.level === 0) { u.lookT = rand(5, 8); for (const c of u.cops) { if (c.dead || c.vehicle || c.state === 'attack' || c.state === 'arrest') continue; const a = rand(0, TAU), r = rand(3, 9), x = u.tx + Math.cos(a) * r, z = u.tz + Math.sin(a) * r; if (!G.col.pointBlocked(x, z, 0.4)) c.goTo(x, z, false, (p) => p.stand('idle', Math.atan2(p.x - u.tx, p.z - u.tz)), 1.2); } if (chance(0.4)) { const c = u.cops.find((q) => !q.dead && !q.vehicle); if (c) c.say('copSearch'); } }
+        if (u.t > 24 || this.level > 0) { if (this.level > 0) { u.kind = null; u.state = 'deployed'; for (const c of u.cops) if (!c.dead && !c.vehicle) this._engage(c); return; } this._finish(u); } }
     }
     if (u.state === 'leave') {
       const crewBack = !u.crew || u.crew.every((m) => m.dead || m.removed);
@@ -439,7 +600,7 @@ export class Police {
       const gy = Math.max(M.groundHeight(H.x, H.z), 0) + 46; H.y = damp(H.y, away ? 120 : gy, 0.8, dt);
       // the searchlight: locked on while they have you, sweeping an opening spiral around the last sighting when they do not
       let lx, lz;
-      if (this.seen || this.unseenT < 1) { lx = P.x; lz = P.z; }
+      if (this.seen || (this.unseenT < 1 && !this.blind)) { lx = P.x; lz = P.z; }
       else { const a = this.unseenT * 0.85, r = Math.min(this.searchR * 0.8, 6 + this.unseenT * 2.4); lx = this.lastSeen.x + Math.cos(a) * r; lz = this.lastSeen.z + Math.sin(a) * r; }
       const ks = 1 - Math.exp(-dt * 3.2); H.sx += (lx - H.sx) * ks; H.sz += (lz - H.sz) * ks;
       H.yaw = dampAngle(H.yaw, Math.atan2(H.sx - H.x, H.sz - H.z), 2, dt);
@@ -465,12 +626,16 @@ export class Police {
   update(dt) {
     const P = G.player;
     this.flash = Math.max(0, this.flash - dt);
+    if (!G.noRender && G.hud && G.camera) { if (!this.ui) this.ui = new PoliceHud(); this.ui.update(); } // witness markers and tags (policehud.js)
     if (this.reportT > 0) this.reportT -= dt;
     if (this.callCool > 0) this.callCool -= dt; if (this.tipCool > 0) this.tipCool -= dt; if (this.medicCool > 0) this.medicCool -= dt;
     if (this.pending && this.pending.length) for (let i = this.pending.length - 1; i >= 0; i--) { const q = this.pending[i]; q.t -= dt; if (q.t <= 0) { this.pending.splice(i, 1); this._respond(q); } }
+    if (this.offQ && this.offQ.length) for (let i = this.offQ.length - 1; i >= 0; i--) { const q = this.offQ[i]; q.t -= dt; if (q.t <= 0) { this.offQ.splice(i, 1); this.tally.calls++; this.report(q.kind, q.x, q.z, q.who, false); } }
     this._updateHeli(dt);
     this._updateStrips(dt);
     if (this.lockLevel !== null && this.level !== this.lockLevel) this.setLevel(this.lockLevel, true);
+    // the call goes out: officers on foot nearby head for the last known position at once (the arrest state sweeps it)
+    if (this._rally) { this._rally = false; if (this.level > 0 && !this.disabled) for (const p of G.peds.list) if (p.role === 'cop' && !p.dead && !p.vehicle && (p.beat || !p.persist) && p.state !== 'attack' && p.state !== 'arrest' && p.state !== 'scripted' && dist2(p.x, p.z, this.lastSeen.x, this.lastSeen.z) < 80) { this._engage(p); if (p.say) p.say(this.seen ? 'cop' : 'copSearch'); } }
     // who can see the suspect right now? (sight cones: see eyes())
     if (this.level > 0 && !P.dead) {
       this.scanT = (this.scanT || 0) - dt;
@@ -482,25 +647,28 @@ export class Police {
           if (this.eyes(p, P.x, P.y + 1.3, P.z)) { seen = true; if (p.vehicle && d < 60) closeCar = true; if (!p.vehicle && (p.state !== 'attack' && p.state !== 'arrest' || (this.level >= 2 && p.state === 'arrest') || (p.state === 'attack' && p.target !== P))) this._engage(p); }
         }
         if (this.heli.sees || this.reportT > 0) seen = true;
-        if (seen && !this.seen && this.unseenT > 5) { const c = this.copSees(P.x, P.z, 95, true); if (c && c.say) c.say('copFound', true); }
+        if (seen && !this.seen && (this.unseenT > 5 || this.blind)) { const c = this.copSees(P.x, P.z, 95, true); if (c && c.say) c.say('copFound', true); }
         if (!seen && this.seen) { this.lostAt = G.time; this.searchBark = false; }
         this.seen = seen; this.closeCar = closeCar;
         if (this._downCheck()) this._backup();
       }
-      if (this.seen) { this.unseenT = 0; this.lastSeen.x = P.x; this.lastSeen.z = P.z; this.searchR = 0; const pv = P.inVehicle ? P.vehicle : P; this.lastVel.x = pv.vx || 0; this.lastVel.z = pv.vz || 0; }
+      if (this.seen) { this._sight(); this.searchR = 0; const pv = P.inVehicle ? P.vehicle : P; this.lastVel.x = pv.vx || 0; this.lastVel.z = pv.vz || 0; }
       else {
-        // out of a cone, the timer runs faster: GTA's "get out of the search area and stay hidden"
-        const out = dist2(P.x, P.z, this.lastSeen.x, this.lastSeen.z) > Math.max(60, this.searchR);
-        this.unseenT += dt * (out ? 1.35 : 1); this.searchR = Math.min(220, 40 + this.unseenT * 7);
+        // GTA's "get out of the search area and stay hidden": the clock runs faster outside the area they are combing, in
+        // a different car from the one they are looking for, and indoors if nobody saw you go in
+        this.inUnseen = !!P.interior && !this.seenIn;
+        const car = P.inVehicle ? P.vehicle : null; if (this.seenCar !== undefined && car !== this.seenCar) this.swapped = car ? 'car' : 'foot';
+        const out = dist2(P.x, P.z, this.lastSeen.x, this.lastSeen.z) > Math.max(70, this.searchR);
+        const rate = Math.min(2.2, (out ? 1.3 : 1) * (this.swapped === 'car' ? 1.45 : this.swapped === 'foot' ? 1.15 : 1) * (this.inUnseen ? 1.5 : 1));
+        this.unseenT += dt * rate; this.searchR = Math.min(220, 45 + this.unseenT * 4);
         // "last seen heading north on the expressway": for a few seconds the search follows the way the suspect was going
-        if (this.unseenT < 9) { this.lastSeen.x += this.lastVel.x * dt * 0.8; this.lastSeen.z += this.lastVel.z * dt * 0.8; }
-        if (!this.searchBark && G.time - this.lostAt > 2.5) { this.searchBark = true; this._radio('copSearch'); }
+        if (this.unseenT < 6) { this.lastSeen.x += this.lastVel.x * dt * 0.8; this.lastSeen.z += this.lastVel.z * dt * 0.8; }
+        if (!this.searchBark && G.time - this.lostAt > 2.5) { this.searchBark = true; this._radio('copSearch'); this._hint('search', 'They have lost sight of you. <b>Stay out of the search cones</b> on the radar until the stars fade.', 6); }
       }
       this.contactT = this.closeCar ? this.contactT + dt : Math.max(0, this.contactT - dt * 0.5);
-      const evadeTime = 16 + this.level * 7;
-      if (this.unseenT > evadeTime && this.lockLevel === null) { this.clear(true); }
+      if (this.unseenT > EVADE_T[this.level] && this.lockLevel === null) { this.clear(true); }
       this.heat = Math.max(HEAT_LEVEL[this.level], this.heat - dt * 0.02);
-    }
+    } else if (!P.dead && !this.disabled) this._calm(dt);
     // dispatch: more cars the higher it goes, a couple more after an officer goes down
     if (this.backupT > 0) { this.backupT -= dt; if (this.backupT <= 0) this.backup = 0; }
     if (this.level > 0 && !this.disabled && !P.remote) {
@@ -515,7 +683,7 @@ export class Police {
         const type = this.level >= 5 ? (r < 0.5 ? 'warden' : r < 0.75 ? 'bastion' : 'cruiser') : this.level >= 4 ? (r < 0.4 ? 'bastion' : 'cruiser') : 'cruiser';
         if (!this._spawnCar(type, type === 'bastion' ? 4 : this.level >= 3 ? 3 : 2)) this.spawnT = 0.4;
       }
-      if (this.level >= 3 && (this.seen || this.unseenT < 2.5)) { this.blockT -= dt; if (this.blockT <= 0) { this.blockT = this._roadblock() ? rand(22, 40) : 4; } } // only ahead of a suspect they can see
+      if (this.level >= 3 && this.knows()) { this.blockT -= dt; if (this.blockT <= 0) { this.blockT = this._roadblock() ? rand(22, 40) : 4; } } // only ahead of a suspect they can see
       this.tacT -= dt; if (this.tacT <= 0) { this.tacT = 1.5; this._assignTactics(); }
     }
     // unit behaviour
@@ -537,7 +705,7 @@ export class Police {
       }
       if (u.standDown || this.level === 0) { if (u.state === 'deployed') { if (this._mount(u)) this._standDown(u); } continue; }
       if (u.state === 'block') continue;
-      const knows = this.seen || this.unseenT < 2.5;
+      const knows = this.knows();
       if (u.state === 'pursue') {
         v.siren = true;
         if (u.block) { // waiting across a junction ahead of the suspect
@@ -585,7 +753,7 @@ export class Police {
       if (!u.searching || u.searchT <= 0 || arrived) {
         if (!u.searching) { u.legs = 0; this._sHead = null; }
         u.searching = true; u.searchT = 9;
-        if (!u.reachedAt && el < 6) { pr.x = L.x; pr.z = L.z; }
+        if (!u.reachedAt && el < 25) { pr.x = L.x; pr.z = L.z; }
         else {
           if (arrived) u.legs = (u.legs || 0) + 1;
           const n = list.length, spread = n > 1 ? Math.min(1.2, 2.8 / (n - 1)) : 0, a = head + (k - (n - 1) / 2) * spread + Math.sin(u.idx * 1.7 + (u.legs || 0)) * 0.45;
@@ -600,22 +768,23 @@ export class Police {
   }
   // an ordinary patrol car near the trouble joins the chase (lights and siren on, it becomes a pursuit unit)
   _adoptPatrols(want) {
-    const P = G.player; if (!(this.seen || this.unseenT < 2.5)) return; // nobody knows where the suspect is: patrols carry on until one sees him
+    const P = G.player, know = this.knows(); if (!know && !this.blind) return; // nobody knows where the suspect is: patrols carry on until one sees him (or answer the call to the reported address)
+    const ax = know ? P.x : this.lastSeen.x, az = know ? P.z : this.lastSeen.z;
     const mine = new Set(); let active = 0;
     for (const u of this.units) { if (u.v) mine.add(u.v); if (!u.kind && !u.standDown && u.state !== 'block') active++; }
     // a unit that stood down a moment ago and is still close by: back on it
     for (const u of this.units) {
       if (active >= want + 1) return;
-      if (u.kind || !u.standDown || !u.drv || u.drv.released || u.v.removed || u.v.dead || !u.cops.some((c) => !c.dead && c.vehicle === u.v) || dist2(u.v.x, u.v.z, P.x, P.z) > 200) continue;
+      if (u.kind || !u.standDown || !u.drv || u.drv.released || u.v.removed || u.v.dead || !u.cops.some((c) => !c.dead && c.vehicle === u.v) || dist2(u.v.x, u.v.z, ax, az) > 200) continue;
       u.standDown = false; u.state = 'pursue'; u.searching = false; u.block = null; u.v.persist = true; u.v.siren = true; u.drv.pursue(P); u.drv.tactic = 'tail'; active++;
     }
     for (const d of G.traffic.drivers) {
       if (active >= want + 1) return;
       const v = d.v, cop = v.driver; if (mine.has(v) || d.mode !== 'cruise' || v.owner !== 'police' || v.persist || v.mission || !cop || cop === 'player' || cop.role !== 'cop' || cop.dead || d.out) continue;
-      if (dist2(v.x, v.z, P.x, P.z) > 170) continue;
+      if (dist2(v.x, v.z, ax, az) > 170) continue;
       v.persist = true; v.siren = true; v.lights = true; cop.persist = true; cop.noFlee = true; cop.coverBias = v;
       d.noRam = true; d.pursue(P); d.tactic = 'tail';
-      this.units.push({ v, drv: d, cops: [cop], state: 'pursue', t: 0, type: v.type, deployT: 0, kind: null, idx: this.unitN++, patrol: true });
+      const u = { v, drv: d, cops: [cop], state: 'pursue', t: 0, type: v.type, deployT: 0, kind: null, idx: this.unitN++, patrol: true }; cop.unit = u; this.units.push(u);
       active++;
     }
   }

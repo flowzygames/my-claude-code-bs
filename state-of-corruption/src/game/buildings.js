@@ -377,7 +377,7 @@ export class Buildings {
   // ================================================================ per frame inside
   _inside(dt) {
     const I = this.cur, P = G.player; I.t += dt;
-    const pol = G.police; if (pol && pol.level > 0) { const f = this.front(I.e); pol.lastSeen.x = f.x; pol.lastSeen.z = f.z; pol.unseenT = Math.min(pol.unseenT, 3); }
+    const pol = G.police; if (pol && pol.level > 0) { const f = this.front(I.e); pol.indoors(f.x, f.z); } // police.js: staked out only if they saw you go in
     for (const p of I.npcs) if (p.state === 'scripted' && !p.dead) { p.y = p.homeY; p.ch.y = p.homeY; }
     if (I.chan) { const c = I.chan; c.t += dt; P.vx = P.vz = 0; G.shops.ui.meter('bchan', c.label, c.t / c.T, '', '#9fe38a'); if (c.t >= c.T) { I.chan = null; P.controlLocked = false; try { c.fn(); } catch (err) { console.error(err); } } }
     // residents: the sleepers wake to noise, the ones awake see you and reach for the phone
