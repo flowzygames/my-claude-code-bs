@@ -50,7 +50,8 @@ export function kerbNear(x, z) {
         const apx = U.x + d.x * (um + 12) + r.x * lane, apz = U.z + d.z * (um + 12) + r.z * lane;
         // the stop at least 9 m past the approach point
         const t = ax === 'v' ? (kz - apz) * d.z : (kx - apx) * d.x; let sx = kx, sz = kz; if (t < 9) { sx = ax === 'v' ? kx : apx + d.x * 9; sz = ax === 'v' ? apz + d.z * 9 : kz; }
-        best = { x: sx, z: sz, yaw: Math.atan2(d.x, d.z), dx: d.x, dz: d.z, ax: apx, az: apz, dist: Math.hypot(sx - x, sz - z), cls, lane, off, street: ax === 'v' ? M.V_NAMES[i] : M.H_NAMES[j] };
+        const at = ax === 'v' ? sz : sx, dv = ax === 'v' ? d.z : d.x, ahead = dv > 0 ? hi - at : at - lo; // room past the stop before the far junction
+        best = { x: sx, z: sz, yaw: Math.atan2(d.x, d.z), dx: d.x, dz: d.z, ax: apx, az: apz, dist: Math.hypot(sx - x, sz - z), cls, lane, off, ahead, street: ax === 'v' ? M.V_NAMES[i] : M.H_NAMES[j] };
       }
     }
   }
@@ -62,7 +63,7 @@ export function kerbFree(k) {
   if (!k || !G.vehicles) return k;
   const clear = (x, z) => { for (let t = 0; t <= 10; t += 5) if (!G.vehicles.isClear(x - k.dx * t, z - k.dz * t, 0.7)) return false; return true; };
   const ok = (x, z) => (x - k.ax) * k.dx + (z - k.az) * k.dz > 9;
-  for (const o of [0, 7, 14, 21, 28, -7]) { const x = k.x + k.dx * o, z = k.z + k.dz * o; if (!ok(x, z) || M.isRoad(x, z) === 0) continue; if (clear(x, z)) return o ? { ...k, x, z, slid: o } : k; }
+  for (const o of [0, 7, 14, 21, 28, -7]) { if (o > (k.ahead ?? 99) - 2) continue; const x = k.x + k.dx * o, z = k.z + k.dz * o; if (!ok(x, z) || M.isRoad(x, z) === 0) continue; if (clear(x, z)) return o ? { ...k, x, z, slid: o } : k; }
   const r = right({ x: k.dx, z: k.dz }), sh = k.off - k.lane; return { ...k, x: k.x - r.x * sh, z: k.z - r.z * sh, dbl: true };
 }
 // places a cab can take you: { id, label, x, z }
@@ -224,9 +225,10 @@ export class Taxi {
       // you walked off: the driver follows you to a new kerb
       c.plan -= dt; if (c.plan <= 0) { c.plan = 3; const dp = Math.hypot(P.x - k.x, P.z - k.z); if (dp > 45) { const k1 = kerbNear(P.x, P.z), k2 = kerbFree(k1); if (k2 && k2.dist < 60) { c.kerbRaw = k1; c.rechecked = false; c.kerb = k2; c.street = k2.street; this._route(drv, k2, SPEED); } } }
       if (dk < c.best - 1) { c.best = dk; c.still = 0; } else c.still += dt;
-      if (c.still > 18) { c.still = 0; c.best = Infinity; c.replans = (c.replans || 0) + 1; this._route(drv, c.kerb, SPEED); } // lost: plan again
+      if (c.still > 18) { c.still = 0; c.best = Infinity; c.replans = (c.replans || 0) + 1; this._route(drv, c.kerb, SPEED); drv.ignoreTraffic = true; c.pushAt = dk; } // lost or blocked: plan again, and go round whatever is in the way
       // still nowhere after that, and nobody is looking at it: this cab goes back to the traffic, another one comes
       if (c.replans >= 2 && !inView(v.x, v.y, v.z, 420) && (c.respawns || 0) < 3) { const keep = { ...c }; this._release(v, drv, ped); c.v = null; c.drv = null; c.ped = null; if (c.blip) { G.markers.removeBlip(c.blip); c.blip = null; } c.state = 'spawn'; c.tries = 0; c.tAll = (keep.tAll || 0) + keep.t; c.t = 0; c.replans = 0; c.best = Infinity; c.still = 0; c.respawns = (keep.respawns || 0) + 1; this.stat.respawns = (this.stat.respawns || 0) + 1; return; }
+      if (c.pushAt != null && dk < c.pushAt - 30) { c.pushAt = null; drv.ignoreTraffic = false; }
       c.slow = v.speed < 0.5 && dk < 22 ? (c.slow || 0) + dt : 0;
       if (c.slow > 4 && dk > 4.5 && !c.refree) { c.refree = true; c.slow = 0; const k3 = kerbFree({ ...c.kerb }); if (k3.x !== c.kerb.x || k3.z !== c.kerb.z) { c.kerb = k3; this._route(drv, k3, SPEED); } }
       if ((dk < 8 && v.speed < 1.2) || (drv.wps.length === 0 && dk < 14) || c.slow > 6) {
@@ -411,7 +413,8 @@ export class Taxi {
     if (r.state !== 'go' || r.skipping) { this._panel(); return; }
     // progress: a cab that cannot get on offers the skip for the fare alone
     const left = this._left(); if (left < r.best - 2) { r.best = left; r.still = 0; } else r.still += dt;
-    if (r.still > 14 && r.still - dt <= 14) this._route(r.drv, r.kerb, r.hurry ? HURRY : SPEED); // plan again first
+    if (r.still > 14 && r.still - dt <= 14) { this._route(r.drv, r.kerb, r.hurry ? HURRY : SPEED); r.drv.ignoreTraffic = true; r.pushAt = left; } // plan again first, going round whatever blocks the way
+    if (r.pushAt != null && left < r.pushAt - 30) { r.pushAt = null; if (!r.hurry) r.drv.ignoreTraffic = false; } // clear of it: back to the rules
     if (r.still > 26 && !r.skipFree) { r.skipFree = true; G.hud.help('The driver is stuck. <b>Skip the trip</b> for the fare alone, no extra.', 5); this._panelKey = ''; if (ped.say) ped.say('honk', true); }
     if (r.hurry) { r.drv.ignoreTraffic = true; r.drv.maxSpeed = HURRY; }
     let k = r.kerb, dk = Math.hypot(v.x - k.x, v.z - k.z);
