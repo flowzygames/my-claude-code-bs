@@ -50,13 +50,21 @@ export function kerbNear(x, z) {
         const apx = U.x + d.x * (um + 12) + r.x * lane, apz = U.z + d.z * (um + 12) + r.z * lane;
         // the stop at least 9 m past the approach point
         const t = ax === 'v' ? (kz - apz) * d.z : (kx - apx) * d.x; let sx = kx, sz = kz; if (t < 9) { sx = ax === 'v' ? kx : apx + d.x * 9; sz = ax === 'v' ? apz + d.z * 9 : kz; }
-        best = { x: sx, z: sz, yaw: Math.atan2(d.x, d.z), dx: d.x, dz: d.z, ax: apx, az: apz, dist: Math.hypot(sx - x, sz - z), cls, street: ax === 'v' ? M.V_NAMES[i] : M.H_NAMES[j] };
+        best = { x: sx, z: sz, yaw: Math.atan2(d.x, d.z), dx: d.x, dz: d.z, ax: apx, az: apz, dist: Math.hypot(sx - x, sz - z), cls, lane, off, street: ax === 'v' ? M.V_NAMES[i] : M.H_NAMES[j] };
       }
     }
   }
   return best;
 }
 
+// a free stretch of kerb near k (parked cars line most streets): slide along the kerb, or double-park in the outer lane
+export function kerbFree(k) {
+  if (!k || !G.vehicles) return k;
+  const clear = (x, z) => { for (let t = 0; t <= 10; t += 5) if (!G.vehicles.isClear(x - k.dx * t, z - k.dz * t, 0.7)) return false; return true; };
+  const ok = (x, z) => (x - k.ax) * k.dx + (z - k.az) * k.dz > 9;
+  for (const o of [0, 7, 14, 21, 28, -7]) { const x = k.x + k.dx * o, z = k.z + k.dz * o; if (!ok(x, z) || M.isRoad(x, z) === 0) continue; if (clear(x, z)) return o ? { ...k, x, z, slid: o } : k; }
+  const r = right({ x: k.dx, z: k.dz }), sh = k.off - k.lane; return { ...k, x: k.x - r.x * sh, z: k.z - r.z * sh, dbl: true };
+}
 // places a cab can take you: { id, label, x, z }
 function nearestPoi(ids, x, z) { let b = null, bd = Infinity; for (const id of ids) { const p = POI[id]; if (!p || !p.front) continue; const d = dist2(p.front.x, p.front.z, x, z); if (d < bd) { bd = d; b = p; } } return b; }
 const GUNS = ['gun1', 'gun2', 'gun3', 'gun4', 'gun5', 'gun6', 'gun7', 'gun8'], CLOTHES = ['cloth1', 'cloth2', 'cloth3'], MODS = ['mod1', 'mod2', 'mod3'], HOSP = ['hospital', 'hospital2', 'clinic'];
@@ -103,6 +111,7 @@ export class Taxi {
     this.btn = {};
     for (const [id, label] of [['hurry', 'Hurry'], ['skip', 'Skip trip'], ['stop', 'Stop here'], ['view', 'Camera']]) { const b = el('button', '', '', this.panel.querySelector('.tr-o')); b.type = 'button'; b.dataset.k = id; b.onclick = (e) => { e.stopPropagation(); this._act(id); }; this.btn[id] = b; void label; }
     window.addEventListener('soc-device', () => { this._panelKey = ''; });
+    G.taxiDebug = { kerbNear, inView, places, fareFor, skipFor };
   }
 
   // ================================================================ can a cab come?
@@ -126,7 +135,7 @@ export class Taxi {
     const svg = '<svg viewBox="0 0 24 24" style="width:1em;height:1em"><path fill="currentColor" d="M9.6 3.4H14.4V5.6H9.6ZM6.3 6.6H17.7L20.4 11.2Q22.6 11.6 22.6 13.4V17.2H20.2A2.4 2.4 0 0 0 15.4 17.2H8.6A2.4 2.4 0 0 0 3.8 17.2H1.4V13.4Q1.4 11.6 3.6 11.2Z"/></svg>';
     if (r) { const a = row(svg, CO, 'You\'re riding · ' + (r.dest ? r.dest.label : 'choosing'), [r.dest ? `${fmtD(this._left())} to go · ${fmtMoney(this._fareNow())} on the meter` : '']); void a; }
     else if (c) {
-      const v = c.v, d = v && !v.removed ? Math.sqrt(dist2(v.x, v.z, P.x, P.z)) : 0;
+      const v = c.v, d = v && !v.removed ? dist2(v.x, v.z, P.x, P.z) : 0;
       const a = row(svg, CO, c.state === 'wait' ? 'Your cab is at the kerb' : 'A cab is on its way', [c.state === 'wait' ? `Waiting ${Math.max(0, Math.ceil(WAIT - c.wait))} s · hold ${GL.fmt('[[action]]').replace(/<[^>]+>/g, '') || 'the enter button'} by the back door` : `${fmtD(d)} away · ${c.street || ''}`]);
       btn(a, 'Cancel the cab', () => this.cancel('You cancelled the cab.'));
     } else {
@@ -143,8 +152,8 @@ export class Taxi {
   callCab() {
     const why = this.why(); if (why) { G.hud.help(why, 4); return false; }
     if (this.call) return true;
-    const P = G.player, k = kerbNear(P.x, P.z); if (!k) return false;
-    const c = { state: 'spawn', t: 0, tries: 0, kerb: k, street: k.street, wait: 0, from: { x: P.x, z: P.z }, v: null, drv: null, ped: null, blip: null, plan: 0, best: Infinity, still: 0 };
+    const P = G.player, k = kerbFree(kerbNear(P.x, P.z)); if (!k) return false;
+    const c = { state: 'spawn', t: 0, tries: 0, kerb: k, kerbRaw: kerbNear(P.x, P.z), street: k.street, wait: 0, from: { x: P.x, z: P.z }, v: null, drv: null, ped: null, blip: null, plan: 0, best: Infinity, still: 0 };
     this.call = c; this.stat.calls++;
     G.hud.notify(CO, `"Cab's on its way to ${k.street || 'you'}. Look for the yellow light."`, 'phone', 6);
     if (G.audio) G.audio.play('phone', 0.35);
@@ -165,7 +174,7 @@ export class Taxi {
     }
     cands.sort((a, b) => (a.toward ? 0 : 60) + Math.abs(a.d - 190) - ((b.toward ? 0 : 60) + Math.abs(b.d - 190)));
     for (const q of cands.slice(0, 14)) {
-      if (dist2(q.mx, q.mz, P.x, P.z) < 110 * 110) continue;
+      if (dist2(q.mx, q.mz, P.x, P.z) < 110) continue;
       if (inView(q.mx, M.groundHeight(q.mx, q.mz), q.mz, 420)) continue;
       const d = M.DIRS[q.dir], fx = d.x, fz = d.z, pts = laneRouteBetween(q.mx, q.mz, k.ax, k.az, { fx, fz }); if (!pts) continue;
       const len = polyLen(pts); if (len > 520) continue;
@@ -173,7 +182,7 @@ export class Taxi {
       if (inView(v.x, v.y, v.z, 420)) { G.vehicles.removeVehicle(v); continue; } // (a last look: the lane point, not the midline)
       const drv = v.ai, ped = G.traffic.addDriverPed(v, 'civ', { persist: true }); ped.cabbie = true;
       v.taxiFree = false; v.cab = 'called'; v.persist = true; v.lights = true;
-      c.v = v; c.drv = drv; c.ped = ped; c.len0 = len; c.spawnD = Math.sqrt(dist2(v.x, v.z, P.x, P.z));
+      c.v = v; c.drv = drv; c.ped = ped; c.len0 = len; c.spawnD = dist2(v.x, v.z, P.x, P.z);
       if (!this._route(drv, k, SPEED)) { this._release(v, drv, ped, true); c.v = null; continue; }
       c.blip = G.markers.addBlip({ obj: v, type: 'taxi', name: 'Your taxi', glyph: '@taxi', color: '#ffd23d' });
       c.state = 'coming'; c.t = 0; return true;
@@ -182,7 +191,7 @@ export class Taxi {
   }
   // drive to a kerb: the approach point in the outer lane, then in to the kerb
   _route(drv, k, speed) {
-    if (!drv || drv.released) return false;
+    if (!drv || drv.released || !k) return false;
     drv.haltT = 0; drv.ignoreTraffic = false;
     if (!drv.driveTo(k.ax, k.az, speed)) return false;
     drv.wps.push({ x: k.ax + k.dx * 4, z: k.az + k.dz * 4, v: 9 }, { x: k.x - k.dx * 2.5, z: k.z - k.dz * 2.5, v: 5 }, { x: k.x, z: k.z, v: 3 });
@@ -192,7 +201,7 @@ export class Taxi {
   _release(v, drv, ped, remove = false) {
     if (!v || v.removed) return;
     v.hazard = false; v.cab = null; v.taxiFree = true;
-    if (remove || dist2(v.x, v.z, G.player.x, G.player.z) > 200 * 200) { if (drv) drv.release(); if (ped && !ped.removed) G.peds.remove(ped); G.vehicles.removeVehicle(v); return; }
+    if (remove || dist2(v.x, v.z, G.player.x, G.player.z) > 200) { if (drv) drv.release(); if (ped && !ped.removed) G.peds.remove(ped); G.vehicles.removeVehicle(v); return; }
     v.persist = false; if (ped && !ped.removed) ped.persist = false;
     if (drv && !drv.released && v.driver && v.driver !== 'player') { drv.mode = 'cruise'; drv.haltT = 0; drv.maxSpeed = null; drv.wps.length = 0; drv.onArrive = null; drv.ignoreTraffic = false; drv.planFrom = null; if (!drv.rejoin()) { const n = M.nearestNode(v.x, v.z); let dir = 0; for (let q = 0; q < 4; q++) if (n.links[q]) { dir = q; break; } drv.startOn(n, dir, 0); } drv.indT = 2; drv.indDir = -1; }
   }
@@ -205,13 +214,16 @@ export class Taxi {
     if (G.police && G.police.level > 0) { this.cancel('"Dispatch here. Driver says there are cops all over your street. Call when it\'s quiet." — Valencia Cab Co.'); return; }
     if (G.missions && G.missions.active && (G.missions.active.noTaxi || (G.missions.ctx && G.missions.ctx.noTaxi))) { this.cancel(null); return; }
     if (P.inVehicle) { this.cancel('You took another ride. The cab was cancelled.'); return; }
-    const k = c.kerb, dk = Math.hypot(v.x - k.x, v.z - k.z);
+    let k = c.kerb, dk = Math.hypot(v.x - k.x, v.z - k.z);
+    if (c.state === 'coming' && dk < 90 && !c.rechecked && c.kerbRaw) { c.rechecked = true; const k2 = kerbFree(c.kerbRaw); if (k2.x !== k.x || k2.z !== k.z) { c.kerb = k = k2; this._route(drv, k2, SPEED); dk = Math.hypot(v.x - k.x, v.z - k.z); } }
     if (c.state === 'coming') {
       // you walked off: the driver follows you to a new kerb
-      c.plan -= dt; if (c.plan <= 0) { c.plan = 3; const dp = Math.hypot(P.x - k.x, P.z - k.z); if (dp > 45) { const k2 = kerbNear(P.x, P.z); if (k2 && k2.dist < 60) { c.kerb = k2; c.street = k2.street; this._route(drv, k2, SPEED); } } }
+      c.plan -= dt; if (c.plan <= 0) { c.plan = 3; const dp = Math.hypot(P.x - k.x, P.z - k.z); if (dp > 45) { const k1 = kerbNear(P.x, P.z), k2 = kerbFree(k1); if (k2 && k2.dist < 60) { c.kerbRaw = k1; c.rechecked = false; c.kerb = k2; c.street = k2.street; this._route(drv, k2, SPEED); } } }
       if (dk < c.best - 1) { c.best = dk; c.still = 0; } else c.still += dt;
       if (c.still > 18) { c.still = 0; c.best = Infinity; this._route(drv, c.kerb, SPEED); } // lost: plan again
-      if ((dk < 4.5 && v.speed < 1.2) || (drv.wps.length === 0 && dk < 14)) {
+      c.slow = v.speed < 0.5 && dk < 22 ? (c.slow || 0) + dt : 0;
+      if (c.slow > 4 && dk > 4.5 && !c.refree) { c.refree = true; c.slow = 0; const k3 = kerbFree({ ...c.kerb }); if (k3.x !== c.kerb.x || k3.z !== c.kerb.z) { c.kerb = k3; this._route(drv, k3, SPEED); } }
+      if ((dk < 4.5 && v.speed < 1.2) || (drv.wps.length === 0 && dk < 14) || c.slow > 6) {
         c.state = 'wait'; c.wait = 0; drv.halt(1e9); v.hazard = true; this.stat.arrivals.push(+c.t.toFixed(1)); c.arriveT = c.t;
         if (G.audio) G.audio.horn(v); c.honk = 1.2;
         G.hud.help({ kbm: 'Your taxi is here. Hold [[action]] by the back door to get in.', pad: 'Your taxi is here. Hold [[action]] by the back door to get in.', touch: 'Your taxi is here. Hold the ENTER button by the back door.' }, 6);
@@ -291,8 +303,8 @@ export class Taxi {
   }
   _go(q) {
     const r = this.ride; if (!r) return;
-    r.dest = q.p; r.kerb = q.k; r.len0 = q.len; r.quote = q.fare; r.state = 'go'; r.t = 0; r.cov = 0; r.px = r.v.x; r.pz = r.v.z; r.best = Infinity; r.still = 0;
-    if (!this._route(r.drv, q.k, SPEED)) { r.skipFree = true; G.hud.help('The driver can\'t find a way there. You can skip the trip for the fare alone.', 5); }
+    r.dest = q.p; r.kerbRaw = q.k; r.kerb = kerbFree(q.k); r.len0 = q.len; r.quote = q.fare; r.state = 'go'; r.t = 0; r.cov = 0; r.px = r.v.x; r.pz = r.v.z; r.best = Infinity; r.still = 0;
+    if (!this._route(r.drv, r.kerb, SPEED)) { r.skipFree = true; G.hud.help('The driver can\'t find a way there. You can skip the trip for the fare alone.', 5); }
     r.drv.indT = 2; r.drv.indDir = 1;
     if (r.ped && r.ped.say) r.ped.say('clerkGreet', true); // "Be right with you." / "How you doing today?"
     this._panelKey = '';
@@ -391,8 +403,10 @@ export class Taxi {
     if (r.still > 14 && r.still - dt <= 14) this._route(r.drv, r.kerb, r.hurry ? HURRY : SPEED); // plan again first
     if (r.still > 26 && !r.skipFree) { r.skipFree = true; G.hud.help('The driver is stuck. <b>Skip the trip</b> for the fare alone, no extra.', 5); this._panelKey = ''; if (ped.say) ped.say('honk', true); }
     if (r.hurry) { r.drv.ignoreTraffic = true; r.drv.maxSpeed = HURRY; }
-    const k = r.kerb, dk = Math.hypot(v.x - k.x, v.z - k.z);
-    if ((dk < 4 && v.speed < 1.2) || (r.drv.wps.length === 0 && dk < 15 && v.speed < 1.5)) { r.drv.halt(1e9); this._arrive(r.quote + (r.hurryPaid || 0)); return; }
+    let k = r.kerb, dk = Math.hypot(v.x - k.x, v.z - k.z);
+    if (dk < 90 && !r.rechecked && r.kerbRaw) { r.rechecked = true; const k2 = kerbFree(r.kerbRaw); if (k2.x !== k.x || k2.z !== k.z) { r.kerb = k = k2; this._route(r.drv, k2, r.hurry ? HURRY : SPEED); dk = Math.hypot(v.x - k.x, v.z - k.z); } } // parked cars at the far end come into being as you get near
+    r.slow = v.speed < 0.5 && dk < 22 ? (r.slow || 0) + dt : 0;
+    if ((dk < 4 && v.speed < 1.2) || (r.drv.wps.length === 0 && dk < 15 && v.speed < 1.5) || r.slow > 6) { r.drv.halt(1e9); this._arrive(r.quote + (r.hurryPaid || 0)); return; }
     if (r.drv.wps.length === 0 && dk >= 15) this._route(r.drv, k, r.hurry ? HURRY : SPEED);
     // input: hurry, skip, stop here, the camera (keys, pad, or the panel's buttons)
     const inp = G.input, free = !(G.hud && G.hud.phoneOpen) && !(G.menus && G.menus.open) && !(G.shops && G.shops.ui && G.shops.ui.open);

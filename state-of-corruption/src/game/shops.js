@@ -56,7 +56,7 @@ export class Shops {
     this.stats = this._zeroStats(); this.stash = []; this.tips = {}; this.ident = null; this.pend = []; this.acc = {}; this.look = null; this.stockMem = {};
     this.backGrid = new Map(); this._bi = 0;
     this.scanT = 0; this.kitT = 0; this.near = []; this.cleanT = 0; this.post = null; this.regen = null; this.scout = false; this.lastCrime = null; this.preJam = null; this.px = 0; this.pz = 0; this.lastDay = -1; this.lastOutfit = null;
-    this._buildRegistry(); this._doorMarkers(); this._blips();
+    this._buildRegistry(); this._doorMarkers(); this._blips(); try { this._gunSigns(); } catch (err) { console.error(err); }
   }
   _zeroStats() { return { holdups: 0, burglaries: 0, safes: 0, cams: 0, alarms: 0, dvrs: 0, stolen: 0, fenced: 0, ident: 0, bought: 0 }; }
   get int() { return this._int || (this._int = new ShopInterior(this.scene)); }
@@ -982,6 +982,38 @@ export class Shops {
     const day = G.sky.dayCount; if (day !== this.lastDay) { if (this.lastDay >= 0 && P.items.has('burner')) setTimeout(() => this._tip(), 4000); this.lastDay = day; }
     for (let i = this.pend.length - 1; i >= 0; i--) { const q = this.pend[i]; if (abs() >= q.at) { this.pend.splice(i, 1); const e = this.byId.get(q.id); if (!e) continue; if (q.kind === 'tape') this.identify(e, 'the tape, found when they opened up'); else G.hud.notify('NEWS', `${e.name} was found cleaned out this morning. The PVPD has no suspects.`, 'info', 6); } }
   }
+  // ---- Iron Sights storefronts: a lit blade sign with a pistol on it sticking out over the sidewalk (seen from down the
+  // street) and a GUNS · AMMO · ARMOR banner over the windows, so nobody mistakes the place for a bar
+  _gunSigns() {
+    const mk = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+    const pistol = new Path2D('M2.2 6.6H21.6V10.9H13.6Q13.5 14 10.5 13.8L9.1 19.4H4.3L6.1 10.9H2.2ZM19.4 5.2H21V6.6H19.4ZM10.4 10.9Q10.6 12.6 12.1 12.4L12.2 10.9Z');
+    const blade = mk(256, 512, (x, w, h) => {
+      x.fillStyle = '#121010'; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffb03d'; x.lineWidth = 14; x.strokeRect(10, 10, w - 20, h - 20);
+      x.save(); x.translate(w / 2 - 92, 48); x.scale(7.6, 7.6); x.fillStyle = '#ffb03d'; x.fill(pistol); x.restore();
+      x.fillStyle = '#ffe6b0'; x.textAlign = 'center'; x.font = '800 92px Rajdhani, Arial Narrow, Arial, sans-serif'; x.fillText('GUNS', w / 2, 318); x.font = '800 64px Rajdhani, Arial Narrow, Arial, sans-serif'; x.fillStyle = '#ffb03d'; x.fillText('AMMO', w / 2, 392); x.font = '700 40px Rajdhani, Arial, sans-serif'; x.fillStyle = '#9fe38a'; x.fillText('OPEN 24 H', w / 2, 462);
+    });
+    const banner = mk(1024, 128, (x, w, h) => {
+      x.fillStyle = '#161210'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffb03d'; x.fillRect(0, 0, w, 8); x.fillRect(0, h - 8, w, 8);
+      for (const sx of [70, w - 70]) { x.save(); x.translate(sx - 44, 22); x.scale(3.7, 3.7); x.fillStyle = '#ffb03d'; x.fill(pistol); x.restore(); }
+      x.fillStyle = '#fff1d6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 76px Rajdhani, Arial Narrow, Arial, sans-serif'; x.fillText('GUNS · AMMO · ARMOR', w / 2, h / 2 + 3);
+    });
+    const mB = new THREE.MeshBasicMaterial({ map: blade, toneMapped: false, color: 0xd8d8d8 }), mN = new THREE.MeshBasicMaterial({ map: banner, toneMapped: false, color: 0xd0d0d0 }), mF = new THREE.MeshStandardMaterial({ color: 0x1c1a18, roughness: 0.6, metalness: 0.5 });
+    const gBlade = new THREE.PlaneGeometry(1.1, 2.2), gBan = new THREE.PlaneGeometry(6.4, 0.8), gArm = new THREE.BoxGeometry(0.08, 0.08, 1.7), gFrame = new THREE.BoxGeometry(1.2, 2.3, 0.1);
+    this.gunSignRoot = new THREE.Group(); this.gunSignRoot.name = 'gun store signs'; this.scene.add(this.gunSignRoot);
+    for (const e of this.list) {
+      if (e.kind !== 'gunshop' || !e.poi || !POI[e.poi]) continue;
+      const p = POI[e.poi], dx = p.dir.x, dz = p.dir.z, tx = dz, tz = -dx, w = p.w || 16, y0 = M.groundHeight(p.front.x, p.front.z);
+      const g = new THREE.Group(); g.position.set(p.door.x, y0, p.door.z); g.rotation.y = Math.atan2(dx, dz); this.gunSignRoot.add(g);
+      // the blade: perpendicular to the wall at one end of the frontage, both faces printed
+      const bx = w / 2 - 1.3, bl = new THREE.Group(); bl.position.set(bx, 3.35, 1.05); bl.rotation.y = Math.PI / 2; g.add(bl);
+      const fr = new THREE.Mesh(gFrame, mF); bl.add(fr); const f1 = new THREE.Mesh(gBlade, mB); f1.position.z = 0.056; bl.add(f1); const f2 = new THREE.Mesh(gBlade, mB); f2.position.z = -0.056; f2.rotation.y = Math.PI; bl.add(f2);
+      for (const yy of [0.95, -0.95]) { const a = new THREE.Mesh(gArm, mF); a.position.set(bx, 3.35 + yy, 0.85); g.add(a); }
+      // the banner over the windows, below the name sign
+      const bn = new THREE.Mesh(gBan, mN); bn.position.set(0, 3.55, 0.12); g.add(bn);
+      void tx; void tz;
+    }
+    this.gunSignRoot.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); }); this.gunSignRoot.updateMatrixWorld(true);
+  }
   // ---- Iron Sights: every gun store is on the radar and the map (interiors.js door markers, blip 'gun'); the nearest one
   // also sits on the radar's edge wherever you are, and after the prologue a one-time hint points at the icon
   gunStores() { return this.list.filter((e) => e.kind === 'gunshop'); }
@@ -989,11 +1021,11 @@ export class Shops {
   _gunTick(dt) {
     this._gunT = (this._gunT || 0) - dt; if (this._gunT > 0) return; this._gunT = 1;
     const P = G.player; if (!this._gunMk) this._gunMk = G.markers.list.filter((m) => m.poi && m.poi.kind === 'gunshop' && m.blip);
-    const near = this.nearestOf('gunshop', this.px, this.pz); for (const m of this._gunMk) m.blip.far = !!near && m.poi.id === near.poi && dist2(m.x, m.z, P.x, P.z) > 140 * 140;
+    const near = this.nearestOf('gunshop', this.px, this.pz); for (const m of this._gunMk) m.blip.far = !!near && m.poi.id === near.poi && dist2(m.x, m.z, P.x, P.z) > 140;
     const E = G.economy, ok = G.mode === 'play' && !P.interior && !P.dead && !(G.missions && G.missions.active) && G.story && G.story.has && G.story.has('welcome') && !(G.hud && G.hud.cinema);
     if (!ok || E.flags.gunHint) { this._gunHintT = 0; return; }
     this._gunHintT = (this._gunHintT || 0) + 1; if (this._gunHintT < 25 || !near) return;
-    E.flags.gunHint = true; const d = Math.sqrt(dist2(near.x, near.z, P.x, P.z)), dn = M.districtAt(near.x, near.z);
+    E.flags.gunHint = true; const d = dist2(near.x, near.z, P.x, P.z), dn = M.districtAt(near.x, near.z);
     G.hud.notify('IRON SIGHTS', `Gun stores are open 24 hours. Nearest: ${dn ? dn.name : 'nearby'}, ${d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m'} away.`, 'info', 9);
     help({ kbm: 'Gun stores are the <b style="color:#ffb03d">orange pistol</b> on the radar and the map ([[key:KeyM]]). Pistols, ammo and armour from the first visit.', pad: 'Gun stores are the <b style="color:#ffb03d">orange pistol</b> on the radar and the map ([[BACK]]). Pistols, ammo and armour from the first visit.', touch: 'Gun stores are the <b style="color:#ffb03d">orange pistol</b> on the radar and the map. Pistols, ammo and armour from the first visit.' }, 8);
   }
