@@ -156,7 +156,9 @@ export function randomLook(kind = 'civ', rng = Math.random) {
   else if (kind === 'suit') { l.shirt = pk([0x1c2030, 0x2a2a2e, 0x3a3f4a, 0x141418]); l.pants = l.shirt; l.sleeves = true; l.shoes = 0x101010; l.jacket = l.shirt; l.tie = true; }
   else if (kind === 'poor') { l.shirt = pk([0x5a5a52, 0x6a5a4a, 0x3a4a3a, 0x4a4a5a, 0x7a6a5a, 0x2a2a2a]); l.pants = pk([0x2a2a2e, 0x3a3428, 0x1c2230]); if (rng() < 0.35) l.hat = pk([0x1c1c22, 0x5a1a1a, 0x2a3a5a]); }
   else if (kind === 'worker') { l.shirt = pk([0xd8a028, 0xd86a28, 0x4a5a6a]); l.pants = 0x2a3a5a; l.hat = pk([0xd8c028, 0xe8e8e8, 0xd86a28]); l.sleeves = true; l.female = false; }
-  else if (kind === 'cop') { l.shirt = 0x1c2a4a; l.pants = 0x141c2e; l.shoes = 0x101010; l.sleeves = true; l.hat = 0x141c2e; l.jacket = 0; l.female = rng() < 0.25; l.bulk = 1.08; }
+  else if (kind === 'cop') { l.shirt = 0x3a5684; l.pants = 0x141a28; l.shoes = 0x0c0c0e; l.sleeves = true; l.hat = 0x141a28; l.jacket = 0; l.female = rng() < 0.25; l.bulk = 1.08; } // police blue shirt, navy trousers and cap: reads as an officer from down the block
+  else if (kind === 'detective') { l.shirt = pk([0xe8e8ea, 0xb8c8dc, 0xd8d0c0, 0xc8d0d8]); l.jacket = pk([0x3a3f4a, 0x5a4a3a, 0x2a2e38, 0x6a6458, 0x4a4238]); l.pants = pk([0x2a2a30, 0x3a3a40, 0x2a2622]); l.shoes = pk([0x18120c, 0x101010]); l.sleeves = true; l.tie = rng() < 0.55; l.tieColor = pk([0x7a1c1c, 0x1c2a4a, 0x3a3a3a, 0x5a4a2a]); l.female = rng() < 0.35; l.bulk = 1.02 + rng() * 0.1; }
+  else if (kind === 'fed') { l.shirt = pk([0xe8e8ea, 0x2a2e38]); l.jacket = 0x161c2c; l.pants = 0x22252c; l.shoes = 0x0c0c0e; l.sleeves = true; l.hat = rng() < 0.5 ? 0x161c2c : 0; l.female = rng() < 0.25; l.bulk = 1.08; }
   else if (kind === 'swat') { l.shirt = 0x1c222c; l.pants = 0x1c222c; l.shoes = 0x101010; l.sleeves = true; l.hat = 0x14181e; l.jacket = 0x1c222c; l.female = false; l.bulk = 1.18; l.skin = pk(SKIN); l.mask = true; }
   else if (kind === 'hale') { l.shirt = pk([0x101014, 0x2a0a0a, 0x1c1c22]); l.pants = 0x101014; l.jacket = pk([0x101014, 0x4a1010, 0x1c1c22]); l.sleeves = true; l.female = false; l.bulk = 1.1; }
   else if (kind === 'kozak') { l.shirt = pk([0x2a4a3a, 0x3a3a3a, 0x4a4030]); l.pants = pk([0x2a3a5a, 0x1c1c22]); l.jacket = pk([0x3a2a1c, 0x2a3a2a]); l.sleeves = true; l.female = false; l.bulk = 1.14; l.hat = rng() < 0.4 ? 0x1c1c22 : 0; }
@@ -182,7 +184,9 @@ export function randomLook(kind = 'civ', rng = Math.random) {
   } else if (kind === 'suit') { if (rng() < 0.3) l.glasses = 'clear'; l.watch = 0xc8a850; l.hairStyle = l.bald ? 'bald' : f ? pk(['bob', 'bun', 'ponytail']) : pk(['short', 'slick', 'slick', 'balding']); if (f && rng() < 0.5) { l.skirt = l.pants; } if (rng() < 0.25) l.belly = 0.5; }
   else if (kind === 'poor') { if (l.jacket) l.jacketStyle = pk(['hoodie', 'jacket', 'coat']); if (!f && rng() < 0.6) l.beard = pk(['stubble', 'full', 'full']); if (l.hat) l.hatStyle = 'beanie'; if (l.jacketStyle === 'hoodie' && rng() < 0.35) { l.hood = true; l.hat = 0; } }
   else if (kind === 'worker') { l.hatStyle = 'hardhat'; l.vest = l.shirt === 0x4a5a6a ? 0xd8c028 : 0; l.boots = true; l.top = 'shirt'; l.gloves = rng() < 0.4 ? 0x8a7a4a : 0; }
-  else if (kind === 'cop') { l.hatStyle = 'police'; l.badge = true; l.belt = 0x101012; l.duty = true; l.top = 'shirt'; l.tucked = true; l.boots = true; l.hairStyle = l.bald ? 'bald' : f ? pk(['bun', 'ponytail']) : pk(['buzz', 'short']); if (!f && rng() < 0.35) l.beard = 'moustache'; else if (l.beard !== 'stubble') l.beard = 0; if (rng() < 0.35) { l.sleeves = false; } if (rng() < 0.3) l.vest = 0x14161c; if (rng() < 0.2) l.glasses = 'shades'; else l.glasses = 0; l.dress = l.skirt = 0; l.pack = 0; }
+  else if (kind === 'detective') { l.jacketStyle = pk(['suit', 'suit', 'coat', 'jacket']); l.top = 'shirt'; l.tucked = true; l.belt = 0x18120c; l.beltBadge = true; l.holster = true; l.hat = 0; l.dress = l.skirt = 0; l.pack = 0; l.hairStyle = l.bald ? 'bald' : f ? pk(['bun', 'ponytail', 'bob']) : pk(['short', 'buzz', 'slick', 'balding']); if (rng() < 0.2) l.glasses = 'clear'; else if (l.glasses === 'shades') l.glasses = 0; l.watch = 0xb8b8b0; }
+  else if (kind === 'fed') { l.jacketStyle = 'bomber'; l.label = 0xe0c030; l.top = 'shirt'; l.belt = 0x101012; l.beltBadge = true; l.holster = true; l.duty = false; l.hatStyle = 'cap'; l.dress = l.skirt = 0; l.pack = 0; l.beard = 0; l.hairStyle = l.bald ? 'bald' : f ? pk(['bun', 'ponytail']) : pk(['buzz', 'short']); if (rng() < 0.3) l.glasses = 'shades'; }
+  else if (kind === 'cop') { l.hatStyle = 'police'; l.badge = true; l.belt = 0x101012; l.duty = true; l.top = 'shirt'; l.tucked = true; l.boots = true; l.radio = true; l.patches = 0xc8a850; l.nameTag = true; l.hairStyle = l.bald ? 'bald' : f ? pk(['bun', 'ponytail']) : pk(['buzz', 'short']); if (!f && rng() < 0.35) l.beard = 'moustache'; else if (l.beard !== 'stubble') l.beard = 0; if (rng() < 0.35) { l.sleeves = false; } if (rng() < 0.3) l.vest = 0x14161c; if (rng() < 0.2) l.glasses = 'shades'; else l.glasses = 0; l.dress = l.skirt = 0; l.pack = 0; }
   else if (kind === 'swat') { l.hatStyle = 'helmet'; l.vest = 0x2e3640; l.label = 0xc8ccd0; l.jacketStyle = 'jacket'; l.pads = true; l.boots = true; l.gloves = 0x101214; l.goggles = true; l.belt = 0x101012; l.duty = true; l.beard = 0; l.glasses = 0; }
   else if (kind === 'hale') { l.jacketStyle = pk(['jacket', 'bomber', 'suit']); l.hairStyle = l.bald ? 'bald' : pk(['buzz', 'slick', 'short']); if (rng() < 0.4) l.glasses = 'shades'; if (rng() < 0.35) l.chain = 0xd8b040; l.gloves = rng() < 0.25 ? 0x101012 : 0; }
   else if (kind === 'kozak') { l.jacketStyle = pk(['bomber', 'jacket', 'coat']); if (l.hat) l.hatStyle = 'flat'; l.beard = pk(['full', 'stubble', 'moustache', 0]); l.hairStyle = l.bald ? 'bald' : pk(['buzz', 'short', 'balding']); if (rng() < 0.4) l.belly = 0.6; if (rng() < 0.3) l.chain = 0xd8b040; }
@@ -335,7 +339,7 @@ function paramsOf(lk, D) {
   let jst = jk ? (lk.jacketStyle || (lk.tie ? 'suit' : 'jacket')) : '';
   if (jst === 'bomber' && lk.leather !== false && ((lk.jacket >> 16 & 255) < 70 && (lk.jacket & 255) < 60)) jst = rr(3.3) < 0.6 ? 'leather' : jst;
   const jKind = jk ? (JACKET_KIND[jst] || 1) : 0;
-  linCol(lk.mask ? 0x1a1c20 : lk.skin || 0xc68a5c, P, 0, 0.62); P[3] = D.fem;
+  linCol(lk.mask ? 0x1a1c20 : lk.skin || 0xc68a5c, P, 0, lk.castId ? 0.9 : 0.62); P[3] = D.fem; // the cast's skin matches their close-up head
   linCol(lk.hair || 0x2a2018, P, 4, 0.6); P[7] = D.fat;
   P[8] = D.belly; P[9] = D.jaw; P[10] = D.nose; P[11] = D.age;
   // shirt
@@ -777,6 +781,14 @@ export class CharBatch {
     if (lk.chain) { mT(_t, Wb(BN.neck), 0, -0.03, 0.01); mRX(_t, _t, 1.9); E(R.ring, _t, 0, 0, 0, 0.17 * (fem ? 0.9 : 1) * bw, 0.2, 0.19, lk.chain); }
     if (lk.pack) { E(R.rbox, Wb(BN.chest), 0, 0.05, -0.17 * bw, 0.27 * bw, 0.36, 0.15, lk.pack); for (let s = -1; s <= 1; s += 2) E(R.box, tor, s * 0.11 * bw, 0.36, 0.0, 0.035, 0.32, 0.27 * bw, lk.pack, 0.8); }
     if (lk.watch && tier <= 1) E(R.cyl, Wb(BN.farmL), 0, -SK.FARM + 0.025, 0, 0.062, 0.02, 0.066, lk.watch);
+    // police kit: a radio clipped high on the left chest, a name tag, shoulder patches, the cap badge; plain clothes
+    // carry the badge on the belt beside a holster
+    if (lk.radio) { const ch = Wb(BN.chest); E(R.rbox, ch, 0.085 * bw, 0.175, 0.118 * bw + (lk.vest ? 0.03 : 0), 0.034, 0.058, 0.022, 0x121214); E(R.cyl, ch, 0.095 * bw, 0.215, 0.118 * bw + (lk.vest ? 0.03 : 0), 0.008, 0.03, 0.008, 0x0c0c0c); }
+    if (lk.nameTag) E(R.box, Wb(BN.chest), -0.08 * bw, 0.135, 0.118 * bw + (lk.vest ? 0.03 : 0), 0.05, 0.012, 0.005, 0xc8c8c4);
+    if (lk.patches && tier <= 2) for (let s = -1; s <= 1; s += 2) E(R.sphere, Wb(s > 0 ? BN.uarmL : BN.uarmR), s * 0.052, -0.07, 0.0, 0.012, 0.075, 0.06, lk.patches);
+    if (lk.hat && lk.hatStyle === 'police' && !c.hideHead) E(R.box, Wb(BN.head), 0, 0.172, 0.098, 0.024, 0.028, 0.008, 0xd8b040);
+    if (lk.beltBadge) { const pel = Wb(BN.pelvis); E(R.box, pel, 0.085 * bw, 0.03, 0.112 * bw, 0.032, 0.038, 0.008, 0xd8b040); }
+    if (lk.holster) { const pel = Wb(BN.pelvis); E(R.rbox, pel, -0.155 * bw, -0.03, 0.03, 0.04, 0.12, 0.08, 0x101012); }
     if (lk.duty || lk.belt) { const pel = Wb(BN.pelvis); E(R.cyl, pel, 0, 0.03, 0.002, 0.31 * bw * (fem ? 1.05 : 1), 0.038, 0.215 * bw, lk.belt || 0x141416); E(R.box, pel, 0, 0.03, 0.106 * bw, 0.034, 0.03, 0.012, 0xb0a070); }
     if (lk.duty) { const pel = Wb(BN.pelvis); E(R.rbox, pel, -0.16 * bw, -0.02, 0.02, 0.045, 0.13, 0.085, 0x101012); E(R.rbox, pel, 0.152 * bw, 0.0, 0.05, 0.04, 0.07, 0.06, 0x101012); E(R.rbox, pel, 0.09 * bw, 0.01, -0.105 * bw, 0.06, 0.07, 0.04, 0x101012); }
     if (lk.pads) { for (let s = -1; s <= 1; s += 2) { E(R.sphere, Wb(s > 0 ? BN.shinL : BN.shinR), 0, -0.01, 0.05, 0.12, 0.14, 0.09, 0x2e3640); E(R.sphere, Wb(s > 0 ? BN.farmL : BN.farmR), 0, 0.0, -0.035, 0.1, 0.1, 0.08, 0x2e3640); } }

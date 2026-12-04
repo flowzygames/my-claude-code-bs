@@ -94,7 +94,7 @@ export function sculpt(P) {
   const ex = P.ipd / 2, re = 0.0121, lidT = 0.0016 + 0.0003 * m, eyeZ = -P.eyeDepth, eyeY = P.eyeY;
   const tipY = -0.0395 * nl, tipZ = 0.0398 + P.noseProj, snY = tipY - 0.0125 * nl, snZ = 0.0215 + P.noseProj * 0.3;
   const mouthY = -0.0715 * fl, mouthZ = 0.0195 + P.lipProj, mw = P.mouthW;
-  const chinY = -0.106 * fl, chinZ = 0.016 + P.chinProj, mentY = chinY - 0.0135 * P.chinH;
+  const chinY = -0.106 * fl, chinZ = 0.0185 + 0.003 * m + P.chinProj, mentY = chinY - 0.0135 * P.chinH;
   const L = {
     eye: [ex, eyeY, eyeZ], re, lidT, noseTip: [0, tipY, tipZ], sub: [0, snY, snZ],
     mouthY, mouthZ, mouthW: mw, chin: [0, chinY, chinZ], ment: [0, mentY, chinZ - 0.012],
@@ -135,10 +135,12 @@ export function sculpt(P) {
   C.add(ell(0, chinY + 0.001, chinZ - 0.0115, 0.0165 * P.chinW, 0.0135 * P.chinH, 0.0118), 0.009);
   C.add(cap(0.047 * jw, -0.08 * fl, -0.066, 0.058 * hw, -0.036, -0.072, 0.0095, 0.0095, { sym: true }), 0.014);
   C.add(ell(0, -0.064 * fl, -0.052, 0.047 * jw, 0.04 * fl, 0.046), 0.02);
-  const jo = Math.max(0, wt + ag * 0.6 - 0.5);
-  if (jo > 0) { C.add(ell(0.033 * jw, -0.095 * fl, -0.016, 0.02, 0.014 * (0.6 + jo), 0.018, { sym: true }), 0.02 * jo); C.add(ell(0, mentY - 0.002, -0.022, 0.03, 0.012 + 0.006 * jo, 0.028), 0.024 * jo); }
+  // jowls and a soft under-chin with weight and age. The masses grow from inside the jaw as jo rises (a full-size
+  // ellipsoid with a tiny blend radius made hard lumps on the jaw line at small jo).
+  const jo = Math.min(1, Math.max(0, wt + ag * 0.6 - 0.5));
+  if (jo > 0.04) { const k = Math.sqrt(jo); C.add(ell(0.033 * jw, -0.093 * fl, -0.019 - 0.004 * (1 - k), 0.012 + 0.008 * k, 0.009 + 0.006 * k, 0.012 + 0.006 * k, { sym: true }), 0.012 + 0.01 * k); C.add(ell(0, mentY + 0.001, -0.026, 0.02 + 0.01 * k, 0.008 + 0.006 * k, 0.018 + 0.01 * k), 0.014 + 0.012 * k); }
   // ---- eye sockets, then the lids draping over the globes
-  C.sub(ell(ex + 0.001, 0.0022 + eyeY, eyeZ + 0.0045, 0.0182, 0.0142 + 0.001 * ag, 0.0118, { sym: true, roll: -0.1 }), 0.011);
+  C.sub(ell(ex + 0.001, 0.0022 + eyeY, eyeZ + 0.0038, 0.0176, 0.0138 + 0.001 * ag, 0.0112, { sym: true, roll: -0.1 }), 0.014);
   // the medial canthus: a soft hollow between the bridge and the lids, not a pocket
   C.add(ell(ex - 0.0155, eyeY + 0.0025, eyeZ + 0.0062, 0.0055, 0.0075, 0.006, { sym: true }), 0.007);
   // infraorbital fill: the lower lid runs smoothly into the cheek instead of sitting on a bag
