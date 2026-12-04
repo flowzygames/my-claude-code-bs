@@ -1,3 +1,4 @@
 node_modules
 # the standalone single file (game + all voice packs inlined, ~24 MB): build it with `node build.mjs`
 dist/state-of-corruption-standalone.html
+site-bundle/

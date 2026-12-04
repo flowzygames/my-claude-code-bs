@@ -1,12 +1,12 @@
 // Hidden launcher for State of Corruption: type "qwerty" anywhere on the page and the game opens. Nothing is drawn on
-// the page. Add to a site with one tag:
-//   <script src="/qwerty-launch.js" defer></script>
-// Optional attributes: data-url (where the game lives, default the published build), data-code (the word to type),
-// data-target="tab" to open the game in a new tab instead of replacing the page.
+// the page. The game is served from the same site: this file sits in the game's own folder (see tools/site-bundle.mjs)
+// and opens that folder, so no other host is involved. Add to a page with one tag:
+//   <script src="/soc/qwerty-launch.js" defer></script>
+// Optional attributes: data-url (where the game lives, default this script's own folder), data-code (the word to type).
 (() => {
   const el = document.currentScript, cfg = (el && el.dataset) || {};
   const CODE = (cfg.code || 'qwerty').toLowerCase();
-  const URL = cfg.url || 'https://claude.ai/artifact/1ZQThbH49uwtA8KW7zWzur';
+  const URL_ = cfg.url || (el && el.src ? new URL('./', el.src).href : '/soc/');
   let typed = '';
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
@@ -17,7 +17,6 @@
     typed = (typed + e.key.toLowerCase()).slice(-CODE.length);
     if (typed !== CODE) return;
     typed = '';
-    if (cfg.target === 'tab' && window.open(URL, '_blank', 'noopener')) return;
-    location.assign(URL);
+    location.assign(URL_);
   }, true);
 })();
