@@ -40,9 +40,9 @@ export class PoliceHud {
       if (!p.calling || p.dead || p.removed || p.alarmByP === false || p.state !== 'call') continue;
       const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > 90) continue;
       calling = true;
-      _v.set(p.x, p.y + 2.25, p.z).project(cam); if (_v.z > 1 || _v.z < -1 || Math.abs(_v.x) > 1.05 || Math.abs(_v.y) > 1.05) continue;
+      _v.set(p.x, p.y + 2.05, p.z).project(cam); if (_v.z > 1 || _v.z < -1 || Math.abs(_v.x) > 1.05 || Math.abs(_v.y) > 1.05) continue;
       const m = this._mark(n++), k = Math.min(1, p.stateT / (p.callDur || 4));
-      m.style.display = 'block'; m.style.transform = `translate(${((_v.x + 1) / 2 * W).toFixed(0)}px,${((1 - _v.y) / 2 * H).toFixed(0)}px) scale(${d < 25 ? 1 : d < 50 ? 0.85 : 0.7})`;
+      m.style.display = 'block'; m.style.transform = `translate(${((_v.x + 1) / 2 * W).toFixed(0)}px,${((1 - _v.y) / 2 * H - 50).toFixed(0)}px) scale(${d < 25 ? 1 : d < 50 ? 0.85 : 0.7})`;
       m.firstChild.style.setProperty('--p', (k * 360).toFixed(0) + 'deg'); m.classList.toggle('hot', k > 0.7);
     }
     for (let i = n; i < this.pool.length; i++) if (this.pool[i].style.display !== 'none') this.pool[i].style.display = 'none';

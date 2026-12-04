@@ -655,7 +655,7 @@ export class Ped {
     if (this.armor > 0) { const a = Math.min(this.armor, amount * 0.7); this.armor -= a; amount -= a; }
     this.health -= amount; this.ch.hitT = 0.25;
     const byPlayer = from === G.player || from === 'player';
-    if (byPlayer) this.lastHitByPlayer = true;
+    if (byPlayer) { this.lastHitByPlayer = true; this.hitByPT = G.time; }
     if (this.health <= 0) { this.die(from, kind, dx, dz); return; }
     if (kind === 'melee' && this.role === 'civ' && G.peds && byPlayerHit(from)) G.peds.noteBrawl(this);
     if (kind === 'melee' || kind === 'car') { // rocked: a light blow only sometimes breaks a swing that is already coming (fighters trade)
@@ -674,7 +674,7 @@ export class Ped {
         const tough = (this.arch && TOUGH[this.arch.id]) || this.temper === 'hothead';
         if (this.concealed && (kind === 'melee' || kind === 'bullet') && chance(0.8)) this._drawConcealed(G.player); // what he had under the jacket comes out
         else if ((this.aggression > 0.72 || this.weapon !== 'fists' || (tough && amount < 30 && this.health > this.maxHealth * 0.35)) && kind === 'melee') { this.attack(G.player); this.say('fight', true); }
-        else if (kind === 'melee' && this.temper !== 'timid' && chance(0.3)) { this.flee(G.player.x, G.player.z, rand(4, 7)); this.fleeThen = 'call'; this.alarmKind = 'assault'; this.alarmByP = true; this._witness(); this.say('flee'); } // runs, and calls it in
+        else if (kind === 'melee' && this.temper !== 'timid' && chance(0.3)) { this.flee(G.player.x, G.player.z, rand(4, 7)); this.alarmKind = 'assault'; this._witness(); this.say('flee'); } // runs (whoever saw it may call: police.js)
         else { this.flee(G.player.x, G.player.z); this.say('flee'); }
       } else if (this.role !== 'civ' && this.state !== 'attack' && this.faction !== 'ally') { this.attack(G.player); G.peds.rally(this, G.player); }
       else if (this.state === 'attack' && this.target === G.player && !this.los) { this.lkx = G.player.x; this.lkz = G.player.z; if (this.cs === 'search') this.cs = 'hunt'; } // a hit tells them where you are
@@ -924,7 +924,7 @@ export class Ped {
         this._moveTo(this.x + dx * 10, this.z + dz * 10, this.fleeWalk ? this.walkSpeed * 1.5 : this.runSpeed, dt); anim = this.fleeWalk ? 'walk' : this.panicT > 0 ? 'panic' : 'run';
         ch.lookAt = this.stateT < 1.2 || (this.stateT % 3.2 > 2.6) ? (this._lkp || (this._lkp = { x: 0, y: 0, z: 0 })) : null; if (ch.lookAt) { ch.lookAt.x = this.fleeX; ch.lookAt.y = this.y + 1.4; ch.lookAt.z = this.fleeZ; }
         const wc = this.wantCall && G.time - this.wantCall.t < 25 ? this.wantCall : null; // police.js: a witness who means to phone it in, once clear
-        if (this.stateT > (wc ? Math.min(this.fleeTime || 10, 3.5) : this.fleeTime || 10) || d > 85) { this.block = null; if (wc && !this.dead) { this.wantCall = null; this.fleeThen = null; this.callCops(wc.type, wc.x, wc.z); } else if (this.fleeThen === 'call' && !this.dead) { this.fleeThen = null; this.callCops(this.alarmKind || 'shooting', this.fleeX, this.fleeZ); } else this.setState('walk'); }
+        if (this.stateT > (wc ? Math.min(this.fleeTime || 10, 3.5) : this.fleeThen === 'call' ? Math.min(this.fleeTime || 10, 5) : this.fleeTime || 10) || d > 85) { this.block = null; if (wc && !this.dead) { this.wantCall = null; this.fleeThen = null; this.callCops(wc.type, wc.x, wc.z); } else if (this.fleeThen === 'call' && !this.dead) { this.fleeThen = null; this.callCops(this.alarmKind || 'shooting', this.fleeX, this.fleeZ); } else this.setState('walk'); }
         break;
       }
       case 'hide': { // behind a car or a bin, down low, until the shooting stops
@@ -1952,7 +1952,7 @@ export class Peds {
       const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
       if (p.remove) { this.remove(p); continue; }
       if (!p.persist && !p.vehicle) {
-        if (d > 150 || (d > 95 && (dx * fx + dz * fz) < 0) || (p.dead && p.deadT > 40 && d > 30) || (p.dead && p.deadT > 120)) { this.remove(p); continue; }
+        if (d > 150 || (d > 95 && (dx * fx + dz * fz) < 0) || (p.dead && p.deadT > 40 && d > 30) || (p.dead && p.deadT > 120)) { if (!p.dead && (p.calling || p.wantCall || p.fleeThen === 'call') && G.police && G.police.offCall) G.police.offCall(p); this.remove(p); continue; } // a witness who walks out of range still makes the call
         if (P.remote && d > 60) { this.remove(p); continue; }
       } else if (p.dead && p.persist && p.deadT > 60 && d > 60 && !p.keepBody) { this.remove(p); continue; }
       // simulation LOD: calm people far away think less often

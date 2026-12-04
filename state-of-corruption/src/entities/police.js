@@ -66,7 +66,7 @@ export class Police {
   }
   clear(evaded = false) {
     if (this.level > 0 && evaded) { this.stat.evaded++; if (G.hud) G.hud.toast('HEAT LOST', 'The PVPD has lost your trail.', '#6fd08c'); if (G.economy) G.economy.addRep(this.level * 3); if (G.audio) G.audio.play('evade', 0.6); }
-    this.level = 0; this.heat = 0; this.unseenT = 0; this.bustT = 0; this.wantT = 0; this.backup = 0; this.searchBark = false; this.warn = null; this.onFile = null; this.blind = false;
+    this.level = 0; this.heat = 0; this.unseenT = 0; this.bustT = 0; this.wantT = 0; this.backup = 0; this.searchBark = false; this.warn = null; this.onFile = null; this.blind = false; this.offQ = null;
     if (G.hud) G.hud.wantedChanged(0, false);
     for (const u of this.units) if (!u.kind) this._standDown(u);
     for (const p of G.peds.list) if (p.role === 'cop' && !p.dead && (p.state === 'attack' || p.state === 'arrest') && p.target === G.player) { p.target = null; p._dropCover(); p.cs = null; p.setState(p.vehicle ? 'stand' : p.leader ? 'group' : 'walk'); p.showWeapon(false); p.block = null; }
@@ -166,6 +166,7 @@ export class Police {
     for (const p of G.peds.list) {
       if (p.role !== 'civ' || p.dead || p.vehicle || p.removed || p.hostile || p.state === 'attack' || p.state === 'scripted' || p.state === 'follow' || p.noCall) continue;
       const dx = p.x - x, dz = p.z - z, d2 = dx * dx + dz * dz; if (d2 > R2) continue;
+      if (c.tier === 'minor' && G.time - (p.hitByPT ?? -99) < 3) continue; // the one who took the punch runs; a bystander calls
       if (p.calling) { if (dist2(p.callX, p.callZ, x, z) < 40) busy++; continue; }
       if (p.fleeThen === 'call' || (p.wantCall && G.time - p.wantCall.t < 20)) { busy++; continue; }
       // a good look: a clear line, and for a quiet crime, not facing away (or close enough to hear it)
@@ -217,6 +218,13 @@ export class Police {
     this.setLevel(lvl);
     this.seen = false; this.reportT = 0; this.lastSeen.x = x; this.lastSeen.z = z; this.unseenT = 0; this.lostAt = G.time; this.searchBark = true; this.lastVel.x = this.lastVel.z = 0; this.seenCar = undefined;
     this.blind = true; // no officer has had eyes on him yet
+  }
+  // a witness walked out of the simulated area mid-call (or before dialling): the call still goes through
+  offCall(p) {
+    if (this.disabled || p.alarmByP === false || (G.missions && (G.missions.active || null) !== (p.alarmMs || null))) return;
+    const w = p.wantCall, c = p.calling;
+    const kind = w ? w.type : c ? p.callKind : p.alarmKind || 'shooting', x = w ? w.x : c ? p.callX : p.fleeX ?? p.x, z = w ? w.z : c ? p.callZ : p.fleeZ ?? p.z;
+    (this.offQ || (this.offQ = [])).push({ t: c ? Math.max(0.5, (p.callDur || 4) - p.stateT) : rand(3.5, 5.5), kind, x, z, who: { alarmByP: true, callCar: p.callCar || null } });
   }
   // the car is described over the radio (make, colour): officers who get it in their sight start a chase
   _flagCar(v, type) {
@@ -326,7 +334,7 @@ export class Police {
     // units come in from where the suspect is heading (and from the sides), not from behind a car they are tracking
     const P = G.player, pv = P.inVehicle ? P.vehicle : null, lead = this.seen && pv ? clamp(pv.speed * 0.45, 0, 9) : 0;
     const tx = this.lastSeen.x + (pv ? pv.vx * lead : 0), tz = this.lastSeen.z + (pv ? pv.vz * lead : 0);
-    const n = this._pickNode(tx, tz, 110, 290, lead ? 2 : 3) || this._pickNode(this.lastSeen.x, this.lastSeen.z, 120, 320, 3); if (!n) return null;
+    const first = !this.units.some((q) => !q.kind && !q.standDown && !q.v.dead), n = (first && this._pickNode(tx, tz, 85, 190, 2)) || this._pickNode(tx, tz, 110, 290, lead ? 2 : 3) || this._pickNode(this.lastSeen.x, this.lastSeen.z, 120, 320, 3); if (!n) return null;
     const u = this._makeUnit(type, crew, n, Math.atan2(this.lastSeen.x - n.x, this.lastSeen.z - n.z));
     u.drv.pursue(G.player); u.drv.tactic = 'tail';
     this.units.push(u); this.tacT = 0; return u;
@@ -616,6 +624,7 @@ export class Police {
     if (this.reportT > 0) this.reportT -= dt;
     if (this.callCool > 0) this.callCool -= dt; if (this.tipCool > 0) this.tipCool -= dt; if (this.medicCool > 0) this.medicCool -= dt;
     if (this.pending && this.pending.length) for (let i = this.pending.length - 1; i >= 0; i--) { const q = this.pending[i]; q.t -= dt; if (q.t <= 0) { this.pending.splice(i, 1); this._respond(q); } }
+    if (this.offQ && this.offQ.length) for (let i = this.offQ.length - 1; i >= 0; i--) { const q = this.offQ[i]; q.t -= dt; if (q.t <= 0) { this.offQ.splice(i, 1); this.tally.calls++; this.report(q.kind, q.x, q.z, q.who, false); } }
     this._updateHeli(dt);
     this._updateStrips(dt);
     if (this.lockLevel !== null && this.level !== this.lockLevel) this.setLevel(this.lockLevel, true);
@@ -738,7 +747,7 @@ export class Police {
       if (!u.searching || u.searchT <= 0 || arrived) {
         if (!u.searching) { u.legs = 0; this._sHead = null; }
         u.searching = true; u.searchT = 9;
-        if (!u.reachedAt && el < 6) { pr.x = L.x; pr.z = L.z; }
+        if (!u.reachedAt && el < 25) { pr.x = L.x; pr.z = L.z; }
         else {
           if (arrived) u.legs = (u.legs || 0) + 1;
           const n = list.length, spread = n > 1 ? Math.min(1.2, 2.8 / (n - 1)) : 0, a = head + (k - (n - 1) / 2) * spread + Math.sin(u.idx * 1.7 + (u.legs || 0)) * 0.45;
