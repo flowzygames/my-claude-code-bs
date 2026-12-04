@@ -151,7 +151,7 @@ export function defineAct1(S) {
         sw.drv.haltT = 0; sw.drv.setRoute([{ x: hp.park.x - 120, z: hp.park.z }, { x: hp.park.x - 260, z: hp.park.z }], 17);
         if (G.audio) G.audio.play('wanted', 0.6);
         m.frame('back', P, sw.v.driver && sw.v.driver.ch ? sw.v.driver : null, { dur: 4, still: true });
-        await m.wait(2.6);
+        await m.wait(1.9);
         m.frame('cu', P, null, { dur: 6, push: 0.18 });
         await m.say('VINCENT', 'Okay. Loud.', { ch: P.ch });
         P.enterVehicle(car, true);
@@ -238,14 +238,14 @@ export function defineAct1(S) {
           P.teleport(stop.x, stop.z, 0); P.ch.visible = false;
           m.cine(true);
           const fx0 = Math.sin(depot.parkYaw), fz0 = Math.cos(depot.parkYaw), sx0 = depot.dir.x, sz0 = depot.dir.z;
-          const bus = m.driven('metro', bx - fx0 * 46, bz - fz0 * 46, depot.parkYaw, { kind: 'worker' }, { color: 0x2a6a9a }); bus.drv.ignoreTraffic = true; bus.drv.setRoute([{ x: bx, z: bz }], 10);
+          const bus = m.driven('metro', bx - fx0 * 40, bz - fz0 * 40, depot.parkYaw, { kind: 'worker' }, { color: 0x2a6a9a }); bus.drv.ignoreTraffic = true; bus.drv.setRoute([{ x: bx, z: bz }], 10);
           // open on movement: low in the far lane, the bus rolling at us down a street that goes on for blocks, the lens
           // panning with it as it pulls in to the kerb
           const c0 = { x: bx + fx0 * 15 - sx0 * 2.5, y: groundHeight(bx, bz) + 0.7, z: bz + fz0 * 15 - sz0 * 2.5 };
           m.shot(c0, { x: bus.v.x, y: 1.6, z: bus.v.z }, { to: { x: c0.x - sx0 * 0.6 - fx0 * 1.4, y: c0.y + 0.55, z: c0.z - sz0 * 0.6 - fz0 * 1.4 }, lookEnt: bus.v, lookH: 1.7, dur: 6.5, fov: 34, sway: 0.4, light: null, kind: 'establish' });
           m.credit('The Narrows', 'Five years later', 3.6);
           await m.fade(0, 1.0);
-          await m.until(() => dist2(bus.v.x, bus.v.z, bx, bz) < 5 || m.skipTalk, 7);
+          await m.until(() => dist2(bus.v.x, bus.v.z, bx, bz) < 5 || m.skipTalk, 5.5);
           bus.drv.halt(99999); bus.v.x = bx; bus.v.z = bz; bus.v.vx = bus.v.vz = 0; bus.v.locked = true;
           if (G.audio) G.audio.playAt('door', bx, 1, bz, 0.8);
           await m.wait(0.35);
