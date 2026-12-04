@@ -133,7 +133,7 @@ export class Menus {
     if (G.isTouch) slider('Touch look speed', 'touchSens', 0.4, 2.5, 0.05, (v) => v.toFixed(2) + '×');
     seg('Minimap', 'radarNorth', [[false, 'Rotating'], [true, 'North up']]); seg('Minimap tilt', 'radarTilt', [[false, 'Flat'], [true, '3D tilt']]);
     seg('Invert vertical look', 'invertY', [[false, 'Off'], [true, 'On']]); seg('Camera shake', 'shake', [[true, 'On'], [false, 'Off']]); seg('Car radio', 'radio', [[true, 'On'], [false, 'Off']]);
-    el('div', 'row', `<label>Renderer</label><span class="val" style="min-width:0">${G.quality.name} · ${Math.round(G.fps)} fps · sim ${(G.perfStep || 0).toFixed(1)} ms</span>`, rows);
+    if (G.gfxRows) G.gfxRows(rows, { seg }); // frame cap, performance overlay, live render / screen resolution and fps (handheld.js)
     if (G.padnav) G.padnav.settingsRows(rows, { slider, seg }); // controller, rumble, sticks, remapping, handheld mode
   }
   _controls(pb) {

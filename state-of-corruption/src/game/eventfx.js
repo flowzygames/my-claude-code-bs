@@ -253,7 +253,7 @@ export class EvFx {
     for (const k in this.pools) this.pools[k].flush();
     if (this.gDirty) { const A = this.glowPts.geometry.attributes; A.position.needsUpdate = true; A.color.needsUpdate = true; A.size.needsUpdate = true; this.gDirty = false; }
     this.glowPts.geometry.setDrawRange(0, this.gN); this.glowPts.visible = this.gN > 0;
-    this.glowMat.uniforms.uScale.value = G.renderer.domElement.height * 0.55; if (G.scene.fog) this.glowMat.uniforms.fogDensity.value = G.scene.fog.density || 0.001;
+    this.glowMat.uniforms.uScale.value = (G.gfx ? G.gfx.renderH : G.renderer.domElement.height) * 0.55; if (G.scene.fog) this.glowMat.uniforms.fogDensity.value = G.scene.fog.density || 0.001;
     for (let i = this.puddles.length - 1; i >= 0; i--) { const p = this.puddles[i]; p.k += (p.want - p.k) * Math.min(1, dt * 0.25); p.m.scale.set(Math.max(0.01, p.w * Math.min(1, p.k * 1.4)), 1, Math.max(0.01, p.d * Math.min(1, p.k * 1.4))); p.m.material.opacity = 0.62 * p.k; if (p.drop && p.k < 0.03) { this.scene.remove(p.m); p.m.geometry.dispose(); p.m.material.dispose(); this.puddles.splice(i, 1); } }
     this._fires(dt);
     this._heli(dt);

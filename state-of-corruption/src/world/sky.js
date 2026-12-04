@@ -381,11 +381,11 @@ export class Sky {
     const ik = this.remoteInterior ? 0 : (this.inK || 0);
     if (!this.remoteInterior) {
       this.sun.color.copy(sunUp > 0.01 ? this.sunColor : K.moon);
-      this.sun.intensity = (sunUp > 0.01 ? lerp(0.0, 3.3, sunUp) * (1 + 0.4 * dusk * (1 - cl2)) * (1 - cl2 * 0.7) * (1 - dark * 0.35) : 0.55 * (1 - w.cloud * 0.5)) + this.flash * 2.5;
+      this.sun.intensity = (sunUp > 0.01 ? lerp(0.0, 3.9, sunUp) * (1 + 0.45 * dusk * (1 - cl2)) * (1 - cl2 * 0.7) * (1 - dark * 0.35) : 0.55 * (1 - w.cloud * 0.5)) + this.flash * 2.5;
       // sky fill: blue from above by day (cool shadows against warm sun), warm bounce from the ground
-      this.hemi.color.copy(top).lerp(hor, 0.45).lerp(_c1.setRGB(0.78, 0.87, 1.0), 0.55 * this.daylight * (1 - cl2 * 0.6)).lerp(_c1.setRGB(0.92, 0.92, 0.92), 0.5 * cl2 * this.daylight).lerp(_c1.setRGB(0.42, 0.5, 0.72), this.night * 0.65);
+      this.hemi.color.copy(top).lerp(hor, 0.45).lerp(_c1.setRGB(0.6, 0.74, 1.0), 0.62 * this.daylight * (1 - cl2 * 0.6)).lerp(_c1.setRGB(0.92, 0.92, 0.92), 0.5 * cl2 * this.daylight).lerp(_c1.setRGB(0.42, 0.5, 0.72), this.night * 0.65);
       this.hemi.groundColor.setRGB(0.36, 0.31, 0.25).multiplyScalar(0.3 + 0.7 * this.daylight).lerp(_c1.copy(K.city).multiplyScalar(0.16), this.night * 0.7);
-      this.hemi.intensity = (lerp(1.0, 1.7, this.daylight) * (1 - dark * 0.2) * (1 - 0.2 * dusk * sunUp * (1 - cl2)) + w.cloud * 0.6 * this.daylight) * (G.quality.env ? 1 : 1.3) + this.night * w.cloud * 0.4 + this.flash * 2;
+      this.hemi.intensity = (lerp(1.0, 1.2, this.daylight) * (1 - dark * 0.2) * (1 - 0.2 * dusk * sunUp * (1 - cl2)) + w.cloud * 0.6 * this.daylight) * (G.quality.env ? 1 : 1.3) + this.night * w.cloud * 0.4 + this.flash * 2;
       if (ik > 0) { // inside a building in the city: the sun is the building's business, the room's own light takes over
         const lv = this._inLevel ?? 1;
         this.sun.intensity *= 1 - 0.85 * ik;
@@ -416,8 +416,8 @@ export class Sky {
     if (this.remoteInterior) { g.exposure = 1.3; g.sat = 1.02; g.contrast = 0.04; g.vignette = 0.18; g.grain = 0.012; g.ao = 1.0; g.shadowTint.setRGB(0.004, 0.0, -0.004); g.highTint.setRGB(0.012, 0.006, -0.006); g.lift.set(0.004, 0.002, 0); g.gamma.set(1, 1, 1); g.gain.set(1.02, 1, 0.97); }
     else {
       g.exposure = (1.12 + n * 0.36 + dusk * 0.05) * (1 + dark * 0.08 * this.daylight);
-      g.sat = 1.06 - w.cloud * 0.08 - w.rain * 0.1 + dusk * 0.03 * (1 - cl2) - n * 0.04;
-      g.contrast = 0.11 + n * 0.06 + dusk * 0.04 - w.fog * 0.08 - w.rain * 0.03; g.vignette = 0.12 + n * 0.1 + dark * 0.05; g.grain = 0.01 + n * 0.012; g.ao = 0.92 - n * 0.15;
+      g.sat = 1.1 - w.cloud * 0.08 - w.rain * 0.1 + dusk * 0.03 * (1 - cl2) - n * 0.04;
+      g.contrast = 0.16 + n * 0.04 + dusk * 0.04 - w.fog * 0.08 - w.rain * 0.03; g.vignette = 0.12 + n * 0.1 + dark * 0.05; g.grain = 0.01 + n * 0.012; g.ao = 0.92 - n * 0.15;
       g.shadowTint.setRGB(-0.004 - n * 0.006, 0.003, 0.012 + n * 0.012 + dusk * 0.006);
       g.highTint.setRGB(0.01 + dusk * 0.012, 0.005, -0.008 - dusk * 0.006);
       // filmic looks blended by time of day and weather: neutral noon, amber golden hour with teal shade, a cold blue
@@ -563,7 +563,7 @@ export class Sky {
         if (this.envRT) this.envRT.dispose();
         this.envRT = rt; this.scene.environment = rt.texture;
       }
-      this.scene.environmentIntensity = this.remoteInterior ? 0.3 : lerp(0.34 + 0.6 * this.daylight + 0.5 * this.night * this.wetness, 0.3, this.inK || 0);
+      this.scene.environmentIntensity = this.remoteInterior ? 0.3 : lerp(0.32 + 0.4 * this.daylight + 0.5 * this.night * this.wetness, 0.3, this.inK || 0);
     }
   }
 }
@@ -598,7 +598,7 @@ export class WorldFx {
   update(dt, t, sky) {
     const blink = (t % 1.6) < 0.22 ? 1 : (t % 1.6) < 0.5 ? 0.25 : 0.0;
     this.mat.uniforms.uI.value = blink * (0.35 + 0.65 * sky.lampsOn);
-    this.mat.uniforms.uScale.value = G.renderer.domElement.height * 0.55;
+    this.mat.uniforms.uScale.value = (G.gfx ? G.gfx.renderH : G.renderer.domElement.height) * 0.55;
     if (this.beam) { this.beam.rotation.y = t * 0.5; this.beamMat.opacity = 0.085 * sky.night * (1 + sky.w.fog + sky.w.rain * 0.6); this.beam.visible = sky.night > 0.05 && !sky.interior; }
     for (const f of this.world.updaters) f(dt, t);
   }

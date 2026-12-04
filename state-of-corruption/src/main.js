@@ -65,6 +65,7 @@ function boot() {
 
 function frame(now) {
   requestAnimationFrame(frame);
+  if (G.frameGate && G.frameGate(now)) return; // frame cap with even pacing (handheld.js)
   let dt = (now - last) / 1000; last = now;
   if (dt > 0.1) dt = 0.1; if (dt <= 0) dt = 0.001;
   fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { G.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; adaptQuality(0.5, G.fps); }
