@@ -1134,7 +1134,7 @@ function defineSafeDeposit(S) {
           await m.d('RUDY', 'Benny says hi. I didn\'t tell Benny anything. He just says hi in general.', { shot: 'cu', to: 'VINCENT', gest: 'wave' });
           await m.d('HOLLIS', 'Vale said there\'d be a bank. I like banks. They\'re quiet, they\'re clean, and everyone in them already feels robbed.', { shot: 'cu', to: 'VINCENT' });
           if (dutch) await m.d('DUTCH', 'Hotshoe! You never said your friends rob banks. I\'d have come to more of your parties.', { shot: 'cu', to: 'VINCENT', gest: 'wave' });
-          await m.d('VALE', 'Two ways into my vault. At night, through the steam tunnel, with the drill and Mister Fisk\'s phone. Or in daylight, through the front door, with the drill and a great deal of shouting.', { shot: 'two', to: 'VINCENT' });
+          await m.d('VALE', 'Two ways into my vault. At night, through the steam tunnel, with the drill and Mister Fisk\'s phone. Or in daylight, through the front door, with the drill and a great deal of shouting.', { shot: boardShot(m), to: 'VINCENT' });
           let c = H.approach === 'loud' ? 1 : 0;
           if (!H.approach) c = await m.choice('THE APPROACH', [
             { label: 'QUIET — After hours. Up through the steam tunnel.', hint: 'Stealth · Fisk\'s clone opens the time lock · Fewer boxes' },
