@@ -7,7 +7,7 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { G } from '../g.js';
 import { VS, FS_AO, FS_AO_BLUR, FS_SSR, FS_COMPOSE, FS_TAA, FS_DOF, FS_MB, FS_LUM, FS_ADAPT, FS_EASU, FS_RCAS } from './postfx.js';
 import { CityLOD, PropCull, SHADOW_LAYER } from './lod.js';
-import { LightFx } from './lightfx.js';
+import { LightFx, LampShadow } from './lightfx.js';
 import { EnvProbe } from './probe.js';
 import { TEX } from '../world/textures.js';
 
@@ -286,7 +286,7 @@ const bloomState = { strength: 0.5, threshold: 1.0, knee: 0.6 }; // exposed as G
 const _size = new THREE.Vector2(), _v = new THREE.Vector3(), _proj = new THREE.Matrix4(), _projInv = new THREE.Matrix4(), _vp = new THREE.Matrix4(), _lastCam = new THREE.Vector3(1e9, 0, 0), _lastDir = new THREE.Vector3(0, 0, -1);
 const HALTON = [[0.5, 0.3333], [0.25, 0.6667], [0.75, 0.1111], [0.125, 0.4444], [0.625, 0.7778], [0.375, 0.2222], [0.875, 0.5556], [0.0625, 0.8889]];
 let basePR = 1;
-const lod = { city: null, props: null, fx: null, probe: null, tried: false };
+const lod = { city: null, props: null, fx: null, probe: null, lamp: null, tried: false };
 
 // The picture is rendered at the internal resolution (q.pixelRatio x CSS size) and drawn to a canvas at the output
 // resolution; when the two differ the last passes upscale (edge-adaptive) and sharpen at screen resolution.
@@ -314,6 +314,16 @@ function buildPost() {
   if (!complete(post.mips[0])) throw new Error('half-float render targets are not renderable');
   post.sceneRT = scene();
   if (samples > 0 && !complete(post.sceneRT)) { post.sceneRT.dispose(); samples = 0; post.sceneRT = scene(); }
+  // Alpha-to-coverage needs a multisampled target; the HDR target here has none, so hair cards and other cut-out edges would
+  // step. Instead the edge's coverage (from the alpha gradient across the pixel) is dithered per pixel; the temporal
+  // resolve, whose sub-pixel jitter moves the edge every frame, averages the dither into a soft edge.
+  if (samples === 0 && !patchFogChunks.a2c) {
+    patchFogChunks.a2c = true;
+    THREE.ShaderChunk.alphatest_fragment = THREE.ShaderChunk.alphatest_fragment.replace(/diffuseColor\.a = smoothstep\( alphaTest, alphaTest \+ fwidth\( diffuseColor\.a \), diffuseColor\.a \);\s*if \( diffuseColor\.a == 0\.0 \) discard;/,
+      `float socCov = clamp( ( diffuseColor.a - alphaTest ) / max( fwidth( diffuseColor.a ), 1.0e-4 ) * 0.5 + 0.5, 0.0, 1.0 );
+	if ( socCov <= fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;
+	diffuseColor.a = 1.0;`);
+  }
   if (!complete(post.sceneRT)) throw new Error('HDR scene target is not renderable');
   post.shaftRT = q.shafts ? makeRT(post.mips[1].width, post.mips[1].height) : null;
   post.quad = new FullScreenQuad(null);
@@ -475,6 +485,7 @@ function describePasses() {
   if (q.shadows && !q.shadowsOff) p.unshift('shadow map ' + q.shadowMap + (q.cascade && G.sky && G.sky.sun2 && G.sky.sun2.castShadow ? ' + far cascade ' + q.cascade : ''));
   if (lod.city) p.unshift('city lod ' + (lod.city.done ? 'ready' : 'building'));
   if (lod.probe && lod.probe.on) p.unshift('reflection probe ' + lod.probe.size);
+  if (lod.lamp && lod.lamp.light.intensity > 0) p.unshift('street lamp spot light + shadow ' + lod.lamp.light.shadow.mapSize.x);
   if (post.on) {
     if (post.aoOn && R.ao) p.push('ssao ' + (q.ao >= 3 ? 'full' : 'half') + '-res ' + post.m.ao.defines.AO_SAMPLES + ' taps + blur');
     if (post.ssrOn && R.ssr) p.push('screen-space reflections (wet ground, water) ' + post.m.ssr.defines.SSR_STEPS + ' steps');
@@ -503,6 +514,7 @@ function pass(material, target, src, texelW, texelH) {
 function passPixels() {
   const L = (post.recLast || []).slice(), q = G.quality, S = post.sceneRT;
   if (q.shadows && !q.shadowsOff && G.sky && G.sky.sun.castShadow) L.unshift(['shadow map (depth)', q.shadowMap * q.shadowMap]);
+  if (lod.lamp && lod.lamp.light.intensity > 0 && lod.lamp.light.castShadow) L.unshift(['street lamp shadow (depth)', lod.lamp.light.shadow.mapSize.x ** 2]);
   if (G.sky && G.sky.sun2 && G.sky.sun2.castShadow) L.unshift(['far cascade (every ' + (q.level >= 3 ? 4 : 8) + ' frames)', Math.round(q.cascade * q.cascade / (q.level >= 3 ? 4 : 8))]);
   if (S) L.splice(L.findIndex((x) => !/shadow|cascade/.test(x[0])), 0, ['scene (HDR + depth)', S.width * S.height]);
   const total = L.reduce((a, x) => a + x[1], 0);
@@ -535,6 +547,7 @@ function lodStep(cam, dt) {
     try { lod.city = new CityLOD(G.world, G.quality); } catch (e) { console.warn('city lod unavailable', e); }
     try { lod.props = new PropCull(G.props, G.scene, G.quality); } catch (e) { console.warn('prop culling unavailable', e); }
     try { lod.fx = new LightFx(G.scene, G.quality); } catch (e) { console.warn('light cones unavailable', e); }
+    try { if (G.quality.post) lod.lamp = new LampShadow(G.scene, G.quality); } catch (e) { console.warn('lamp light unavailable', e); }
     try { if (G.quality.probe) lod.probe = new EnvProbe(G.renderer, G.quality); } catch (e) { console.warn('reflection probe unavailable', e); }
     const sh = G.sky.sun.shadow; sh.camera.layers.set(0); sh.camera.layers.enable(SHADOW_LAYER);
     // the far cascade draws only the merged city casters, prop shadow sets and landmarks (layer 1), not people and cars
@@ -547,6 +560,7 @@ function lodStep(cam, dt) {
   if (lod.city) lod.city.update(cam);
   if (lod.props) lod.props.update(cam, dt);
   if (lod.fx) lod.fx.update(cam, dt);
+  if (lod.lamp) lod.lamp.update(cam, dt);
   if (lod.probe) lod.probe.update(cam, dt, lod.city);
 }
 

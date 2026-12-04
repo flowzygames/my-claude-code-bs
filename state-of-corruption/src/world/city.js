@@ -304,7 +304,7 @@ function shopfront(b, o, st, s, y0, r, dr, tint) {
     if (o.single || pk.closed) continue;
     // the door: a metal frame standing proud of the glass, a header and a worn concrete threshold
     const d0 = pk.door === 1 ? t0 + 0.3 : t0 + bw - 0.3 - 1.1, d1 = d0 + 1.1, dt = (d0 + d1) / 2;
-    if (G.quality.level >= 2) {
+    if (G.quality.level >= 2 || G.quality.handheld) {
       obox(b, 'flat', g, d0 - 0.07, d0 + 0.02, e, e + 0.1, y0, y0 + 2.46, fc, false, 4, FRONT3(g));
       obox(b, 'flat', g, d1 - 0.02, d1 + 0.07, e, e + 0.1, y0, y0 + 2.46, fc, false, 4, FRONT3(g));
       obox(b, 'flat', g, d0 - 0.07, d1 + 0.07, e, e + 0.12, y0 + 2.4, y0 + 2.52, fc, false, 4, { sides: FRONT3(g).sides, bottom: true });
