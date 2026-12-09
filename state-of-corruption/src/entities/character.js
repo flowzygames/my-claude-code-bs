@@ -410,6 +410,7 @@ function derive(lk) {
 }
 
 // scratch matrices
+const _pmL = new THREE.Matrix4(), _frL = new THREE.Frustum(), _spL = new THREE.Sphere();
 const NBM = NB * 16;
 const _W = new Float32Array(NBM), _F = new Float32Array(16), _R = new Float32Array(16), _t = new Float32Array(16), _t2 = new Float32Array(16);
 const _WB = Array.from({ length: NB }, (_, b) => _W.subarray(b * 16, b * 16 + 16)); // fixed views: no allocation per call
@@ -611,10 +612,12 @@ export class CharBatch {
     for (const t of this.tiers) t.n = 0; this.shadowProxy.n = 0;
     for (const k in this.att) this.att[k].n = 0;
     this.U.uTime.value = G.time;
-    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, lowQ = this.low, far2 = lowQ ? 85 * 85 : 140 * 140;
+    const QL = G.quality, lite = !!QL.lite; // Lite (lite.js): nearer tiers, a shorter draw distance, and nobody outside the view is posed or drawn
+    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, lowQ = this.low, far2 = lite && G.mode === 'play' && !(G.cam && G.cam.mode === 'cine') ? QL.charFar * QL.charFar : lowQ ? 85 * 85 : 140 * 140; // (a cutscene's wide shot keeps Low's reach)
     const zoom = cam.fov ? clamp(50 / cam.fov, 0.7, 2.6) : 1;
-    const heroD = (this.hi ? 4.8 : 3.4) * zoom, nearD = (this.hi ? 14 : lowQ ? 6 : 9) * zoom, midD = (this.hi ? 50 : lowQ ? 26 : 36) * zoom;
-    const maxHero = this.tiers[0].mesh ? (this.hi ? 4 : 2) : 0, maxNear = this.hi ? 10 : lowQ ? 3 : 6;
+    const heroD = (this.hi ? 4.8 : 3.4) * zoom, nearD = (this.hi ? 14 : lite ? QL.charNear : lowQ ? 6 : 9) * zoom, midD = (this.hi ? 50 : lite ? QL.charMid : lowQ ? 26 : 36) * zoom;
+    const maxHero = this.tiers[0].mesh ? (this.hi ? 4 : 2) : 0, maxNear = this.hi ? 10 : lite ? (G.mode === 'cutscene' ? 2 : QL.charMaxNear) : lowQ ? 3 : 6;
+    if (lite) { _pmL.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _frL.setFromProjectionMatrix(_pmL); }
     const night = G.sky ? (G.sky.lampsOn || 0) : 0;
     const blobs = this.blobs, BM = blobs ? blobs.instanceMatrix.array : null; let bn = 0;
     const kik = dt > 0 ? 1 - Math.exp(-14 * dt) : 1;
@@ -632,7 +635,8 @@ export class CharBatch {
       if (c._handIK && c._ikF !== G.frame) c._handIK.w = 0;
       if (!c.visible && !seat) continue;
       const d2 = c._d2;
-      if (d2 > far2 || row >= MAXR) continue;
+      if (d2 > (lite && c.isPlayer ? 85 * 85 : far2) || row >= MAXR) continue;
+      if (lite && !c.isPlayer && !c._rag && d2 > 9) { _spL.center.set(c.x, c.y + 0.9, c.z); _spL.radius = 2.4; if (!_frL.intersectsSphere(_spL)) continue; } // out of the picture: like someone too far away
       if (c.isPlayer && !c._cast) { c._cast = true; const V = CAST.vincent, l = c.look; for (const k of ['hairStyle', 'beard', 'eyes', 'jacketStyle']) if (l[k] === undefined) l[k] = V[k]; }
       c.animate(dt);
       const lk = c.look, D = derive(lk), h = lk.height || 1;
@@ -662,7 +666,7 @@ export class CharBatch {
       const tier = c._tier <= 1 ? c._tier : d2 < midD * midD ? 2 : 3;
       this._push(this.tiers[tier], row); this._push(this.shadowProxy, row);
       if (tier <= 1) nN++; else if (tier === 2) nM++; else nF++;
-      if (tier < 3 || d2 < 70 * 70) this._attachments(c, lk, D, row, tier);
+      if (tier < 3 || d2 < (lite ? QL.charAtt * QL.charAtt : 70 * 70)) this._attachments(c, lk, D, row, tier, lite && tier === 3 && d2 > QL.charAttFar * QL.charAttFar);
       this._props(c, lk, D, tier);
       if (blobs && bn < MAXR && !NO_BLOB[c.anim] && !seat) { const o = bn * 16, s = (c.anim === 'dead' ? 1.6 : 1.1) * h, ycos = Math.cos(c.yaw), ysin = Math.sin(c.yaw); BM[o] = s; BM[o + 1] = 0; BM[o + 2] = 0; BM[o + 3] = 0; BM[o + 4] = 0; BM[o + 5] = 1; BM[o + 6] = 0; BM[o + 7] = 0; BM[o + 8] = 0; BM[o + 9] = 0; BM[o + 10] = s; BM[o + 11] = 0; BM[o + 12] = c.x - (c.anim === 'dead' ? ysin * 0.8 * c.deathDir : 0); BM[o + 13] = c.y + 0.03; BM[o + 14] = c.z - (c.anim === 'dead' ? ycos * 0.8 * c.deathDir : 0); BM[o + 15] = 1; bn++; }
       row++;
@@ -738,7 +742,7 @@ export class CharBatch {
   }
 
   // ---- hair, beard, hat, glasses and garment shells
-  _attachments(c, lk, D, row, tier) {
+  _attachments(c, lk, D, row, tier, hairOnly = false) { // (hairOnly: Lite, far tier past ~20 m: no hat, glasses or garment shells)
     const A = this.att, I = this.item;
     if (!D.att) {
       const list = []; D.att = list; let mH = 0, mG = 0, mHf = 0, mGf = 0;
@@ -766,7 +770,7 @@ export class CharBatch {
     }
     const hideH = !!c.hideHead;
     if (!hideH) for (let i = 0; i < D.att.length; i++) this._push(A[D.att[i]], row);
-    const mH = hideH ? 0 : tier === 3 ? D.mHf : D.mH, mG = tier === 3 ? D.mGf : D.mG, o = (row * ROW + BONE_TEXELS) * 4;
+    const mH = hideH || hairOnly ? 0 : tier === 3 ? D.mHf : D.mH, mG = hairOnly ? 0 : tier === 3 ? D.mGf : D.mG, o = (row * ROW + BONE_TEXELS) * 4;
     this.boneData[o + 73] = mH; this.boneData[o + 74] = mG;
     if (mH) { if (A.grp_face && (mH & this._faceBits)) this._push(A.grp_face, row); if (A.grp_head && (mH & this._headBits)) this._push(A.grp_head, row); }
     if (mG && A.grp_garm) this._push(A.grp_garm, row);

@@ -944,7 +944,7 @@ export class Traffic {
       const dirs = []; for (let d = 0; d < 4; d++) if (n.links[d]) dirs.push(d); if (!dirs.length) continue;
       const dir = pick(dirs), link = n.links[dir], B = M.nodes.get(link.to), t = rand(0.25, 0.75);
       const x = n.x + (B.x - n.x) * t, z = n.z + (B.z - n.z) * t, dd = dist2(x, z, P.x, P.z);
-      if (dd < 70 || dd > (tries < 3 ? 165 : 200)) continue; // close in first, so the street around the player is busy
+      const SR = G.quality.trafficSpawn; if (SR ? (dd < SR[0] || dd > (tries < 3 ? SR[1] : SR[2])) : (dd < 70 || dd > (tries < 3 ? 165 : 200))) continue; // close in first, so the street around the player is busy
       if (inView(x, M.groundHeight(x, z), z, 300)) continue;
       const dist = M.districtAt(x, z); if (!dist) continue;
       let type = pick(TYPES_BY_DISTRICT[dist.id] || TYPES_BY_DISTRICT.MIDTOWN);
@@ -991,10 +991,11 @@ export class Traffic {
   _parkSpots() {
     const P = G.player, i0 = Math.round(P.x / M.PITCH), j0 = Math.round(P.z / M.PITCH);
     let count = 0; for (const [, v] of this.parked) if (!v.removed) count++;
+    const PR = G.quality.parkR, parkFar = PR ? PR[0] : 175, fixFar = PR ? PR[1] : 190, parkGone = PR ? PR[2] : 235; // (Lite: parked cars only where they can be seen through its fog, lite.js)
     const trySpot = (key, x, z, yaw, tier) => {
       if (this.parked.has(key)) return;
       if (count >= this.parkCap * 2.2) return;
-      const d = dist2(x, z, P.x, P.z); if (d < 45 || d > 175) return;
+      const d = dist2(x, z, P.x, P.z); if (d < 45 || d > parkFar) return;
       if (!G.vehicles.isClear(x, z, 5.5)) return;
       if (d < 120 && inView(x, M.groundHeight(x, z), z, 140)) return; // never pop into a parking space in front of the player
       const type = pick(PARK_BY_TIER[tier] || PARK_BY_TIER.MIDTOWN);
@@ -1016,7 +1017,7 @@ export class Traffic {
     const fixed = G.world.parked;
     for (let k = 0; k < fixed.length; k++) {
       const s = fixed[k], key = 'f' + k; if (this.parked.has(key)) continue;
-      const d = dist2(s.x, s.z, P.x, P.z); if (d < 40 || d > 190) continue;
+      const d = dist2(s.x, s.z, P.x, P.z); if (d < 40 || d > fixFar) continue;
       if (!G.vehicles.isClear(s.x, s.z, 4)) continue;
       const type = s.type || pick(PARK_BY_TIER[s.tier] || PARK_BY_TIER.MIDTOWN);
       const v = G.vehicles.spawn(type, s.x, s.z, s.yaw, { parked: true, owner: s.type === 'cruiser' ? 'police' : 'parked' }); if (s.showroom) v.showroom = true;
@@ -1026,7 +1027,7 @@ export class Traffic {
     for (const [key, v] of this.parked) {
       if (v.removed) { if (dist2(v.x, v.z, P.x, P.z) > 230 || v.exploded) this.parked.delete(key); continue; }
       if (v.persist || v.isPlayer || v.mission) continue;
-      if (dist2(v.x, v.z, P.x, P.z) > 235) { G.vehicles.removeVehicle(v); this.parked.delete(key); }
+      if (dist2(v.x, v.z, P.x, P.z) > parkGone) { G.vehicles.removeVehicle(v); this.parked.delete(key); }
     }
   }
   update(dt) {
@@ -1035,17 +1036,18 @@ export class Traffic {
     gridBuild();
     const list = this._tmp || (this._tmp = []); list.length = 0; for (let i = 0; i < this.drivers.length; i++) list.push(this.drivers[i]);
     this.visT -= dt; const visNow = this.visT <= 0; if (visNow) this.visT = 0.5;
+    const TG = G.quality.trafficGone, goneNear = TG ? TG[0] : 205, goneFar = TG ? TG[1] : 345, think2 = TG ? 70 : 140; // (Lite: a smaller traffic bubble, far cars think every other frame sooner)
     for (let i = 0; i < list.length; i++) {
       const d = list[i], v = d.v;
       if (v.removed || d.released) { const k = this.drivers.indexOf(d); if (k >= 0) this.drivers.splice(k, 1); continue; }
       // far, plain traffic thinks every other frame (its controls hold in between)
-      if (d.mode === 'cruise' && ((G.frame + v.id) & 1) && (v.x - P.x) ** 2 + (v.z - P.z) ** 2 > 140 * 140 && !d.out) { d.skipDt = (d.skipDt || 0) + dt; continue; }
+      if (d.mode === 'cruise' && ((G.frame + v.id) & 1) && (v.x - P.x) ** 2 + (v.z - P.z) ** 2 > think2 * think2 && !d.out) { d.skipDt = (d.skipDt || 0) + dt; continue; }
       d.update(dt + (d.skipDt || 0)); d.skipDt = 0;
       if (d.mode === 'cruise' && !v.persist && !v.mission) {
         // tidy away out of sight: far behind, or hopelessly stuck where nobody is looking
         const dd = dist2(v.x, v.z, P.x, P.z);
-        if (visNow && (dd > 200 || (dd > 60 && (d.blockedT > 30 || d.stuckN >= 3)))) d.vis = inView(v.x, v.y, v.z, 340) ? 1 : 0;
-        if (dd > 345 || ((dd > 205 && !d.vis) || (dd > 60 && (d.blockedT > 30 || d.stuckN >= 3) && !d.vis && visNow)) && !inView(v.x, v.y, v.z, 340)) G.vehicles.removeVehicle(v); // releases this driver (a last look: the camera may have just turned)
+        if (visNow && (dd > goneNear - 5 || (dd > 60 && (d.blockedT > 30 || d.stuckN >= 3)))) d.vis = inView(v.x, v.y, v.z, 340) ? 1 : 0;
+        if (dd > goneFar || ((dd > goneNear && !d.vis) || (dd > 60 && (d.blockedT > 30 || d.stuckN >= 3) && !d.vis && visNow)) && !inView(v.x, v.y, v.z, 340)) G.vehicles.removeVehicle(v); // releases this driver (a last look: the camera may have just turned)
       }
     }
     if (!this.enabled || P.remote) return;

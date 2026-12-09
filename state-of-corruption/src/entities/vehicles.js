@@ -692,6 +692,7 @@ export class Vehicles {
     // near tier: the hero model on High/Ultra (built on demand), the mid model on Medium/Low; then mid (High+) and far tiers
     this.heroLOD = Q.level >= 2;
     this.lodDist = ultra ? 42 : Q.level >= 2 ? 28 : Q.level === 1 ? 52 : 38; this.maxHi = ultra ? 14 : Q.level >= 2 ? 8 : Q.level === 1 ? 14 : 9;
+    if (Q.lite) { this.lodDist = Q.vehLod; this.maxHi = Q.vehHi; } // Lite: the detailed model for the nearest few only (lite.js)
     this.midDist = ultra ? 120 : 90;
     // decal atlas (plates, emblems, grilles, instruments, LED cells, tyre lettering) and the tyre tread normal map
     const tex = this.tex = {};

@@ -23,6 +23,8 @@ export const HH_MODES = {
   quality: { target: 30, budget: 2.9e6, min: 0.85, label: 'Quality (30)' },
 };
 export function hhMode() { const m = G.settings && G.settings.perfMode; return HH_MODES[m] ? m : 'balanced'; }
+// the table the resolution controller reads: the preset's own (Lite: lite.js) or the handheld one
+export function dynModes() { const q = G.quality; return (q && q.dynModes) || HH_MODES; }
 
 // native panels of the common handhelds (physical pixels, either orientation)
 const PANELS = [[1280, 800], [2560, 1600], [1920, 1200], [1920, 1080]];
@@ -30,6 +32,7 @@ function physical() { const d = window.devicePixelRatio || 1; const w = Math.rou
 // a handheld-like device: a touch screen at a handheld panel size, and (for the panels laptops share) a controller
 export function looksHandheld() {
   try {
+    if (/\bCrOS\b/.test(navigator.userAgent || '')) return false; // a touch Chromebook at 1280x800 is not a gaming handheld
     const [w, h] = physical(), touch = navigator.maxTouchPoints > 0, pad = !!(G.input && G.input.padSeen) || !!G.settings.hhSeen;
     const panel = PANELS.findIndex(([a, b]) => Math.abs(w - a) < 8 && Math.abs(h - b) < 8);
     if (panel < 0 || !touch) return false;
@@ -54,21 +57,21 @@ export function applyUI() {
 }
 if (typeof window !== 'undefined') window.addEventListener('resize', () => { try { applyUI(); } catch (e) { /* ignore */ } });
 
-// ---------------------------------------------------------------- dynamic resolution (Handheld preset only)
+// ---------------------------------------------------------------- dynamic resolution (Handheld and Lite presets)
 // Holds the mode's frame rate by moving the render scale between the mode's floor and 1; a cutscene renders at full
 // scale (depth of field and faces need the pixels; 30 fps is fine there). G.gfx.pinScale(k) pins it (tests, debugging).
 export class DynRes {
   constructor() {
-    const q = G.quality; this.on = !!(q && q.handheld); this.k = 1; this.acc = 0; this.n = 0; this.grace = 4; this.up = 0; this.fails = 0; this.pinned = null; this.mode = hhMode(); this.cur = -1;
+    const q = G.quality; this.on = !!(q && (q.handheld || (q.dynRes && q.dynModes))); this.lite = !!(q && q.lite); this.k = 1; this.acc = 0; this.n = 0; this.grace = 4; this.up = 0; this.fails = 0; this.pinned = null; this.mode = hhMode(); this.cur = -1;
     G.dynRes = this;
     if (!this.on) return;
     G.noAdapt = true; // the renderer's own ladder stands down; this controller owns the resolution
     this._base(); this._apply();
     window.addEventListener('resize', () => { this._base(); this._apply(); });
   }
-  _base() { const M = HH_MODES[this.mode], a = Math.max(1, window.innerWidth * window.innerHeight); this.base = Math.min(window.devicePixelRatio || 1, Math.sqrt(M.budget / a)); }
-  get scale() { return this.pinned != null ? this.pinned : (G.mode === 'cutscene' ? 1 : this.k); }
-  _apply() { const q = G.quality, k = this.scale, pr = Math.max(0.35, this.base * k); this.cur = k; if (Math.abs(pr - q.pixelRatio) > 0.005) { q.pixelRatio = pr; try { resize(); } catch (e) { /* ignore */ } } }
+  _base() { const M = dynModes()[this.mode], a = Math.max(1, window.innerWidth * window.innerHeight); this.base = Math.min(window.devicePixelRatio || 1, Math.sqrt(M.budget / a)); }
+  get scale() { return this.pinned != null ? this.pinned : (G.mode === 'cutscene' && !this.lite ? 1 : this.k); } // (Lite keeps adapting in cutscenes: it has no depth of field to feed)
+  _apply() { const q = G.quality, k = this.scale, pr = Math.max(this.lite ? 0.25 : 0.35, this.base * k); this.cur = k; if (Math.abs(pr - q.pixelRatio) > 0.005) { q.pixelRatio = pr; try { resize(); } catch (e) { /* ignore */ } } }
   pin(k) { if (!this.on) return; this.pinned = k == null ? null : clamp(+k, 0.3, 1.5); this._apply(); }
   // real frame time in, once a second: drop resolution quickly when under the target, climb back slowly
   tick(dt) {
@@ -77,10 +80,10 @@ export class DynRes {
     if (this.scale !== this.cur) this._apply(); // a cutscene starts or ends
     if (G.paused || G.noRender || document.hidden) { this.acc = this.n = 0; return; }
     this.acc += dt; this.n++; if (this.acc < 1) return;
-    const fps = this.n / this.acc, D = HH_MODES[this.mode]; this.acc = this.n = 0; this.fps = fps;
+    const fps = this.n / this.acc, D = dynModes()[this.mode]; this.acc = this.n = 0; this.fps = fps;
     if (this.justUp > 0) this.justUp--;
     if (this.grace > 0) { this.grace--; return; }
-    if (this.pinned != null || G.mode === 'cutscene') return;
+    if (this.pinned != null || (G.mode === 'cutscene' && !this.lite)) return;
     if (fps < D.target * 0.92) { const step = fps < D.target * 0.75 ? 0.08 : 0.04; if (this.k > D.min) { this.k = Math.max(D.min, this.k - step); this._apply(); if (this.justUp > 0) this.fails++; } this.grace = 2; this.up = 0; }
     else if (fps >= D.target * 0.97 && this.k < 1) { this.up++; if (this.up >= 4 + this.fails * 4) { this.k = Math.min(1, this.k + 0.04); this._apply(); this.grace = 2; this.up = 0; this.justUp = 5; } } // a climb that fails soon after makes the next one wait longer
   }
@@ -113,9 +116,9 @@ G.frameGate = frameGate;
 export function rendererLine() {
   const q = G.quality, g = G.gfx; if (!q || !g) return '';
   const [ow, oh] = g.outputSize, d = G.dynRes, cap = capFps();
-  let s = `${q.name} · render ${g.renderW}x${g.renderH}${g.upscaling ? ` → screen ${ow}x${oh} (upscaled + sharpened)` : ''} · ${Math.round(G.fps)} fps`;
-  if (d && d.on) s += ` · target ${HH_MODES[d.mode].target}${cap ? ', capped' : ''} · scale ${Math.round(d.scale * 100)}%${d.pinned != null ? ' (pinned)' : ''}`;
-  return s + ` · sim ${(G.perfStep || 0).toFixed(1)} ms`;
+  let s = `${q.name}${q.auto ? ' (auto)' : ''} · render ${g.renderW}x${g.renderH}${g.upscaling ? ` → screen ${ow}x${oh} (upscaled + sharpened)` : q.lowRes ? ` → window ${window.innerWidth}x${window.innerHeight}` : ''} · ${Math.round(G.fps)} fps`;
+  if (d && d.on) s += ` · target ${dynModes()[d.mode].target}${cap ? ', capped' : ''} · scale ${Math.round(d.scale * 100)}%${d.pinned != null ? ' (pinned)' : ''}`;
+  return s + ` · sim ${(G.simMs ?? G.perfStep ?? 0).toFixed(1)} ms · draw ${(G.drawMs ?? G.perfDraw ?? 0).toFixed(1)} ms`;
 }
 let ovEl = null, ovT = 0;
 function overlay() {

@@ -428,10 +428,11 @@ export function initRenderer() {
   const q = G.quality = pickQuality(G.settings.quality);
   if (q.cascade && !patchFogChunks.cascade) q.cascade = 0;
   const canvas = document.getElementById('game');
-  const r = G.renderer = new THREE.WebGLRenderer({ canvas, antialias: !q.post, powerPreference: 'high-performance', stencil: false, alpha: false });
+  const r = G.renderer = new THREE.WebGLRenderer({ canvas, antialias: !q.post && !q.noAA, powerPreference: 'high-performance', stencil: false, alpha: false });
   // sharp on dense screens, but within a pixel budget: a tablet or 4K laptop at 2x would otherwise draw 5+ megapixels of HDR
   const dpr = window.devicePixelRatio || 1, area = Math.max(1, window.innerWidth * window.innerHeight), budget = q.budget || 2.6e6;
   basePR = q.pixelRatio = Math.max(Math.min(1, dpr), Math.min(q.pixelRatio, dpr, Math.sqrt(budget / area)));
+  if (q.lowRes) basePR = q.pixelRatio = Math.max(0.3, Math.min(dpr, Math.sqrt(budget / area))); // Lite: below the screen's resolution, stretched by CSS (lite.js)
   r.setPixelRatio(q.pixelRatio);
   r.setSize(window.innerWidth, window.innerHeight, false);
   r.outputColorSpace = THREE.SRGBColorSpace;
@@ -465,6 +466,7 @@ export function initRenderer() {
     passPixels, memory: gpuMemory,
     pinScale(k) { if (G.dynRes && G.dynRes.pin) G.dynRes.pin(k); },
   };
+  if (q.lite && G.liteInit) G.liteInit(); // stand-in lights, world matrices for what is shown only (lite.js)
 }
 
 // after the browser gave a lost context back: the targets are re-made and the history (TAA, eye adaptation, SSR) starts
@@ -517,8 +519,9 @@ function passPixels() {
   if (lod.lamp && lod.lamp.light.intensity > 0 && lod.lamp.light.castShadow) L.unshift(['street lamp shadow (depth)', lod.lamp.light.shadow.mapSize.x ** 2]);
   if (G.sky && G.sky.sun2 && G.sky.sun2.castShadow) L.unshift(['far cascade (every ' + (q.level >= 3 ? 4 : 8) + ' frames)', Math.round(q.cascade * q.cascade / (q.level >= 3 ? 4 : 8))]);
   if (S) L.splice(L.findIndex((x) => !/shadow|cascade/.test(x[0])), 0, ['scene (HDR + depth)', S.width * S.height]);
+  else L.push(['scene (straight to the canvas)', G.renderer.domElement.width * G.renderer.domElement.height]);
   const total = L.reduce((a, x) => a + x[1], 0);
-  return { internal: S ? S.width + 'x' + S.height : '-', output: G.renderer.domElement.width + 'x' + G.renderer.domElement.height, passes: L.map((x) => x[0] + ' ' + (x[1] / 1e6).toFixed(3) + ' MP'), totalMP: +(total / 1e6).toFixed(2) };
+  return { internal: S ? S.width + 'x' + S.height : G.renderer.domElement.width + 'x' + G.renderer.domElement.height, output: G.renderer.domElement.width + 'x' + G.renderer.domElement.height, passes: L.map((x) => x[0] + ' ' + (x[1] / 1e6).toFixed(3) + ' MP'), totalMP: +(total / 1e6).toFixed(2) };
 }
 // rough GPU memory of render targets, textures and geometry (MB)
 function gpuMemory() {
@@ -579,7 +582,7 @@ function sanitizeLights(dt) {
   }
 }
 function flatWatch(r, dt) {
-  if ((_chkT -= dt) > 0) return; _chkT = 1;
+  if ((_chkT -= dt) > 0) return; _chkT = G.quality.flatEvery || 1; // (reading pixels back stalls a weak GPU: less often on Lite)
   const gl = r.getContext(); if (gl.isContextLost()) return;
   const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight; let mn = 765, mx = 0, sum = 0;
   for (const [u, v] of [[0.2, 0.25], [0.5, 0.5], [0.8, 0.3], [0.3, 0.75], [0.75, 0.8]]) { gl.readPixels(Math.floor(W * u), Math.floor(H * v), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, _px); const t = _px[0] + _px[1] + _px[2]; mn = Math.min(mn, t); mx = Math.max(mx, t); sum += t; }
@@ -607,6 +610,7 @@ export function render(dt) {
   if (gr && !(Number.isFinite(gr.exposure) && gr.exposure > 0)) gr.exposure = 1;
   if (gr) { const k = 1 - Math.exp(-dt / (gr.exposure > post.exposure ? 0.45 : 0.9)); post.exposure += (gr.exposure - post.exposure) * (post.reset ? 1 : k); post.gradeExp = 1 + ((GO.o.exposure ?? 1) - 1) * GO.w; r.toneMappingExposure = post.exposure * post.gradeExp; }
   try { lodStep(cam, dt); } catch (e) { if ((G.errCount = (G.errCount || 0) + 1) < 20) console.error(e); }
+  if (q.lite && G.litePre) G.litePre(cam, dt);
   if (!post.on) { r.setRenderTarget(null); r.render(G.scene, cam); G.drawCalls = r.info.render.calls; G.tris = r.info.render.triangles; try { flatWatch(r, dt); } catch (e) { /* ignore */ } return; }
   const S = post.sceneRT, M = post.mips, f = post.m.fin.uniforms, R = post.rt, D = !!S.depthTexture;
   post.frame++; post.recLast = post.rec; post.rec = [];

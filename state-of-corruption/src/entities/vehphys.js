@@ -739,9 +739,10 @@ export class VehiclePhysics {
     if (v.isPlayer || v.inWater || v.ph && v.ph.down) return true;
     if (v.hidden) return false;
     const recent = G.time - v.lastHitT < 5 || v.ph && G.time - v.ph.contactT < 4;
-    if (d2 < DYN_IN * DYN_IN) return true;
+    const QL = G.quality, dIn = QL && QL.dynIn ? QL.dynIn : DYN_IN, dOut = QL && QL.dynOut ? QL.dynOut : DYN_OUT; // (Lite: fewer rigid bodies around the player, lite.js; the player's car is always one)
+    if (d2 < dIn * dIn) return true;
     if (v.ph && v.ph.on) {
-      if (d2 < DYN_OUT * DYN_OUT) return true;
+      if (d2 < dOut * dOut) return true;
       const b = v.ph.body;
       if (b.r4 < 0.9 || v.ph.nGround < (v.ph.S.bike ? 2 : 4) && !b.sleeping) return d2 < 260 * 260; // not settled
       if (recent && d2 < 150 * 150) return true;

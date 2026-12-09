@@ -92,7 +92,7 @@ export class Heroes {
   }
   _msaa() { try { const p = G.gfx && G.gfx.post; return !!(p && p.sceneRT && p.sceneRT.samples > 0); } catch (e) { return false; } }
   _evict() {
-    const keep = 5, list = [...this.assets.values()].filter(Boolean); if (list.length <= keep) return;
+    const keep = G.quality && G.quality.lite ? 3 : 5, list = [...this.assets.values()].filter(Boolean); if (list.length <= keep) return;
     list.sort((a, b) => a.used - b.used);
     for (const a of list.slice(0, list.length - keep)) { if ([...this.inst.values()].some((i) => i.asset === a)) continue; for (const t of a.maps.targets) t.dispose(); a.H.geo.dispose(); for (const m of a.mats) m.dispose(); this.assets.delete(a.id); }
   }
@@ -109,6 +109,7 @@ export class Heroes {
     }
     const Q = this.quality(); this.maxHeads = Q.max;
     const cine = G.mode === 'cutscene' || (G.cam && G.cam.mode === 'cine');
+    if (G.quality.lite) this.maxHeads = cine ? Math.min(Q.max, G.quality.heroHeads ?? 2) : 0; // Lite: close-up heads in cutscenes only, two at most; they are still built ahead of the scene (lite.js)
     _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
     const zoom = clamp(50 / (cam.fov || 50), 0.8, 2.2);
     const want = [];
