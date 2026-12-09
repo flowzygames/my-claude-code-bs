@@ -276,7 +276,7 @@ export class PadNav {
       const dp = inp.dpadMap(), items = P.items || new Set(), inShop = !!(G.shops && G.shops.inside);
       for (const k in dp) {
         const a = dp[k]; let t = PAD_ACT_NAMES[a] || '';
-        if (a === 'mask' && !items.has('mask')) t = ''; if (a === 'jam' && !items.has('jammer')) t = '';
+        if (a === 'mask' && !items.has('mask')) t = ''; if (a === 'jam' && !items.has('jammer')) t = ''; if (a === 'hail' && !(G.taxi && G.taxi.hailable())) t = '';
         if (a === 'mask' && items.has('mask')) t = P.ch && P.ch.look && P.ch.look.mask ? 'Mask off' : 'Mask on';
         if (a === 'sub') t = G.missions.active && G.missions.active.id === 'taxi' ? 'End shift' : 'Taxi job';
         if (a === 'camera') t = P.inVehicle ? 'Camera' : 'Shoulder';

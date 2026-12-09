@@ -166,5 +166,9 @@ export function controlsHTML() {
   const dp = [['Phone', padGlyph('UP')], ['Radio station (in a vehicle)', padGlyph('LEFT') + padGlyph('RIGHT')], ['Side job · or camera view (in a vehicle)', padGlyph('DOWN')], ['Shoulder swap (on foot)', padGlyph('LEFT')], ['Ski mask (once you own one)', padGlyph('RIGHT')], ['In a shop: scout · mask · jam', padGlyph('LEFT') + padGlyph('RIGHT') + padGlyph('DOWN')], ['Shout (in a shop)', padGlyph('R3')], ['Map', padGlyph('BACK')], ['Pause', padGlyph('START')]];
   const ui = [['Move the highlight', padGlyph('DPAD') + padGlyph('LS')], ['Select', padGlyph('A')], ['Back', padGlyph('B')], ['Tabs', padGlyph('LB') + padGlyph('RB')], ['Adjust a slider', padGlyph('LEFT') + padGlyph('RIGHT')], ['Scroll', padGlyph('RS')], ['Next line in a cutscene', padGlyph('A')], ['Skip a cutscene (hold)', padGlyph('B')]];
   const sec = (h, rows) => `<h3 class="sec">${h}</h3><div class="keys padkeys">${rows.map((r) => row(r[1], r[0])).join('')}</div>`;
-  return sec(`Controller · ${padTypeName()}`, foot) + sec('Driving', car) + sec('D-pad, View and Menu', dp) + sec('Menus and cutscenes', ui);
+  // taxis (game/taxi.js): keys and buttons side by side, since this is the one place both are listed
+  const kp = (codes, btns) => codes.map((c) => keyGlyph(c)).join('') + ' · ' + btns.map((x) => padGlyph(x)).join('');
+  const taxi = [['Hail a free cab in the street', kp(['KeyH'], ['DOWN'])], ['Call a cab: phone, then Taxi (or Calls, Valencia Cab Co.)', kp(['KeyN'], ['UP'])], ['Ride in the back: hold by a cab · tap twice to take the cab', kp(['KeyF'], [inp.padButtonFor('action', 'foot') || 'Y'])],
+    ['In the cab: hurry', kp(['KeyH'], ['B'])], ['In the cab: skip the trip', kp(['Space'], ['A'])], ['In the cab: stop here · hold it to jump out without paying', kp(['KeyF'], ['Y'])], ['In the cab: new destination', kp(['KeyG'], ['DOWN'])], ['In the cab: camera · radio', kp(['KeyV', 'KeyT'], ['X', 'LEFT', 'RIGHT'])]];
+  return sec(`Controller · ${padTypeName()}`, foot) + sec('Driving', car) + sec('D-pad, View and Menu', dp) + sec('Menus and cutscenes', ui) + sec('Taxis · keys and controller', taxi);
 }

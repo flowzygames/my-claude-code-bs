@@ -443,6 +443,7 @@ export class GameAudio {
       case 'repair': for (let i = 0; i < 4; i++) { N(0.05, 'bandpass', 2400, 1600, 0.5, 4, 'white', i * 0.16); T(0.06, 'triangle', 700, 500, 0.2, 0.002, i * 0.16); } break;
       case 'drink': for (let i = 0; i < 3; i++) T(0.08, 'sine', 300 + i * 60, 500 + i * 60, 0.14, 0.01, i * 0.16); break;
       case 'tick': T(0.03, 'square', 1500, 1500, 0.1); break;
+      case 'whistle': T(0.13, 'sine', 1900, 2900, 0.16, 0.012); N(0.13, 'bandpass', 2600, 3200, 0.05, 6); T(0.3, 'sine', 2500, 3500, 0.2, 0.02, 0.17); T(0.1, 'sine', 3500, 2300, 0.12, 0.006, 0.44); N(0.36, 'bandpass', 3000, 3400, 0.06, 6, 'white', 0.17); break; // hailing a cab (game/taxi.js)
       case 'checkpoint': T(0.1, 'triangle', 880, 880, 0.2); T(0.2, 'triangle', 1320, 1320, 0.2, 0.004, 0.08); break;
       case 'stunt': [0, 4, 7, 12].forEach((n, i) => T(0.2, 'square', midi(64 + n), midi(64 + n), 0.1, 0.004, i * 0.07)); break;
       default: break;

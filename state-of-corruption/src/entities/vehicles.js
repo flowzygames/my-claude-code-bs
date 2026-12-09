@@ -431,7 +431,7 @@ export class Vehicle {
 // bumper off, 4 stock spoiler off, 8 bonnet gone, 16/32 door L/R gone, 64/128 front/rear bumper gone, 256 carbon bonnet.
 const VU = { uTime: { value: 0 }, uWet: { value: 0 }, uLivery: { value: null } };
 const V_COMMON = `
-uniform float uTime; uniform vec4 uVa; uniform vec4 uVb; uniform vec4 uVc; uniform vec4 uVd;
+uniform float uTime; uniform vec4 uVa; uniform vec4 uVb; uniform vec4 uVc; uniform vec4 uVd; uniform vec4 uVe;
 vec3 vehHash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 float vehNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = vehHash3(vec3(i, 1.0)).x, b = vehHash3(vec3(i + vec2(1.0, 0.0), 1.0)).x, c = vehHash3(vec3(i + vec2(0.0, 1.0), 1.0)).x, d = vehHash3(vec3(i + vec2(1.0, 1.0), 1.0)).x; return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
 vec3 vehUnpack(float c) { float r = floor(c / 65536.0), g = floor(mod(c, 65536.0) / 256.0), b = mod(c, 256.0); return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
@@ -465,8 +465,14 @@ float vehCorner(vec3 p, vec2 c, float amt, inout vec3 push) {
 }
 // a door turns about a vertical hinge at its front edge; pk packs both doors' opening (0..255 each)
 void vehDoor(inout vec3 p, inout vec3 n, float L, float pk) {
-  float ang = (L > 0.0 ? mod(pk, 256.0) : floor(pk / 256.0)) / 255.0 * 1.15; if (ang <= 0.0) return;
+  float ang = (L > 0.0 ? mod(pk, 256.0) : mod(floor(pk / 256.0), 256.0)) / 255.0 * 1.15; if (ang <= 0.0) return;
   vec2 pv = vec2(L * uVd.z, uVc.w), d = p.xz - pv; float th = -L * ang, c = cos(th), s = sin(th);
+  p.xz = pv + vec2(d.x * c + d.y * s, -d.x * s + d.y * c); n.xz = vec2(n.x * c + n.z * s, -n.x * s + n.z * c);
+}
+// a back door (one at a time): the third byte of pk is the side (128 = right) and how far it is open (0..127); the hinge is at the B pillar
+void vehDoorR(inout vec3 p, inout vec3 n, float L, float pk) {
+  float b = floor(pk / 65536.0); if ((b >= 128.0 ? -1.0 : 1.0) != L) return; float ang = mod(b, 128.0) / 127.0 * 1.12; if (ang <= 0.0) return;
+  vec2 pv = vec2(L * uVd.z, uVe.x), d = p.xz - pv; float th = -L * ang, c = cos(th), s = sin(th);
   p.xz = pv + vec2(d.x * c + d.y * s, -d.x * s + d.y * c); n.xz = vec2(n.x * c + n.z * s, -n.x * s + n.z * c);
 }
 // returns false when the vertex belongs to a part that is gone or replaced
@@ -480,11 +486,13 @@ bool vehDeform(inout vec3 p, inout vec3 n) {
   else if (vehIs(part, 2.0) && aSt.y > 0.0) { float a = aSt.y * 0.8; vec2 d = p.yz - uVb.xy; p.yz = uVb.xy + vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a)); n = vehRotX(n, a); }
   else if (vehIs(part, 3.0) || vehIs(part, 4.0) || vehIs(part, 13.0) || vehIs(part, 14.0)) { bool fr = vehIs(part, 3.0) || vehIs(part, 13.0); float h = fr ? aSt.z : aSt.w; if (h != 0.0) { float sd = sign(h), a = abs(h), th = -sd * a * 0.3, c = cos(th), s = sin(th); vec2 pv = vec2(-sd * uVa.y, fr ? uVc.y : uVc.z), d = p.xy - pv; p.xy = pv + vec2(d.x * c - d.y * s, d.x * s + d.y * c); p.y -= a * 0.03; p.z += sign(p.z) * a * 0.03; n.xy = vec2(n.x * c - n.y * s, n.x * s + n.y * c); } }
   else if (vehIs(part, 7.0) || vehIs(part, 8.0)) vehDoor(p, n, vehIs(part, 7.0) ? 1.0 : -1.0, aPx.w);
+  else if (vehIs(part, 17.0) || vehIs(part, 18.0)) vehDoorR(p, n, vehIs(part, 17.0) ? 1.0 : -1.0, aPx.w);
 #endif
 #ifdef VEH_GLASS
   int fl = int(aGl.w + 0.5);
   if ((vehIs(part, 3.0) && (fl & 16) != 0) || (vehIs(part, 4.0) && (fl & 32) != 0)) return false;
   if (vehIs(part, 3.0) || vehIs(part, 4.0)) vehDoor(p, n, vehIs(part, 3.0) ? 1.0 : -1.0, aGl.z);
+  else if ((vehIs(part, 7.0) || vehIs(part, 8.0)) && p.z > uVe.y) vehDoorR(p, n, vehIs(part, 7.0) ? 1.0 : -1.0, aGl.z); // the back door's window
 #endif
   float hl = uVa.x, wf = smoothstep(hl - 1.7, hl - 0.1, p.z) * aDm.x, wr = smoothstep(hl - 1.7, hl - 0.1, -p.z) * aDm.y, crush = wf + wr;
   vec3 push = vec3(0.0); float wd = vehCorner(p, vec2(1.0, 1.0), aDn.x, push) + vehCorner(p, vec2(-1.0, 1.0), aDn.y, push) + vehCorner(p, vec2(1.0, -1.0), aDn.z, push) + vehCorner(p, vec2(-1.0, -1.0), aDn.w, push);
@@ -713,7 +721,7 @@ export class Vehicles {
     this.tris = 0; this._heroQ = [];
     for (const id in VT) {
       const s = VT[id], g1 = this.geo[id] = buildVehicleGeometry(id, 1), g2 = buildVehicleGeometry(id, 2); this.tris += g1.tris;
-      const h = g1.hinge, tu = { uVa: { value: new THREE.Vector4(s.hl, s.hw, h[0], h[1]) }, uVb: { value: new THREE.Vector4(h[2], h[3], g1.axles[0], g1.axles[1]) }, uVc: { value: new THREE.Vector4(s.wr, g1.bumpY[0], g1.bumpY[1], g1.doorZ[0]) }, uVd: { value: new THREE.Vector4(g1.dims[0], g1.dims[1], g1.doorZ[2], 0) } };
+      const h = g1.hinge, tu = { uVa: { value: new THREE.Vector4(s.hl, s.hw, h[0], h[1]) }, uVb: { value: new THREE.Vector4(h[2], h[3], g1.axles[0], g1.axles[1]) }, uVc: { value: new THREE.Vector4(s.wr, g1.bumpY[0], g1.bumpY[1], g1.doorZ[0]) }, uVd: { value: new THREE.Vector4(g1.dims[0], g1.dims[1], g1.doorZ[2], 0) }, uVe: { value: new THREE.Vector4(g1.rearDoor ? g1.rearDoor[0] : 0, g1.rearDoor ? g1.rearDoor[1] : 99, 0, 0) } };
       const bodyMat = vehMaterial('body', tex, tu), glassMat = vehMaterial('glass', tex, tu);
       const bt = this.byType[id] = { tu, bodyMat, glassMat, hi: null, glass: null, mid: null, midGlass: null, lo: mk(g2.body, bodyMat, CAP, 'body'), shadow: null, nh: 0, ng: 0, nm: 0, nmg: 0, nl: 0, ns: 0, lod: g2, hero: null, parts: {}, neon: null };
       if (this.heroLOD) {
@@ -990,7 +998,7 @@ export class Vehicles {
       IV[8] = v.crushF; IV[9] = v.crushR; IV[10] = v.hl; IV[11] = v.char > 0 ? 1 : 0;
       IV[12] = vs.dent[0]; IV[13] = vs.dent[1]; IV[14] = vs.dent[2]; IV[15] = vs.dent[3];
       IV[16] = vs.hoodA; IV[17] = vs.bootA; IV[18] = vs.bumpF; IV[19] = vs.bumpR;
-      IV[20] = Math.min(1, vs.dirt0 + v.dist / 40000); IV[21] = md.plate; IV[22] = v.burning > 0 ? Math.min(0.75, v.burning / 5.5 * 0.75) : 0; IV[23] = Math.round(vs.doorA[0] * 255) + 256 * Math.round(vs.doorA[1] * 255);
+      IV[20] = Math.min(1, vs.dirt0 + v.dist / 40000); IV[21] = md.plate; IV[22] = v.burning > 0 ? Math.min(0.75, v.burning / 5.5 * 0.75) : 0; IV[23] = Math.round(vs.doorA[0] * 255) + 256 * Math.round(vs.doorA[1] * 255) + 65536 * vs.rdP;
       IV[24] = md.color2; IV[25] = md.livery; IV[26] = md.flags | vs.det; IV[27] = md.headlight;
       putBody(mesh, n);
       if ((hi || mid || !this.heroLOD) && md.parts.length) for (let k = 0; k < md.parts.length; k++) { const pm = this._part(v.type, md.parts[k]); if (pm && pm.n < CAP) { pm.im.setMatrixAt(pm.n, _m2); putBody(pm.im, pm.n++); } }
@@ -1073,17 +1081,18 @@ export class Vehicles {
     let s = v.vis;
     if (!s) {
       const h = (Math.imul(v.id, 2654435761) >>> 0) / 4294967296;
-      s = v.vis = { dent: [0, 0, 0, 0], hood: 0, boot: 0, hoodA: 0, bootA: 0, bumpF: 0, bumpR: 0, glass: [0, 0, 0, 0], lens: [0, 0], door: [0, 0], doorA: [0, 0], det: 0, tyre: [0, 0, 0, 0, 0, 0], wgone: [0, 0, 0, 0, 0, 0],
+      s = v.vis = { dent: [0, 0, 0, 0], hood: 0, boot: 0, hoodA: 0, bootA: 0, bumpF: 0, bumpR: 0, glass: [0, 0, 0, 0], lens: [0, 0], door: [0, 0], doorA: [0, 0], rd: 0, rdA: 0, rdS: 0, rdP: 0, det: 0, tyre: [0, 0, 0, 0, 0, 0], wgone: [0, 0, 0, 0, 0, 0],
         seed: (v.id * 0.618) % 1, plate: v.id % 8, dirt0: Math.pow(h, 1.8) * 0.5, flakeC: -1, md: null, mdKey: '', steam: 0, bf: 0, wreck: false };
       if (v.mods === undefined && !v.isPlayer && v.owner !== 'player' && !v.mission) { let r = (v.id * 7919) % 2147483647 || 1; v.mods = randomMods(v.type, () => (r = (r * 16807) % 2147483647) / 2147483647); }
     }
     if (s.mdV !== (v._modsV || 0) || s.mdC !== v.color || !s.md) { s.mdV = v._modsV || 0; s.mdC = v.color; s.md = this._decode(v, s); }
     if (v.exploded && !s.wreck) this._wreck(v, s);
     else if (!v.exploded && s.hp !== undefined && s.hp < v.maxHealth && v.health >= v.maxHealth && !v.crushF && !v.crushR) { // repaired (health restored)
-      s.dent.fill(0); s.glass.fill(0); s.door.fill(0); s.tyre.fill(0); s.wgone.fill(0); s.hood = s.boot = s.hoodA = s.bootA = s.bumpF = s.bumpR = s.det = 0; s.wreck = false; }
+      s.dent.fill(0); s.glass.fill(0); s.door.fill(0); s.rd = 0; s.tyre.fill(0); s.wgone.fill(0); s.hood = s.boot = s.hoodA = s.bootA = s.bumpF = s.bumpR = s.det = 0; s.wreck = false; }
     s.hp = v.health;
     const k = Math.min(1, dt * 9); s.hoodA += (s.hood - s.hoodA) * k; s.bootA += (s.boot - s.bootA) * k;
     for (let i = 0; i < 2; i++) { const t = s.door[i] + (s.door[i] > 0.05 && v.speed > 2 ? Math.sin(G.time * 9 + i) * 0.04 : 0); s.doorA[i] += (t - s.doorA[i]) * Math.min(1, dt * 6); }
+    if (s.rd > 0 || s.rdA > 0) { s.rdA += (s.rd - s.rdA) * Math.min(1, dt * 7); if (s.rd === 0 && s.rdA < 0.01) s.rdA = 0; s.rdP = s.rdA > 0 ? (s.rdS ? 128 : 0) + Math.round(s.rdA * 127) : 0; } // a back door (setRearDoor)
     return s;
   }
   // mods (plain JSON) -> the numbers the shaders and meshes use
@@ -1101,7 +1110,7 @@ export class Vehicles {
   _glass(m, k, s) {
     const U = m.userData, o = k * 4; let a = U.aDn.array; a[o] = s.dent[0]; a[o + 1] = s.dent[1]; a[o + 2] = s.dent[2]; a[o + 3] = s.dent[3];
     a = U.aGb.array; a[o] = s.glass[0]; a[o + 1] = s.glass[1]; a[o + 2] = s.glass[2]; a[o + 3] = s.glass[3];
-    a = U.aGl.array; a[o] = s.lens[0]; a[o + 1] = s.lens[1]; a[o + 2] = Math.round(s.doorA[0] * 255) + 256 * Math.round(s.doorA[1] * 255); a[o + 3] = s.det;
+    a = U.aGl.array; a[o] = s.lens[0]; a[o + 1] = s.lens[1]; a[o + 2] = Math.round(s.doorA[0] * 255) + 256 * Math.round(s.doorA[1] * 255) + 65536 * s.rdP; a[o + 3] = s.det;
     a = U.aGt.array; a[o] = s.md ? s.md.tint : 0;
   }
   // a fitted part's mesh (type + 'slot:variant'), built on first use
@@ -1144,6 +1153,8 @@ export class Vehicles {
   }
   setTyre(v, i, state) { const s = this._vis(v, 0); s.tyre[i] = state === 'gone' ? 2 : state === 'flat' ? 1 : 0; return true; }
   setDoor(v, side, open) { const s = this._vis(v, 0); s.door[side === 'R' || side < 0 ? 1 : 0] = clamp(+open || 0, 0, 1); return true; }
+  // a back door of a four-door car (one at a time): side +1 left / -1 right, open 0..1. False when the car has none.
+  setRearDoor(v, side, open) { const g = this.geo[v.type]; if (!g || !g.rearDoor) return false; const s = this._vis(v, 0), sd = side === 'R' || side < 0 ? 1 : 0; open = clamp(+open || 0, 0, 1); if (open > 0) s.rdS = sd; else if (sd !== s.rdS) return true; s.rd = open; return true; }
   // the body matrix, as drawn
   _bodyMatrix(v, out) {
     if (v.q) _q.copy(v.q); else { _e.set(v.pitch + (v.bodyPitch || 0), v.yaw, v.roll + (v.bodyRoll || 0)); _q.setFromEuler(_e); }
@@ -1288,5 +1299,6 @@ Vehicle.prototype.detach = function (part, impulse) { return G.vehicles ? G.vehi
 Vehicle.prototype.loseWheel = function (i, impulse) { return G.vehicles ? G.vehicles.loseWheel(this, i, impulse) : false; };
 Vehicle.prototype.setTyre = function (i, state) { return G.vehicles ? G.vehicles.setTyre(this, i, state) : false; };
 Vehicle.prototype.setDoor = function (side, open) { return G.vehicles ? G.vehicles.setDoor(this, side, open) : false; };
+Vehicle.prototype.setRearDoor = function (side, open) { return G.vehicles ? G.vehicles.setRearDoor(this, side, open) : false; };
 // TUNE: does a tyre shrug off this cause? ('bullet' | 'spike' | 'explosion'). Bulletproof tyres (v.tune.bulletproofTyres) stop all but explosions.
 Vehicle.prototype.tyreProof = function (cause = 'bullet') { return !!(this.tune && this.tune.bulletproofTyres) && cause !== 'explosion'; };

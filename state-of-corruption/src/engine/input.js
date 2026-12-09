@@ -12,7 +12,7 @@ const KEYMAP = {
   forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'], turnL: ['ArrowLeft'], turnR: ['ArrowRight'],
   sprint: ['ShiftLeft', 'ShiftRight'], jump: ['Space'], handbrake: ['Space'], action: ['KeyF', 'KeyE', 'Enter'],
   fire: ['ControlLeft', 'KeyK'], aim: ['KeyX'], reload: ['KeyR'], next: [], horn: ['KeyH'], radio: ['KeyT'],
-  cover: ['KeyQ'], wheel: ['Tab'], dodge: ['KeyZ', 'AltLeft'], phone: ['KeyN'],
+  cover: ['KeyQ'], wheel: ['Tab'], dodge: ['KeyZ', 'AltLeft'], phone: ['KeyN'], hail: ['KeyH'],
   lookBack: ['KeyC'], camera: ['KeyV'], map: ['KeyM'], pause: ['Escape', 'KeyP'], sub: ['KeyG'], skip: ['Backspace'], lights: ['KeyL'],
   w1: ['Digit1'], w2: ['Digit2'], w3: ['Digit3'], w4: ['Digit4'], w5: ['Digit5'], w6: ['Digit6'], w7: ['Digit7'], w8: ['Digit8'],
 };
@@ -30,7 +30,7 @@ export const PAD_LABELS = {
   car: { handbrake: 'Handbrake', horn: 'Horn · siren', camera: 'Camera view', action: 'Exit the vehicle', fire: 'Drive-by', brake: 'Brake · reverse', gas: 'Gas', sprint: 'Wheelie (bike)', lookBack: 'Look behind' },
 };
 // d-pad and stick-click actions, as the HUD legend names them
-export const PAD_ACT_NAMES = { phone: 'Phone', radio: 'Radio', radioPrev: 'Radio', sub: 'Side job', camera: 'Camera', mask: 'Mask', jam: 'Jam', scout: 'Scout', shout: 'Shout' };
+export const PAD_ACT_NAMES = { phone: 'Phone', radio: 'Radio', radioPrev: 'Radio', sub: 'Side job', camera: 'Camera', mask: 'Mask', jam: 'Jam', scout: 'Scout', shout: 'Shout', hail: 'Hail cab' };
 // stick response: exponent on the deflection past the dead zone (1 = linear)
 export const PAD_CURVES = { linear: 1, smooth: 1.7, precise: 2.4, fast: 0.72 };
 const NBTN = 17;
@@ -215,7 +215,7 @@ export class Input {
   dpadMap(ctx = this.padCtx) {
     if (ctx === 'car') { const job = G.activities && G.activities.subAvailable && G.activities.subAvailable(); return { UP: 'phone', DOWN: job ? 'sub' : 'camera', LEFT: 'radioPrev', RIGHT: 'radio' }; }
     if (G.shops && G.shops.inside) return { UP: 'phone', LEFT: 'scout', RIGHT: 'mask', DOWN: 'jam' };
-    return { UP: 'phone', LEFT: 'camera', RIGHT: 'mask', DOWN: 'jam' };
+    return { UP: 'phone', LEFT: 'camera', RIGHT: 'mask', DOWN: G.taxi && G.taxi.padHail && G.taxi.padHail() ? 'hail' : 'jam' }; // down whistles for a cab (game/taxi.js) unless a jammer has a back door to work on
   }
   // the controller button an action is on (for prompts): context bindings, then fixed buttons, then the d-pad
   padButtonFor(action, ctx = null) {
