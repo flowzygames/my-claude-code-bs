@@ -88,9 +88,9 @@ export class Hud {
     // phone
     for (const b of r.querySelectorAll('.ph-tabs button')) b.onclick = () => { this.phoneTab = b.dataset.t; this._renderPhone(); };
     this.e.phone.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-    window.addEventListener('keydown', (ev) => { if (ev.code === 'Escape' && this.phoneOpen) { this.togglePhone(false); ev.stopImmediatePropagation(); } }, true);
+    window.addEventListener('keydown', (ev) => { if (ev.code === 'Escape' && this.phoneOpen) { this.togglePhone(false); ev.stopImmediatePropagation(); } else if (this.phoneOpen) this._phoneKey(ev); }, true);
     r.querySelector('.ph-foot').onclick = () => this.togglePhone(false);
-    GL.bind(r.querySelector('.ph-foot'), { kbm: 'Close · [[key:KeyN]]', pad: '[[B]] Close · [[LB]][[RB]] Tabs', touch: 'Close' }); // glyphs follow the device
+    GL.bind(r.querySelector('.ph-foot'), { kbm: '[[key:ArrowLeft]][[key:ArrowRight]] Tabs · [[key:ArrowUp]][[key:ArrowDown]] [[key:Enter]] · Close [[key:KeyN]]', pad: '[[B]] Close · [[LB]][[RB]] Tabs', touch: 'Close' }); // glyphs follow the device
     // a touch-screen handheld used with its controller (or a keyboard) gets the regular HUD, not the phone layout
     window.addEventListener('soc-device', (ev) => { this.root.classList.toggle('touchhud', G.isTouch && ev.detail === 'touch'); this._scale(); });
     this.setVisible(false);
@@ -198,6 +198,16 @@ export class Hud {
     G.input.setUiMode(on);
     if (on) { this._renderPhone(); if (G.audio) G.audio.play('select', 0.35); } else if (G.audio) G.audio.play('click', 0.3);
   }
+  // the phone by keyboard alone (no mouse needed): left / right change the tab, up / down pick a button, Enter presses it
+  _phoneKey(ev) {
+    const c = ev.code, tabs = ['msg', 'calls', 'car', 'taxi'], B = [...this.e.phList.querySelectorAll('button:not([disabled])')]; if (ev.repeat && c === 'Enter') return;
+    if (c === 'ArrowLeft' || c === 'ArrowRight') { this.phoneTab = tabs[(tabs.indexOf(this.phoneTab) + (c === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; this._phSel = 0; this._phKb = true; this._renderPhone(); if (G.audio) G.audio.play('click', 0.3); }
+    else if (c === 'ArrowDown' || c === 'ArrowUp') { this._phKb = true; if (B.length) this._phSel = clamp((this._phSel || 0) + (c === 'ArrowDown' ? 1 : -1), 0, B.length - 1); else this.e.phList.scrollTop += c === 'ArrowDown' ? 60 : -60; this._phoneMark(); }
+    else if (c === 'Enter') { this._phKb = true; const b = B[clamp(this._phSel || 0, 0, B.length - 1)]; if (b) b.click(); }
+    else return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+  }
+  _phoneMark() { const B = [...this.e.phList.querySelectorAll('button:not([disabled])')]; this._phSel = clamp(this._phSel || 0, 0, Math.max(0, B.length - 1)); B.forEach((b, i) => b.classList.toggle('kbsel', !!this._phKb && i === this._phSel && G.input.lastDevice === 'kbm')); const b = B[this._phSel]; if (b && this._phKb && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); }
   _renderPhone() {
     const L = this.e.phList; L.innerHTML = ''; this.e.phTop.textContent = G.sky ? G.sky.clock : '';
     for (const b of this.root.querySelectorAll('.ph-tabs button')) b.classList.toggle('on', b.dataset.t === this.phoneTab);
@@ -211,6 +221,7 @@ export class Hud {
       if (!this.callLog.length) el('div', 'ph-empty', 'No calls yet.', L);
       for (let i = this.callLog.length - 1; i >= 0; i--) { const c = this.callLog[i]; el('div', 'ph-row call', `<i>☎</i><div><b>${c.name}</b><small>${c.clock}</small>${c.lines.slice(0, 6).map((l) => `<p><em>${l[0]}</em> ${l[1]}</p>`).join('')}</div>`, L); }
     }
+    this._phoneMark();
   }
 
   // ---------------------------------------------------------------- per frame

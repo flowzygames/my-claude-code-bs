@@ -35,9 +35,9 @@ const CSS = `
 .taxi-ride .tr-n{color:#ffb03d;font-size:13px;min-height:0}
 .taxi-ride .hold{position:absolute;left:0;bottom:0;height:3px;background:#ff5a4a;border-radius:0 0 0 14px;width:0}
 .taxi-dest{width:min(680px,94vw)}
-.taxi-dest .td-list{display:flex;flex-direction:column;gap:5px;padding:8px 14px 10px;max-height:min(62vh,560px);overflow-y:auto}
-.taxi-dest .td-g{font:700 11px var(--body,system-ui);letter-spacing:.16em;color:#ffd23d;padding:7px 2px 1px;text-transform:uppercase}
-.taxi-dest .td-list button{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#eef1f5;font:700 16px var(--body,system-ui);cursor:pointer}
+.taxi-dest .td-list{display:flex;flex-direction:column;gap:4px;padding:6px 14px 8px;max-height:min(66vh,620px);overflow-y:auto}
+.taxi-dest .td-g{font:700 11px var(--body,system-ui);letter-spacing:.16em;color:#ffd23d;padding:5px 2px 0;text-transform:uppercase}
+.taxi-dest .td-list button{display:flex;align-items:center;gap:10px;text-align:left;padding:6px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#eef1f5;font:700 16px var(--body,system-ui);cursor:pointer}
 .taxi-dest .td-list button .k{flex:none;width:22px;height:22px;border-radius:6px;background:rgba(255,255,255,.1);font:700 12px/22px var(--body,system-ui);text-align:center}
 .taxi-dest .td-list button .n{flex:none;white-space:nowrap}
 .taxi-dest .td-list button small{flex:1;min-width:0;font:600 12px var(--body,system-ui);color:#8a94a2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -47,6 +47,7 @@ const CSS = `
 .ph-row.cab i{background:linear-gradient(135deg,#ffe27a,#e0a514)}
 .ph-row .ph-act button{margin:5px 6px 0 0;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#eef1f5;font:700 13px var(--body,system-ui);cursor:pointer}
 .ph-row .ph-act button[disabled]{opacity:.4}
+.phone button.kbsel{outline:2px solid var(--amber,#ffb03d);outline-offset:1px;background:rgba(255,176,61,.2)}
 .ph-sec{padding:8px 6px 2px;font:700 11px var(--body,system-ui);letter-spacing:.14em;color:#8a94a2;text-transform:uppercase}
 `;
 
@@ -81,16 +82,17 @@ export function drawPanel(U, s) {
 }
 
 // ---------------------------------------------------------------- where to? a list in groups, a fare on every row
-// rows: [{ group, label, sub, fare, disabled, why }]; resolves to the row index, or -1 for back
+// rows: [{ group, label, sub, fare, disabled, why }]; resolves to the row index, -1 for back, or -2 when something else
+// shut the panel (the shops close their counter UI as their rooms stream in and out, and a cab drives past a lot of shops)
 export function destMenu(title, sub, rows) {
   const ui = G.shops.ui;
   return new Promise((res) => {
     let sel = Math.max(0, rows.findIndex((o) => !o.disabled));
-    const ctl = { pause: false, result: -1, done: (r) => res(r ?? -1), onBack: () => { ctl.result = -1; ui._close(); } };
+    const ctl = { pause: false, result: -1, user: false, done: (r) => res(ctl.user ? (r ?? -1) : -2), onBack: () => { ctl.user = true; ctl.result = -1; ui._close(); } };
     const root = ui._show('shp-menuw taxi-dest', `<div class="shp-h"><h2></h2><div class="sub"></div></div><div class="td-list"></div><div class="shp-f"><span class="sp">${GL.live({ kbm: '[[key:ArrowUp]][[key:ArrowDown]] choose · [[key:Enter]] go · [[key:Digit1]]–[[key:Digit9]] · [[key:Escape]] back', pad: '[[UP]][[DOWN]] choose · [[A]] go · [[B]] back', touch: 'Tap a place' })}</span><button>Back</button></div>`, ctl);
     root.querySelector('h2').textContent = title; root.querySelector('.sub').innerHTML = sub || ''; root.querySelector('.shp-f button').onclick = () => ctl.onBack();
     const m = root.querySelector('.td-list');
-    const pickIt = (i) => { const o = rows[i]; if (!o || o.disabled) { if (G.audio) G.audio.play('deny', 0.5); return; } ctl.result = i; if (G.audio) G.audio.play('select', 0.5); ui._close(); };
+    const pickIt = (i) => { const o = rows[i]; if (!o || o.disabled) { if (G.audio) G.audio.play('deny', 0.5); return; } ctl.user = true; ctl.result = i; if (G.audio) G.audio.play('select', 0.5); ui._close(); };
     const render = () => {
       m.innerHTML = ''; let g = null, selEl = null;
       rows.forEach((o, i) => {
