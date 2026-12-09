@@ -333,7 +333,7 @@ export class Lift {
 }
 
 // ================================================================ streaming
-const Q = { low: { r: 30, n: 6, ms: 3 }, phone: { r: 30, n: 6, ms: 3 }, medium: { r: 40, n: 10, ms: 4 }, high: { r: 48, n: 14, ms: 5 }, ultra: { r: 52, n: 16, ms: 6 } };
+const Q = { lite: { r: 16, n: 2, ms: 2 }, low: { r: 30, n: 6, ms: 3 }, phone: { r: 30, n: 6, ms: 3 }, medium: { r: 40, n: 10, ms: 4 }, high: { r: 48, n: 14, ms: 5 }, ultra: { r: 52, n: 16, ms: 6 } };
 export function budget() { const q = G.quality || {}; return q.phone ? Q.phone : Q[q.id] || Q.medium; }
 const overlap = (a, b) => a.x0 < b.x1 - 0.01 && a.x1 > b.x0 + 0.01 && a.z0 < b.z1 - 0.01 && a.z1 > b.z0 + 0.01 && a.y0 < b.y1 - 0.01 && a.y1 > b.y0 + 0.01;
 export function conflicts(a, b) { for (const p of a) for (const q of b) if (overlap(p, q)) return true; return false; }
@@ -385,7 +385,9 @@ export class InWorld {
     this._light(dt);
   }
   _scan(P) {
-    const B = budget(), R = B.r, cx = P.x, cz = P.z, want = [];
+    const B = budget(), cx = P.x, cz = P.z, want = [];
+    // Lite: nothing is built for the doors a car drives past (rooms in use stay; the ones near where it stops follow)
+    const R = G.quality && G.quality.lite && P.inVehicle && P.vehicle && Math.abs(P.vehicle.speed || 0) > 5 ? 0.01 : B.r;
     for (const pr of this.providers) { const c = pr.candidates(cx, cz, R, this._cand); for (const e of c) { const pl = pr.plan(e); if (!pl) continue; const fx = pl.front ? pl.front.x : e.x, fz = pl.front ? pl.front.z : e.z; let d = Math.hypot(fx - cx, fz - cz); if (pl.back) d = Math.min(d, Math.hypot(pl.back.x - cx, pl.back.z - cz) + 2); want.push({ e, pl, pr, d, id: pr.key(e) }); } }
     // what the player is in or using always stays; then nearest first, skipping anything that overlaps a room already taken
     for (const w of want) { const s = this.shells.get(w.id); if (s && (s === this.inside || s.active || s.pin)) w.d = -1; }

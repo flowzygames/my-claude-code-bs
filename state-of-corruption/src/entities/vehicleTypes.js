@@ -160,6 +160,7 @@ class Soup {
     g.setAttribute('position', new THREE.BufferAttribute(this.P.slice(0, n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.N.slice(0, n * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.C.slice(0, n * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(this.U.slice(0, n * 2), 2));
     g.setAttribute('aM', new THREE.BufferAttribute(this.A.slice(0, n * 4), 4));
+    this.P = this.N = this.C = this.U = this.A = null; this.cap = 0; // the scratch arrays go now: closures kept for mod parts hold this soup's scope alive (tens of MB over all types)
     g.computeBoundingSphere(); return g;
   }
 }

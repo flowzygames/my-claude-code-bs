@@ -303,7 +303,7 @@ export class Hud {
     }
     // radar
     this.radarT -= dt; this.dash += dt;
-    if (this.radarT <= 0) { this.radarT = G.quality.level === 0 ? 0.066 : 0.033; this.drawRadar(this._radarDt + dt); this._radarDt = 0; } else this._radarDt = (this._radarDt || 0) + dt;
+    if (this.radarT <= 0) { this.radarT = G.quality.radarEvery || (G.quality.level === 0 ? 0.066 : 0.033); this.drawRadar(this._radarDt + dt); this._radarDt = 0; } else this._radarDt = (this._radarDt || 0) + dt;
     // GPS route upkeep
     this.routeT -= dt;
     if (this.routeT <= 0) {

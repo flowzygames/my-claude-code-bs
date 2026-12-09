@@ -1691,7 +1691,7 @@ export class Peds {
     for (let i = 0; i < W.length; i += 2) { r -= W[i + 1]; if (r <= 0) return W[i]; } return null;
   }
   _visibleSpot(x, z, fill) {
-    const P = G.player, cam = G.cam, d = dist2(x, z, P.x, P.z); if (d < (fill ? 24 : 34) || d > 115) return false;
+    const P = G.player, cam = G.cam, d = dist2(x, z, P.x, P.z); if (d < (fill ? 24 : 34) || d > (G.quality.lite ? 82 : 115)) return false;
     if (fill || d >= 62) return true; const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw); return ((x - P.x) * fx + (z - P.z) * fz) / d <= 0.25;
   }
   _spawnZone(Z, fill, hour, rain) {
@@ -1947,16 +1947,17 @@ export class Peds {
     const cyaw = G.cam ? G.cam.yaw : 0, fx = Math.sin(cyaw), fz = Math.cos(cyaw);
     this.crowd.build(L, P.x, P.z, 80);
     const CP = G.chars && G.chars.phys; if (CP && !CP.onVehicleImpact) { const byCh = this._byCh || (this._byCh = new WeakMap()); CP.onVehicleImpact = (v, e) => { let p = byCh.get(e.ch); if (!p) { p = this.list.find((q) => q.ch === e.ch); if (p) byCh.set(e.ch, p); } if (p && !p.removed) p._ragCarHit(v, e.speed); }; }
+    const QL = G.quality, goneB = QL.pedGone ? QL.pedGone[0] : 95, goneA = QL.pedGone ? QL.pedGone[1] : 150, lod2 = QL.lite ? 28 : 45, lod4 = QL.lite ? 52 : 75; // (Lite: a smaller bubble of ambient people, lite.js)
     for (let i = L.length - 1; i >= 0; i--) {
       const p = L[i];
       const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
       if (p.remove) { this.remove(p); continue; }
       if (!p.persist && !p.vehicle) {
-        if (d > 150 || (d > 95 && (dx * fx + dz * fz) < 0) || (p.dead && p.deadT > 40 && d > 30) || (p.dead && p.deadT > 120)) { if (!p.dead && (p.calling || p.wantCall || p.fleeThen === 'call') && G.police && G.police.offCall) G.police.offCall(p); this.remove(p); continue; } // a witness who walks out of range still makes the call
+        if (d > goneA || (d > goneB && (dx * fx + dz * fz) < 0) || (p.dead && p.deadT > 40 && d > 30) || (p.dead && p.deadT > 120)) { if (!p.dead && (p.calling || p.wantCall || p.fleeThen === 'call') && G.police && G.police.offCall) G.police.offCall(p); this.remove(p); continue; } // a witness who walks out of range still makes the call
         if (P.remote && d > 60) { this.remove(p); continue; }
       } else if (p.dead && p.persist && p.deadT > 60 && d > 60 && !p.keepBody) { this.remove(p); continue; }
       // simulation LOD: calm people far away think less often
-      let n = 1; if (!p.persist && !p.vehicle && p.role !== 'cop' && (p.state in CALM || p.state === 'flee') && !p.air && !(p.evadeT > 0) && !(p.stagT > 0) && !(p.downT > 0)) n = d > 75 ? 4 : d > 45 ? 2 : 1;
+      let n = 1; if (!p.persist && !p.vehicle && p.role !== 'cop' && (p.state in CALM || p.state === 'flee') && !p.air && !(p.evadeT > 0) && !(p.stagT > 0) && !(p.downT > 0)) n = d > lod4 ? 4 : d > lod2 ? 2 : 1;
       if (n > 1) { p._simAcc = (p._simAcc || 0) + dt; if ((this.frameN + p.id) % n) continue; const sdt = Math.min(0.3, p._simAcc); p._simAcc = 0; p.update(sdt, d < 75, d); }
       else { p._simAcc = 0; p.update(dt, d < 75, d); }
     }

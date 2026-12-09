@@ -240,7 +240,7 @@ export function archHold(a) { for (const [id, p] of a.hold || []) if (Math.rando
 //   animals   street animals (pigeons, gulls, dogs, cats)
 export function applyCrowdBudget(q) {
   if (!q || q._crowd) return q; q._crowd = true;
-  if (q.phone || q.level === 0) { q.maxChars = 110; q.animals = 10; q.crowd = 'phone'; return q; }
+  if (q.phone || q.level === 0) { q.maxChars = 110; q.animals = q.lite ? q.animals || 4 : 10; q.crowd = 'phone'; return q; }
   if (q.level === 1) { q.peds = 44; q.maxChars = 140; q.animals = 30; q.crowd = 'medium'; return q; }
   if (q.level >= 3) { q.peds = 190; q.maxChars = 280; q.animals = 90; q.crowd = 'ultra'; return q; }
   q.peds = 150; q.maxChars = 240; q.animals = 70; q.crowd = 'high'; return q;

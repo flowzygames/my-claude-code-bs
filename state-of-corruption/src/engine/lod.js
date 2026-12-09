@@ -20,6 +20,7 @@ const SKIP_FAR = new Set(['decal', 'graffiti', 'paint', 'asphaltOv', 'grassOv', 
 
 // per-preset distances (m): city near radius, prop draw distance, prop hi-detail radius
 const TIERS = {
+  lite: { near: 95, prop: 75, hi: 1e9, area: 1.3 },
   low: { near: 150, prop: 110, hi: 1e9, area: 0.9 },
   phone: { near: 130, prop: 130, hi: 18, area: 0.7 },
   medium: { near: 190, prop: 200, hi: 45, area: 0.6 },
@@ -179,6 +180,11 @@ export class CityLOD {
     this.areaMin = Math.max(this.tier.area, 0.05);
     this.nearR = this.tier.near;
     this._remap = null;
+    // Lite: a cell outside the view or past the far plane draws nothing at all, near or far (lite.js)
+    this.cull = !!q.lite; this.farCut = (q.far || 800) + 24;
+    // (and the near meshes of cells that are not shown wait under one hidden group, so neither the renderer nor the
+    // matrix update walks the few thousand of them every frame)
+    this.park = null; if (this.cull) { this.park = new THREE.Group(); this.park.name = 'cityparked'; this.park.visible = false; this.park.matrixAutoUpdate = false; world.root.add(this.park); }
   }
   // cut a few chunks per call (spread over the first frames so start-up does not stall)
   step(budgetMs = 10) {
@@ -214,12 +220,13 @@ export class CityLOD {
       const casts = m.castShadow, dbl = m.material.side === THREE.DoubleSide;
       for (const [, l] of byCell) {
         const cell = cellOf(l.ci, l.cj);
+        if (this.cull) { let my = cell.ymax || 0; for (const t of l.t) { const y = Math.max(p[ix[t * 3] * 3 + 1], p[ix[t * 3 + 1] * 3 + 1], p[ix[t * 3 + 2] * 3 + 1]); if (y > my) my = y; } cell.ymax = my; }
         // near: the material mesh restricted to this cell
         const sub = new THREE.Mesh(subGeometry(geo, l.t, remap), m.material);
         sub.matrixAutoUpdate = false; sub.castShadow = false; sub.receiveShadow = m.receiveShadow; sub.renderOrder = m.renderOrder; sub.userData.matName = name; sub.visible = false;
         nearGroup.add(sub); cell.meshes.push(sub); this.stats.near++;
         // shadow casters merged per cell
-        if (casts) {
+        if (casts && this.q.shadows) { // (no shadow maps: no merged casters, and none of their memory)
           const S = cell.sh[dbl ? 'double' : 'single'], base = S.p.n / 3;
           for (const t of l.t) for (let k = 0; k < 3; k++) { const v = ix[t * 3 + k]; if (remap[v] < 0) { remap[v] = S.p.n / 3 - base; S.p.push(p[v * 3]); S.p.push(p[v * 3 + 1]); S.p.push(p[v * 3 + 2]); } S.i.push(base + remap[v]); }
           for (const t of l.t) for (let k = 0; k < 3; k++) remap[ix[t * 3 + k]] = -1;
@@ -253,7 +260,8 @@ export class CityLOD {
     }
     // swap the chunk's material meshes for the per-cell ones
     for (const m of meshes) { group.remove(m); m.geometry.dispose(); }
-    for (const c of [...nearGroup.children]) group.add(c);
+    for (const c of [...nearGroup.children]) (this.park || group).add(c);
+    if (this.park) for (const [, cell] of cells) cell.group = group;
     // shadow casters
     for (const [, cell] of cells) {
       cell.shadow = [];
@@ -298,11 +306,16 @@ export class CityLOD {
   }
   update(cam) {
     if (!this.done) this.step(this._budget || (G.mode === 'play' || G.mode === 'cutscene' ? 6 : 24));
-    const cx = cam.position.x, cz = cam.position.z, R = this.nearR, H = 12;
+    const cx = cam.position.x, cz = cam.position.z, R = this.nearR, H = 12, cull = this.cull;
+    if (cull) { _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm); }
     for (const c of this.cells) {
       const dx = Math.max(c.x0 - cx, 0, cx - c.x1), dz = Math.max(c.z0 - cz, 0, cz - c.z1), d = Math.hypot(dx, dz);
       const want = c.near ? d < R + H : d < R - H;
-      if (want !== c.near) { c.near = want; for (const m of c.meshes) m.visible = want; this._dirty = true; }
+      if (cull) {
+        let cut = d > this.farCut;
+        if (!cut && d > 0.5) { _box.min.set(c.x0 - 6, -12, c.z0 - 6); _box.max.set(c.x1 + 6, (c.ymax || 60) + 6, c.z1 + 6); cut = !_fr.intersectsBox(_box); }
+        if (want !== c.near || cut !== !!c.cut) { c.near = want; c.cut = cut; const show = want && !cut; if (show !== !!c.shown) { c.shown = show; const to = show ? c.group : this.park; for (const m of c.meshes) { m.visible = show; to.add(m); } } this._dirty = true; }
+      } else if (want !== c.near) { c.near = want; for (const m of c.meshes) m.visible = want; this._dirty = true; }
     }
     if (!this._dirty) return;
     this._dirty = false;
@@ -310,13 +323,13 @@ export class CityLOD {
     for (const ch of this.chunks) {
       if (!ch.mesh) continue;
       const g = ch.mesh.geometry; let sig = '';
-      for (const c of ch.cells) sig += c.near ? '1' : '0';
+      for (const c of ch.cells) sig += c.near ? '1' : c.cut ? '2' : '0';
       if (sig === ch.sig) continue; ch.sig = sig;
       g.clearGroups();
       let start = -1, end = 0;
       for (const c of ch.cells) {
-        if (!c.near && c.farCount) { if (start < 0) start = c.farStart; end = c.farStart + c.farCount; }
-        else if (c.near && start >= 0) { g.addGroup(start, end - start, 0); start = -1; }
+        if (!c.near && !c.cut && c.farCount) { if (start < 0) start = c.farStart; end = c.farStart + c.farCount; }
+        else if ((c.near || c.cut) && start >= 0) { g.addGroup(start, end - start, 0); start = -1; }
       }
       if (start >= 0) g.addGroup(start, end - start, 0);
       ch.mesh.visible = g.groups.length > 0;
@@ -330,7 +343,7 @@ export class CityLOD {
 const PROP_BIG = new Set(['tree', 'tree2', 'pine', 'palm']);
 const PROP_TALL = new Set(['lamp', 'lampDeco', 'tlight1', 'tlight2', 'tlight3', 'pole', 'busstop', 'scaffold', 'billboard', 'sign']);
 const PROP_SMALL = new Set(['tuft', 'flowers', 'rock', 'bags', 'cone', 'meter', 'bollard', 'mailbox2', 'hydrant', 'newsbox', 'trash', 'cafeTable', 'bikerack', 'mailbox', 'bench']);
-const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _cam = new THREE.PerspectiveCamera(), _sph = new THREE.Sphere(), _fwd = new THREE.Vector3();
+const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _cam = new THREE.PerspectiveCamera(), _sph = new THREE.Sphere(), _fwd = new THREE.Vector3(), _box = new THREE.Box3();
 
 class PropSet {
   constructor(type, sources, hi, lo, mat, opt) {
@@ -371,7 +384,10 @@ class PropSet {
     const done = (im, n, b) => {
       if (!im) return;
       im.count = n; im.visible = n > 0;
-      if (n) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.boundingSphere.center.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2); im.boundingSphere.radius = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2 + 0.01; }
+      if (n) { // (only the instances in use go to the GPU, not the whole city's worth the buffer was sized for)
+        const a = im.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, n * 16); a.needsUpdate = true;
+        const c = im.instanceColor; if (c) { c.clearUpdateRanges(); c.addUpdateRange(0, n * 3); c.needsUpdate = true; }
+        im.boundingSphere.center.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2); im.boundingSphere.radius = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2 + 0.01; }
     };
     done(hi, nh, bb); if (this.lo) done(this.lo, nl, bl); done(sh, ns, bs);
     return nh + nl;
@@ -418,6 +434,8 @@ export class PropCull {
     }
     this.last = { x: 1e9, z: 1e9, fx: 0, fz: 0, t: 0, sx: 1e9, sz: 1e9 };
     this.drawn = 0;
+    // Lite: when every prop source was taken over above, their branch drops out of the scene walk (they are data now)
+    if (q.lite && props.root && props.root.children.length && props.root.children.every((im) => im.layers.mask === 0)) props.root.visible = false;
   }
   update(cam, dt) {
     const L = this.last; L.t -= dt;

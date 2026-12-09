@@ -12,6 +12,7 @@ import { bikeUpright } from './vehphys.js';
 import { PropPhysics } from '../world/propphys.js';
 
 const CAP = 30, MAXV = 100;
+const _pmL = new THREE.Matrix4(), _frL = new THREE.Frustum(), _spL = new THREE.Sphere();
 const GEAR_F = [0, 0.17, 0.33, 0.52, 0.74, 1.02];
 const _o = { nx: 0, nz: 0, depth: 0 }, _cp = { x: 0, z: 0, inside: false, lf: 0, lr: 0 };
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4(), _m2b = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color(), _c2 = new THREE.Color();
@@ -692,6 +693,7 @@ export class Vehicles {
     // near tier: the hero model on High/Ultra (built on demand), the mid model on Medium/Low; then mid (High+) and far tiers
     this.heroLOD = Q.level >= 2;
     this.lodDist = ultra ? 42 : Q.level >= 2 ? 28 : Q.level === 1 ? 52 : 38; this.maxHi = ultra ? 14 : Q.level >= 2 ? 8 : Q.level === 1 ? 14 : 9;
+    if (Q.lite) { this.lodDist = Q.vehLod; this.maxHi = Q.vehHi; } // Lite: the detailed model for the nearest few only (lite.js)
     this.midDist = ultra ? 120 : 90;
     // decal atlas (plates, emblems, grilles, instruments, LED cells, tyre lettering) and the tyre tread normal map
     const tex = this.tex = {};
@@ -941,6 +943,7 @@ export class Vehicles {
     for (let i = 0; i < this._partList.length; i++) this._partList[i].n = 0;
     for (const k in this.wheelSets) this.wheelSets[k].n = 0;
     this.gn = 0; this.on = 0; this.hn = 0; let bn = 0, tn = 0, sn = 0, pn = 0, wantHero = null;
+    const lite = !!Q.lite; if (lite) { _pmL.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _frL.setFromProjectionMatrix(_pmL); } // Lite: cars outside the view are not drawn (no shadow maps there for them to cast into)
     VU.uTime.value = T; VU.uWet.value = sky && !sky.interior ? sky.wetness || 0 : 0;
     if (!this._shadowCamDone) this._shadowCam();
     // nearest vehicles get the full model
@@ -952,6 +955,7 @@ export class Vehicles {
     for (let i = 0; i < L.length; i++) {
       const v = L[i], bt = this.byType[v.type], d2 = v._d2;
       if (d2 > far2 || v.hidden) continue;
+      if (lite && !v.isPlayer && d2 > 64) { _spL.center.set(v.x, v.y + 0.8, v.z); _spL.radius = (v.hl || 2.4) + 3 + night * 20; if (!_frL.intersectsSphere(_spL)) { this._vis(v, dt); continue; } } // (wider at night for the beam it throws ahead; its damage state still follows along)
       const nearT = v._hi || v.isPlayer; if (nearT && this.heroLOD && !bt.hi && !wantHero) wantHero = v.type;
       const hi = nearT && !!bt.hi && bt.nh < CAP, mid = !hi && !!bt.mid && (nearT || d2 < mid2) && bt.nm < CAP; if (!hi && !mid && bt.nl >= CAP) continue;
       const g = this.geo[v.type], s = v.s, bike = s.kind === 'bike', vs = this._vis(v, dt), md = vs.md;
@@ -1250,7 +1254,15 @@ function rayObbLocal(ox, oy, oz, dx, dy, dz, v) {
 }
 void isWater;
 
-function flush(m, c) { if (!m) return; m.count = c; if (!c) return; m.instanceMatrix.needsUpdate = true; const u = m.userData; for (const k in u) { const a = u[k]; if (a && a.isBufferAttribute) a.needsUpdate = true; } }
+// An instanced attribute goes to the GPU again only when the part of it that is drawn changed since the last upload (a
+// hash of its words): a street of parked cars, and the paint / damage / mod attributes of nearly every car, are the same
+// frame after frame, and each upload is a call into the driver (about seventy a frame before).
+function dirty(a, n) {
+  const w = a._w || (a._w = new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length)); let h = 2166136261 ^ n;
+  for (let i = 0; i < n; i++) h = Math.imul(h ^ w[i], 16777619);
+  if (a._h === h) return false; a._h = h; return true;
+}
+function flush(m, c) { if (!m) return; m.count = c; if (!c) return; if (dirty(m.instanceMatrix, c * 16)) m.instanceMatrix.needsUpdate = true; const u = m.userData; for (const k in u) { const a = u[k]; if (a && a.isBufferAttribute && dirty(a, c * a.itemSize)) a.needsUpdate = true; } }
 
 // Visible damage. A wrapper around Vehicle.impact records where the body was struck: corner dents, a bonnet or boot torn open,
 // a bumper hanging off one end and windows that crack and then go. Purely visual; physics and health are untouched.
