@@ -12,6 +12,7 @@ import { bikeUpright } from './vehphys.js';
 import { PropPhysics } from '../world/propphys.js';
 
 const CAP = 30, MAXV = 100;
+const _pmL = new THREE.Matrix4(), _frL = new THREE.Frustum(), _spL = new THREE.Sphere();
 const GEAR_F = [0, 0.17, 0.33, 0.52, 0.74, 1.02];
 const _o = { nx: 0, nz: 0, depth: 0 }, _cp = { x: 0, z: 0, inside: false, lf: 0, lr: 0 };
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4(), _m2b = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color(), _c2 = new THREE.Color();
@@ -942,6 +943,7 @@ export class Vehicles {
     for (let i = 0; i < this._partList.length; i++) this._partList[i].n = 0;
     for (const k in this.wheelSets) this.wheelSets[k].n = 0;
     this.gn = 0; this.on = 0; this.hn = 0; let bn = 0, tn = 0, sn = 0, pn = 0, wantHero = null;
+    const lite = !!Q.lite; if (lite) { _pmL.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _frL.setFromProjectionMatrix(_pmL); } // Lite: cars outside the view are not drawn (no shadow maps there for them to cast into)
     VU.uTime.value = T; VU.uWet.value = sky && !sky.interior ? sky.wetness || 0 : 0;
     if (!this._shadowCamDone) this._shadowCam();
     // nearest vehicles get the full model
@@ -953,6 +955,7 @@ export class Vehicles {
     for (let i = 0; i < L.length; i++) {
       const v = L[i], bt = this.byType[v.type], d2 = v._d2;
       if (d2 > far2 || v.hidden) continue;
+      if (lite && !v.isPlayer && d2 > 64) { _spL.center.set(v.x, v.y + 0.8, v.z); _spL.radius = (v.hl || 2.4) + 3 + night * 20; if (!_frL.intersectsSphere(_spL)) { this._vis(v, dt); continue; } } // (wider at night for the beam it throws ahead; its damage state still follows along)
       const nearT = v._hi || v.isPlayer; if (nearT && this.heroLOD && !bt.hi && !wantHero) wantHero = v.type;
       const hi = nearT && !!bt.hi && bt.nh < CAP, mid = !hi && !!bt.mid && (nearT || d2 < mid2) && bt.nm < CAP; if (!hi && !mid && bt.nl >= CAP) continue;
       const g = this.geo[v.type], s = v.s, bike = s.kind === 'bike', vs = this._vis(v, dt), md = vs.md;

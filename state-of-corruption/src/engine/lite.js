@@ -3,7 +3,8 @@
 // the preset is added to QUALITY from here, auto-detection gets a picker, and the renderer calls two hooks (G.liteInit after
 // it made the scene, G.litePre before each frame is drawn).
 //
-// What Lite does, and why (measured on a 4x CPU-throttled Chromium with a software rasteriser; see README "Lite"):
+// What Lite does, and why (measured on a 4x CPU-throttled Chromium with a software rasteriser; README, "Chromebooks and
+// slow laptops"):
 //   pixels    one pass straight to the canvas at about half a megapixel (the canvas is stretched to the window by CSS), no
 //             multisampling, no post chain; the dynamic resolution controller from handheld.js holds 30 fps by moving the
 //             scale between 60 % and 100 % of that
@@ -15,8 +16,10 @@
 //             objects; a third of the render call's time on a slow CPU). On Lite hidden branches are skipped
 //   distance  fog and the far plane at 380 m, the detailed city within 95 m, props, people and cars drawn nearer and simpler
 //   density   8 cars, 8 pedestrians, 6 parked cars; shorter spawn and despawn distances
-//   sim       far and off-screen people animate at a reduced rate, fewer rigid-body cars, a slower minimap (see the
-//             Lite fields read in character.js, vehphys.js, traffic.js, peds.js, hud.js, inworld.js)
+//   sim       nobody outside the view is posed, distant people and traffic think less often, fewer cars around the player
+//             are rigid bodies, the minimap redraws 8 times a second, no rooms are built for doors a car drives past (the
+//             Lite fields below are read in character.js, peds.js, traffic.js, vehphys.js, vehicles.js, hud.js, hero.js;
+//             lod.js and inworld.js have their own Lite rows)
 import * as THREE from 'three';
 import { G } from '../g.js';
 import { QUALITY, presetPickers, gpuInfo } from './renderer.js';
