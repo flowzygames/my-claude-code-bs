@@ -179,7 +179,10 @@ export class Taxi {
     return out;
   }
   // the free cab the hail prompt is about: the nearest one in plain sight
-  hailable() { return this._onFoot() && !this.call && this.hailCab && !this.hailCab.removed ? this.hailCab : null; }
+  hailable() { return this._onFoot() && !this.call && this._near(this.hailCab, HAIL_R + 6) ? this.hailCab : null; }
+  // the scanned cab is still free and still close (the scan runs 5 times a second: a teleport or a respawn in between
+  // must not leave the prompt on a cab across town)
+  _near(v, r) { const P = G.player, d = v && v.ai; return !!v && !v.removed && !v.cab && !v.dead && !!d && d.mode === 'cruise' && !(d.panicT > 0) && !d.released && !v.passengers.length && hyp(v.x, v.z, P.x, P.z) < r; }
   _hailScan() {
     const P = G.player; let best = null, bd = HAIL_R;
     for (const v of this._freeCabs(HAIL_R, this._fc || (this._fc = []))) { const d = hyp(v.x, v.z, P.x, P.z); if (d >= bd) continue; if (d > 9 && !G.col.lineOfSight(P.x, P.y + 1.6, P.z, v.x, v.y + 1.1, v.z)) continue; bd = d; best = v; }
@@ -195,7 +198,7 @@ export class Taxi {
     this.stat.hails++;
     if (this.call) { G.hud.help(this.call.state === 'wait' ? 'Your cab is waiting at the kerb.' : 'Your cab is on its way.', 3); return true; }
     const why = this.why(); if (why) { G.hud.help(why, 4); return true; }
-    let v = this.hailCab && !this.hailCab.removed ? this.hailCab : null;
+    let v = this._near(this.hailCab, HAIL_FAR) ? this.hailCab : null;
     if (!v) { let bd = HAIL_FAR; for (const q of this._freeCabs(HAIL_FAR, this._fc || (this._fc = []))) { const d = hyp(q.x, q.z, P.x, P.z); if (d < bd && G.col.lineOfSight(P.x, P.y + 1.6, P.z, q.x, q.y + 1.1, q.z)) { bd = d; v = q; } } }
     if (!v) { G.hud.help({ kbm: 'No free cab in sight. Call one: [[phone]] opens the phone, then <b>Taxi</b>.', pad: 'No free cab in sight. Call one: [[phone]] opens the phone, then <b>Taxi</b>.', touch: 'No free cab in sight. Call one from the phone\'s <b>Taxi</b> tab.' }, 5); return true; }
     // face it, so the wave goes the right way
@@ -652,7 +655,7 @@ export class Taxi {
   _radio(dir) { const A = G.audio; if (!A || !A.nextStation) return; A.nextStation(dir); try { if (G.hud) G.hud.radioName(this._station(), A.station < 4 ? A.trackName() : ''); } catch (e) { /* ignore */ } this.ui.key = ''; }
   // fade out, the kerb at the far end, the clock moves on by the time the trip would have taken
   _skip(left, price) {
-    const r = this.ride, P = G.player; if (!r || r.skipping) return; r.skipping = true; this.stat.skips = (this.stat.skips || 0) + 1;
+    const r = this.ride, P = G.player; if (!r || r.skipping) return; r.skipping = true; r.skipT = 0; r.skipPrice = price; this.stat.skips = (this.stat.skips || 0) + 1;
     G.hud.fade(1, 0.45, () => {
       if (this.ride !== r) { G.hud.fade(0, 0.5); return; }
       const k = r.kerb, v = r.v;
@@ -724,6 +727,8 @@ export class Taxi {
       // the kerb side first (the right), then the side he got in on, then behind the cab
       for (const s of [-1, 1]) if (this._doorFree(v, s)) { side = s; break; }
       if (side) { this._door(v, side, _d); P.teleport(_d.x, _d.z, v.yaw + side * 0.6); }
+      // held up short of the kerb out in the lanes (a parked ambulance, a jam): he steps across onto the pavement, not into traffic
+      const k = r.kerb; if (k && (why === 'arrived' || why === 'short') && M.isRoad(P.x, P.z) !== 0) { const rr = right({ x: k.dx, z: k.dz }), al = (v.x - k.x) * k.dx + (v.z - k.z) * k.dz, lat = (v.x - k.x) * rr.x + (v.z - k.z) * rr.z; if (lat < -2.2) for (const w of [2.6, 3.4, 1.9]) { const px = k.x + k.dx * al + rr.x * w, pz = k.z + k.dz * al + rr.z * w; if (M.isRoad(px, pz) === 0 && !G.col.pointBlocked(px, pz, 0.32, M.groundHeight(px, pz) + 0.3, M.groundHeight(px, pz) + 1.6)) { P.teleport(px, pz, k.yaw); this.stat.toPavement = (this.stat.toPavement || 0) + 1; break; } } }
       else P.teleport(v.x - Math.sin(v.yaw) * (v.hl + 1), v.z - Math.cos(v.yaw) * (v.hl + 1), v.yaw);
       if (side && v.setRearDoor && why !== 'dodge') { v.setRearDoor(side, 1); setTimeout(() => { if (!v.removed) v.setRearDoor(side, 0); }, 650); }
     } else if (!P.dead) { P.teleport(P.x, P.z, P.yaw); }
@@ -751,7 +756,8 @@ export class Taxi {
     // the meter
     const dm = hyp(v.x, v.z, r.px, r.pz); if (dm < 30) r.cov += dm; r.px = v.x; r.pz = v.z;
     if (r.state === 'menu') { r.drv.halt(1e9); this._panel(); return; }
-    if (r.state === 'stopping') { r.drv.halt(1e9); if (v.speed < 0.8) this._arrive(r.stopFare); this._panel(); return; }
+    if (r.state === 'stopping') { r.drv.halt(1e9); r.stopT = (r.stopT || 0) + dt; if (v.speed < 0.8 || r.stopT > 6) this._arrive(r.stopFare); this._panel(); return; }
+    if (r.skipping) { r.skipT = (r.skipT || 0) + dt; if (r.skipT > 5) { this._log('skip timed out'); this._arrive(r.skipPrice || r.quote + (r.hurryPaid || 0)); if (G.hud) G.hud.fade(0, 0.4); return; } } // (the fade never came back: arrive anyway)
     if (r.state !== 'go' || r.skipping) { this._panel(); return; }
     let k = r.kerb; const dk = hyp(v.x, v.z, k.x, k.z), last = dk < 42; // (the last stretch is driven by the rules: round a stopped car, in to the kerb)
     // progress: a cab that cannot get on offers the skip for the fare alone
@@ -760,6 +766,7 @@ export class Taxi {
     if (r.still > 13 && r.still - dt <= 13) { this._route(r.drv, r.kerb, r.hurry ? HURRY : SPEED); r.drv.ignoreTraffic = true; r.pushAt = left; } // plan again
     if (r.pushAt != null && left < r.pushAt - 30) { r.pushAt = null; if (!r.hurry && !(r.scare > 0)) r.drv.ignoreTraffic = false; } // clear of it: back to the rules
     if (r.still > 24 && !r.skipFree) { r.skipFree = true; G.hud.help('The driver is stuck. <b>Skip the trip</b> for the fare alone, no extra.', 5); this.ui.key = ''; }
+    if (r.still > 70 && !this.dbgCam) { this._log('gave up: left', left); this._stopHere(); G.hud.help('The driver gives up: you pay for the distance so far.', 5); this._panel(); return; } // (never stuck in a cab that will not move)
     if (r.scare > 0) { r.scare -= dt; r.drv.ignoreTraffic = !last; r.drv.maxSpeed = last ? SPEED : HURRY; if (r.scare <= 0 && !r.hurry) { r.drv.ignoreTraffic = false; r.drv.maxSpeed = SPEED; } }
     else if (r.hurry) { r.drv.ignoreTraffic = !last; r.drv.maxSpeed = last ? SPEED : HURRY; }
     else if (r.pushAt != null && last) { r.pushAt = null; r.drv.ignoreTraffic = false; }
@@ -875,7 +882,7 @@ export class Taxi {
       if (this._onFoot() && (inp.hit('hail') || (this.hailCab && inp.lastDevice === 'touch' && inp.hit('action') && !P.findVehicle()))) this.hail();
       this.seedT -= dt; if (this.seedT <= 0) { this.seedT = 2.5; if (this._onFoot() && !this.call && !this.why()) { if (G.time - (this.seedAt || -99) > 13) { const n0 = this.stat.seeded; this._seed(); if (this.stat.seeded > n0) this.seedAt = G.time; } } }
       this._hints(dt);
-    } catch (e) { console.error(e); if (this.ride) try { this.end('error'); } catch (e2) { /* ignore */ } this.seq = null; }
+    } catch (e) { console.error(e); if (this.ride) try { this.end('error'); } catch (e2) { /* ignore */ } if (this.seq) try { this._abortSeq(); } catch (e3) { /* ignore */ } this.seq = null; if (!this.ride && P.riding === this) { P.riding = null; P.controlLocked = false; P.autoMove = null; P.ch.visible = true; } }
   }
   // a load, a new game, a respawn: nothing carries over
   reset() {
