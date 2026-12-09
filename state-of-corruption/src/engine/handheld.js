@@ -84,7 +84,7 @@ export class DynRes {
     if (this.justUp > 0) this.justUp--;
     if (this.grace > 0) { this.grace--; return; }
     if (this.pinned != null || (G.mode === 'cutscene' && !this.lite)) return;
-    if (fps < D.target * 0.92) { const step = fps < D.target * 0.75 ? 0.08 : 0.04; if (this.k > D.min) { this.k = Math.max(D.min, this.k - step); this._apply(); if (this.justUp > 0) this.fails++; } this.grace = 2; this.up = 0; }
+    if (fps < D.target * 0.92) { const step = this.lite && fps < D.target * 0.6 ? 0.16 : fps < D.target * 0.75 ? 0.08 : 0.04; /* Lite far below its target: straight toward the floor */ if (this.k > D.min) { this.k = Math.max(D.min, this.k - step); this._apply(); if (this.justUp > 0) this.fails++; } this.grace = 2; this.up = 0; }
     else if (fps >= D.target * 0.97 && this.k < 1) { this.up++; if (this.up >= 4 + this.fails * 4) { this.k = Math.min(1, this.k + 0.04); this._apply(); this.grace = 2; this.up = 0; this.justUp = 5; } } // a climb that fails soon after makes the next one wait longer
   }
 }
