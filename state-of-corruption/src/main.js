@@ -94,6 +94,10 @@ async function boot() {
     G.headlight = new THREE.SpotLight(0xfff0d8, 0, 60, 0.6, 0.55, 1.4); G.scene.add(G.headlight); G.scene.add(G.headlight.target);
   });
   console.log('world ready in', (performance.now() - t0).toFixed(0), 'ms');
+  // Lite and Low: the city's level-of-detail meshes are cut here, behind the bar. Cut over the first minutes of play
+  // instead (as the faster presets do, where it takes seconds), a machine slowed four times drew 2.5 times the triangles
+  // and twice the draw calls for nearly two minutes after the loading screen.
+  if (G.quality.level === 0 && G.gfx && G.gfx.buildLod) await stage('Drawing the skyline', 0.955, () => G.gfx.buildLod(painted, (k) => ld.set('Drawing the skyline', 0.955 + k * 0.015)));
   // Presets that draw straight to the screen (Lite, Low): the shaders of everything shown at the start are compiled here,
   // in the background where the browser can (KHR_parallel_shader_compile), so the bar keeps moving. Otherwise the first
   // frame compiles them all in one go: the longest freeze of the whole start on a slow machine.

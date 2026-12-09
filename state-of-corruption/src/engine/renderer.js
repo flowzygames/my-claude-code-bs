@@ -458,6 +458,14 @@ export function initRenderer() {
     tonemap(name) { if (post.m.fin) { post.m.fin.defines.TONEMAP = name; post.m.fin.needsUpdate = true; } },
     debugAO(on) { post.debugAO = !!on; },
     finishLod() { if (lod.city && !lod.city.done) lod.city.step(1e9); return !!(lod.city && lod.city.done); },
+    // Cut the city's level-of-detail meshes now, in slices, handing the page back to the browser between them (pause) so a
+    // loading bar keeps moving. The slow presets do this behind the loading screen (main.js): left to the first minutes of
+    // play, a few milliseconds a frame, every chunk not yet cut is drawn whole.
+    async buildLod(pause, onStep) {
+      lodStep(G.camera, 0); const L = lod.city; if (!L || L.done) return;
+      const n0 = L.queue.length || 1;
+      for (let i = 0; i < 5000 && !L.done; i++) { L.step(40); if (onStep) onStep(1 - L.queue.length / n0); await pause(); }
+    },
     // the height in pixels of the picture the scene is drawn into (screen-sized point sprites scale by it)
     get renderH() { return post.sceneRT ? post.sceneRT.height : G.renderer.domElement.height; },
     get renderW() { return post.sceneRT ? post.sceneRT.width : G.renderer.domElement.width; },
