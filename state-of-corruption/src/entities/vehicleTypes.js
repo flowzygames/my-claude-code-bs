@@ -216,7 +216,7 @@ function emitShell(sh, cls, body, glass, o = {}) {
     }
     if (o.liner && !m.glass && zm > o.liner[0] && zm < o.liner[1]) { // inner skin so the cabin is not see-through
       const t = 0.018, f = (P, Nn) => [P[0] - Nn[0] * t, P[1] - Nn[1] * t, P[2] - Nn[2] * t], g = (Nn) => [-Nn[0], -Nn[1], -Nn[2]];
-      body.part = sink.part === 7 || sink.part === 8 ? sink.part : 9; body.quad(f(D, nd), f(C, nc), f(B, nb), f(A, na), g(nd), g(nc), g(nb), g(na), o.linerM || LINER);
+      body.part = sink.part === 7 || sink.part === 8 || sink.part === 17 || sink.part === 18 ? sink.part : 9; body.quad(f(D, nd), f(C, nc), f(B, nb), f(A, na), g(nd), g(nc), g(nb), g(na), o.linerM || LINER);
     }
   }
   body.part = 0; if (glass) glass.part = 0;
@@ -460,6 +460,8 @@ function carGeo(s, lod) {
   };
   // door layout
   const zD0 = Math.min(cowl - 0.03, xf - ra - 0.07), zD2 = Math.max(deck + 0.1, xr + ra + 0.05), zB = st.doors === 4 ? zD0 - (zD0 - zD2) * 0.52 : Math.max(zD2, zD0 - 1.3), zCp = deck + st.cp, zAp = cowl - st.ap;
+  // back doors that open (four-door cars; a cab's fare gets in through one): the door runs from the B pillar to zD2, its window to zDR
+  const rearDoor = st.doors === 4 && !far && !s.bed && zB - zD2 > 0.5, zDR = Math.max(zD2, zCp);
   // ---- lower body
   const bz = stations([...archKeys(xf, ra, RS.arch), ...archKeys(xr, ra, RS.arch), ...roundKeys(hl, st.rcF, 1, RS.round), ...roundKeys(-hl, st.rcR, -1, RS.round), cowl - 0.002, cowl + 0.002, deck - 0.002, deck + 0.002, ...(s.bed ? [bedZ0 - 0.002, bedZ0 + 0.002, bedZ1 - 0.002, bedZ1 + 0.002] : []), ...(s.police ? [zD0, zD2] : []), ...(far ? [] : [hoodZ0, hoodZ1, zD0, zB, ...(hasBoot ? [bootZ0, bootZ1] : [])])], -hl, hl, RS.gap);
   const shB = buildShell(bz, sec, RS.nC, RS.nT, HARD);
@@ -470,11 +472,11 @@ function carGeo(s, lod) {
     if (st.cladding && reg === 0 && k === (hero ? 2 : 1) && (Math.abs(zm - xf) < ra + 0.16 || Math.abs(zm - xr) < ra + 0.16)) return CLAD;
     return PAINT;
   }, body, glass, { capF: s.police ? COP : PAINT, capR: s.police ? COP : PAINT, liner: far ? null : [s.bed ? bedZ0 : deck, cowl], linerM: LINER, under: far ? null : M(0x2a2b2e, 0.2),
-    part: far ? null : (reg, k, zm, xm, side) => (reg === 2 && k >= 1 && zm > hoodZ0 && zm < hoodZ1 ? 1 : hasBoot && reg === 2 && k >= 1 && zm > bootZ0 && zm < bootZ1 ? 2 : zm > zB && zm < zD0 && !(reg === 0 && k <= (hero ? 1 : 0)) ? (side > 0 ? 7 : 8) : 0) });
+    part: far ? null : (reg, k, zm, xm, side) => (reg === 2 && k >= 1 && zm > hoodZ0 && zm < hoodZ1 ? 1 : hasBoot && reg === 2 && k >= 1 && zm > bootZ0 && zm < bootZ1 ? 2 : zm > zB && zm < zD0 && !(reg === 0 && k <= (hero ? 1 : 0)) ? (side > 0 ? 7 : 8) : rearDoor && zm > zD2 && zm < zB && !(reg === 0 && k <= (hero ? 1 : 0)) ? (side > 0 ? 17 : 18) : 0) });
   wheelWell(body, sec, xf, wr, ra, 0.42, lod, st.cladding ? CLAD : DARK, yb); wheelWell(body, sec, xr, wr, ra, 0.42, lod, st.cladding ? CLAD : DARK, yb);
   body.box(s.W - 0.16, 0.05, s.L - 0.5, 0, yb + 0.045, 0, WELL);
   // ---- greenhouse
-  const gz = stations([zWT, zRT, zCp, zAp, ...(far ? [] : [zB]), ...(st.bpillar && !far ? [zB - 0.045, zB + 0.045] : []), ...(st.quarterGlass && !far ? [zD2 - 0.04, zD2 + 0.04] : [])], deck, cowl, RS.ggap);
+  const gz = stations([zWT, zRT, zCp, zAp, ...(far ? [] : [zB]), ...(st.bpillar && !far ? [zB - 0.045, zB + 0.045] : []), ...(st.quarterGlass && !far ? [zD2 - 0.04, zD2 + 0.04] : []), ...(rearDoor && !st.quarterGlass && zD2 > zCp + 0.08 ? [zD2] : [])], deck, cowl, RS.ggap);
   const shG = buildShell(gz, gsec, RS.gC, RS.gT);
   const roofM = PAINT, PILLAR = M(0x0c0c0e, 0.8), BELTTRIM = st.chrome ? CHROME : M(0x0c0c0e, 0.5), GL = st.privacy ? { ...GLASS, pm: st.privacy } : GLASS;
   const sun = st.sunroof && !far ? [zWT - 0.18, zWT - 0.85] : null;
@@ -485,8 +487,8 @@ function carGeo(s, lod) {
     if (zm > zAp || zm < zCp) return roofM;
     if (st.bpillar && !far && Math.abs(zm - zB) < 0.045) return PILLAR;
     if (st.quarterGlass && !far && Math.abs(zm - zD2) < 0.04) return PILLAR;
-    return GW(zm > zB && zm < zAp ? (side > 0 ? 3 : 4) : (side > 0 ? 7 : 8), zm < zB ? GL : GLASS);
-  }, body, glass, { liner: far ? null : [deck, cowl], linerM: LINER, glassAs: M(0x0a1016, 1), part: far ? null : (reg, k, zm, xm, side) => (reg === 0 && zm > zB + 0.05 && zm < zAp ? (side > 0 ? 7 : 8) : 0) });
+    return GW(zm > zB && zm < zAp ? (side > 0 ? 3 : 4) : rearDoor && zm > zDR && zm < zB ? (side > 0 ? 17 : 18) : (side > 0 ? 7 : 8), zm < zB ? GL : GLASS); // 17/18: the back door's window (swings with it)
+  }, body, glass, { liner: far ? null : [deck, cowl], linerM: LINER, glassAs: M(0x0a1016, 1), part: far ? null : (reg, k, zm, xm, side) => (reg === 0 && zm > zB + 0.05 && zm < zAp ? (side > 0 ? 7 : 8) : rearDoor && reg === 0 && zm > zDR && zm < zB - 0.05 ? (side > 0 ? 17 : 18) : 0) });
   // lamp anchor points for glow sprites
   const tipF = sec(hl), tipR = sec(-hl), wF = tipF.sx((tipF.yLow + tipF.yC) / 2), wR = tipR.sx((tipR.yLow + tipR.yC) / 2);
   const fy1 = tipF.yC + tipF.r * 0.55, fy0 = tipF.yLow, ry1 = tipR.yC + tipR.r * 0.5, ry0 = tipR.yLow, zf = hl + 0.004, zr = -hl - 0.004;
@@ -640,8 +642,8 @@ function carGeo(s, lod) {
     for (const z of lines) { const p = sec(z); sidePatch(body, sec, z - 0.005, z + 0.005, p.yLow + 0.11, beltAt(z) - 0.02, SEAM, { nz: 1, ny: hero ? 6 : 3, off: 0.003 }); }
     const hM = st.chrome ? CHROME : PAINT;
     for (const z of st.doors === 4 ? [zB + 0.1, zD2 + 0.1] : [zB + 0.1]) {
-      if (hero) for (const sd of [1, -1]) { body.part = z === zB + 0.1 ? (sd > 0 ? 7 : 8) : 0; const y = beltAt(z) - 0.135, p0 = surfSide(sec(z + 0.085), y, z + 0.085, sd); sidePatch(body, sec, z, z + 0.17, y - 0.024, y + 0.02, M(0x08080a, 0.3), { side: sd, nz: 2, ny: 1, off: 0.003 }); body.rbox(0.035, 0.03, 0.16, 0.012, p0[0] + sd * 0.008, y, z + 0.085, hM, 0, sd * 0.02, 0, 4); }
-      else for (const sd of [1, -1]) { body.part = z === zB + 0.1 ? (sd > 0 ? 7 : 8) : 0; sidePatch(body, sec, z, z + 0.17, beltAt(z) - 0.15, beltAt(z) - 0.118, hM, { side: sd, nz: 1, ny: 1, off: 0.016 }); }
+      if (hero) for (const sd of [1, -1]) { body.part = z === zB + 0.1 ? (sd > 0 ? 7 : 8) : rearDoor ? (sd > 0 ? 17 : 18) : 0; const y = beltAt(z) - 0.135, p0 = surfSide(sec(z + 0.085), y, z + 0.085, sd); sidePatch(body, sec, z, z + 0.17, y - 0.024, y + 0.02, M(0x08080a, 0.3), { side: sd, nz: 2, ny: 1, off: 0.003 }); body.rbox(0.035, 0.03, 0.16, 0.012, p0[0] + sd * 0.008, y, z + 0.085, hM, 0, sd * 0.02, 0, 4); }
+      else for (const sd of [1, -1]) { body.part = z === zB + 0.1 ? (sd > 0 ? 7 : 8) : rearDoor ? (sd > 0 ? 17 : 18) : 0; sidePatch(body, sec, z, z + 0.17, beltAt(z) - 0.15, beltAt(z) - 0.118, hM, { side: sd, nz: 1, ny: 1, off: 0.016 }); }
       body.part = 0;
     }
     if (st.chrome) { sidePatch(body, sec, xr + ra + 0.02, xf - ra - 0.02, yb + 0.125, yb + 0.155, CHROME, { ny: 1, off: 0.008 }); }
@@ -723,7 +725,7 @@ function carGeo(s, lod) {
   }
   const wheelW = clamp(wr * 0.72, 0.21, 0.31), wx = W2 - wheelW * 0.5 - 0.035 - Math.max(st.flareF, st.flareR) * 0.3;
   return { body: body.build(), glass: glass && glass.n ? glass.build() : null, tris: body.tris + (glass ? glass.tris : 0), wheels: [[wx, xf, true], [-wx, xf, true], [wx, xr, false], [-wx, xr, false]], head: headPts, tail: tailPts, bar: barPts, wheelW, rim: st.rim, rimDark: !!st.rimDark, seats, cabin, steer: [seatX, belt - 0.06, cowl - 0.52], kind: 'car', shadowL: s.L, shadowW: s.W,
-    hinge: [HAt(hoodZ0) - 0.01, hoodZ0, HAt(bootZ1) - 0.01, bootZ1], axles: [xf, xr], caliper: CALIPER[s.id] ?? 0x3a3c40, bumpY: [(bumpBot + bumpTop) / 2, ry0 + 0.1], doorZ: [zD0, zB, wAt(zD0) - 0.03], dims: [s.H, yb],
+    hinge: [HAt(hoodZ0) - 0.01, hoodZ0, HAt(bootZ1) - 0.01, bootZ1], axles: [xf, xr], caliper: CALIPER[s.id] ?? 0x3a3c40, bumpY: [(bumpBot + bumpTop) / 2, ry0 + 0.1], doorZ: [zD0, zB, wAt(zD0) - 0.03], rearDoor: rearDoor ? [zB, zDR - 0.01, zD2] : null, dims: [s.H, yb],
     frame: { s, st, hl, W2, yb, wr, ra, xf, xr, cowl, deck, zWT, zRT, roof, belt, beltAt, sec, gsec, gwAt, RAt, HAt, fy0, fy1, fh, ry0, ry1, rh, wF, wR, hy0, ty0, bumpTop, bumpBot, bumpTopR, hoodZ0, hoodZ1, bootZ0, bootZ1, hasBoot, zD0, zB, floorY, seatZ, hipY, roofIn } };
 }
 

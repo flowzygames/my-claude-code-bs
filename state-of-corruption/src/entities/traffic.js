@@ -60,7 +60,7 @@ function goingNowhere(o) { const a = o.ai; return o.dead || o.parked || !o.drive
 // on arcs. Returns [{x,z,v}] from (ax,az) to (bx,bz) or null.
 export function laneRouteBetween(ax, az, bx, bz, opts = {}) {
   const a = M.nearestNode(ax + (opts.fx || 0) * 14, az + (opts.fz || 0) * 14), b = M.nearestNode(bx, bz);
-  const p = M.findPath(a, b); if (!p) return null;
+  const p = opts.path || M.findPath(a, b); if (!p) return null; // (opts.path: the caller's own list of junctions, game/taxi.js)
   const off = (cls) => (opts.lane === 'out' ? M.LANE_OFFSETS[cls][M.LANE_OFFSETS[cls].length - 1] : M.LANE_OFFSETS[cls][0]) * (opts.offK ?? 1);
   // skip the first node if we are already past it toward the second, and the last if the goal lies before it
   let s = 0, e = p.length;

@@ -75,6 +75,7 @@ const _r = {};
 // metres from the room corner) and things already in world space pass through untouched. Points get their level's y.
 export function xformData(obj, regs, inSrc, seen = new Set()) {
   if (!obj || typeof obj !== 'object' || seen.has(obj)) return;
+  if ((typeof Node !== 'undefined' && obj instanceof Node) || obj === window) return; // (a page element reached through some live object: never walk into the DOM)
   if (obj.isObject3D || obj.isMaterial || obj.isBufferGeometry || obj.purged !== undefined || ('q' in obj && 'dead' in obj && 'y1' in obj)) return; // three.js objects, collider boxes
   seen.add(obj);
   if (Array.isArray(obj)) {

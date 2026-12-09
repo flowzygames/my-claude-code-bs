@@ -269,14 +269,14 @@ export class PadNav {
   // HUD legend: what the d-pad does right now (inside a shop: the shop's tools)
   _legend(dt) {
     const inp = G.input, P = G.player, H = G.hud;
-    const show = inp.lastDevice === 'pad' && P && G.mode === 'play' && H && H.visible && !H.cinema && !H.phoneOpen && !(G.menus && G.menus.open) && !P.dead && !(G.shops && G.shops.ui && G.shops.ui.open);
+    const show = inp.lastDevice === 'pad' && P && G.mode === 'play' && H && H.visible && !H.cinema && !H.phoneOpen && !(G.menus && G.menus.open) && !P.dead && !(G.shops && G.shops.ui && G.shops.ui.open) && !(G.taxi && (G.taxi.ride || G.taxi.seq)); // (in the back of a cab the ride panel names the buttons)
     let key = '';
     const lab = { UP: '', DOWN: '', LEFT: '', RIGHT: '' };
     if (show) {
       const dp = inp.dpadMap(), items = P.items || new Set(), inShop = !!(G.shops && G.shops.inside);
       for (const k in dp) {
         const a = dp[k]; let t = PAD_ACT_NAMES[a] || '';
-        if (a === 'mask' && !items.has('mask')) t = ''; if (a === 'jam' && !items.has('jammer')) t = '';
+        if (a === 'mask' && !items.has('mask')) t = ''; if (a === 'jam' && !items.has('jammer')) t = ''; if (a === 'hail' && !(G.taxi && G.taxi.hailable())) t = '';
         if (a === 'mask' && items.has('mask')) t = P.ch && P.ch.look && P.ch.look.mask ? 'Mask off' : 'Mask on';
         if (a === 'sub') t = G.missions.active && G.missions.active.id === 'taxi' ? 'End shift' : 'Taxi job';
         if (a === 'camera') t = P.inVehicle ? 'Camera' : 'Shoulder';

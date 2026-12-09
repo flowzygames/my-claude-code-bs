@@ -32,6 +32,7 @@ const CRIMES = {
   killCop: { stars: 3, heat: 2.6, witness: 1, tier: 'serious', label: 'Officer down' },
   explosion: { stars: 3, heat: 2.5, witness: 1, tier: 'serious', loud: true, label: 'Explosion' },
   trespass: { stars: 2, heat: 1.5, witness: 1, tier: 'serious', label: 'Restricted area' },
+  fareDodge: { stars: 1, heat: 0.3, witness: 0, tier: 'minor', warn: true, label: 'Fare evasion' }, // the cabbie is the witness (game/taxi.js)
 };
 // what a phoned-in kind (peds.js callCops) means
 const CALL_KIND = { gunfire: 'shooting', body: 'murder' };
