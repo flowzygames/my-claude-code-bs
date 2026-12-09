@@ -1251,7 +1251,15 @@ function rayObbLocal(ox, oy, oz, dx, dy, dz, v) {
 }
 void isWater;
 
-function flush(m, c) { if (!m) return; m.count = c; if (!c) return; m.instanceMatrix.needsUpdate = true; const u = m.userData; for (const k in u) { const a = u[k]; if (a && a.isBufferAttribute) a.needsUpdate = true; } }
+// An instanced attribute goes to the GPU again only when the part of it that is drawn changed since the last upload (a
+// hash of its words): a street of parked cars, and the paint / damage / mod attributes of nearly every car, are the same
+// frame after frame, and each upload is a call into the driver (about seventy a frame before).
+function dirty(a, n) {
+  const w = a._w || (a._w = new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length)); let h = 2166136261 ^ n;
+  for (let i = 0; i < n; i++) h = Math.imul(h ^ w[i], 16777619);
+  if (a._h === h) return false; a._h = h; return true;
+}
+function flush(m, c) { if (!m) return; m.count = c; if (!c) return; if (dirty(m.instanceMatrix, c * 16)) m.instanceMatrix.needsUpdate = true; const u = m.userData; for (const k in u) { const a = u[k]; if (a && a.isBufferAttribute && dirty(a, c * a.itemSize)) a.needsUpdate = true; } }
 
 // Visible damage. A wrapper around Vehicle.impact records where the body was struck: corner dents, a bonnet or boot torn open,
 // a bumper hanging off one end and windows that crack and then go. Purely visual; physics and health are untouched.

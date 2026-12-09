@@ -384,7 +384,10 @@ class PropSet {
     const done = (im, n, b) => {
       if (!im) return;
       im.count = n; im.visible = n > 0;
-      if (n) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.boundingSphere.center.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2); im.boundingSphere.radius = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2 + 0.01; }
+      if (n) { // (only the instances in use go to the GPU, not the whole city's worth the buffer was sized for)
+        const a = im.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, n * 16); a.needsUpdate = true;
+        const c = im.instanceColor; if (c) { c.clearUpdateRanges(); c.addUpdateRange(0, n * 3); c.needsUpdate = true; }
+        im.boundingSphere.center.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2); im.boundingSphere.radius = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2 + 0.01; }
     };
     done(hi, nh, bb); if (this.lo) done(this.lo, nl, bl); done(sh, ns, bs);
     return nh + nl;

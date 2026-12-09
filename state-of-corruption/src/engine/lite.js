@@ -128,7 +128,7 @@ class LiteLights {
 // everything under it is brought up to date. Cameras and other classes with their own updateMatrixWorld keep it.
 const BASE = THREE.Object3D.prototype.updateMatrixWorld;
 function walk(o, force) {
-  if (o.visible === false) { o.matrixWorldNeedsUpdate = true; return; }
+  if (o.visible === false) { if (o.matrixWorldNeedsUpdate === false) o.matrixWorldNeedsUpdate = true; return; }
   if (o.updateMatrixWorld !== BASE) { o.updateMatrixWorld(force); return; }
   if (o.matrixAutoUpdate) o.updateMatrix();
   if (o.matrixWorldNeedsUpdate || force) {

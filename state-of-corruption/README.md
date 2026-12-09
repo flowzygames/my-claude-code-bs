@@ -97,6 +97,23 @@ Inside a shop R3 shouts at the clerk. View opens the map, Menu pauses.
 
 The hosted page runs inside another site's frame, and browsers may hide controllers from embedded pages. If the pad does nothing there, the title screen says so; use the standalone file instead.
 
+## Chromebooks and slow laptops
+
+**Lite** is the graphics preset below Low, made for a school Chromebook: a Celeron, Pentium Silver, N100 or MediaTek chip, an integrated GPU, 4 GB of memory and a 1366×768 screen. With **Graphics quality** on **Auto** it is picked for every Chromebook (except one with a strong GPU, 8 GB and eight threads), and for a laptop or desktop without a touch screen that has 4 GB of memory or less, or four threads or fewer, and a weak integrated or software GPU. It is also in the Settings list and at `?q=lite`. A Chromebook that was set to Low, Medium, High or Ultra by hand before Lite existed is moved to Auto once, with a note on screen; pick another preset in Settings to go back.
+
+What Lite changes, largest saving first:
+
+- **Pixels.** One pass straight to the screen at about half a megapixel (943×530 on a 1366×768 screen), stretched to the window by the browser. No multisampling, no shadow maps, no post-processing chain. The resolution controller the Handheld preset uses holds the frame rate chosen in **Settings › Frame rate** (Performance: 40 fps from 0.38 MP; Balanced, the default: 30 fps from 0.5 MP; Quality: 24 fps from 0.72 MP) by dropping to 60 % of that (70 % on Quality) and climbing back when there is headroom.
+- **Lights.** Every lit pixel used to loop over the seventeen point and spot lights that exist for cutscenes, interiors, torches and muzzle flashes, nearly all of them dark at any moment, and every shader re-sent them for every material. Lite keeps those lights off the renderer's list and copies the few that matter near the camera into a fixed set of stand-ins: three point lights and one spot light.
+- **The scene graph.** World matrices are updated only for what is shown, the detailed meshes of city cells that are not shown wait under one hidden group, and whole cells outside the view or past the far plane draw nothing, near or far.
+- **Distance.** Fog and the far plane at 380 m (Low: 800 m); the detailed city within 95 m; props, cars and people drawn nearer and simpler; hair out to 34 m, hats and garment shells to 20 m; nobody outside the view is posed or drawn. The close-up heads of the cast appear in cutscenes only, two at a time.
+- **Density.** Eight cars in traffic, eight pedestrians and six parked cars around the player, with shorter spawn and despawn distances, four street animals, and rooms that are not built for the doors a car drives past. Missions still spawn everything they need.
+- **Simulation.** Fewer of the cars around the player are full rigid bodies (the player's own car and its physics step are the same on every preset), distant traffic and pedestrians think less often, and the minimap redraws eight times a second.
+
+Start-up builds the city in stages behind a loading screen with a progress bar, so a slow machine shows what it is doing instead of a frozen tab.
+
+To read a number off a friend's machine: **Settings › Performance overlay › On** puts one line at the top left of the screen, for example `Lite (auto) · render 943x530 → window 1366x768 · 31 fps · target 30 · scale 100% · sim 6.4 ms · draw 9.8 ms`: the preset (and whether Auto picked it), the size the scene is drawn at and the window it is stretched to, the frame rate, the controller's target and current scale, and the time the simulation and the renderer's own code took per frame over the last half second.
+
 ## What is in it
 
 **The city.** About five square kilometres, generated at start-up, with recessed windows and lit rooms behind the glass, shop fronts you can see into, fire escapes, awnings, street furniture and trees: the glass towers of the Crown District, Midtown, the Narrows, Azure Beach with its pier and Ferris wheel, the suburbs of Vista Heights and Eastbrook, the Ironside industrial belt, a container port with gantry cranes and a moored freighter, the Halloran suspension bridge, and Port Valencia International on Calloway Island. Day and night run on a 24-minute cycle with clear skies, overcast, rain, thunderstorms and fog.
@@ -143,7 +160,7 @@ The source is plain ES modules bundled with esbuild; three.js is the only runtim
 | `src/entities/` | Characters, player, vehicles, traffic, pedestrians, police, combat, particles, camera |
 | `src/game/` | Mission framework, story, side activities, economy and shops, interiors, saves |
 | `src/ui/` | HUD, minimap and GPS, menus, controller navigation (`padnav.js`) and button glyphs (`glyphs.js`) |
-| `src/engine/` | Renderer, post-processing and quality presets, input, rumble, the handheld preset, audio, music and voice playback |
+| `src/engine/` | Renderer, post-processing and quality presets, input, rumble, the handheld preset, the Lite preset (`lite.js`), audio, music and voice playback |
 | `tools/voices/` | Script extraction, casting and the recorder that builds `voice/` |
 
 ### Re-recording the voices
@@ -172,6 +189,6 @@ New screens get controller navigation by registering with `G.padnav.register({ i
 
 ## Notes
 
-- Graphics quality is chosen automatically and can be changed in Settings. Phones start on a sharp, shadowed preset and the game steps resolution and effects down on its own if the frame rate stays low.
+- Graphics quality is chosen automatically and can be changed in Settings. Phones start on a sharp, shadowed preset and the game steps resolution and effects down on its own if the frame rate stays low. Chromebooks and other weak laptops start on Lite (see [Chromebooks and slow laptops](#chromebooks-and-slow-laptops)).
 - Sound starts after the first click or tap, as browsers require. On an iPhone it plays even with the ring switch on silent.
 - This is an original work. Port Valencia, its people, brands and radio stations are fictional.

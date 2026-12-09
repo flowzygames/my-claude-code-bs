@@ -25,7 +25,7 @@ import { loadSettingsEarly } from './game/save.js';
 import './engine/handheld.js'; // the Handheld preset and its picker (graphics on Auto on a Legion Go or Steam Deck)
 import './engine/lite.js'; // the Lite preset and its picker (graphics on Auto on a Chromebook or another weak laptop)
 
-let last = 0, fpsAcc = 0, fpsN = 0, simAcc = 0, drawAcc = 0;
+let last = 0, fpsAcc = 0, fpsN = 0, simAcc = 0, drawAcc = 0, bootLd = null, bootN = 0;
 G.fps = 60;
 
 // The loading screen, shown before anything is built (the one Menus makes arrives too late to be painted), with the stage
@@ -49,7 +49,7 @@ const painted = () => new Promise((res) => {
 
 async function boot() {
   const ld = bootScreen(), T = typeof window !== 'undefined' && window.__TEST, tAll = performance.now();
-  const stage = async (text, k, fn) => { ld.set(text, k); await painted(); const t = performance.now(); fn(); if (T) console.log('[t] boot: ' + text + ' ' + (performance.now() - t).toFixed(0) + ' ms' + (performance.memory ? ', heap ' + (performance.memory.usedJSHeapSize / 1048576).toFixed(0) + ' MB' : '')); };
+  const stage = async (text, k, fn) => { ld.set(text, k); await painted(); const t = performance.now(); await fn(); if (T) console.log('[t] boot: ' + text + ' ' + (performance.now() - t).toFixed(0) + ' ms' + (performance.memory ? ', heap ' + (performance.memory.usedJSHeapSize / 1048576).toFixed(0) + ' MB' : '')); };
   loadSettingsEarly();
   if (G.liteMigrate) G.liteMigrate(); // a Chromebook left on Low / Medium / High by hand meets Lite once (lite.js)
   try { const q = window.__QUALITY || new URLSearchParams(location.search).get('q'); if (q) G.settings.quality = q; } catch (e) { /* ignore */ }
@@ -94,8 +94,19 @@ async function boot() {
     G.headlight = new THREE.SpotLight(0xfff0d8, 0, 60, 0.6, 0.55, 1.4); G.scene.add(G.headlight); G.scene.add(G.headlight.target);
   });
   console.log('world ready in', (performance.now() - t0).toFixed(0), 'ms');
+  // Presets that draw straight to the screen (Lite, Low): the shaders of everything shown at the start are compiled here,
+  // in the background where the browser can (KHR_parallel_shader_compile), so the bar keeps moving. Otherwise the first
+  // frame compiles them all in one go: the longest freeze of the whole start on a slow machine.
+  if (!G.quality.post && G.renderer.compileAsync) await stage('Warming up the graphics', 0.97, async () => {
+    try {
+      if (G.litePre) G.litePre(G.camera, 0); // (Lite's stand-in lights are in place before the shaders are generated for them)
+      const seen = new Set(), shown = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+      const some = { traverseVisible() {}, traverse(fn) { G.scene.traverse((o) => { const m = o.material; if (!m || Array.isArray(m) || seen.has(m) || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; if (!(o.isInstancedMesh || (o.geometry && o.geometry.isInstancedBufferGeometry) || shown(o))) return; seen.add(m); fn(o); }); } };
+      await Promise.race([G.renderer.compileAsync(some, G.camera, G.scene), new Promise((res) => setTimeout(res, 30000))]);
+    } catch (e) { console.warn('shader warm-up skipped', e); }
+  });
   if (T) console.log('[t] boot: total ' + (performance.now() - tAll).toFixed(0) + ' ms');
-  ld.done();
+  bootLd = ld; // (taken down by frame() once the first frames are on screen)
   if (G.onReady) G.onReady();
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play' && G.menus) G.menus.pause(); });
@@ -125,6 +136,7 @@ function frame(now) {
   // while the pause map is open it draws instead of the paused world (worldmap.js)
   const t1 = performance.now(); if (!G.noRender) { if (G.worldmap && G.worldmap.active) G.worldmap.render(dt); else render(dt); } { const ms = performance.now() - t1; drawAcc += ms; G.perfDraw = (G.perfDraw || 0) * 0.95 + ms * 0.05; } // G.noRender: headless behaviour tests skip drawing
   inp.endFrame();
+  if (bootLd && ++bootN >= 2) { bootLd.done(); bootLd = null; }
 }
 
 function step(dt) {
