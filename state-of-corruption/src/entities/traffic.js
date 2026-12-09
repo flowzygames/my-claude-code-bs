@@ -60,7 +60,12 @@ function goingNowhere(o) { const a = o.ai; return o.dead || o.parked || !o.drive
 // on arcs. Returns [{x,z,v}] from (ax,az) to (bx,bz) or null.
 export function laneRouteBetween(ax, az, bx, bz, opts = {}) {
   const a = M.nearestNode(ax + (opts.fx || 0) * 14, az + (opts.fz || 0) * 14), b = M.nearestNode(bx, bz);
-  const p = M.findPath(a, b); if (!p) return null;
+  let p = M.findPath(a, b); if (!p) return null;
+  // opts.noUturn (taxis): never straight back the way we came at the first junction; round the block instead
+  if (opts.noUturn && p.length > 1 && (Math.sign(p[1].x - p[0].x) * (opts.fx || 0) + Math.sign(p[1].z - p[0].z) * (opts.fz || 0)) < -0.7) {
+    let best = null; for (const l of a.links) { if (!l) continue; const m = M.nodes.get(l.to); if (!m || m === p[1]) continue; const q = M.findPath(m, b); if (!q || q[1] === a || (best && q.length + 1 >= best.length)) continue; best = [a, ...q]; }
+    if (best) p = best;
+  }
   const off = (cls) => (opts.lane === 'out' ? M.LANE_OFFSETS[cls][M.LANE_OFFSETS[cls].length - 1] : M.LANE_OFFSETS[cls][0]) * (opts.offK ?? 1);
   // skip the first node if we are already past it toward the second, and the last if the goal lies before it
   let s = 0, e = p.length;

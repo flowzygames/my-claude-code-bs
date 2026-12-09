@@ -83,10 +83,15 @@ function kerbAt(k, o) { const t = k.t + o; if (t < k.lo - 0.01 || t > k.hi + 0.0
 function spotClear(x, z, r, ignore) { for (const o of G.vehicles.list) { if (o === ignore || o.removed || (o.speed > 2 && !o.parked)) continue; const rr = r + o.hl; if ((o.x - x) ** 2 + (o.z - z) ** 2 < rr * rr) return false; } return true; }
 export function kerbFree(k, ignore = null) {
   if (!k || !G.vehicles) return k;
-  const free = (q) => spotClear(q.x + q.dx * 2, q.z + q.dz * 2, 0.6, ignore) && spotClear(q.x - q.dx * 2, q.z - q.dz * 2, 0.6, ignore) && spotClear(q.x - q.dx * 5, q.z - q.dz * 5, 0, ignore) && M.isRoad(q.x, q.z) !== 0;
-  for (const o of [0, 2.5, -2.5]) { const q = kerbAt(k, o); if (q && free(q)) return q; }
+  const free = (q) => spotClear(q.x + q.dx * 2.6, q.z + q.dz * 2.6, 0.6, ignore) && spotClear(q.x - q.dx * 2, q.z - q.dz * 2, 0.6, ignore) && spotClear(q.x - q.dx * 5, q.z - q.dz * 5, 0, ignore) && M.isRoad(q.x, q.z) !== 0;
+  // the player himself, when he is standing in the road where the cab would pull in (just out of another cab, say):
+  // the cab stops in the lane beside him, or short of him when he is out in the lane as well
+  const P = G.player, r = right({ x: k.dx, z: k.dz }), sh = k.off - k.lane, pa = P && !P.inVehicle ? (P.x - k.x) * k.dx + (P.z - k.z) * k.dz : 99, pl = P ? (P.x - k.x) * r.x + (P.z - k.z) * r.z : 99;
+  const inKerb = Math.abs(pa) < 8 && pl > -1.7 && pl < 1.35, inLane = Math.abs(pa) < 8 && Math.abs(pl + sh) < 1.7;
+  if (inLane) { const q = kerbAt(k, Math.max(k.lo - k.t, Math.min(0, pa - 5.4))); if (q) return inKerb ? dblOf(q) : (free(q) ? q : dblOf(q)); }
+  if (!inKerb) for (const o of [0, 2.5, -2.5]) { const q = kerbAt(k, o); if (q && free(q)) return q; }
   const dbl = dblOf(k);
-  if (spotClear(dbl.x + k.dx * 1.5, dbl.z + k.dz * 1.5, 0.2, ignore) && spotClear(dbl.x - k.dx * 1.5, dbl.z - k.dz * 1.5, 0.2, ignore)) return dbl;
+  if (inKerb || (spotClear(dbl.x + k.dx * 1.5, dbl.z + k.dz * 1.5, 0.2, ignore) && spotClear(dbl.x - k.dx * 1.5, dbl.z - k.dz * 1.5, 0.2, ignore))) return dbl;
   for (const o of [5, -5, 7.5, 10, -7.5, 12.5, 15]) { const q = kerbAt(k, o); if (q && free(q)) return q; }
   return dbl;
 }
@@ -150,6 +155,7 @@ export class Taxi {
   _onFoot() { const P = G.player; return !!P && G.mode === 'play' && !P.dead && !P.inVehicle && P.state === 'foot' && !P.interior && !P.controlLocked && !this.ride && !this.seq && !(G.hud && (G.hud.phoneOpen || G.hud.cinema)) && !(G.menus && G.menus.open) && !(G.shops && (G.shops.inside || (G.shops.ui && G.shops.ui.open))); }
   // a short history of what the cabs did (tests and bug reports read G.taxi.stat.trace)
   _log(...a) { const t = this.stat.trace || (this.stat.trace = []); t.push((G.time || 0).toFixed(1) + ' ' + a.map((x) => (typeof x === 'number' ? +x.toFixed(1) : x)).join(' ')); if (t.length > 80) t.shift(); }
+  _why(tag, v, d, k) { const w = d.wps[0], s = (k.x - v.x) * k.dx + (k.z - v.z) * k.dz, lat = (k.x - v.x) * k.dz - (k.z - v.z) * k.dx; this._log(tag, 's', s, 'lat', lat, 'sp', v.speed, 'halt', d.haltT > 0 ? 1 : 0, 'wps', d.wps.length, w ? 'w0 ' + Math.round((w.x - v.x) * k.dx + (w.z - v.z) * k.dz) + '/' + Math.round((w.x - v.x) * k.dz - (w.z - v.z) * k.dx) : '', 'lead', d.lead ? (d.lead.type || 'ped') + ' ' + Math.round(d.leadGap) + (d.lead.parked ? ' parked' : '') : '-', 'rev', d.revT > 0 ? 1 : 0, 'held', d.held ? 1 : 0, 'vDes', d.vDes || 0, 'stuck', d.stuckT || 0, d.stuckN || 0, 'thr', v.throttle || 0, 'brk', v.brakeIn || 0, 'yawErr', wrapAngle(Math.atan2(k.dx, k.dz) - v.yaw), k.dbl ? 'dbl' : 'kerb'); }
   _say(ped, key) { if (ped && ped.say && !ped.dead && !ped.removed) ped.say(pick(SAY[key] || [key]), true); }
 
   // ================================================================ the phone
@@ -169,7 +175,7 @@ export class Taxi {
   // every free cab near the player (cruising with a driver, not busy, not spooked)
   _freeCabs(r, out = []) {
     out.length = 0; const P = G.player, T = G.traffic; if (!T) return out;
-    for (const d of T.drivers) { const v = d.v; if (v.type !== 'cabbie' || v.removed || v.cab || d.mode !== 'cruise' || d.out || d.bailed || d.fare || d.panicT > 0 || d.released) continue; const p = v.driver; if (!p || p === 'player' || p.dead || v.dead || v.owner === 'police' || v.mission) continue; if (hyp(v.x, v.z, P.x, P.z) < r) out.push(v); }
+    for (const d of T.drivers) { const v = d.v; if (v.type !== 'cabbie' || v.removed || v.cab || d.mode !== 'cruise' || d.out || d.bailed || d.fare || d.panicT > 0 || d.released) continue; const p = v.driver; if (!p || p === 'player' || p.dead || v.dead || v.owner === 'police' || v.mission || v.passengers.length) continue; if (hyp(v.x, v.z, P.x, P.z) < r) out.push(v); }
     return out;
   }
   // the free cab the hail prompt is about: the nearest one in plain sight
@@ -177,10 +183,10 @@ export class Taxi {
   _hailScan() {
     const P = G.player; let best = null, bd = HAIL_R;
     for (const v of this._freeCabs(HAIL_R, this._fc || (this._fc = []))) { const d = hyp(v.x, v.z, P.x, P.z); if (d >= bd) continue; if (d > 9 && !G.col.lineOfSight(P.x, P.y + 1.6, P.z, v.x, v.y + 1.1, v.z)) continue; bd = d; best = v; }
-    this.hailCab = best;
+    this.hailCab = best; this.hailOk = !!best && !this.why();
   }
   // the context prompt with a free cab in sight (hud.js), and the same on a pad's d-pad legend (padnav.js)
-  hailPrompt(K) { const v = this.hailable(); if (!v || this.why()) return ''; return `${K('hail')} Hail the cab`; }
+  hailPrompt(K) { return this.hailable() && this.hailOk ? `${K('hail')} Hail the cab` : ''; }
   padHail() { const P = G.player, S = G.shops; if (!P || P.inVehicle || P.interior) return false; if (P.items && P.items.has('jammer') && S && S.near && S.back) { try { if (S.near.some((s) => { const b = S.back(s); return b && hyp(b.ex, b.ez, P.x, P.z) < 14; })) return false; } catch (e) { /* ignore */ } } return true; }
   // the hail button: a whistle and a wave, and the nearest free cab that can see it pulls over
   hail() {
@@ -277,14 +283,14 @@ export class Taxi {
   cancel(msg = null, keep = false) {
     const c = this.call; if (!c) return; this.call = null;
     if (c.blip) G.markers.removeBlip(c.blip);
-    if (c.v && !c.v.removed) { if (c.drv) { c.drv.onShotCb = null; } if (!keep) this._release(c.v, c.drv, c.ped); else c.v.cab = null; }
+    if (c.v && !c.v.removed) { if (c.drv) { c.drv.onShotCb = null; } if (!keep) this._release(c.v, c.drv, c.ped); else { c.v.cab = null; c.v.hazard = false; if (c.v.driver !== 'player') { c.v.persist = false; if (c.ped && !c.ped.removed && !c.ped.dead) c.ped.persist = false; } } }
     if (msg) G.hud.help(msg, 4);
   }
   // a cab is ours now (made for the call, or hailed out of the traffic): a brisk driver, a blip, a watch for gunfire
   _adopt(c, kind) {
     const v = c.v, drv = c.drv, ped = c.ped; ped.cabbie = true; ped.persist = true;
     v.taxiFree = false; v.cab = kind; v.persist = true; drv.fare = null;
-    drv.aMax = Math.max(drv.aMax, 3); drv.T = Math.min(drv.T, 1.15); drv.speedMul = Math.max(drv.speedMul, 1); drv.s0 = Math.min(drv.s0, 2);
+    drv.aMax = Math.max(drv.aMax, 3); drv.T = Math.min(drv.T, 1.15); drv.speedMul = Math.max(drv.speedMul, 1); drv.s0 = Math.min(drv.s0, 0.9);
     drv.onShotCb = () => this._shotAt(v);
     if (c.blip) G.markers.removeBlip(c.blip);
     c.blip = G.markers.addBlip({ obj: v, type: 'taxi', name: 'Your taxi', glyph: '@taxi', color: '#ffd23d', far: true, edgeGlyph: true });
@@ -327,7 +333,7 @@ export class Taxi {
       const i = hz ? (fx > 0 ? Math.ceil((v.x - 3) / P) : Math.floor((v.x + 3) / P)) : Math.round(v.x / P), j = hz ? Math.round(v.z / P) : (fz > 0 ? Math.ceil((v.z - 3) / P) : Math.floor((v.z + 3) / P)), n = M.getNode(i, j);
       if (n && (hz ? M.segH(Math.floor(v.x / P), j) : M.segV(i, Math.floor(v.z / P)))) { const d = (n.x - v.x) * ux + (n.z - v.z) * uz; if (d > 0 && d < P + 4) { sx = n.x; sz = n.z; } } // (from the node itself, so the route goes through it: a turn back is made there, not in the middle of the block)
     }
-    const pts = laneRouteBetween(sx, sz, x, z, { fx, fz }); if (!pts) return false;
+    const pts = laneRouteBetween(sx, sz, x, z, { fx, fz, noUturn: true }); if (!pts) return false;
     pts.shift(); drv.mode = 'route'; drv.wps = pts.map((p) => ({ x: p.x, z: p.z, v: p.v || 99 })); drv.maxSpeed = speed; drv.loop = false; drv._loopPts = null;
     drv.wPrev = { x: v.x, z: v.z }; drv.gate = null; drv.onArrive = null; drv.dest = { x, z }; drv.routeSpeed = speed; drv.stuckN = 0; return true;
   }
@@ -350,7 +356,18 @@ export class Taxi {
     return true;
   }
   // held up for good a few metres short (something parked or abandoned in the way; a queue at a light gets longer)
-  _shortOf(drv, still, dk, near) { if (dk > near || still < 4.5) return false; const o = drv.lead; if (!o) return still > 9; return still > 14 || o.x === undefined || !o.s || o.dead || o.parked || !o.driver || o.hazard || !!(o.ai && (o.ai.out || o.ai.haltT > 3 || o.ai.bailed)); }
+  _shortOf(drv, still, dk, near) { if (dk > near || still < 6 || drv.bypass) return false; const o = drv.lead; if (!o) return still > 9; return still > 14 || o.x === undefined || !o.s || o.dead || o.parked || !o.driver || o.hazard || !!(o.ai && (o.ai.out || o.ai.haltT > 3 || o.ai.bailed)); }
+  // the driver has just swung out round a stopped car (traffic.js _goRound drops the rest of a short route): put the way
+  // in to the kerb back after the two points that take him past it
+  _afterBypass(o, drv, k) {
+    const b = drv.bypass; if (!b) { o.byp = null; return; } if (o.byp === b) return; o.byp = b;
+    const v = drv.v, w = drv.wps, r = right({ x: k.dx, z: k.dz }), sh = k.dbl ? 0 : k.off - k.lane, lx = k.x - r.x * sh, lz = k.z - r.z * sh, al = (q) => (k.x - q.x) * k.dx + (k.z - q.z) * k.dz;
+    if (w.length < 2 || Math.sin(v.yaw) * k.dx + Math.cos(v.yaw) * k.dz < 0.7 || al(v) > 70 || al(v) < 2) return; // (only on the last block, short of the mark)
+    w.length = 2; const s2 = al(w[1]);
+    if (s2 > 13) w.push({ x: lx - k.dx * 10, z: lz - k.dz * 10, v: 11 }); if (s2 > 3.5) w.push({ x: k.x - k.dx * 3, z: k.z - k.dz * 3, v: 5 });
+    if (s2 > 0) w.push({ x: k.x, z: k.z, v: 3 }, { x: k.x + k.dx * 5, z: k.z + k.dz * 5, v: 3 }); else w.push({ x: w[1].x + k.dx * 4, z: w[1].z + k.dz * 4, v: 4 });
+    this._log('bypass: tail back, s2', s2);
+  }
   // at the mark: hold the cab there. Returns true once it has stopped.
   _atStop(v, drv, k) {
     const s = (k.x - v.x) * k.dx + (k.z - v.z) * k.dz, lat = Math.abs((k.x - v.x) * k.dz - (k.z - v.z) * k.dx);
@@ -390,6 +407,7 @@ export class Taxi {
         c.plan = 1; const k1 = kerbNear(P.x, P.z);
         if (k1 && k1.dist < 60 && (pk > 7 || dk > 30)) { const k2 = kerbFree(k1, v), ahead = (k2.x - v.x) * k2.dx + (k2.z - v.z) * k2.dz; if (hyp(k2.x, k2.z, k.x, k.z) > 2.2 && (dk > 26 || (ahead > 9 && k2.dx === k.dx && k2.dz === k.dz) || pk > 16)) { c.kerbRaw = k1; c.kerb = k = k2; c.street = k2.street; this._route(drv, k2, SPEED); c.best = Infinity; } }
       }
+      this._afterBypass(c, drv, k);
       if (drv.wps.length === 0 && dk > 9 && drv.haltT <= 0) { this._route(drv, k, SPEED); c.best = Infinity; } // (an unstick replanned the road part only)
       // held up: push through first, then (out of sight) hand the job to another cab
       const left = drv.wps.length ? drv._distToEnd() : dk;
@@ -402,8 +420,9 @@ export class Taxi {
       if ((c.still > (c.respawns ? 11 : 15) || (c.t > 32 && v.speed < 1)) && left > 9) { const pd = hyp(v.x, v.z, P.x, P.z); if (pd < 95) { this._log('settle', pd, 'left', left); c.kerb = k = { ...k, x: v.x, z: v.z, dbl: true }; c.settled = true; drv.wps.length = 0; drv.halt(1e9); } else if (c.respawns < 3 && !inView(v.x, v.y, v.z, 420)) { this._respawn(c); return; } }
       // parked up against something a few metres short: that will do, or a fresh mark beside the player
       c.slow = v.speed < 0.4 && dk < 24 ? (c.slow || 0) + dt : 0;
+      if (c.slow > 1.5 && c.slow - dt <= 1.5) this._why('cab standing', v, drv, k);
       if (c.slow > 3 && dk > 7 && !c.refree) { c.refree = true; c.slow = 0; c.kerb = k = dblOf(kerbFree(c.kerbRaw || k, v)); this._route(drv, k, SPEED); c.best = Infinity; }
-      if (c.settled ? v.speed < 0.6 : (this._atStop(v, drv, k) || (c.slow > 2.5 && dk <= 7) || c.slow > 7 || this._shortOf(drv, c.still, dk, 20))) {
+      if (c.settled ? v.speed < 0.6 : (this._atStop(v, drv, k) || (c.slow > 0.8 && dk <= 3) || (c.slow > 2.5 && dk <= 7) || c.slow > 7 || this._shortOf(drv, c.still, dk, 20))) {
         this._log('arrive t', tt, 'dk', dk, 'slow', c.slow, 'still', c.still, 'dbl', k.dbl ? 1 : 0, 'respawns', c.respawns, 'lead', drv.lead ? (drv.lead.type || 'ped') : '-');
         c.state = 'wait'; c.wait = 0; drv.halt(1e9); drv.ignoreTraffic = false; v.hazard = true; this.stat.arrivals.push(+tt.toFixed(1)); c.arriveT = tt;
         c.stop = { d: +hyp(v.x, v.z, P.x, P.z).toFixed(1), kerb: +dk.toFixed(1) }; this.stat.lastStop = c.stop;
@@ -481,7 +500,7 @@ export class Taxi {
     const c = this.call, called = !!(c && c.v === v);
     if (c && !called) this.cancel(null); // you took a different cab
     if (c && called) { if (c.blip) G.markers.removeBlip(c.blip); this.call = null; }
-    drv0.halt(1e9); drv0.onShotCb = () => this._shotAt(v); drv0.fare = null; v.hazard = true; v.taxiFree = false; v.cab = 'ride'; v.persist = true; ped0.persist = true; ped0.cabbie = true;
+    drv0.halt(1e9); drv0.onShotCb = () => this._shotAt(v); drv0.fare = null; drv0.s0 = Math.min(drv0.s0, 0.9); drv0.aMax = Math.max(drv0.aMax, 2.6); v.hazard = true; v.taxiFree = false; v.cab = 'ride'; v.persist = true; ped0.persist = true; ped0.cabbie = true;
     // the door nearest the player, if he can stand at it
     const lat = (P.x - v.x) * Math.cos(v.yaw) - (P.z - v.z) * Math.sin(v.yaw); let side = lat >= 0 ? 1 : -1; if (!this._doorFree(v, side) && this._doorFree(v, -side)) side = -side;
     this.seq = { kind: 'board', v, drv: drv0, ped: ped0, side, ph: 0, t: 0, T: 0 };
@@ -723,8 +742,10 @@ export class Taxi {
     else if (r.pushAt != null && last) { r.pushAt = null; r.drv.ignoreTraffic = false; }
     if (dk < 90 && !r.rechecked && r.kerbRaw) { r.rechecked = true; const k2 = kerbFree(r.kerbRaw, v); if (hyp(k2.x, k2.z, k.x, k.z) > 1) { r.kerb = k = k2; this._route(r.drv, k2, r.hurry ? HURRY : SPEED); if (r.hurry) r.drv.ignoreTraffic = !last; } } // parked cars at the far end come into being as you get near
     r.slow = v.speed < 0.5 && dk < 22 ? (r.slow || 0) + dt : 0;
-    if (this._atStop(v, r.drv, k) || (r.slow > 2.5 && dk < 8) || r.slow > 6 || this._shortOf(r.drv, r.still, dk, 26)) { this._log('ride arrive dk', dk, 'slow', r.slow, 'dbl', k.dbl ? 1 : 0, 'lead', r.drv.lead ? (r.drv.lead.type || 'ped') : '-', 'gap', r.drv.leadGap < 1e8 ? r.drv.leadGap : -1); r.drv.halt(1e9); this._arrive(r.quote + (r.hurryPaid || 0)); return; }
-    if (r.drv.wps.length === 0 && dk >= 9 && r.drv.haltT <= 0) { this._route(r.drv, k, r.hurry ? HURRY : SPEED); if (r.hurry) r.drv.ignoreTraffic = true; }
+    if (r.slow > 1.5 && r.slow - dt <= 1.5) this._why('ride standing', v, r.drv, k);
+    if (this._atStop(v, r.drv, k) || (r.slow > 0.8 && dk <= 3) || (r.slow > 2.5 && dk < 8) || r.slow > 6 || this._shortOf(r.drv, r.still, dk, 26)) { this._log('ride arrive dk', dk, 'slow', r.slow, 'dbl', k.dbl ? 1 : 0, 'lead', r.drv.lead ? (r.drv.lead.type || 'ped') : '-', 'gap', r.drv.leadGap < 1e8 ? r.drv.leadGap : -1); r.drv.halt(1e9); this._arrive(r.quote + (r.hurryPaid || 0)); return; }
+    this._afterBypass(r, r.drv, k);
+    if (r.drv.wps.length === 0 && dk >= 9 && r.drv.haltT <= 0) { this._route(r.drv, k, r.hurry && !last ? HURRY : SPEED); if (r.hurry) r.drv.ignoreTraffic = !last; }
     // the odd remark from the front seat
     r.chatT -= dt; if (r.chatT <= 0) { r.chatT = rand(26, 44); if (!r.hurry && !(r.scare > 0)) this._say(ped, G.sky && G.sky.w && G.sky.w.rain > 0.4 && chance(0.6) ? 'rain' : 'chat'); }
     // input: hurry, skip, stop here (hold it to jump out), a new destination, the radio (keys, pad, or the panel's buttons)
@@ -807,7 +828,7 @@ export class Taxi {
       E.flags.cabMsg = true;
       G.hud.notify(CO, 'Need a ride? We run day and night, every district. Whistle for any yellow cab, or ring us: phone, Calls, Valencia Cab Co.', 'phone', 10);
       G.hud.help({ kbm: '<b>Taxis:</b> [[hail]] whistles for a yellow cab in the street. Or call one: [[phone]], then <b>Taxi</b>.', pad: '<b>Taxis:</b> [[hail]] whistles for a yellow cab in the street. Or call one: [[phone]], then <b>Taxi</b>.', touch: '<b>Taxis:</b> call one from the phone\'s <b>Taxi</b> tab.' }, 9);
-    } else if (!E.flags.hailHint && this.freeT > 12 && this.hailable() && !this.why() && !(G.hud.helpT > 1)) {
+    } else if (!E.flags.hailHint && this.freeT > 12 && this.hailable() && this.hailOk && !(G.hud.helpT > 1)) {
       E.flags.hailHint = true;
       G.hud.help({ kbm: 'A free cab. Press [[hail]] to <b>hail</b> it, then <b>hold</b> [[action]] by it to ride in the back.', pad: 'A free cab. Press [[hail]] to <b>hail</b> it, then <b>hold</b> [[action]] by it to ride in the back.', touch: 'A free cab. Tap HAIL, then hold ENTER by it to ride in the back.' }, 8);
     }
