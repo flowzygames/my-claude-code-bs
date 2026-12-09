@@ -446,14 +446,20 @@ export class Story {
     try { if (G.voice && G.voice.preload) G.voice.preload('calls'); } catch (e) { /* optional */ }
     G.missions.start('intro', { quiet: true }); // its onPass (or walking away from a failure) leads into "Welcome Home"
   }
-  continueGame() {
+  // slot: a save slot (save.js); none = the newest save
+  continueGame(slot = null) {
     this._resetWorld(); G.hud.fadeNow(1); G.mode = 'play';
     if (G.audio) G.audio.setMusic('off');
-    G.save.load(); this._migrate(); G.hud.setVisible(true);
+    G.save.load(slot); this._migrate(); G.hud.setVisible(true);
     try { if (G.voice && G.voice.preload) G.voice.preload('calls'); } catch (e) { /* optional */ }
     setTimeout(() => G.hud.fade(0, 1.2), 300);
     G.hud.toast('PORT VALENCIA', G.economy.title() + ' · ' + this.progressPct() + '% complete', '#ffd23d', 4);
     if (!this.done.has('welcome')) G.missions.start('welcome');
+  }
+  // Load Game from the pause menu: stand the running game down, then carry on as Continue does
+  loadGame(slot) {
+    const P = G.player; G.missions.abort(); this.pending.length = 0; if (G.taxi) G.taxi.reset(); if (G.interiors) G.interiors.leave(true); G.hud.fadeNow(1);
+    setTimeout(() => { if (P.vehicle) P.leaveVehicle(true); for (const v of G.vehicles.list.slice()) G.vehicles.removeVehicle(v); G.peds.clearAmbient(); this.continueGame(slot); }, 60);
   }
   // saves from the nine-mission version of the story: slot the new chapters in behind what was already played
   _migrate() {

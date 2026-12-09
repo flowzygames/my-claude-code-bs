@@ -7,6 +7,7 @@ import { WEAPONS, WEAPON_ORDER } from '../entities/combat.js';
 import { OUTFITS } from '../entities/player.js';
 import { STATIONS } from '../engine/audio.js';
 import * as GL from './glyphs.js';
+import { SaveUI } from './saveui.js';
 
 const CONTROLS = [['Move', 'W A S D'], ['Look / aim', 'Mouse · Arrow keys'], ['Sprint (stamina)', 'Shift'], ['Jump · Vault · Handbrake', 'Space'], ['Dodge roll', 'Z · Space while aiming'], ['Take / leave cover', 'Q'], ['Enter / exit · Interact', 'F or E'], ['Fire · Punch (3-hit combo)', 'Left mouse'], ['Aim (hold or toggle)', 'Right mouse · X'], ['Reload', 'R'], ['Weapon wheel (slow motion)', 'Hold Tab'], ['Next weapon', 'Mouse wheel · 1–8'], ['Shoulder swap · Car camera', 'V'], ['Drive', 'W A S D / Arrows'], ['Wheelie (bike)', 'Shift'], ['Horn / Siren', 'H'], ['Radio station', 'T'], ['Look behind', 'C'], ['Phone', 'N'], ['Start side job', 'G'], ['Map', 'M'], ['Pause', 'Esc or P'], ['Skip dialogue', 'Enter / Backspace']];
 
@@ -26,8 +27,10 @@ export class Menus {
     ui.addEventListener('pointerdown', (e) => { if (G.mode === 'cutscene' && e.pointerType !== 'mouse' && G.missions && G.missions.ctx && !(e.target.closest && e.target.closest('button'))) G.missions.ctx.tap = true; });
     this.open = null; this.tab = 'map'; this.onClose = null; this.shop = null; this.resultT = 0;
     this.wmap = G.worldmap = new WorldMap(); // pause map (worldmap.js)
+    this.saves = G.saveui = new SaveUI(this); // Save Game / Load Game (saveui.js)
     this.modal.addEventListener('pointerdown', (e) => { if (e.target === this.modal && this.open !== 'result') this.close(); });
     window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Escape' && e.target && /INPUT|TEXTAREA/.test(e.target.tagName || '')) return; // typing a save code is just typing
       if (e.code === 'Escape' || (e.code === 'KeyP' && this.open === 'pause')) { if (this.open && this.open !== 'main') { this.close(); e.stopImmediatePropagation(); this._ate = G.frame; } }
       if (e.code === 'KeyM' && this.open === 'pause') { this.close(); this._ate = G.frame; }
     }, true);
@@ -43,8 +46,9 @@ export class Menus {
     const has = G.save && G.save.exists();
     const add = (label, fn, small = '', dis = false) => { const b = el('button', 'mi', label + (small ? `<small>${small}</small>` : ''), items); if (dis) b.disabled = true; b.onclick = fn; return b; };
     if (has) add('CONTINUE', () => { this.hideMain(); G.story.continueGame(); }, G.save.summary());
+    add('LOAD GAME', () => this.saves.open('load', 'main'), has ? '' : 'or enter a save code');
     const start = () => { this._confirmNew = false; if (G.padnav && G.padnav.confirmOpen) G.padnav._confirmDone(false); this.hideMain(); G.story.newGame(); };
-    add('NEW GAME', () => { if (!has || this._confirmNew) { start(); return; } this._confirmNew = true; if (!G.padnav) { this.showMain(); return; } G.padnav.confirm({ title: 'START A NEW GAME?', text: 'This overwrites your saved story: ' + G.save.summary() + '.', yes: 'Start over', no: 'Keep my save' }).then((ok) => { if (!this._confirmNew) return; this._confirmNew = false; if (ok) start(); }); }, has && this._confirmNew && !G.padnav ? 'Overwrites your save — click again' : ''); // confirmation dialog (padnav.js)
+    add('NEW GAME', () => { if (!has || this._confirmNew) { start(); return; } this._confirmNew = true; if (!G.padnav) { this.showMain(); return; } G.padnav.confirm({ title: 'START A NEW GAME?', text: 'A new story starts from the beginning. Your autosave is replaced as you play; saves in your numbered slots are kept.', yes: 'Start over', no: 'Cancel' }).then((ok) => { if (!this._confirmNew) return; this._confirmNew = false; if (ok) start(); }); }, has && this._confirmNew && !G.padnav ? 'Replaces the autosave — click again' : ''); // confirmation dialog (padnav.js)
     add('SETTINGS', () => this.openPanel('settings', true));
     add('CONTROLS', () => this.openPanel('controls', true));
     add('CREDITS', () => this.openPanel('credits', true));
@@ -57,7 +61,7 @@ export class Menus {
   _show() { this.modal.classList.add('on'); G.input.setUiMode(true); }
   close() {
     if (!this.open || this.open === 'main') return;
-    const was = this.open; this.wmap.unmount(); this.modal.classList.remove('on'); this.open = this.fromMain ? 'main' : null;
+    const was = this.open; this.wmap.unmount(); this.saves.on = false; this.modal.classList.remove('on'); this.open = this.fromMain ? 'main' : null;
     if (was === 'pause' || was === 'shop') { G.paused = false; }
     if (!this.fromMain) G.input.setUiMode(false); this.fromMain = false;
     if (this.onClose) { const f = this.onClose; this.onClose = null; f(); }
@@ -70,14 +74,16 @@ export class Menus {
   }
   openPanel(kind, fromMain = false) { this.panel.classList.remove('wide'); this.fromMain = fromMain; this.open = 'panel'; this._show(); this.panel.innerHTML = `<div class="ph"><h2>${kind.toUpperCase()}</h2></div><div class="pb"></div><div class="pf"><button class="btn pri">Back</button></div>`; this.panel.querySelector('.btn').onclick = () => this.close(); const pb = this.panel.querySelector('.pb'); if (kind === 'settings') this._settings(pb); else if (kind === 'controls') this._controls(pb); else this._credits(pb); }
   renderPause() {
-    this.wmap.unmount(); this.panel.classList.remove('wide');
+    this.wmap.unmount(); this.saves.on = false; this.panel.classList.remove('wide');
     const tabs = [['map', 'MAP'], ['brief', 'BRIEF'], ['inv', 'INVENTORY'], ['stats', 'STATS'], ['settings', 'SETTINGS'], ['controls', 'CONTROLS']];
-    this.panel.innerHTML = `<div class="ph"><h2>PAUSED</h2><div class="sub">${G.economy.title()} · Day ${G.sky.dayCount} · ${G.sky.clock}</div><div class="cash">${fmtMoney(G.player.money)}</div></div><div class="tabs"></div><div class="pb"></div><div class="pf"><button class="btn" data-a="menu">Main menu</button><button class="btn" data-a="save">Save game</button><button class="btn pri" data-a="resume">Resume</button></div>`;
+    this.panel.innerHTML = `<div class="ph"><h2>PAUSED</h2><div class="sub">${G.economy.title()} · Day ${G.sky.dayCount} · ${G.sky.clock}</div><div class="cash">${fmtMoney(G.player.money)}</div></div><div class="tabs"></div><div class="pb"></div><div class="pf"><button class="btn" data-a="menu">Main menu</button><button class="btn" data-a="load">Load game</button><button class="btn" data-a="save">Save game</button><button class="btn pri" data-a="resume">Resume</button></div>`;
     const tb = this.panel.querySelector('.tabs');
     for (const [id, label] of tabs) { const b = el('button', 'tab' + (this.tab === id ? ' on' : ''), label, tb); b.onclick = () => { this.tab = id; this.renderPause(); }; }
     this.panel.querySelector('[data-a=resume]').onclick = () => this.close();
-    const sv = this.panel.querySelector('[data-a=save]'); sv.onclick = () => { if (G.missions.active) { G.hud.notify('SAVE', 'Finish or abandon the current job first.', 'warn'); sv.textContent = 'Not during a job'; return; } G.save.save(); sv.textContent = 'Saved ✓'; };
-    this.panel.querySelector('[data-a=menu]').onclick = () => { this.close(); G.story.quitToMenu(); };
+    this.panel.querySelector('[data-a=save]').onclick = () => this.saves.open('save', 'pause');
+    this.panel.querySelector('[data-a=load]').onclick = () => this.saves.open('load', 'pause');
+    // leaving for the title screen keeps what was done since the last autosave, when it is safe to save
+    this.panel.querySelector('[data-a=menu]').onclick = () => { G.paused = false; const ok = G.save.canAutoQuit(); if (ok) G.save.save(true); this.close(); G.story.quitToMenu(); };
     const pb = this.panel.querySelector('.pb');
     ({ map: () => this._map(pb), brief: () => this._brief(pb), inv: () => this._inv(pb), stats: () => this._stats(pb), settings: () => this._settings(pb), controls: () => this._controls(pb) })[this.tab]();
   }
@@ -164,7 +170,7 @@ export class Menus {
         if (it.locked || it.disabled) { if (G.audio) G.audio.play('deny', 0.5); return; }
         if ((it.price || 0) > P.money) { if (G.audio) G.audio.play('deny', 0.5); b.querySelector('.price').textContent = 'NOT ENOUGH CASH'; return; }
         const r = it.onBuy ? it.onBuy() : true; if (r === false) { if (G.audio) G.audio.play('deny', 0.5); return; }
-        if (it.price) G.economy.spend(it.price); if (G.audio) G.audio.play(it.price ? 'buy' : 'select', 0.6);
+        if (it.price) { G.economy.spend(it.price); if (G.save) G.save.touch(); } if (G.audio) G.audio.play(it.price ? 'buy' : 'select', 0.6);
         if (it.close) this.close(); else this.renderShop();
       };
     }
@@ -197,6 +203,7 @@ export class Menus {
   showSkip(on, fn) { this.skipBtn.classList.toggle('on', !!on); this.skipBtn.onclick = on ? fn : null; }
   update(dt) {
     if (this.wmap.active) this.wmap.update(dt); else this.wmap.idle(dt);
+    if (G.save) { if (!G.save.onAuto) G.save.onAuto = () => this.saves.chip('Autosaved'); G.save.tick(dt); } // play time and the autosave clock (save.js)
     if (this.resultT > 0) { this.resultT -= dt; if (this.resultT <= 0) this.result.classList.remove('on'); }
     if (G.mode === 'play' && !this.open && !G.player.controlLocked) {
       if (this._ate === G.frame) return;
