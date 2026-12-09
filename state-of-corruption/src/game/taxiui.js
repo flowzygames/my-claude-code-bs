@@ -45,7 +45,8 @@ const CSS = `
 .taxi-dest .td-list button.sel{border-color:var(--gold,#ffd23d);background:rgba(255,210,61,.12)}
 .taxi-dest .td-list button.dis{opacity:.42}.taxi-dest .td-list button.dis em{color:#ff8a7a}
 .ph-row.cab i{background:linear-gradient(135deg,#ffe27a,#e0a514)}
-.ph-row .ph-act button{margin:5px 6px 0 0;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#eef1f5;font:700 13px var(--body,system-ui);cursor:pointer}
+.ph-row.tx>div{flex:1;min-width:0}.ph-row.tx small{float:none;display:block;margin:1px 0 3px;line-height:1.25}.ph-row.tx p{margin:3px 0 0}
+.ph-row .ph-act button{margin:5px 6px 0 0;padding:6px 10px;white-space:nowrap;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#eef1f5;font:700 13px var(--body,system-ui);cursor:pointer}
 .ph-row .ph-act button[disabled]{opacity:.4}
 .phone button.kbsel{outline:2px solid var(--amber,#ffb03d);outline-offset:1px;background:rgba(255,176,61,.2)}
 .ph-sec{padding:8px 6px 2px;font:700 11px var(--body,system-ui);letter-spacing:.14em;color:#8a94a2;text-transform:uppercase}
@@ -112,7 +113,7 @@ export function destMenu(title, sub, rows) {
 }
 
 // ---------------------------------------------------------------- the phone
-const row = (L, cls, icon, title, sub, lines = []) => { const d = el('div', 'ph-row ' + cls, `<i>${icon}</i><div><b></b><small></small>${lines.map(() => '<p></p>').join('')}<div class="ph-act"></div></div>`, L); d.querySelector('b').textContent = title; d.querySelector('small').textContent = sub; lines.forEach((t, k) => { d.querySelectorAll('p')[k].textContent = t; }); return d.querySelector('.ph-act'); };
+const row = (L, cls, icon, title, sub, lines = []) => { const d = el('div', 'ph-row tx ' + cls, `<i>${icon}</i><div><b></b><small></small>${lines.map(() => '<p></p>').join('')}<div class="ph-act"></div></div>`, L); d.querySelector('b').textContent = title; d.querySelector('small').textContent = sub; lines.forEach((t, k) => { d.querySelectorAll('p')[k].textContent = t; }); return d.querySelector('.ph-act'); };
 const btn = (act, label, fn, dis = false) => { const b = el('button', '', '', act); b.type = 'button'; b.textContent = label; b.disabled = dis; b.onclick = (e) => { e.stopPropagation(); fn(); if (G.hud && G.hud.phoneOpen) G.hud._renderPhone(); }; return b; };
 // the firm's own row: what the cab is doing, and the one button that fits (call, cancel)
 function firmRow(taxi, L, contact) {

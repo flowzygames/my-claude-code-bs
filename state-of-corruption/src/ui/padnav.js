@@ -269,7 +269,7 @@ export class PadNav {
   // HUD legend: what the d-pad does right now (inside a shop: the shop's tools)
   _legend(dt) {
     const inp = G.input, P = G.player, H = G.hud;
-    const show = inp.lastDevice === 'pad' && P && G.mode === 'play' && H && H.visible && !H.cinema && !H.phoneOpen && !(G.menus && G.menus.open) && !P.dead && !(G.shops && G.shops.ui && G.shops.ui.open);
+    const show = inp.lastDevice === 'pad' && P && G.mode === 'play' && H && H.visible && !H.cinema && !H.phoneOpen && !(G.menus && G.menus.open) && !P.dead && !(G.shops && G.shops.ui && G.shops.ui.open) && !(G.taxi && (G.taxi.ride || G.taxi.seq)); // (in the back of a cab the ride panel names the buttons)
     let key = '';
     const lab = { UP: '', DOWN: '', LEFT: '', RIGHT: '' };
     if (show) {
