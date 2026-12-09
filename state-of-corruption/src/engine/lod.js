@@ -220,7 +220,10 @@ export class CityLOD {
       const casts = m.castShadow, dbl = m.material.side === THREE.DoubleSide;
       for (const [, l] of byCell) {
         const cell = cellOf(l.ci, l.cj);
-        if (this.cull) { let my = cell.ymax || 0; for (const t of l.t) { const y = Math.max(p[ix[t * 3] * 3 + 1], p[ix[t * 3 + 1] * 3 + 1], p[ix[t * 3 + 2] * 3 + 1]); if (y > my) my = y; } cell.ymax = my; }
+        if (this.cull) { // the cell's real bounds: a triangle is filed under the cell its centre is in, and a long road or wall quad reaches well into the next one
+          const B = cell.bb || (cell.bb = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
+          for (const t of l.t) for (let k = 0; k < 3; k++) { const v = ix[t * 3 + k] * 3, x = p[v], y = p[v + 1], z = p[v + 2]; if (x < B[0]) B[0] = x; if (y < B[1]) B[1] = y; if (z < B[2]) B[2] = z; if (x > B[3]) B[3] = x; if (y > B[4]) B[4] = y; if (z > B[5]) B[5] = z; }
+        }
         // near: the material mesh restricted to this cell
         const sub = new THREE.Mesh(subGeometry(geo, l.t, remap), m.material);
         sub.matrixAutoUpdate = false; sub.castShadow = false; sub.receiveShadow = m.receiveShadow; sub.renderOrder = m.renderOrder; sub.userData.matName = name; sub.visible = false;
@@ -312,8 +315,9 @@ export class CityLOD {
       const dx = Math.max(c.x0 - cx, 0, cx - c.x1), dz = Math.max(c.z0 - cz, 0, cz - c.z1), d = Math.hypot(dx, dz);
       const want = c.near ? d < R + H : d < R - H;
       if (cull) {
-        let cut = d > this.farCut;
-        if (!cut && d > 0.5) { _box.min.set(c.x0 - 6, -12, c.z0 - 6); _box.max.set(c.x1 + 6, (c.ymax || 60) + 6, c.z1 + 6); cut = !_fr.intersectsBox(_box); }
+        // cut: every triangle filed under this cell is beyond the far plane or outside the view (G.noCull: never, for tests)
+        const B = c.bb; let cut = false;
+        if (B && !G.noCull) { const ex = Math.max(B[0] - cx, 0, cx - B[3]), ez = Math.max(B[2] - cz, 0, cz - B[5]); cut = Math.hypot(ex, ez) > this.farCut; if (!cut && (ex > 0.5 || ez > 0.5)) { _box.min.set(B[0] - 2, B[1] - 2, B[2] - 2); _box.max.set(B[3] + 2, B[4] + 2, B[5] + 2); cut = !_fr.intersectsBox(_box); } }
         if (want !== c.near || cut !== !!c.cut) { c.near = want; c.cut = cut; const show = want && !cut; if (show !== !!c.shown) { c.shown = show; const to = show ? c.group : this.park; for (const m of c.meshes) { m.visible = show; to.add(m); } } this._dirty = true; }
       } else if (want !== c.near) { c.near = want; for (const m of c.meshes) m.visible = want; this._dirty = true; }
     }
