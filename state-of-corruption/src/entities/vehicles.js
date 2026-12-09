@@ -492,7 +492,7 @@ bool vehDeform(inout vec3 p, inout vec3 n) {
   int fl = int(aGl.w + 0.5);
   if ((vehIs(part, 3.0) && (fl & 16) != 0) || (vehIs(part, 4.0) && (fl & 32) != 0)) return false;
   if (vehIs(part, 3.0) || vehIs(part, 4.0)) vehDoor(p, n, vehIs(part, 3.0) ? 1.0 : -1.0, aGl.z);
-  else if ((vehIs(part, 7.0) || vehIs(part, 8.0)) && p.z > uVe.y) vehDoorR(p, n, vehIs(part, 7.0) ? 1.0 : -1.0, aGl.z); // the back door's window
+  else if (vehIs(part, 17.0) || vehIs(part, 18.0)) vehDoorR(p, n, vehIs(part, 17.0) ? 1.0 : -1.0, aGl.z); // the back door's window (its own glass part, so the quarter glass behind it stays put)
 #endif
   float hl = uVa.x, wf = smoothstep(hl - 1.7, hl - 0.1, p.z) * aDm.x, wr = smoothstep(hl - 1.7, hl - 0.1, -p.z) * aDm.y, crush = wf + wr;
   vec3 push = vec3(0.0); float wd = vehCorner(p, vec2(1.0, 1.0), aDn.x, push) + vehCorner(p, vec2(-1.0, 1.0), aDn.y, push) + vehCorner(p, vec2(1.0, -1.0), aDn.z, push) + vehCorner(p, vec2(-1.0, -1.0), aDn.w, push);
@@ -536,7 +536,7 @@ const V_MAIN = `
   if (aM.y > 0.5) vGlow = vehLamp(aM.y) * (1.0 - vChar);
 #endif
 #ifdef VEH_GLASS
-  vGB = vPart < 1.5 ? aGb.x : vPart < 2.5 ? aGb.y : vPart < 3.5 ? aGb.z : vPart < 4.5 ? aGb.w : vPart < 5.5 ? aGl.x : vPart < 6.5 ? aGl.y : vPart < 7.5 ? aGb.z : aGb.w; vChar = aDm.w;
+  vGB = vPart < 1.5 ? aGb.x : vPart < 2.5 ? aGb.y : vPart < 3.5 ? aGb.z : vPart < 4.5 ? aGb.w : vPart < 5.5 ? aGl.x : vPart < 6.5 ? aGl.y : vPart < 7.5 ? aGb.z : vPart < 8.5 ? aGb.w : vPart < 17.5 ? aGb.z : aGb.w; vChar = aDm.w;
   if (vPart < 4.5 || vPart > 6.5) vPaint = clamp(vPaint + aGt.x, 0.0, 0.97);
 #endif
 #ifdef VEH_WHEEL

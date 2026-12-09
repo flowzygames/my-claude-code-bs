@@ -486,7 +486,7 @@ function carGeo(s, lod) {
     if (zm > zAp || zm < zCp) return roofM;
     if (st.bpillar && !far && Math.abs(zm - zB) < 0.045) return PILLAR;
     if (st.quarterGlass && !far && Math.abs(zm - zD2) < 0.04) return PILLAR;
-    return GW(zm > zB && zm < zAp ? (side > 0 ? 3 : 4) : (side > 0 ? 7 : 8), zm < zB ? GL : GLASS);
+    return GW(zm > zB && zm < zAp ? (side > 0 ? 3 : 4) : rearDoor && zm > zDR && zm < zB ? (side > 0 ? 17 : 18) : (side > 0 ? 7 : 8), zm < zB ? GL : GLASS); // 17/18: the back door's window (swings with it)
   }, body, glass, { liner: far ? null : [deck, cowl], linerM: LINER, glassAs: M(0x0a1016, 1), part: far ? null : (reg, k, zm, xm, side) => (reg === 0 && zm > zB + 0.05 && zm < zAp ? (side > 0 ? 7 : 8) : rearDoor && reg === 0 && zm > zDR && zm < zB - 0.05 ? (side > 0 ? 17 : 18) : 0) });
   // lamp anchor points for glow sprites
   const tipF = sec(hl), tipR = sec(-hl), wF = tipF.sx((tipF.yLow + tipF.yC) / 2), wR = tipR.sx((tipR.yLow + tipR.yC) / 2);
