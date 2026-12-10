@@ -63,6 +63,8 @@ export class Save {
     this.lastSafe = 'safe1'; this.playT = 0; this.autoT = AUTO_EVERY; this.soon = 0; this.out = null; this._outT = 0; this.onAuto = null;
     // closing the lid or the tab: keep what was done since the last autosave, when it is safe to
     try { document.addEventListener('visibilitychange', () => { if (document.hidden && this.canAuto()) this.save(true); }); } catch (e) { /* no document */ }
+    // closing the tab in the middle of a job loses the job's progress: the browser asks first (not under the test harness)
+    try { window.addEventListener('beforeunload', (e) => { if (!window.__TESTMODE && G.missions && G.missions.active && (G.mode === 'play' || G.mode === 'cutscene')) { e.preventDefault(); e.returnValue = ''; } }); } catch (e) { /* no window */ }
   }
   saveSettings() { store.set(SKEY, JSON.stringify(G.settings)); }
 

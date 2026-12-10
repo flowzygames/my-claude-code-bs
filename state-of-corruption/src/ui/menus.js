@@ -144,7 +144,7 @@ export class Menus {
   }
   _controls(pb) {
     let h = '<div class="keys">' + CONTROLS.map((c) => `<div><span>${c[0]}</span><b>${c[1]}</b></div>`).join('') + '</div>';
-    h += '<h3 class="sec">Laptop trackpad</h3><p style="color:#cfd5dd;font:500 16px var(--body)">Arrow keys turn and tilt the camera on foot. Set Aim button to Toggle in Settings so a two-finger tap raises the gun; X aims and Ctrl or K fires. Aim assist Auto gives a light pull whenever the mouse is not captured.</p>';
+    h += '<h3 class="sec">Laptop trackpad</h3><p style="color:#cfd5dd;font:500 16px var(--body)">Arrow keys turn and tilt the camera on foot. Set Aim button to Toggle in Settings so a two-finger tap raises the gun; X aims and K fires. Aim assist Auto gives a light pull whenever the mouse is not captured.</p>';
     h += '<h3 class="sec">Touch</h3><p style="color:#cfd5dd;font:500 16px var(--body)">Left thumb moves and steers. Drag anywhere on the right to look. AIM toggles aiming, JUMP becomes ROLL while aiming, COVER snaps you to the nearest wall or car. Tap WPN for the next weapon or hold it for the wheel and slide toward a weapon.</p>';
     h += GL.controlsHTML(); // the controller layout from the current bindings, in the connected pad's glyphs
     if (G.padnav) h += G.padnav.noticeHTML();

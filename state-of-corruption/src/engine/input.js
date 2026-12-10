@@ -11,8 +11,8 @@ import { clamp, el, wrapAngle } from '../util.js';
 const KEYMAP = {
   forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'], turnL: ['ArrowLeft'], turnR: ['ArrowRight'],
   sprint: ['ShiftLeft', 'ShiftRight'], jump: ['Space'], handbrake: ['Space'], action: ['KeyF', 'KeyE', 'Enter'],
-  fire: ['ControlLeft', 'KeyK'], aim: ['KeyX'], reload: ['KeyR'], next: [], horn: ['KeyH'], radio: ['KeyT'],
-  cover: ['KeyQ'], wheel: ['Tab'], dodge: ['KeyZ', 'AltLeft'], phone: ['KeyN'], hail: ['KeyH'],
+  fire: ['KeyK'], aim: ['KeyX'], reload: ['KeyR'], next: [], horn: ['KeyH'], radio: ['KeyT'],
+  cover: ['KeyQ'], wheel: ['Tab'], dodge: ['KeyZ'], phone: ['KeyN'], hail: ['KeyH'],
   lookBack: ['KeyC'], camera: ['KeyV'], map: ['KeyM'], pause: ['Escape', 'KeyP'], sub: ['KeyG'], skip: ['Backspace'], lights: ['KeyL'],
   w1: ['Digit1'], w2: ['Digit2'], w3: ['Digit3'], w4: ['Digit4'], w5: ['Digit5'], w6: ['Digit6'], w7: ['Digit7'], w8: ['Digit8'],
 };
@@ -51,7 +51,7 @@ export class Input {
     this.enabled = true; this.uiMode = false; this.lastDevice = G.isTouch ? 'touch' : 'kbm';
     this.anyHit = false; this.aimLatch = false; this.aimToggle = false; this._lastRmb = 0;
     // settings this module owns (loaded saves keep their values)
-    const S = G.settings; S.aimAssist ??= 'auto'; S.aimSens ??= 0.8; S.aimToggle ??= false; S.padSens ??= 1; S.touchSens ??= 1; S.fov ??= 60;
+    const S = G.settings; S.aimAssist ??= 'auto'; S.aimSens ??= 0.8; S.aimToggle ??= /\bCrOS\b/.test(navigator.userAgent || ''); /* a Chromebook's trackpad cannot hold a right-click: a two-finger tap toggles the aim there */ S.padSens ??= 1; S.touchSens ??= 1; S.fov ??= 60;
     S.padSensY ??= 1; S.padInvertY ??= false; S.padDzL ??= 0.15; S.padDzR ??= 0.12; S.padCurveL ??= 'linear'; S.padCurveR ??= 'smooth'; S.padTrig ??= 0.3; S.padGlyphs ??= 'auto'; S.rumble ??= 1; S.padMap ??= {};
     // embedded pages: a cross-origin frame may not be allowed to read controllers (see padnav's notice)
     try { this.embedded = window.self !== window.top; } catch (e) { this.embedded = true; }
@@ -85,7 +85,15 @@ export class Input {
       this.mouseX = e.clientX / window.innerWidth; this.mouseY = e.clientY / window.innerHeight; this.mouseInside = true;
     });
     document.addEventListener('mouseleave', () => { this.mouseInside = false; });
-    c.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); this.lastDevice = 'kbm'; e.preventDefault(); }, { passive: false });
+    // One notch of a mouse wheel is one step. A trackpad's two-finger scroll is a stream of small moves: they have to add
+    // up to a notch, and steps come at most five a second, or a brush of the pad spins through every weapon.
+    c.addEventListener('wheel', (e) => {
+      const dy = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY, now = performance.now();
+      if (now - (this._whT || 0) > 400) this._whAcc = 0;
+      this._whT = now; this._whAcc = (this._whAcc || 0) + dy;
+      if (Math.abs(this._whAcc) >= 90 && now - (this._whStep || 0) > 180) { this.wheel += Math.sign(this._whAcc); this._whAcc = 0; this._whStep = now; }
+      this.lastDevice = 'kbm'; e.preventDefault();
+    }, { passive: false });
     window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && this.lastDevice === 'pad') this.lastDevice = 'kbm'; }, true);
     document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === c; if (this.locked) this.lockFailed = false; if (was && !this.locked && !this.uiMode && G.mode === 'play' && G.menus && !G.menus.open) G.menus.pause(); });
     document.addEventListener('pointerlockerror', () => { this.lockFailed = true; this.locked = false; });
