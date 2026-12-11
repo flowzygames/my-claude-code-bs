@@ -8,6 +8,7 @@ import { G } from '../g.js';
 import { clamp, rand, chance, damp } from '../util.js';
 import { groundHeight, WATER_Y } from '../world/map.js';
 import { DK } from './decals.js';
+import { BURN_T } from './vehicleTypes.js';
 
 const GRIP = { ok: 1, flat: 0.42, gone: 0.26 };
 const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _c = new THREE.Color();
@@ -122,7 +123,7 @@ export class Destruction {
   igniteTank(v) {
     const wd = this.st(v); if (wd.tankFire || v.exploded) return;
     wd.tankFire = true; this.stats.tankFires++; v.wake();
-    v.burning = Math.max(v.burning, 1.2 + Math.random() * 0.6); // the existing burn timer: it goes up at 5.5 s
+    v.ignite(); // the same fuse as any other fire (BURN_T): a burning tank no longer shortens it by a random amount
     const p = v.local(0, -v.hl * 0.65, { x: 0, z: 0 }); igniteSnd(p.x, v.y + 0.5, p.z);
     if (G.particles) G.particles.burst('fire', p.x, v.y + 0.5, p.z, 8, 3, 1.2);
   }
@@ -202,7 +203,6 @@ export class Destruction {
   tumbleStep(v, dt) {
     const T = v.tumble; if (!T) return false;
     v.speed = Math.hypot(v.vx, v.vz); v.vf = 0; v.screech = 0; v.braking = false; v.throttle = 0; v.engineOn = v.engineOn && !T.flipped;
-    if (v.burning > 0 && !v.exploded) { v.burning += dt; if (v.burning > 5.5) v.explode(); }
     if (v.removeT > 0) { v.removeT -= dt; if (v.removeT <= 0) v.remove = true; }
     if (T.settled) { // a wreck at rest: let it be pushed, nothing else
       if (Math.hypot(v.vx, v.vz) > 0.05) { v.x += v.vx * dt; v.z += v.vz * dt; const k = Math.exp(-4 * dt); v.vx *= k; v.vz *= k; v._collideWorld(); }
@@ -228,7 +228,7 @@ export class Destruction {
       const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), vl = v.vx * fz - v.vz * fx, roll = -vl / Math.max(0.6, H * 0.55);
       T.wr = damp(T.wr, Math.abs(roll) > Math.abs(T.wr) * 0.6 && Math.abs(vl) > 2 ? roll : T.wr * 0.4, 2.4, dt); T.wp = damp(T.wp, 0, 3, dt);
       if (imp > 4) {
-        T.hits++; v.damage(imp * 6, v.lastHitBy, false); v.crushF = Math.min(1, v.crushF + 0.08); v.crushR = Math.min(1, v.crushR + 0.06);
+        T.hits++; v.crashDamage(imp * 6, v.lastHitBy); v.crushF = Math.min(1, v.crushF + 0.08); v.crushR = Math.min(1, v.crushR + 0.06);
         const c = CORNERS[mi]; _v.set(c[0] * hw, c[1] * H - H * 0.5, c[2] * hl).applyMatrix4(R);
         if (G.particles) { G.particles.burst('spark', T.cx + _v.x, gh + 0.1, T.cz + _v.z, 10, 6); G.particles.burst('debris', T.cx + _v.x, gh + 0.2, T.cz + _v.z, 4, 4); if (imp > 7) G.particles.burst('glass', T.cx, gh + 0.5, T.cz, 6, 3); }
         if (G.audio) G.audio.playAt(imp > 8 ? 'crash' : 'metalCrash', T.cx, gh + 0.5, T.cz, clamp(imp / 14, 0.3, 1));
@@ -261,7 +261,6 @@ export class Destruction {
     for (let i = this.pending.length - 1; i >= 0; i--) { const q = this.pending[i]; q.t -= dt; if (q.t <= 0) { this.pending.splice(i, 1); if (!q.v.exploded && !q.v.removed) { q.v.health = 0; q.v.explode(); } } }
     for (const v of G.vehicles.list) {
       // a parked car asleep still burns down to the explosion (Vehicle.update skips sleeping cars)
-      if (v.burning > 0 && !v.exploded && !v.awake && !v.tumble) { v.burning += dt; if (v.burning > 5.5) v.explode(); }
       const wd = v.wd; if (!wd) continue;
       // a repair (respray, the garage) puts everything back
       wd.minHp = Math.min(wd.minHp ?? v.health, v.health);
@@ -297,7 +296,7 @@ export class Destruction {
           wd.swerve = null; const sp = Math.max(Math.abs(vl), Math.min(9, 3 + spd2 * 0.16)), rs = Math.abs(vl) > 1.2 ? Math.sign(vl) : -S.side;
           if (G.phys && G.phys.flip) { try { G.phys.flip(v, { side: rs, up: clamp(3.5 + sp * 0.3, 4, 7.5), push: clamp(sp * 0.4, 1.5, 4), turns: sp > 7 ? 2 : 1 }); } catch (e) { /* optional */ } } // physics lands the roll
           else this.startTumble(v, { wr: -rs * clamp(sp * 0.85, 4.5, 9.5), wp: rand(-0.4, 0.4), vy: 3.2 + sp * 0.22 });
-          v.damage(v.maxHealth * 0.15, v.lastHitBy, false);
+          v.crashDamage(v.maxHealth * 0.15, v.lastHitBy);
         } else if (S.t > S.dur) wd.swerve = null;
       }
       // ---- fuel: a leak leaves a trail of petrol, catches after a few seconds of sparks, then the tank goes
@@ -313,7 +312,7 @@ export class Destruction {
       if (wd.engine < 0.45 && !v.exploded) {
         if (near && G.particles && Math.random() < dt * (wd.engine < 0.2 ? 16 : 7)) { const p = v.local(0, v.hl * 0.55, { x: 0, z: 0 }); G.particles.spawn(wd.engine < 0.2 ? 'smokeDark' : 'smoke', p.x + rand(-0.3, 0.3), v.y + v.s.H * 0.75, p.z + rand(-0.3, 0.3), v.vx * 0.3, rand(1.2, 2), v.vz * 0.3, 0.9); }
         if (wd.engine < 0.12 && v.engineOn) { v.engineOn = false; if (G.audio) G.audio.playAt('bump', v.x, v.y + 0.6, v.z, 0.4); }
-        if (wd.engine <= 0.02 && !v.burning && !v.invincible) v.burning = 0.01;
+        if (wd.engine <= 0.02) v.ignite();
       }
     }
     // burning petrol: spreads along the trail and reaches the tank it came from

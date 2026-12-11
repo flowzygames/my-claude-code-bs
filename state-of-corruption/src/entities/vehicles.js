@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { G } from '../g.js';
 import { clamp, damp, sign, obbOverlap, closestOnObb, pick, rand, TAU } from '../util.js';
-import { VT, buildVehicleGeometry, wheelGeometry, hubGeometry, paintVehicleAtlas, paintTreadNormal, paintLiveryAtlas, modPartGeometry, neonGeometry, occupantGeometry, randomMods, RIMS, FINISHES, LIVERIES, MOD_SLOTS } from './vehicleTypes.js';
+import { VT, buildVehicleGeometry, wheelGeometry, hubGeometry, paintVehicleAtlas, paintTreadNormal, paintLiveryAtlas, modPartGeometry, neonGeometry, occupantGeometry, randomMods, RIMS, FINISHES, LIVERIES, MOD_SLOTS, BURN_T } from './vehicleTypes.js';
 export { MOD_SLOTS, randomMods } from './vehicleTypes.js';
 import { groundHeight, isWater, WATER_Y, surfaceAt } from '../world/map.js';
 import { TEX } from '../world/textures.js';
@@ -60,8 +60,29 @@ export class Vehicle {
     if (this.s.armored) amount *= isBullet ? 0.25 : 0.5;
     amount /= tn(this, 'armour'); // TUNE: armour plating
     if (this.invincible) return;
+    const crit = this.maxHealth * 0.2, was = this.health;
     this.health -= amount; this.lastHitT = G.time; if (by) this.lastHitBy = by;
-    if (this.health <= 0) { this.health = 0; if (!this.burning) this.burning = 0.01; }
+    if (was > crit && this.health <= crit) this.critT = G.time; // the moment it became critical (crashDamage)
+    if (this.health <= 0) { this.health = 0; this.ignite(); }
+  }
+  // ---- how far gone the car is, and the stages a driver can read ----
+  // cond(): 1 new .. 0 done for: the worse of the body and (once it has been shot at) the engine.
+  // stage(): 0 sound, 1 a wisp of smoke (below 70 %), 2 smoking and down on power (below 45 %), 3 critical: black
+  // smoke, a third of the power gone, the next hard knock sets it alight (below 20 %), 4 on fire: BURN_T seconds left.
+  cond() { const hr = this.health / this.maxHealth, e = this.wd ? this.wd.engine : 1; return Math.max(0, Math.min(hr, e)); }
+  stage() { if (this.burning > 0) return 4; const c = this.cond(); return c > 0.7 ? 0 : c > 0.45 ? 1 : c > 0.2 ? 2 : 3; }
+  fuse() { return this.burning > 0 ? Math.max(0, BURN_T - this.burning) : -1; } // seconds until a burning car goes up
+  fuseK() { return this.burning > 0 ? clamp(1 - this.burning / BURN_T, 0, 1) : 0; } // the same as a fraction of the whole fuse
+  ignite(by = null) { if (this.dead || this.exploded || this.invincible || this.burning > 0) return; this.burning = 0.01; if (by) this.lastHitBy = by; }
+  // A crash can wreck a car but cannot set a sound one alight: one hit takes it down to critical at most (8 % left), and
+  // for a moment after it turns critical the same pile-up cannot finish it. The fire always follows a stage the driver
+  // has seen. (Bullets, explosions and petrol go through damage() / ignite() and are not softened.)
+  crashDamage(amount, by = null) {
+    if (this.dead || this.exploded) return;
+    const M = this.maxHealth;
+    if (this.health > M * 0.2) amount = Math.min(amount, this.health - M * 0.08);
+    else if (G.time - (this.critT ?? -9) < 1.5) amount = Math.min(amount, this.health - M * 0.03);
+    if (amount > 0) this.damage(amount, by);
   }
   explode() {
     if (this.exploded) return;
@@ -79,7 +100,7 @@ export class Vehicle {
     if (imp < 2.2) return;
     const arm = this.tune && this.tune.armour > 0 ? this.tune.armour : 1; // mod-shop armour divides crash damage and crush
     const dmg = Math.pow(imp - 2, 1.45) * 5.5 * (other && other.mass ? clamp(other.mass / this.mass, 0.4, 1.6) : 1) / arm;
-    this.damage(dmg, other && other.isPlayer ? 'player' : null);
+    this.crashDamage(dmg, other && other.isPlayer ? 'player' : null);
     const lf = (cx - this.x) * this.fx + (cz - this.z) * this.fz;
     if (lf > 0) this.crushF = Math.min(1, this.crushF + imp * 0.012 / arm); else this.crushR = Math.min(1, this.crushR + imp * 0.012 / arm);
     if (G.audio) G.audio.playAt(imp > 9 ? 'crash' : 'bump', cx, this.y + 0.6, cz, clamp(imp / 18, 0.15, 1));
@@ -105,7 +126,7 @@ export class Vehicle {
     const mu = (surf === 2 ? 0.62 : surf === 3 ? 0.72 : 1) * (1 - wet * 0.18);
     let thr = this.engineOn && !this.dead ? this.throttle : 0;
     const steerIn = this.dead ? 0 : this.steerIn;
-    const dmgK = this.health < this.maxHealth * 0.3 ? 0.62 : this.health < this.maxHealth * 0.55 ? 0.85 : 1;
+    const cnd = this.cond(), dmgK = cnd < 0.2 ? 0.62 : cnd < 0.45 ? 0.85 : 1;
     if (this.inWater) { thr = 0; }
     this.speed = Math.hypot(this.vx, this.vz);
     if (this.stunT > 0) this.stunT -= dt;
@@ -196,7 +217,7 @@ export class Vehicle {
     const lo = GEAR_F[g - 1] * top * 0.8, hi = GEAR_F[g] * top;
     this.rpm = damp(this.rpm, clamp(0.22 + 0.78 * (av - lo) / (hi - lo), 0.18, 1) * (0.75 + 0.25 * Math.abs(thr)) + (!this.onGround && thr > 0 ? 0.3 : 0) + (this.screech > 0.5 && thr > 0.5 ? 0.12 : 0), 7, dt);
     // ---- damage states
-    if (this.burning > 0 && !this.exploded) { this.burning += dt; if (this.burning > 5.5) this.explode(); }
+    // (the fire's fuse is counted in one place for every car, whatever it is doing: Vehicles.update)
     if (this.removeT > 0) { this.removeT -= dt; if (this.removeT <= 0) this.remove = true; }
   }
   // per frame while a rigid body (the motion itself is stepped in vehphys.js): timers, water, fire
@@ -207,7 +228,7 @@ export class Vehicle {
     if (this.inWater) { this.waterT += dt; if (this.waterT > 1.6 && this.engineOn) { this.engineOn = false; } if (this.waterT > 12 && !this.isPlayer) this.removeT = 0.01; if (ph.waterT <= 0 && ph.nGround >= 3) this.inWater = false; }
     if (ph.S.bike && ph.down && this.driver && ph.downT > 0.5) bikeUpright(this);
     this.wheelSpin = ph.w[ph.w.length - 1].rot;
-    if (this.burning > 0 && !this.exploded) { this.burning += dt; if (this.burning > 5.5) this.explode(); }
+    // (the fire's fuse is counted in one place for every car, whatever it is doing: Vehicles.update)
     if (this.removeT > 0) { this.removeT -= dt; if (this.removeT <= 0) this.remove = true; }
   }
   // One driving step on the ground: a two-axle tyre model with weight transfer and friction circles.
@@ -866,16 +887,21 @@ export class Vehicles {
       const v = this.list[i];
       if (v.remove) { this.removeVehicle(v); continue; }
       // smoke & fire
-      const hr = v.health / v.maxHealth;
-      if (G.particles && (hr < 0.55 || v.burning > 0) && !v.exploded && !v.inWater) {
+      // the fuse of a burning car: counted here and nowhere else, once a frame, so it always lasts BURN_T seconds (it used
+      // to be counted in the car's own update and again for a rolling or parked car, which halved it at random)
+      if (v.burning > 0 && !v.exploded) { v.burning += dt; if (v.burning > BURN_T) v.explode(); }
+      // one look tells the stage: a thin grey wisp, steady grey smoke, thick black smoke, then flames that grow until it goes up
+      const stg = v.stage();
+      if (G.particles && stg > 0 && !v.exploded && !v.inWater) {
         const d2 = (v.x - cx) ** 2 + (v.z - cz) ** 2;
         if (d2 < 120 * 120) {
           v.smokeT -= dt;
           if (v.smokeT <= 0) {
-            v.smokeT = v.burning > 0 ? 0.04 : hr < 0.25 ? 0.07 : 0.16;
+            const k = stg === 4 ? clamp(v.burning / BURN_T, 0, 1) : 0; // how far the fire has got
+            v.smokeT = stg === 4 ? 0.045 - 0.02 * k : stg === 3 ? 0.06 : stg === 2 ? 0.13 : 0.34;
             const fz = v.s.kind === 'bike' ? 0.2 : v.hl * 0.7, px = v.x + Math.sin(v.yaw) * fz, pz = v.z + Math.cos(v.yaw) * fz;
-            if (v.burning > 0) G.particles.spawn('fire', px + rand(-0.4, 0.4), v.y + 0.9, pz + rand(-0.4, 0.4), rand(-0.4, 0.4), rand(1.5, 3), rand(-0.4, 0.4));
-            G.particles.spawn(hr < 0.25 || v.burning > 0 ? 'smokeDark' : 'smoke', px, v.y + 1.0, pz, v.vx * 0.3 + rand(-0.3, 0.3), rand(1.2, 2.2), v.vz * 0.3 + rand(-0.3, 0.3));
+            if (stg === 4) { const w = 0.35 + 0.65 * k; G.particles.spawn('fire', px + rand(-w, w), v.y + 0.9, pz + rand(-w, w), rand(-0.4, 0.4), rand(1.5, 3) * (0.8 + 0.9 * k), rand(-0.4, 0.4)); if (k > 0.45) G.particles.spawn('fire', v.x + rand(-w, w) * 1.4, v.y + 1.0, v.z + rand(-w, w) * 1.4, rand(-0.3, 0.3), rand(1.5, 3.2), rand(-0.3, 0.3)); }
+            G.particles.spawn(stg >= 3 ? 'smokeDark' : 'smoke', px + (stg === 1 ? 0 : rand(-0.15, 0.15)), v.y + 1.0, pz, v.vx * 0.3 + rand(-0.3, 0.3), rand(1.2, 2.2) * (stg === 1 ? 0.7 : 1), v.vz * 0.3 + rand(-0.3, 0.3));
           }
         }
       } else if (v.exploded && G.particles && v.removeT > 50) { v.smokeT -= dt; if (v.smokeT <= 0) { v.smokeT = 0.12; G.particles.spawn('smokeDark', v.x + rand(-0.6, 0.6), v.y + 1.1, v.z + rand(-0.6, 0.6), rand(-0.3, 0.3), rand(1.5, 2.5), rand(-0.3, 0.3)); if (v.removeT > 62) G.particles.spawn('fire', v.x + rand(-0.8, 0.8), v.y + 0.8, v.z + rand(-0.8, 0.8), 0, rand(1.5, 3), 0); } }
@@ -1002,7 +1028,7 @@ export class Vehicles {
       IV[8] = v.crushF; IV[9] = v.crushR; IV[10] = v.hl; IV[11] = v.char > 0 ? 1 : 0;
       IV[12] = vs.dent[0]; IV[13] = vs.dent[1]; IV[14] = vs.dent[2]; IV[15] = vs.dent[3];
       IV[16] = vs.hoodA; IV[17] = vs.bootA; IV[18] = vs.bumpF; IV[19] = vs.bumpR;
-      IV[20] = Math.min(1, vs.dirt0 + v.dist / 40000); IV[21] = md.plate; IV[22] = v.burning > 0 ? Math.min(0.75, v.burning / 5.5 * 0.75) : 0; IV[23] = Math.round(vs.doorA[0] * 255) + 256 * Math.round(vs.doorA[1] * 255) + 65536 * vs.rdP;
+      IV[20] = Math.min(1, vs.dirt0 + v.dist / 40000); IV[21] = md.plate; IV[22] = v.burning > 0 ? Math.min(0.75, v.burning / BURN_T * 0.75) : 0; IV[23] = Math.round(vs.doorA[0] * 255) + 256 * Math.round(vs.doorA[1] * 255) + 65536 * vs.rdP;
       IV[24] = md.color2; IV[25] = md.livery; IV[26] = md.flags | vs.det; IV[27] = md.headlight;
       putBody(mesh, n);
       if ((hi || mid || !this.heroLOD) && md.parts.length) for (let k = 0; k < md.parts.length; k++) { const pm = this._part(v.type, md.parts[k]); if (pm && pm.n < CAP) { pm.im.setMatrixAt(pm.n, _m2); putBody(pm.im, pm.n++); } }

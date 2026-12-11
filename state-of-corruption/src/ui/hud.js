@@ -61,7 +61,7 @@ export class Hud {
       <div class="veh"><div class="vname"></div>
         <div class="gauge"><svg viewBox="0 0 120 120"><path class="g-bg" d="M23.4 96.6 A52 52 0 1 1 96.6 96.6"/><path class="g-red" d="M96.6 96.6 A52 52 0 0 0 111.6 66.4"/><path class="g-val" d="M23.4 96.6 A52 52 0 1 1 96.6 96.6"/></svg>
           <div class="g-num"><span class="spd">0</span><small class="unit">KM/H</small></div><div class="g-gear">N</div></div>
-        <div class="vbar"><i></i></div></div>
+        <div class="vst"></div><div class="vbar"><i></i></div></div>
       <div class="district"><div class="dn"></div><div class="dt"></div></div>
       <div class="radio"></div>
       <div class="barks"></div>
@@ -71,7 +71,7 @@ export class Hud {
       <div class="choice"></div>
       <div class="fade"></div>`, ui);
     const q = (s) => r.querySelector(s);
-    this.e = { radar: q('.radar'), cv: q('.radar canvas'), hp: q('.hp i'), ar: q('.ar i'), arBar: q('.ar'), st: q('.st i'), stBar: q('.bar.st'), stars: q('.stars'), money: q('.money'), moneyd: q('.moneyd'), weapon: q('.weapon'), wicon: q('.wicon'), wname: q('.wname'), wammo: q('.wammo'), clock: q('.clock'), mtitle: q('.mtitle'), obj: q('.obj'), odist: q('.odist'), odA: q('.odist i'), odT: q('.odist span'), timer: q('.timer'), help: q('.help'), notifs: q('.notifs'), cross: q('.cross'), crossE: q('.cross em'), prompt: q('.prompt'), capture: q('.capture'), vlabel: q('.vlabel'), subs: q('.subs'), who: q('.subs .who'), line: q('.subs .line'), big: q('.big'), bt: q('.bt'), bs: q('.bs'), toast: q('.toast'), tt: q('.tt'), ts: q('.ts'), pick: q('.pick'), veh: q('.veh'), vname: q('.vname'), spd: q('.spd'), gval: q('.g-val'), gear: q('.g-gear'), vbar: q('.vbar i'), district: q('.district'), dn: q('.dn'), dt: q('.dt'), radio: q('.radio'), barks: q('.barks'), fade: q('.fade'), dmg: q('.dmg'), lowhp: q('.lowhp'), ddir: q('.ddir'), choice: q('.choice'), lbt: q('.lbt'), lbb: q('.lbb'), call: q('.callchip'), callN: q('.callchip b'), callS: q('.callchip span'), wheel: q('.wheel'), whRing: q('.wh-ring'), whN: q('.wh-n'), whA: q('.wh-a'), phone: q('.phone'), phList: q('.ph-list'), phTop: q('.ph-top b') };
+    this.e = { radar: q('.radar'), cv: q('.radar canvas'), hp: q('.hp i'), ar: q('.ar i'), arBar: q('.ar'), st: q('.st i'), stBar: q('.bar.st'), stars: q('.stars'), money: q('.money'), moneyd: q('.moneyd'), weapon: q('.weapon'), wicon: q('.wicon'), wname: q('.wname'), wammo: q('.wammo'), clock: q('.clock'), mtitle: q('.mtitle'), obj: q('.obj'), odist: q('.odist'), odA: q('.odist i'), odT: q('.odist span'), timer: q('.timer'), help: q('.help'), notifs: q('.notifs'), cross: q('.cross'), crossE: q('.cross em'), prompt: q('.prompt'), capture: q('.capture'), vlabel: q('.vlabel'), subs: q('.subs'), who: q('.subs .who'), line: q('.subs .line'), big: q('.big'), bt: q('.bt'), bs: q('.bs'), toast: q('.toast'), tt: q('.tt'), ts: q('.ts'), pick: q('.pick'), veh: q('.veh'), vname: q('.vname'), spd: q('.spd'), gval: q('.g-val'), gear: q('.g-gear'), vbar: q('.vbar i'), vst: q('.vst'), district: q('.district'), dn: q('.dn'), dt: q('.dt'), radio: q('.radio'), barks: q('.barks'), fade: q('.fade'), dmg: q('.dmg'), lowhp: q('.lowhp'), ddir: q('.ddir'), choice: q('.choice'), lbt: q('.lbt'), lbb: q('.lbb'), call: q('.callchip'), callN: q('.callchip b'), callS: q('.callchip span'), wheel: q('.wheel'), whRing: q('.wh-ring'), whN: q('.wh-n'), whA: q('.wh-a'), phone: q('.phone'), phList: q('.ph-list'), phTop: q('.ph-top b') };
     this.ctx = this.e.cv.getContext('2d');
     for (let i = 0; i < 5; i++) el('span', 'star', '★', this.e.stars);
     this.shownMoney = 0; this.radarT = 0; this.helpT = 0; this.bigT = 0; this.toastT = 0; this.pickT = 0; this.vnameT = 0; this.districtT = 0; this.lastDistrict = ''; this.hitT = 0; this.radioT = 0;
@@ -297,8 +297,19 @@ export class Hud {
       const frac = clamp(Math.abs(v.vf) / (v.s.top * 1.05), 0, 1); if (Math.abs(frac - (this._gf || 0)) > 0.004) { this._gf = frac; e.gval.style.strokeDashoffset = (245 * (1 - frac)).toFixed(1); }
       const gr = v.vf < -0.5 && v.throttle < 0 ? 'R' : v.speed < 0.3 && Math.abs(v.throttle) < 0.1 ? 'N' : String(v.gear); if (gr !== this._gr) { this._gr = gr; e.gear.textContent = gr; }
       e.veh.classList.toggle('redline', v.rpm > 0.92);
-      const hr = clamp(v.health / v.maxHealth, 0, 1); e.vbar.style.width = hr * 100 + '%'; e.vbar.style.background = hr > 0.55 ? '#9ad06a' : hr > 0.25 ? '#ffb03d' : '#ff4a3a';
-    }
+      // the car's condition: a bar that follows the stages (green, yellow, amber, red) and a word for what is happening;
+      // once it is alight the bar and the label count the seconds left, with a tick for each
+      const stg = v.stage ? v.stage() : 0, cnd = v.cond ? v.cond() : clamp(v.health / v.maxHealth, 0, 1), sec = stg === 4 ? Math.ceil(v.fuse()) : -1;
+      e.vbar.style.width = (stg === 4 ? v.fuseK() : cnd) * 100 + '%'; e.vbar.style.background = stg === 0 ? '#9ad06a' : stg === 1 ? '#c8d05a' : stg === 2 ? '#ffb03d' : '#ff4a3a';
+      const key = stg * 100 + sec;
+      if (key !== this._vk) {
+        const st0 = this._vk === undefined ? -1 : Math.floor(this._vk / 100); this._vk = key;
+        e.vst.textContent = stg === 4 ? 'ON FIRE · ' + sec : stg === 3 ? 'ENGINE CRITICAL' : stg === 2 ? 'SMOKING' : '';
+        e.veh.classList.toggle('crit', stg === 3); e.veh.classList.toggle('fire', stg === 4);
+        if (stg === 4 && G.audio) G.audio.play('tick', sec <= 3 ? 0.9 : 0.55);
+        if (stg === 3 && st0 < 3 && st0 >= 0) this.help('The engine is failing. One more hard knock and it catches fire.', 4);
+      }
+    } else this._vk = undefined;
     // district popup
     const d = P.interior ? null : M.districtAt(P.x, P.z);
     const dn = P.interior ? (P.interior.name || '') : d ? d.name : '';

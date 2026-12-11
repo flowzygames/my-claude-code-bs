@@ -149,7 +149,10 @@ kbd.pad{border-radius:50%;min-width:1.6em;background:rgba(255,210,61,.18);border
 .g-num{position:absolute;left:0;right:0;top:40px;text-align:center;line-height:1}
 .spd{display:block;font:400 54px/1 var(--head);letter-spacing:1px}.unit{font:700 12px var(--body);color:var(--dim);letter-spacing:2px}
 .g-gear{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.55);font:400 19px/24px var(--head);text-align:center;background:rgba(0,0,0,.45)}
-.vbar{width:120px;height:5px;margin:2px 15px 0 auto;background:rgba(0,0,0,.6);border-radius:3px;overflow:hidden}.vbar i{display:block;height:100%;background:#9ad06a;transition:width .2s}
+.vst{height:24px;margin:2px 15px 0 0;font:700 15px/24px var(--body);letter-spacing:1.8px;color:#ffb03d;text-transform:uppercase;white-space:nowrap}
+.veh.crit .vst{color:#ff6a5a;font-size:17px;animation:vpulse 1s infinite}.veh.fire .vst{color:#ff4a3a;font:400 24px/24px var(--head);letter-spacing:2px;animation:vpulse .5s infinite}
+@keyframes vpulse{50%{opacity:.35}}
+.vbar{width:140px;height:9px;margin:2px 15px 0 auto;background:rgba(0,0,0,.6);border-radius:3px;overflow:hidden}.vbar i{display:block;height:100%;background:#9ad06a;transition:width .2s}
 .district{position:absolute;right:26px;bottom:220px;text-align:right;opacity:0;transform:translateX(16px);transition:all .6s;text-shadow:0 2px 8px #000}
 .district.on{opacity:1;transform:none}
 .dn{font:400 calc(40px * var(--hs))/1 var(--head);letter-spacing:3px}.dt{font:600 calc(15px * var(--hs)) var(--body);color:var(--amber);letter-spacing:1.5px}

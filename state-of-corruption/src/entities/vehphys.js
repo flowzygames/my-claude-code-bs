@@ -202,7 +202,7 @@ function gather(ph, h) {
   ph.alive = !v.dead && !v.exploded; ph.isP = !!v.isPlayer; ph.ai = !ph.isP || !!(v.ai && v.ai.isDriverAI);
   ph.hasDriver = !!v.driver && ph.alive && !ph.down; ph.driverless = !v.driver && !ph.isP;
   ph.parked = !!v.parked; ph.handbrake = !!v.handbrake; ph.engineOn = !!v.engineOn; ph.inWater = !!v.inWater;
-  ph.dmgK = v.health < v.maxHealth * 0.3 ? 0.62 : v.health < v.maxHealth * 0.55 ? 0.85 : 1;
+  { const c = v.cond ? v.cond() : v.health / v.maxHealth; ph.dmgK = c < 0.2 ? 0.62 : c < 0.45 ? 0.85 : 1; }
   ph.assistK = v.assistK ?? 1; ph.wheelieIn = !!v.wheelieIn; ph.wg = v.wheelGrip || null; ph.burst = !!v.tireBurst;
   // tyre damage: the worse of the weapons' v.tyreState and the body's v.vis.tyre (v.setTyre); a wheel that came off
   // (v.loseWheel) leaves its corner on the chassis

@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 
 // accel m/s^2, top m/s, brake m/s^2, grip (lateral damping 1/s), gripG (max lateral accel), steer rad.  `st` = styling only.
+// A car that has caught fire burns for this long (seconds) and then goes up: the same for every cause of the fire.
+export const BURN_T = 8;
 export const VT = {
   brigand: { name: 'Vortex Brigand', cls: 'Muscle', kind: 'car', L: 4.95, W: 1.94, H: 1.33, gc: 0.21, wr: 0.36, wb: 2.9, belt: 0.86, nose: 0.76, tail: 0.86, cowl: 0.7, deck: -1.74, wind: 0.56, rear: 0.5, accel: 10.5, top: 60, brake: 15, grip: 7.2, gripG: 15, steer: 0.6, mass: 1.65, rwd: true, slip: 4.2, health: 1100, price: 42000, scoop: true, tier: 3, colors: [0x15161a, 0x8a1616, 0x1a3566, 0xc8881c, 0x3c3f45, 0x1f5a3a, 0xd8d4c8],
     st: { rcF: 0.13, rxF: 0.1, dnF: 0.03, upF: 0.03, rcR: 0.14, rxR: 0.1, dnR: 0.03, taperF: 0.035, taperR: 0.05, flareF: 0.025, flareR: 0.05, waist: 0.03, beltRise: 0.04, hoodArc: 0.02, tumble: 0.2, doors: 2, bpillar: false, cp: 0.6, rearFrame: true, head: 'quad', tailStyle: 'triple', grille: 'full', rim: 0, stripes: 0xe8e4d8, duck: 0.05, exhaust: 2, archGap: 0.06, chromeBumper: true, rHood: 0.08 } },

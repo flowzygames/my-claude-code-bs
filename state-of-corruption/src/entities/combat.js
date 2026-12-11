@@ -876,7 +876,7 @@ export class Combat {
     const dt = G.dt || 0.016;
     for (const p of G.peds.list) { if (p.dead || p.vehicle) continue; if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) this._setOnFire(p, 3, by); }
     const P = G.player; if (!P.dead && !P.inVehicle && (P.x - x) ** 2 + (P.z - z) ** 2 < r * r) P.damage(dps * dt * 0.6, by === 'player' ? null : by, 'fire');
-    for (const v of G.vehicles.list) { if (v.exploded || v.invincible) continue; if ((v.x - x) ** 2 + (v.z - z) ** 2 < (r + v.hl * 0.5) ** 2 && !v.burning) { v.burning = 0.01; if (by) v.lastHitBy = by; } }
+    for (const v of G.vehicles.list) { if (v.exploded || v.invincible) continue; if ((v.x - x) ** 2 + (v.z - z) ** 2 < (r + v.hl * 0.5) ** 2 && !v.burning) v.ignite(by); }
   }
   _updateFire(dt) {
     for (let i = this.fires.length - 1; i >= 0; i--) {
