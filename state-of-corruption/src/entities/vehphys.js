@@ -161,7 +161,7 @@ class VPhys {
     this.thr = 0; this.rawThr = 0; this.steerIn = 0; this.hb = false; this.brake = 0; this.steer = 0; this.driveF = 0;
     // player feel: shaped steering input, keyboard or analog, time since the handbrake, upside-down timer, kerb and slide
     // events for the pad rumble, bike lean target and the yaw it holds
-    this.steerU = 0; this.rDes = 0; this.gripK = 1; this.dig = true; this.thrDig = true; this.hbT = 9; this.upT = 0; this.kerbHit = 0; this.kerbRT = -9; this.slideAmt = 0; this.bikeYaw = 0; this.absT = 0; this.absRT = -9;
+    this.steerU = 0; this.rDes = 0; this.gripK = 1; this.dig = true; this.thrDig = true; this.hbT = 9; this.drift = 0; this.beta0 = 0; this.upT = 0; this.kerbHit = 0; this.kerbRT = -9; this.slideAmt = 0; this.bikeYaw = 0; this.absT = 0; this.absRT = -9;
   }
 }
 
@@ -250,6 +250,9 @@ function shapeSteer(ph, h) {
 // turns with the bite of a slow one. It rises from ~45 km/h to full by ~145 km/h; nimble cars get the most, tall and
 // heavy ones the least. It acts at the centre of mass (chassis()), so it adds no roll: cars still slide before they tip.
 const CARVE = { super: 0.8, sports: 0.75, muscle: 0.6, police: 0.6, sedan: 0.5, compact: 0.5, luxury: 0.5, suv: 0.3, pickup: 0.3, van: 0.22, truck: 0.15, bus: 0.12, armored: 0.2, bike: 0 };
+// Holding a slide (see chassis()): hands-off slip angle and how far the wheel moves it (rad), the gains of the hold, how
+// much looser the rear tyres run, the slowest speed a drift lives at (m/s) and how long after the handbrake it can start (s).
+const DRIFT = { base: 0.36, steer: 0.16, min: 0.14, max: 0.56, kp: 13, kd: 4.5, rear: 0.2, vMin: 5.5, arm: 1.3, cs: 0.8, bias: 0.14, push: 2.9 };
 function carveA(ph, S, avf) { if (!ph.isP || ph.ai || S.bike) return 0; const k = clamp((avf - 12.5) / 27.5, 0, 1); return (CARVE[S.kind] ?? 0.4) * GRAV * k * k * (3 - 2 * k) * ph.wetK * ph.gripK; }
 function latGrip(ph, S, avf) { return S.muLat * ph.tGrip * ph.wetK * ph.gripK * GRAV * 0.94 + S.cl * avf * avf / S.m * S.muLat * 0.5 + carveA(ph, S, avf); }
 // steering: speed-sensitive lock, a rate-limited rack, counter-steer help with the tail out
@@ -274,6 +277,9 @@ function steering(ph, h) {
       const k = (ph.dig ? 0.7 : 0.45) * TUNE.cs * ph.assistK * (1 - 0.6 * Math.abs(u)) * clamp(ph.hbT / 0.4, 0, 1);
       tgt += (beta - (beta > 0 ? 0.1 : -0.1)) * k;
     }
+    // holding a drift: the front wheels run close to the direction of travel, so they roll instead of scrubbing the speed
+    // off, leaning into the corner a little and by what the wheel asks (the wheel itself sets the slip angle: chassis())
+    if (ph.drift > 0 && ph.vf > 4) tgt += (beta * DRIFT.cs + u * DRIFT.bias - tgt) * ph.drift;
     tgt = clamp(tgt, -s.steer, s.steer);
     // the rack: quick, so the keys' shaping is what the driver feels
     const st0 = +v.steer || 0, rate = 9;
@@ -466,7 +472,7 @@ function tyres(ph, h) {
     const pvx = b.vx + b.wy * rz - b.wz * ry, pvy = b.vy + b.wz * rx - b.wx * rz, pvz = b.vz + b.wx * ry - b.wy * rx;
     const vlong = pvx * dx + pvy * dy + pvz * dz, vlat = pvx * lx + pvy * ly + pvz * lz, avl = Math.abs(vlong);
     w.vlong = vlong; w.vlat = vlat;
-    const mu = gripOf(ph, S, w, wetK, stun) * (w.front ? 1 : S.rearMu) * (hb && !w.front && !bike && w.ws === 0 ? 0.6 : 1), muY = mu * S.muLat * N, muX = mu * S.muLong * N;
+    const mu = gripOf(ph, S, w, wetK, stun) * (w.front ? 1 : S.rearMu) * (hb && !w.front && !bike && w.ws === 0 ? 0.6 : 1) * (!w.front && ph.drift > 0 ? 1 - DRIFT.rear * ph.drift : 1), muY = mu * S.muLat * N, muX = mu * S.muLong * N;
     const mL = b.effMass(cx, cy, cz, lx, ly, lz) * (bike ? 0.9 : 0.5), mX = b.effMass(cx, cy, cz, dx, dy, dz) * (bike ? 0.9 : 0.5);
     let Fx = 0, Fy = 0;
     const sgl = vlong < 0 ? -1 : 1;
@@ -573,12 +579,30 @@ function chassis(ph, h) {
       // a slide always comes back: with the tail out past ~11 deg the car is asked to rotate a little less than the
       // steering says, even with the keys held (the geometric slip of a slow, tight turn has the other sign)
       const beta = Math.atan2(ph.vl, avf), ab = Math.abs(beta);
-      if (ab > 0.2 && ph.vf > 4 && beta * wyb < 0) rDes += (beta > 0 ? 1 : -1) * (ab - 0.2) * 2.5 * clamp((ph.vf - 4) / 4, 0, 1);
+      // ---- drift: a slide started on the handbrake is kept for as long as the throttle is down. The stability help,
+      // the carving grip and the self-straightening all stand back (by ph.drift, 0..1) and the yaw is steered toward a
+      // slip angle instead: about 24 deg hands-off, more with the wheel turned into the corner, less against it.
+      // Lifting off, slowing to a walk or bringing the tail in below ~7 deg ends it, and the car straightens as before.
+      {
+        const thr = ph.thr, keep = thr > 0.2 && ph.vf > DRIFT.vMin && ab > (ph.drift > 0.5 ? 0.12 : 0.16) && ab < 1.25 && (ph.hbT < DRIFT.arm || ph.drift > 0.3) && !ph.hb && stun < 0.3;
+        if (keep && ph.drift === 0) ph.driftV0 = Math.sqrt(sp2); // the speed the slide started at
+        ph.drift = keep ? Math.min(1, ph.drift + h * 6) : Math.max(0, ph.drift - h * (thr > 0.2 ? 2.5 : 4));
+        // a slide scrubs speed off faster than a road car's engine puts it back: part of it is carried (never past the
+        // speed the slide began at), so a drift flows through the corner instead of dying in it
+        if (ph.drift > 0 && thr > 0.2) { const sp = Math.sqrt(sp2); if (sp > 3 && sp < (ph.driftV0 || 0)) { const a = DRIFT.push * ph.drift * thr * Math.min(1, ab / 0.45) * S.m / sp; b.fx += b.vx * a; b.fz += b.vz * a; } }
+      }
+      const dr = ph.drift, bDot = clamp((beta - ph.beta0) / h, -6, 6); ph.beta0 = beta;
+      if (ab > 0.2 && ph.vf > 4 && beta * wyb < 0) rDes += (beta > 0 ? 1 : -1) * (ab - 0.2) * 2.5 * clamp((ph.vf - 4) / 4, 0, 1) * (1 - dr);
       const back = clamp((ph.hbT - 0.05) / 0.4, 0, 1);
       // knocked by another car: let it be knocked; glancing off a wall: the glance (below) turns it away from the wall
       const shoved = G.time - (b.carT || -9) < 0.5 ? 0.35 : 1, glance = G.time - (b.glT || -9) < 0.6 ? 0.1 : clamp((G.time - (b.glT || -9) - 0.6) / 0.3, 0.1, 1);
       const on = (1 - stun) * ph.assistK * TUNE.esc * shoved * glance * clamp((avf - 1.5) / 3, 0, 1) * (ph.vf < 0 ? 0.5 : 1);
-      tq = (rDes - wyb) * (ph.dig ? 11 : 8.5) * S.Iy * back;
+      tq = (rDes - wyb) * (ph.dig ? 11 : 8.5) * S.Iy * back * (1 - dr);
+      if (dr > 0) {
+        // beta' = (rate the path turns) - (rate the car turns): torque against the error in slip angle, damped by its rate
+        const sg = beta < 0 ? -1 : 1, bT = sg * clamp(DRIFT.base - sg * ph.steerU * DRIFT.steer, DRIFT.min, DRIFT.max);
+        tq += (DRIFT.kp * (beta - bT) + DRIFT.kd * bDot) * S.Iy * dr;
+      }
       if (ph.hb && ph.vf > 3) {
         // the handbrake pivot: the car swings into the turn the steering asks for
         const rHb = rDes * 1.3 + ph.steerU * 0.6 * clamp(avf / 12, 0, 1);
@@ -589,7 +613,7 @@ function chassis(ph, h) {
       // carving grip: the body's sideways slide is pulled out at the centre of mass (no roll moment), up to carveA, so the
       // car's path follows its nose at speed the way it does in town. Not on the handbrake (or just after it), not while
       // knocked about, not in reverse.
-      const cA = ph.vf > 4 && !ph.hb ? carveA(ph, S, avf) * on * back : 0;
+      const cA = ph.vf > 4 && !ph.hb ? carveA(ph, S, avf) * on * back * (1 - dr) : 0;
       if (cA > 0) { const vl = b.vx * ex + b.vy * ey + b.vz * ez, cl = S.m * cA, F = clamp(-vl * S.m * 8, -cl, cl); b.fx += ex * F; b.fy += ey * F; b.fz += ez * F; }
     }
     b.tx += ux * tq; b.ty += uy * tq; b.tz += uz * tq;
@@ -712,7 +736,7 @@ export class VehiclePhysics {
     b.px = b.x; b.py = b.y; b.pz = b.z; b.pqx = b.qx; b.pqy = b.qy; b.pqz = b.qz; b.pqw = b.qw; b.cacheX = 1e9;
     const vf0 = (v.vx || 0) * Math.sin(v.yaw) + (v.vz || 0) * Math.cos(v.yaw);
     for (const W of ph.w) { W.x = 0; W.xp = 0; W.ws = vf0; W.yRender = W.r; }
-    ph.steerU = 0; ph.lean = 0; ph.hbT = 9; ph.upT = 0;
+    ph.steerU = 0; ph.lean = 0; ph.hbT = 9; ph.drift = 0; ph.upT = 0;
     b.sleeping = !v.awake && v.speed < 0.05; b.sleepT = 0;
     ph.on = true; ph.airT = 0; ph.gear = 1; this.world.add(b); this.dyn.push(v);
     v.vf = (v.vx || 0) * Math.sin(v.yaw) + (v.vz || 0) * Math.cos(v.yaw);
