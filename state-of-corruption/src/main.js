@@ -13,6 +13,7 @@ import * as M from './world/map.js';
 import { CharBatch } from './entities/character.js';
 import { Vehicles } from './entities/vehicles.js';
 import { Particles } from './entities/particles.js';
+import { Skids } from './entities/skids.js';
 import { Player } from './entities/player.js';
 import { Cam } from './entities/camera.js';
 import { Combat } from './entities/combat.js';
@@ -75,6 +76,7 @@ async function boot() {
   await stage('Tuning the cars', 0.5, () => {
     G.vehicles = new Vehicles(G.scene);
     G.particles = new Particles(G.scene, world);
+    G.skids = new Skids(G.scene);
     G.sky = new Sky(G.scene, G.renderer);
   });
   await stage('Opening the shops', 0.6, () => {
@@ -175,6 +177,7 @@ function step(dt) {
   G.props.update(dt, G.sky.lampsOn, G.traffic.t);
   G.fx.update(dt, G.time, G.sky);
   G.particles.update(dt, cam);
+  G.skids.update(dt);
   G.chars.update(dt, cam);
   G.combat.lateUpdate(dt); // guns into hands at the rig's sockets, decals, scope view
   G.heroes.update(dt, cam); // after the characters have placed their heads

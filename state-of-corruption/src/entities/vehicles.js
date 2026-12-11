@@ -905,8 +905,21 @@ export class Vehicles {
           }
         }
       } else if (v.exploded && G.particles && v.removeT > 50) { v.smokeT -= dt; if (v.smokeT <= 0) { v.smokeT = 0.12; G.particles.spawn('smokeDark', v.x + rand(-0.6, 0.6), v.y + 1.1, v.z + rand(-0.6, 0.6), rand(-0.3, 0.3), rand(1.5, 2.5), rand(-0.3, 0.3)); if (v.removeT > 62) G.particles.spawn('fire', v.x + rand(-0.8, 0.8), v.y + 0.8, v.z + rand(-0.8, 0.8), 0, rand(1.5, 3), 0); } }
-      // tyre smoke
-      if (G.particles && v.screech > 0.3 && v.onGround) { v.tsT = (v.tsT || 0) - dt; if (v.tsT <= 0) { v.tsT = 0.05; const bx = v.x - Math.sin(v.yaw) * v.s.wb * 0.5, bz = v.z - Math.cos(v.yaw) * v.s.wb * 0.5; G.particles.spawn(surfaceAt(v.x, v.z) >= 2 ? 'dust' : 'tire', bx + rand(-0.7, 0.7), v.y + 0.15, bz + rand(-0.7, 0.7), v.vx * 0.2, 0.6, v.vz * 0.2); } }
+      // tyre smoke and rubber on the road: every tyre that slides smokes from its own contact patch and draws its own mark
+      // (a far car on the simple model keeps one puff at the rear axle)
+      const ph = v.ph;
+      if (ph && ph.on && ph.w) {
+        if (ph.slip > 1.6 && v.onGround && !v.inWater) {
+          v.tsT = (v.tsT || 0) - dt; const puff = v.tsT <= 0 && G.particles, SK = G.skids, hw = ph.S.bike ? 0.06 : 0.135, wet = G.sky ? 1 - 0.55 * (G.sky.wetness || 0) : 1;
+          for (let j = 0; j < ph.w.length; j++) {
+            const w = ph.w[j], sl = w.contact ? w.sliding : 0; if (sl < 1.6) continue;
+            const soft = w.surf >= 2;
+            if (SK && !soft) SK.lay(w, w.cx, w.cy, w.cz, clamp((sl - 1.4) / 7, 0, 1) * wet, hw);
+            if (puff && sl > 2.2 && Math.random() < clamp(sl / 8, 0.35, 1)) G.particles.spawn(soft ? 'dust' : 'tire', w.cx + rand(-0.15, 0.15), w.cy + 0.15, w.cz + rand(-0.15, 0.15), v.vx * 0.22 + rand(-0.3, 0.3), 0.5 + Math.min(sl, 12) * 0.05, v.vz * 0.22 + rand(-0.3, 0.3));
+          }
+          if (puff) v.tsT = 0.05;
+        }
+      } else if (G.particles && v.screech > 0.3 && v.onGround) { v.tsT = (v.tsT || 0) - dt; if (v.tsT <= 0) { v.tsT = 0.05; const bx = v.x - Math.sin(v.yaw) * v.s.wb * 0.5, bz = v.z - Math.cos(v.yaw) * v.s.wb * 0.5; G.particles.spawn(surfaceAt(v.x, v.z) >= 2 ? 'dust' : 'tire', bx + rand(-0.7, 0.7), v.y + 0.15, bz + rand(-0.7, 0.7), v.vx * 0.2, 0.6, v.vz * 0.2); } }
     }
   }
   // a rigid car rolling over someone lying in the road feels the bump
