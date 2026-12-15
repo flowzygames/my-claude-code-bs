@@ -64,6 +64,7 @@ export class WorldMap {
   // compiled in the background, so even the first open is instant
   idle(dt) {
     if (this.model || this.flat || this._pre === 'done') return;
+    if (G.quality && G.quality.lite) return; // Lite: no building behind the game on a two-core machine; the model is made the first time the map is opened
     if (G.mode !== 'play' || G.paused) return;
     this._playT = (this._playT || 0) + dt; if (this._playT < 6) return;
     if (!this._pre) { this._pre = 'building'; try { prebuildMapModel(G.quality ? G.quality.level : 1); } catch (e) { this._pre = 'done'; } return; }

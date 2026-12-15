@@ -383,7 +383,32 @@ export class InWorld {
       if (was && was.prov.onInside) try { was.prov.onInside(was, false); } catch (e) { console.error(e); }
       if (inS && inS.prov.onInside) try { inS.prov.onInside(inS, true); } catch (e) { console.error(e); }
     }
+    if (G.quality && G.quality.lite) this._liteShow(P);
     this._light(dt);
+  }
+  // Lite: a room is drawn, and the facade opened over its window and door, only from inside or from its doorstep. Seen from
+  // across the street a shop interior is dozens of draw calls for a handful of pixels, and on a slow two-core machine
+  // the draw calls are what a frame costs. Nothing else changes: the room stays loaded, its walls and doors stay solid
+  // and its people carry on; the painted facade stands in until you walk up. (Cutscenes and pinned rooms always show.)
+  _liteShow(P) {
+    const cam = G.camera ? G.camera.position : P, all = G.mode === 'cutscene' || !!G.noLiteHide;
+    for (const s of this.shells.values()) {
+      if (!s.ready) continue;
+      let show = all || s === this.inside || !!s.pin;
+      if (!show) {
+        const f = s.plan.front || s.e, b = s.plan.back, R = s.liteShown ? 9 : 6.5;
+        let d = Math.min(Math.hypot(f.x - P.x, f.z - P.z), Math.hypot(f.x - cam.x, f.z - cam.z));
+        if (b) d = Math.min(d, Math.hypot((b.ex ?? b.x) - P.x, (b.ez ?? b.z) - P.z));
+        show = d < R;
+      }
+      if (show === s.liteShown) continue;
+      s.liteShown = show; s.group.visible = show;
+      if (s.holes.length) { if (show) addHoles(s.holes); else removeHoles(s.holes); }
+    }
+    // the active shop's pooled fittings (cameras, safe, keypad...) follow their room
+    const SH = G.shops, pool = SH && SH.int && SH.int.pg;
+    // (33 draw calls of small parts that are all indoors: drawn from the doorway in, not from the pavement)
+    if (pool) { const cs = SH.cur && SH.cur.shell; let on = all || !cs || cs === this.inside; if (!on && cs.liteShown) { const f = cs.plan.front || cs.e, b = cs.plan.back; on = Math.hypot(f.x - P.x, f.z - P.z) < 4.5 || (!!b && Math.hypot((b.ex ?? b.x) - P.x, (b.ez ?? b.z) - P.z) < 4.5); } pool.visible = on; }
   }
   _scan(P) {
     const B = budget(), cx = P.x, cz = P.z, want = [];
@@ -438,6 +463,7 @@ export class InWorld {
     s.ready = true; this.stats.built++; s.group.traverse((o) => { if (o.isMesh && o.geometry && !o.geometry.userData.shared) this.stats.geoMade = (this.stats.geoMade || 0) + 1; }); if (s.ms > this.stats.maxBuild) this.stats.maxBuild = s.ms;
     this.root.add(s.group);
     if (s.holes.length) addHoles(s.holes);
+    s.liteShown = true;
     for (const c of s.cuts) carve(c.b, c, true);
     if (s.prov.onReady) s.prov.onReady(s);
   }

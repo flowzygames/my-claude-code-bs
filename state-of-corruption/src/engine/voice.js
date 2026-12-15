@@ -28,7 +28,9 @@ export class Voice {
       if (!this.index) return;
       for (const g of this._want) this.preload(g);
       // street voices load one after another in the background; gang and police voices load when first heard
-      const street = this.index.groups.filter((g) => /^bk_[mf]\d$/.test(g)); let chain = Promise.resolve(); // the archetype voices (bk_m_young ...) load as those people first appear
+      // (Lite: not ahead of time. Four 11 MB packs are a lot of memory and decoding for a 4 GB Chromebook; each loads
+      // the first time one of its lines is heard)
+      const street = G.quality && G.quality.lite ? [] : this.index.groups.filter((g) => /^bk_[mf]\d$/.test(g)); let chain = Promise.resolve(); // the archetype voices (bk_m_young ...) load as those people first appear
       for (const g of street) chain = chain.then(() => this._pack(g));
     });
   }
@@ -59,16 +61,29 @@ export class Voice {
     let p = this.packs[name]; if (p) return p.promise;
     p = this.packs[name] = { name, u8: null, map: null, keys: null };
     p.promise = new Promise((res) => { p.res = res; });
-    this._script(name + '.js').then((ok) => { if (!ok || !p.map) { p.failed = true; p.res(null); } });
+    this._script(name + '.js').then((ok) => { if (!ok || (!p.map && !p.decoding)) { p.failed = true; p.res(null); } }); // (decoding: _onPack is still turning the pack into bytes)
     return p.promise;
   }
   _onPack(name, d) {
     const p = this.packs[name] || (this.packs[name] = { name });
+    // base64 -> bytes in slices between frames: a pack is up to 11 MB, and decoding one in a single go froze a slow
+    // laptop for most of a second (a few hundred KB at a time is a millisecond or two)
+    const done = (ok) => { p.decoding = false; if (!ok) p.map = null; p.res(p.map ? p : null); };
+    if (!p.res) p.promise = new Promise((res) => { p.res = res; });
+    p.decoding = true;
     try {
-      const bin = atob(d.d), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      p.u8 = u8; p.keys = d.k; p.map = new Map(); for (let i = 0; i < d.k.length; i++) p.map.set(d.k[i], { o: d.o[i], n: d.o[i + 1] - d.o[i], env: d.e[i], i });
-    } catch (e) { p.map = null; }
-    if (p.res) p.res(p.map ? p : null); else p.promise = Promise.resolve(p.map ? p : null);
+      const src = d.d, L = src.length, pad = src.endsWith('==') ? 2 : src.endsWith('=') ? 1 : 0, u8 = new Uint8Array(Math.floor(L / 4) * 3 - pad), STEP = 349524; // (a multiple of 4)
+      let at = 0, o = 0;
+      const fin = () => { p.u8 = u8; p.keys = d.k; p.map = new Map(); for (let i = 0; i < d.k.length; i++) p.map.set(d.k[i], { o: d.o[i], n: d.o[i + 1] - d.o[i], env: d.e[i], i }); done(true); };
+      const step = () => {
+        try {
+          const t0 = now();
+          do { const bin = atob(src.slice(at, at + STEP)); for (let i = 0; i < bin.length; i++) u8[o++] = bin.charCodeAt(i); at += STEP; } while (at < L && now() - t0 < 0.003);
+          if (at < L) setTimeout(step, 0); else fin();
+        } catch (e) { done(false); }
+      };
+      if (L <= STEP * 2) { const bin = atob(src); for (let i = 0; i < bin.length; i++) u8[o++] = bin.charCodeAt(i); fin(); } else step();
+    } catch (e) { done(false); }
   }
   // start fetching a pack (a mission id, 'common' or 'radio'); safe to call for unknown names
   preload(group) {

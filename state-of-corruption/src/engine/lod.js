@@ -20,7 +20,7 @@ const SKIP_FAR = new Set(['decal', 'graffiti', 'paint', 'asphaltOv', 'grassOv', 
 
 // per-preset distances (m): city near radius, prop draw distance, prop hi-detail radius
 const TIERS = {
-  lite: { near: 95, prop: 75, hi: 1e9, area: 1.3 },
+  lite: { near: 62, prop: 58, hi: 1e9, area: 1.3 },
   low: { near: 150, prop: 110, hi: 1e9, area: 0.9 },
   phone: { near: 130, prop: 130, hi: 18, area: 0.7 },
   medium: { near: 190, prop: 200, hi: 45, area: 0.6 },
@@ -447,7 +447,8 @@ export class PropCull {
     const moved = Math.hypot(cam.position.x - L.x, cam.position.z - L.z), turned = _fwd.x * L.fx + _fwd.z * L.fz + _fwd.y * (L.fy || 0);
     const sun = G.sky && G.sky.sun, shx = sun ? sun.target.position.x : cam.position.x, shz = sun ? sun.target.position.z : cam.position.z;
     const shMoved = Math.hypot(shx - L.sx, shz - L.sz);
-    let force = moved > 3 || turned < 0.985 || L.t <= 0 || shMoved > 4;
+    const lite = !!this.q.lite; // (Lite: each refill walks every prop in the city; at speed that was seven times a second)
+    let force = moved > (lite ? 7 : 3) || turned < 0.985 || L.t <= 0 || (!lite && shMoved > 4);
     const changed = this.sets.map((s) => s.changed());
     if (!force && !changed.some((c) => c)) { if (this.pools) this._poolVis(); return; }
     L.x = cam.position.x; L.z = cam.position.z; L.fx = _fwd.x; L.fz = _fwd.z; L.fy = _fwd.y; L.t = 0.8; L.sx = shx; L.sz = shz;

@@ -62,7 +62,7 @@ if (typeof window !== 'undefined') window.addEventListener('resize', () => { try
 // scale (depth of field and faces need the pixels; 30 fps is fine there). G.gfx.pinScale(k) pins it (tests, debugging).
 export class DynRes {
   constructor() {
-    const q = G.quality; this.on = !!(q && (q.handheld || (q.dynRes && q.dynModes))); this.lite = !!(q && q.lite); this.k = 1; this.acc = 0; this.n = 0; this.grace = 4; this.up = 0; this.fails = 0; this.pinned = null; this.mode = hhMode(); this.cur = -1;
+    const q = G.quality; this.on = !!(q && (q.handheld || (q.dynRes && q.dynModes))); this.lite = !!(q && q.lite); this.k = 1; this.acc = 0; this.n = 0; this.grace = 4; this.up = 0; this.fails = 0; this.cpuT = 0; this.probeFps = 0; this.probeK = 1; this.pinned = null; this.mode = hhMode(); this.cur = -1;
     G.dynRes = this;
     if (!this.on) return;
     G.noAdapt = true; // the renderer's own ladder stands down; this controller owns the resolution
@@ -76,7 +76,7 @@ export class DynRes {
   // real frame time in, once a second: drop resolution quickly when under the target, climb back slowly
   tick(dt) {
     if (!this.on) return;
-    const m = hhMode(); if (m !== this.mode) { this.mode = m; this.k = 1; this.fails = 0; this.grace = 3; this._base(); this._apply(); }
+    const m = hhMode(); if (m !== this.mode) { this.mode = m; this.k = 1; this.fails = 0; this.cpuT = 0; this.probeFps = 0; this.grace = 3; this._base(); this._apply(); }
     if (this.scale !== this.cur) this._apply(); // a cutscene starts or ends
     if (G.paused || G.noRender || document.hidden) { this.acc = this.n = 0; return; }
     this.acc += dt; this.n++; if (this.acc < 1) return;
@@ -84,7 +84,20 @@ export class DynRes {
     if (this.justUp > 0) this.justUp--;
     if (this.grace > 0) { this.grace--; return; }
     if (this.pinned != null || (G.mode === 'cutscene' && !this.lite)) return;
-    if (fps < D.target * 0.92) { const step = this.lite && fps < D.target * 0.6 ? 0.16 : fps < D.target * 0.75 ? 0.08 : 0.04; /* Lite far below its target: straight toward the floor */ if (this.k > D.min) { this.k = Math.max(D.min, this.k - step); this._apply(); if (this.justUp > 0) this.fails++; } this.grace = 2; this.up = 0; }
+    // Lite: did the last drop buy anything? On a machine whose processor is the limit, fewer pixels do not make more
+    // frames: the scale goes back to where it was and stays there for a while, instead of sitting at the floor for nothing
+    if (this.lite && this.probeFps > 0) {
+      const was = this.probeFps, wasK = this.probeK; this.probeFps = 0;
+      if (fps < was * 1.08 && fps < D.target * 0.92) { this.k = wasK; this._apply(); this.cpuT = 45; this.cpuBound = (this.cpuBound || 0) + 1; this.grace = 2; this.up = 0; return; }
+    }
+    if (this.cpuT > 0) this.cpuT--;
+    if (fps < D.target * 0.92) {
+      // (Lite steps down in big steps, so the frame rate before and after can be told apart)
+      // (a climb that just failed is simply taken back)
+      const back = this.lite && this.justUp > 0, step = this.lite ? (back ? 0.04 : fps < D.target * 0.6 ? 0.2 : 0.14) : fps < D.target * 0.75 ? 0.08 : 0.04;
+      if (this.k > D.min && !(this.lite && this.cpuT > 0 && !back)) { if (this.lite && !back) { this.probeFps = fps; this.probeK = this.k; } this.k = Math.max(D.min, this.k - step); this._apply(); if (this.justUp > 0) this.fails++; }
+      this.grace = 2; this.up = 0;
+    }
     else if (fps >= D.target * 0.97 && this.k < 1) { this.up++; if (this.up >= 4 + this.fails * 4) { this.k = Math.min(1, this.k + 0.04); this._apply(); this.grace = 2; this.up = 0; this.justUp = 5; } } // a climb that fails soon after makes the next one wait longer
   }
 }
@@ -118,7 +131,9 @@ export function rendererLine() {
   const [ow, oh] = g.outputSize, d = G.dynRes, cap = capFps();
   let s = `${q.name}${q.auto ? ' (auto)' : ''} · render ${g.renderW}x${g.renderH}${g.upscaling ? ` → screen ${ow}x${oh} (upscaled + sharpened)` : q.lowRes ? ` → window ${window.innerWidth}x${window.innerHeight}` : ''} · ${Math.round(G.fps)} fps`;
   if (d && d.on) s += ` · target ${dynModes()[d.mode].target}${cap ? ', capped' : ''} · scale ${Math.round(d.scale * 100)}%${d.pinned != null ? ' (pinned)' : ''}`;
-  return s + ` · sim ${(G.simMs ?? G.perfStep ?? 0).toFixed(1)} ms · draw ${(G.drawMs ?? G.perfDraw ?? 0).toFixed(1)} ms`;
+  // (the draw calls and the graphics chip: with the two times, enough to tell from a photo of the screen what a slow machine is short of)
+  let chip = ''; try { chip = String((g.gpu && g.gpu.renderer) || '').replace(/^ANGLE \(/, '').replace(/\)$/, '').replace(/,? ?(Direct3D|OpenGL|Vulkan|Metal)[^,]*/gi, '').slice(0, 44); } catch (e) { /* ignore */ }
+  return s + ` · sim ${(G.simMs ?? G.perfStep ?? 0).toFixed(1)} ms · draw ${(G.drawMs ?? G.perfDraw ?? 0).toFixed(1)} ms · ${G.drawCalls || 0} calls` + (chip ? ` · ${chip}` : '');
 }
 let ovEl = null, ovT = 0;
 function overlay() {

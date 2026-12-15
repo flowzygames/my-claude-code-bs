@@ -429,6 +429,10 @@ export function initRenderer() {
   if (q.cascade && !patchFogChunks.cascade) q.cascade = 0;
   const canvas = document.getElementById('game');
   const r = G.renderer = new THREE.WebGLRenderer({ canvas, antialias: !q.post && !q.noAA, powerPreference: 'high-performance', stencil: false, alpha: false });
+  // three.js submits an instanced batch with no instances in it (and a mesh with an empty draw range) like any other
+  // draw: program, uniforms, buffers, then a call that draws nothing. The pooled batches (each car model's body, glass and
+  // wheels, glows, decals, tyre marks...) are mostly empty at any moment: about a fifth of a frame's draw calls. Skip them.
+  { const draw = r.renderBufferDirect.bind(r); r.renderBufferDirect = function (camera, scene, geometry, material, object, group) { if (object.isInstancedMesh ? object.count === 0 : geometry.drawRange.count === 0) return; draw(camera, scene, geometry, material, object, group); }; }
   // sharp on dense screens, but within a pixel budget: a tablet or 4K laptop at 2x would otherwise draw 5+ megapixels of HDR
   const dpr = window.devicePixelRatio || 1, area = Math.max(1, window.innerWidth * window.innerHeight), budget = q.budget || 2.6e6;
   basePR = q.pixelRatio = Math.max(Math.min(1, dpr), Math.min(q.pixelRatio, dpr, Math.sqrt(budget / area)));
@@ -590,7 +594,9 @@ function sanitizeLights(dt) {
   }
 }
 function flatWatch(r, dt) {
-  if ((_chkT -= dt) > 0) return; _chkT = G.quality.flatEvery || 1; // (reading pixels back stalls a weak GPU: less often on Lite)
+  // (reading pixels back makes the frame wait for the GPU: a hitch on a weak one. Without the post chain there is no
+  // exposure or screen history to go wrong, lights and exposure are checked every frame anyway, so the look is rare there)
+  if ((_chkT -= dt) > 0) return; _chkT = G.quality.flatEvery || (post.on ? 1 : 12);
   const gl = r.getContext(); if (gl.isContextLost()) return;
   const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight; let mn = 765, mx = 0, sum = 0;
   for (const [u, v] of [[0.2, 0.25], [0.5, 0.5], [0.8, 0.3], [0.3, 0.75], [0.75, 0.8]]) { gl.readPixels(Math.floor(W * u), Math.floor(H * v), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, _px); const t = _px[0] + _px[1] + _px[2]; mn = Math.min(mn, t); mx = Math.max(mx, t); sum += t; }

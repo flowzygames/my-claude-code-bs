@@ -25,11 +25,12 @@ import { G } from '../g.js';
 import { QUALITY, presetPickers, gpuInfo } from './renderer.js';
 
 // Settings > Frame rate on Lite: the frame rate the resolution controller holds, the render budget at full scale (pixels)
-// and the lowest scale it may drop to. 0.5 MP on a 1366x768 screen is 943x530; the 60 % floor is 566x318.
+// and the lowest scale it may drop to. The frame rate comes first: Balanced asks for 40 and gives resolution up for it
+// (0.42 MP on a 1366x768 screen is 864x486; its 55 % floor is 475x267), Performance starts lower still.
 export const LITE_MODES = {
-  performance: { target: 40, budget: 0.38e6, min: 0.6, label: 'Performance (40)' },
-  balanced: { target: 30, budget: 0.5e6, min: 0.6, label: 'Balanced (30)' },
-  quality: { target: 24, budget: 0.72e6, min: 0.7, label: 'Quality (24)' },
+  performance: { target: 50, budget: 0.3e6, min: 0.6, label: 'Performance (50)' },
+  balanced: { target: 40, budget: 0.42e6, min: 0.55, label: 'Balanced (40)' },
+  quality: { target: 28, budget: 0.72e6, min: 0.65, label: 'Quality (28)' },
 };
 
 QUALITY.lite = {
@@ -37,7 +38,7 @@ QUALITY.lite = {
   // picture: straight to a low-resolution canvas, no multisampling, no shadow maps, no post chain
   pixelRatio: 1, budget: 0.5e6, lowRes: true, noAA: true, dynRes: true, dynModes: LITE_MODES, post: false, shadows: false, msaa: 0,
   tex: 256, aniso: 1, far: 380, fog: 0.0046, rain: 250,
-  lightSlots: { point: 3, spot: 1 }, flatEvery: 2,
+  lightSlots: { point: 3, spot: 1 }, flatEvery: 20,
   // ambient life (missions spawn what they need on top of this)
   traffic: 8, peds: 8, parked: 6, animals: 4,
   trafficSpawn: [55, 130, 160], trafficGone: [165, 270], parkR: [120, 125, 165], pedGone: [70, 110],
