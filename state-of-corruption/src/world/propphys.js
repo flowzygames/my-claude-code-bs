@@ -59,6 +59,8 @@ export class PropPhysics {
         const px = p.x - (dx / (Math.hypot(dx, dz) || 1)) * pr, pz = p.z - (dz / (Math.hypot(dx, dz) || 1)) * pr, py = Math.max(p.y + 0.4, cy - b.hy + 0.2);
         const vx = b.pvx(px, py, pz), vz = b.pvz(px, py, pz), d = Math.hypot(dx, dz) || 1, closing = (vx * dx + vz * dz) / d;
         const kind = sh[7], fixed = kind === 'fixed' || !p.def.breakable;
+        // a computer driver who has already backed off from it twice and is up against it again leans on it until it goes over
+        if (!fixed && kind === 'tall' && v.ai && v.ai.stuckN >= 2 && G.time - v.ai.stuckAt < 15 && Math.abs(lf) < hl + pr + 0.2 && Math.abs(ll) < hw + pr + 0.1) { this.activate(p, 0, 0, 0); continue; }
         if (!fixed && (kind !== 'tall' || closing > p.def.speed * (p.type === 'bollard' ? 2.4 : 1) || (p.bend || 0) > 0.5)) { this.activate(p, 0, 0, 0); continue; }
         W.staticBox(b, this._staticBox(p, sh), margin, sh[5], sh[6], p);
       }

@@ -717,7 +717,7 @@ export class Driver {
   _afterReverse() {
     const v = this.v;
     if (this.mode === 'cruise') this.rejoin();
-    else if (this.mode === 'route' && this.dest && this.stuckN >= 2 && this.routeSpeed) { const d = this.dest, cb = this.onArrive; this.driveTo(d.x, d.z, this.routeSpeed, cb); }
+    else if (this.mode === 'route' && this.dest && this.stuckN >= 2 && this.routeSpeed) { const d = this.dest, cb = this.onArrive, n = this.stuckN; this.driveTo(d.x, d.z, this.routeSpeed, cb); this.stuckN = n; } // (still counting: propphys.js lets him push a post over)
     else if (this.mode === 'pursuit') { this.forceRouteT = 3; this.replanT = 0; }
     this.wPrev = { x: v.x, z: v.z };
   }

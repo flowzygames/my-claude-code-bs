@@ -4,7 +4,7 @@ import { G } from '../g.js';
 import { POI, groundHeight } from '../world/map.js';
 import { dist2 } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { cast, at, lane, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, autopilot, scriptedHeli, rooftopGunman, flipCar, onSet, exterior, beat, opening, greet, toDoor, adopt, adoptProp, walkTalk, backToWork } from './storykit.js';
+import { cast, at, lane, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, intoVehicle, autopilot, scriptedHeli, rooftopGunman, flipCar, onSet, exterior, beat, opening, greet, toDoor, adopt, adoptProp, walkTalk, backToWork } from './storykit.js';
 
 let introStage = 0; // checkpoint inside the prologue (survives a retry)
 
@@ -332,13 +332,14 @@ export function defineAct1(S) {
           ['DEKE', 'Saint said you\'d crawl back. He said be nice. He didn\'t say how nice.', { shot: 'two', gest: 'shrug' }],
           ['VINCENT', 'Then let\'s find out.', { shot: 'ecu', gest: '', push: 0.18 }],
         ]);
+        // his own car stands down the block from the start of the fight (so it does not appear when he runs for it)
+        const route = [at(gp, 4, 16), at(gp, 6.5, 42), at(gp, 4.5, 72)], dc = m.vehicle('mesa', route[2].x, route[2].z, gp.faceYaw + Math.PI / 2, { color: 0x101014 }); dc.locked = true;
         m.cine(false);
         deke.stand(animOr('arms', 'idle')); t1.idleAnim = null; t2.idleAnim = null; t1.attack(P); t2.attack(P); t2.showWeapon(true);
         m.radio('DEKE', 'Go on, then. Show the legend how we do customer service.', null);
         m.help({ kbm: '[[key:LMB]] to throw punches. Stay close and keep swinging.', pad: '[[foot:fire]] to throw punches. Stay close and keep swinging.', touch: 'Tap the red button to throw punches. Stay close.' }, 8);
         await m.killAll([t1, t2], 'Deal with <u>Hale\'s men</u>.');
         // Deke bolts for his own car down the block: a short foot chase, if you want it
-        const route = [at(gp, 4, 16), at(gp, 6.5, 42), at(gp, 4.5, 72)], dc = m.vehicle('mesa', route[2].x, route[2].z, gp.faceYaw + Math.PI / 2, { color: 0x101014 }); dc.locked = true;
         let leg = 0; const nextLeg = () => { if (deke.removed) return; if (leg < route.length) { const q = route[leg++]; deke.goTo(q.x, q.z, true, nextLeg, 1.2); } };
         deke.runSpeed = 5.3; nextLeg(); car.locked = false;
         m.radio('DEKE', 'Keep it! Keep the car, legend! See how far you get in it!', null);
@@ -585,11 +586,11 @@ export function defineAct1(S) {
         await m.wait(6); m.clearFail(pf); G.peds.alarm(jw.door.x, jw.door.z, 40, 'gunfire', null); if (G.audio) G.audio.gun('shotgun', jw.door.x, 2, jw.door.z, 1);
         if (!pc.v.removed) { pc.drv.halt(99999); pc.v.siren = true; }
         await m.wait(9); m.timer(null);
-        for (const c of [c1, c2]) { c.hidden = false; c.ch.visible = true; c.x = jw.door.x; c.z = jw.door.z; c.ch.weapon = 'bag'; c.goTo(car.x, car.z, true, null, 3); }
+        [c1, c2].forEach((c, i) => { const q = at(jw, i ? -0.7 : 0.5, i ? -0.55 : 0.45); m.put(c, q.x, q.z, jw.faceYaw); c.hidden = false; c.ch.visible = true; c.ch.weapon = 'bag'; c.goTo(car.x, car.z, true, null, 3); }); // just outside the doors, one behind the other
         G.police.setLevel(3); m.clearFail(leftF);
         // the doors bang open: bags, a shotgun, the alarm, and a patrol car lighting up down the block
         await beat(m, async () => {
-          face(c1, car); m.frame('cu', c1, car, { dur: 3, hand: true, dist: 1.3 }); // handheld, in front of him as he runs for the car
+          const q = at(jw, 5.4, 5.2); m.shot({ x: q.x, y: 1.35, z: q.z }, { x: c1.x, y: 1.3, z: c1.z }, { lookEnt: c1, lookH: 1.25, dur: 4, fov: 34, sway: 1.2, light: null }); // from the kerb: the doors behind them, the pair of them running for the car
           await m.say('DEKE', 'Go! Go, go, go! Every cop in Crown is coming!', { ch: c1.ch });
           if (!pc.v.removed) { m.shot({ x: car.x - fz * 2.2, y: 1.3, z: car.z + fx * 2.2 }, { x: pc.v.x, y: 1.1, z: pc.v.z }, { lookEnt: pc.v, lookH: 1.0, dur: 2.4, fov: 30, sway: 0.9, light: null }); await m.wait(1.4); }
           m.carShot(car, 'driver', { dur: 3, fov: 44 });
@@ -812,7 +813,7 @@ export function defineAct1(S) {
       m.banter([['ELENA', 'There will be more. I can\'t go home and I can\'t stay here.'], ['VINCENT', 'Then you\'re coming with me. Stay close.']]);
       const esc = escort(m, elena);
       m.objective('Get <i>Elena</i> to a vehicle.');
-      await m.until(() => P.inVehicle && elena.vehicle === P.vehicle);
+      await intoVehicle(m, () => P.inVehicle && elena.vehicle === P.vehicle);
       // she is barely in the seat when two more cars come round the corner
       await beat(m, async () => {
         const v = P.vehicle;

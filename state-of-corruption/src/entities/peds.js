@@ -661,7 +661,7 @@ export class Ped {
     // the people on the player's side (a companion, somebody the story knows): a stray round of his own barely counts, and
     // being caught in the crossfire does not turn them on anybody, least of all on him
     const friend = this.followPlayer || this.faction === 'ally' || (!!this.person && !this.hostile) || (this.role === 'story' && !this.hostile);
-    if (friend && byPlayer && kind !== 'car') amount *= 0.2; else if (friend && this.followPlayer && this.weapon === 'fists' && kind === 'bullet') amount *= 0.45; // (whoever he is getting out of there keeps her head down)
+    if (friend && byPlayer && kind !== 'car') amount *= this.followPlayer ? 0.07 : 0.2; else if (friend && this.followPlayer && this.weapon === 'fists' && kind === 'bullet') amount *= 0.45; // (whoever he is getting out of there keeps her head down)
     this.health -= amount; this.ch.hitT = 0.25;
     if (byPlayer) { this.lastHitByPlayer = true; this.hitByPT = G.time; }
     if (this.health <= 0) { this.die(from, kind, dx, dz); return; }
@@ -800,8 +800,17 @@ export class Ped {
     const d = Math.hypot(t.x - this.x, t.z - this.z), ts = Math.hypot(t.vx || 0, t.vz || 0), lvl = Math.abs(t.y - this.y);
     // our place in the file: 1st behind the right shoulder, 2nd behind the left, and so on
     if ((this._slT = (this._slT || 0) - dt) <= 0) { this._slT = 1; let n = 0; for (const p of G.peds.list) { if (p === this) break; if (!p.dead && p.followPlayer && !p.followTarget && !p.vehicle) n++; } this._sl = n; }
-    if (ts > 1.2) this._fy = Math.atan2(t.vx, t.vz); else if (this._fy === undefined) this._fy = t.yaw;
-    const n = this._sl || 0, side = n % 2 ? 1 : -1, row = 1 + (n >> 1), D = this.followDist, a = this._fy + Math.PI + side * (0.5 / row), r = D * (0.85 + 0.45 * (row - 1));
+    // his gun is up: "behind him" is behind the gun, whichever way his feet go, and nobody stands or wanders in front of it
+    const gun = t === P && !P.interiorNoWeapons && (P.aiming || G.time - (P.lastShotT ?? -99) < 1.4), n = this._sl || 0; let side = n % 2 ? 1 : -1;
+    if (gun) {
+      const f = this._fy = G.cam.yaw, sx = Math.sin(f), sz = Math.cos(f), rx = this.x - t.x, rz = this.z - t.z, ah = rx * sx + rz * sz, la = rx * sz - rz * sx; side = la >= 0 ? -1 : 1; if (G.time < (this._gsT || 0) && Math.abs(la) < 1) side = this._gs;
+      if (ah > -0.2 && ah < 32 && Math.abs(la) < 1.25 + ah * 0.045) {
+        const at = (k) => [this.x + sz * k * 2.4 - sx * 1.2, this.z - sx * k * 2.4 - sz * 1.2]; let q = at(-side); if (G.col.pointBlocked(q[0], q[1], 0.35, this.y + 0.4, this.y + 1.6)) { side = -side; q = at(-side); }
+        if (this._gs !== side || G.time > (this._gsT || 0)) { this._gs = side; this._gsT = G.time + 1; } // (one way or the other, not both)
+        this._fgo = true; this._moveTo(q[0], q[1], 5.4, dt, true, true); return 'run';
+      }
+    } else if (ts > 1.2) this._fy = Math.atan2(t.vx, t.vz); else if (this._fy === undefined) this._fy = t.yaw;
+    const row = 1 + (n >> 1), D = this.followDist, a = this._fy + Math.PI + side * (0.5 / row), r = D * (0.85 + 0.45 * (row - 1));
     let gx = t.x + Math.sin(a) * r, gz = t.z + Math.cos(a) * r;
     if (d > 8 || G.col.pointBlocked(gx, gz, 0.35, this.y + 0.4, this.y + 1.6)) { gx = t.x; gz = t.z; }
     // lost: out of reach for a while and nobody looking

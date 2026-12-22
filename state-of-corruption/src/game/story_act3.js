@@ -5,7 +5,7 @@ import { POI } from '../world/map.js';
 import * as M from '../world/map.js';
 import { dist2, rand, chance, pick, clamp } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { cast, look, at, face, inside, gangCar, deploy, chase, arriveAndDeploy, crewDriver, escort, roadNear, onSet, autopilot, flipCar, scriptedHeli, waves, beat, opening, greet, toDoor, adopt, adoptProp, backToWork, findPerson, companion, skipTo, walkTalk, reel } from './storykit.js';
+import { cast, look, at, face, inside, gangCar, pace, deploy, chase, arriveAndDeploy, crewDriver, escort, intoVehicle, roadNear, onSet, autopilot, flipCar, scriptedHeli, waves, beat, opening, greet, toDoor, adopt, adoptProp, backToWork, findPerson, companion, skipTo, walkTalk, reel } from './storykit.js';
 
 // the turnout on Ocean Drive below Cape Light, and the rock itself
 const TURNOUT = { x: 2, z: 1876 }, ROCK = { x: -56, z: 1893 };
@@ -58,6 +58,7 @@ export function defineAct3(S) {
       limo.drv.ignoreTraffic = true; let gone = false; limo.drv.driveTo(4, 950, 15, () => { gone = true; });
       const esc = gangCar(m, 'warden', sx + 16, sz, -Math.PI / 2, 'hale', ['smg', 'pistol']); esc.drv.ignoreTraffic = true; esc.drv.driveTo(4, 938, 15.5, () => deploy(esc));
       m.failIf(() => { if (!esc.deployed && !esc.chasing && (dist2(P.x, P.z, esc.v.x, esc.v.z) < 26 || limo.v.health < limo.v.maxHealth * 0.85)) { esc.chasing = true; chase(m, esc); } return false; }, '');
+      pace(m, [limo, esc], 15);
       m.failIf(() => gone, 'The Mayor reached his ribbon-cutting. He is surrounded by cameras now.');
       m.failIf(() => limo.v.exploded || limo.v.inWater || ald.dead, 'The Mayor is dead. So is your only lead.');
       const b = m.blip(limo.v, 'target', 'The Mayor', true);
@@ -84,7 +85,7 @@ export function defineAct3(S) {
       m.failIf(() => ald.dead, 'The Mayor is dead. So is your only lead.');
       const escM = escort(m, ald, 2.4); ald.runSpeed = 6.5;
       m.objective('Get <i>the Mayor</i> into a vehicle.');
-      await m.until(() => P.inVehicle && ald.vehicle === P.vehicle);
+      await intoVehicle(m, () => P.inVehicle && ald.vehicle === P.vehicle);
       m.checkpoint(2, 'His Honor, in the passenger seat');
       } else {
         ald = cast(m, 'aldane', P.x + 2, P.z, 0, { invincible: true, noFlee: true }); m.failIf(() => ald.dead, 'The Mayor is dead. So is your only lead.');
@@ -302,7 +303,7 @@ export function defineAct3(S) {
       m.failIf(() => danny.dead, 'Danny was killed.');
       const escD = escort(m, danny, 2.5); danny.runSpeed = 6.4;
       m.objective('Get <i>Danny</i> into a vehicle.');
-      await m.until(() => P.inVehicle && danny.vehicle === P.vehicle);
+      await intoVehicle(m, () => P.inVehicle && danny.vehicle === P.vehicle, { x: hx + 34, z: hz + 22, yaw: Math.PI / 2 }, 'warden');
       // Brandt's air unit comes in low over the apron: no wanted level, just a searchlight that will not let go
       const air = scriptedHeli(m, () => P, { h: 36, r: 22, from: Math.PI });
       await beat(m, async () => {
@@ -492,6 +493,7 @@ export function defineAct3(S) {
         await m.wait(1.2);
       }, { mood: 'dawn' });
       const b = m.blip(sc, 'target', 'Saint', true);
+      pace(m, { v: sc, drv }, 33, { near: 110, far: 380 });
       m.failIf(() => escaped, 'Saint reached his plane.'); m.failIf(() => dist2(P.x, P.z, sc.x, sc.z) > 520, 'Saint got away.');
       m.objective('<u>Saint</u> is running for the airport. Stop his car.');
       m.later(9, () => { const t = POI.terminal.park; m.cutaway({ x: t.x, z: t.z, y: 0 }, { dur: 2.4, lookH: 3 }); m.banter([['VINCENT', 'He has a plane waiting. Of course he has a plane waiting.']]); });
@@ -647,8 +649,8 @@ export function defineAct3(S) {
       // Okafor on the Ledger steps, leaning on her car (walked up to, or found after her call); she arms up for the fight
       let ok = m.giver && m.giver.ped && !m.giver.ped.removed ? adopt(m, m.giver.ped) : null;
       if (!ok && m.via === 'phone' && m.before(1)) ok = await findPerson(m, S, 'daylight', 'okafor', { text: 'Meet <i>Okafor</i> at the <b>Valencia Ledger</b>.' });
-      if (ok) { ok.role = 'gang'; ok.faction = 'ally'; ok.weapon = 'pistol'; ok.accuracy = 0.6; ok.health = ok.maxHealth = 500; ok.invincible = false; ok.noFlee = true; ok.hostile = false; ok.blip = false; }
-      else ok = m.ally(o0.x, o0.z, 'civ', 'pistol', { look: look('okafor'), name: 'Okafor', health: 500, accuracy: 0.6 });
+      if (ok) { ok.role = 'gang'; ok.faction = 'ally'; ok.weapon = 'pistol'; ok.accuracy = 0.6; ok.health = ok.maxHealth = 850; ok.invincible = false; ok.noFlee = true; ok.hostile = false; ok.blip = false; }
+      else ok = m.ally(o0.x, o0.z, 'civ', 'pistol', { look: look('okafor'), name: 'Okafor', health: 850, accuracy: 0.6 });
       if (m.before(1)) {
       if (living) {
         await opening(m, ok, { name: 'OKAFOR', dist: 1.9, noGreet: true });
@@ -718,6 +720,7 @@ export function defineAct3(S) {
       limo.drv.ignoreTraffic = true; let gone = false; limo.drv.driveTo(hg.door.x, hg.door.z + 14, 25, () => { gone = true; });
       const esc = gangCar(m, 'warden', mt.street.x - 14, mt.street.z, Math.PI / 2, 'hale', ['smg', 'rifle']); esc.drv.ignoreTraffic = true; esc.drv.driveTo(hg.door.x + 10, hg.door.z + 20, 26, () => deploy(esc));
       m.failIf(() => { if (!esc.deployed && !esc.chasing && dist2(P.x, P.z, esc.v.x, esc.v.z) < 40) { esc.chasing = true; chase(m, esc); } return false; }, '');
+      pace(m, [limo, esc], 25, { near: 100, far: 340, slow: 0.36 });
       m.failIf(() => gone, 'Victoria Lang reached her jet.');
       // the tower's garage door: a black Vesta and an escort pulling out into the dawn
       await beat(m, async () => {

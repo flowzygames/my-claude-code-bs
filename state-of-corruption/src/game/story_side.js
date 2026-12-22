@@ -8,7 +8,7 @@ import { G } from '../g.js';
 import { POI } from '../world/map.js';
 import { dist2, rand, fmtTime } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, chase, arriveAndDeploy, escort, roadNear, race, beat, stealth, waves, flipCar, viewfinder, viewfinderCount, scriptedCops, walkOff } from './storykit.js';
+import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, pace, chase, arriveAndDeploy, escort, intoVehicle, roadNear, race, beat, stealth, waves, flipCar, viewfinder, viewfinderCount, scriptedCops, walkOff } from './storykit.js';
 import { xcast, xlook, place, reach, scene, XLOOK } from './story_heists.js';
 import { HX } from './interiors_heist.js';
 
@@ -373,7 +373,7 @@ function defineLowTide(S) {
       car.locked = false; dez.invincible = false; dez.health = dez.maxHealth = 300;
       const esc = escort(m, dez); m.failIf(() => dez.dead, 'Dez was killed.');
       m.objective('Get <i>Dez</i> into a vehicle.');
-      await m.until(() => P.inVehicle && dez.vehicle === P.vehicle);
+      await intoVehicle(m, () => P.inVehicle && dez.vehicle === P.vehicle);
       m.chatter([2, [['DEZ', 'Can I ask you questions while you drive? Background only. Off the record. Deep background.'], ['VINCENT', 'No.'], ['DEZ', 'Great. Question one. Do you think the bridge toll is actually temporary?'], ['VINCENT', 'No.'], ['DEZ', 'See, that\'s great tape. Nobody ever says no that confidently. That\'s a clip.']], 10, [['DEZ', 'Forty thousand listeners. Well. Forty thousand downloads. Some of those are my mum on different devices.'], ['VINCENT', 'How many devices does she have?'], ['DEZ', 'She\'s very supportive.']]]);
       const meet = at(cb, 7, 8);
       await reach(m, meet, { r: 9, text: 'Drive <i>Dez</i> to the meeting behind the <b>Valencia Cab Co.</b> lot.', anyVehicle: true, as: 'meet' });
@@ -404,7 +404,7 @@ function defineLowTide(S) {
       await m.killAll([...u1.crew, ...u2.crew], 'Hale\'s men want the source. <u>Keep her breathing</u>.');
       m.banter([['BERNIE', 'Twenty-two years. Not one gunfight. Then one podcast.'], ['DEZ', 'In fairness, it\'s a very good podcast.']]);
       m.objective('Get <i>Bernadette</i> and <i>Dez</i> into a vehicle.');
-      await m.until(() => P.inVehicle && bern.vehicle === P.vehicle && (dez.vehicle === P.vehicle || dez.dead));
+      await intoVehicle(m, () => P.inVehicle && bern.vehicle === P.vehicle && (dez.vehicle === P.vehicle || dez.dead));
       m.chatter([3, [['BERNIE', 'Where are we going?'], ['VINCENT', 'Somewhere with a lock that works.'], ['DEZ', 'My aunt has a spare room in Eastbrook. She\'s very discreet. She\'s also very deaf, which helps.'], ['BERNIE', 'I am going to live with your deaf aunt.'], ['DEZ', 'You\'ll love her. She doesn\'t listen to the podcast.']]]);
       const safe = POI.store4 ? at(POI.store4, 8) : { x: 1400, z: 160 };
       await reach(m, safe, { r: 9, text: 'Drive them to <b>Eastbrook</b>. Lose anybody following.', anyVehicle: true, stop: true, as: 'arrive' });
@@ -449,6 +449,7 @@ function defineLowTide(S) {
       const esc = m.driven('cruiser', vs.x - 14, vs.z, Math.PI / 2, { kind: 'cop', role: 'cop', faction: 'police', name: 'Escort' }, { owner: 'police' }); esc.drv.ignoreTraffic = true; esc.drv.pursue(van.v); esc.v.siren = false;
       m.later(1.2, () => m.cutaway(van.v, { dur: 2.6 }));
       const b = m.blip(van.v, 'target', 'Evidence van', true);
+      pace(m, van, 15);
       m.failIf(() => gone, 'The van reached the incinerator. Bernie\'s boxes are smoke.');
       m.failIf(() => van.v.exploded || van.v.inWater, 'The van burned. So did the boxes.');
       m.objective('Stop the <u>evidence van</u> before it reaches the incinerator in Ironside.');
@@ -514,6 +515,7 @@ function defineLowTide(S) {
       m.later(0.8, () => m.cutaway(cur.v, { dur: 2.4 }));
       if (S.has('insideman')) m.banter([['VINCENT', 'White helmet. I know that helmet.'], ['DEZ', 'You know the courier? How do you know the courier?', { fx: 'phone' }], ['VINCENT', 'I cloned his phone.'], ['DEZ', 'I\'m not going to ask. I\'m a journalist. I\'m going to ask later.', { fx: 'phone' }]]);
       else m.banter([['VINCENT', 'Black bike. He rides like he\'s being paid by the corner.'], ['DEZ', 'Don\'t lose him. And don\'t get close. And don\'t lose him.', { fx: 'phone' }]]);
+      pace(m, cur, 15, { near: 70, far: 115, slow: 0.45 });
       const b = m.blip(cur.v, 'target', 'Courier', false); let far = 0, close = 0;
       m.objective('Tail the <u>courier</u> to the quay. Keep your distance.');
       let stuck = 0;

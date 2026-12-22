@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from '../g.js';
 import * as M from '../world/map.js';
 import { dist2, rand, fmtTime, TAU } from '../util.js';
-import { Driver } from '../entities/traffic.js';
+import { Driver, inView } from '../entities/traffic.js';
 
 // Fallback looks for the cast (the character system may supply designed ones through G.castLook)
 export const LOOK = {
@@ -322,6 +322,37 @@ export async function race(m, car, o) {
 export function escort(m, ped, dist = 2.6) {
   const P = G.player; ped.follow(dist); ped.runSpeed = Math.max(ped.runSpeed, 6.2);
   return m.failIf(() => { if (ped.dead || ped.removed) return false; if (ped.vehicle && ped.vehicle !== P.vehicle && ped.vehicle.driver !== ped) { ped.leaveVehicle(-1); ped.follow(dist); } else if (!ped.vehicle && ped.state !== 'follow' && ped.followPlayer) ped.follow(dist); return false; }, '');
+}
+
+// somebody getting away in a car, who ought not to be home and dry while the player is still finding his keys: he drives flat
+// out (`top`, m/s) with the player behind him, and eases off the further back the player is. `cars`: his first, then his escort
+export function pace(m, cars, top, { near = 85, far = 260, slow = 0.42 } = {}) {
+  const P = G.player, L = [].concat(cars);
+  return m.failIf(() => {
+    const v = L[0].v, k = Math.min(1, Math.max(0, (dist2(P.x, P.z, v.x, v.z) - near) / (far - near)));
+    for (const c of L) if (c.drv && c.drv.mode === 'route' && !c.chasing && !c.deployed) c.drv.maxSpeed = (top + (c === L[0] ? 0 : 0.5)) * (1 - (1 - slow) * k);
+    return false;
+  }, '');
+}
+// "get somebody into a vehicle": waits until `done()`, and sees to it that there is one to get into. When everything nearby
+// has been shot up, sunk or left behind, a car stands ready where he is not looking (`spot`, or somewhere round about), marked
+export async function intoVehicle(m, done, spot = null, type = 'calder') {
+  const P = G.player; let t = 0, car = null, tag = null;
+  const good = (v) => !v.removed && !v.dead && !v.exploded && !v.inWater && !v.locked && v.s.kind !== 'bike' && v.health > 150 && !(v.tumble && v.tumble.flipped) && v.owner !== 'police' && (!v.driver || (v.ai && v.ai.mode === 'cruise')) && dist2(v.x, v.z, P.x, P.z) < 80;
+  const free = (x, z) => dist2(x, z, P.x, P.z) > 14 && !M.isWater(x, z) && !G.col.pointBlocked(x, z, 2.6, M.groundHeight(x, z) + 0.3, M.groundHeight(x, z) + 1.6) && !G.vehicles.list.some((v) => !v.removed && dist2(v.x, v.z, x, z) < 5.5) && !inView(x, M.groundHeight(x, z), z, 200);
+  const place = () => {
+    if (spot && dist2(spot.x, spot.z, P.x, P.z) < 80 && free(spot.x, spot.z)) return { yaw: 0, ...spot };
+    for (let r = 20; r <= 62; r += 7) { let any = null; for (let k = 0; k < 14; k++) { const a = P.yaw + Math.PI + (k & 1 ? -1 : 1) * Math.ceil(k / 2) * (TAU / 14), x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r; if (!free(x, z)) continue; const q = { x, z, yaw: M.isRoad(x, z + 22) && M.isRoad(x, z - 22) ? 0 : Math.PI / 2 }; if (M.isRoad(x, z)) return q; any = any || q; } if (any && r > 40) return any; }
+    return null;
+  };
+  await m.until(() => {
+    if (done()) return true;
+    if (P.inVehicle || P.interior || (t -= G.dt) > 0) return false; t = 1.5;
+    if (G.vehicles.list.some(good)) return false;
+    const q = place(); if (!q) return false;
+    if (tag) m.unblip(tag); car = m.vehicle(type, q.x, q.z, q.yaw, {}); tag = m.blip(car, 'dest', car.s.name, true); return false;
+  });
+  if (tag) m.unblip(tag);
 }
 
 // ====================================================================== places

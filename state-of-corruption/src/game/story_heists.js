@@ -9,7 +9,7 @@ import * as M from '../world/map.js';
 import { POI } from '../world/map.js';
 import { dist2, rand, clamp } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, roadNear, beat, stealth, waves, scriptedHeli, flipCar, exterior, viewfinder, viewfinderCount, autopilot, stash, walkOff } from './storykit.js';
+import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, pace, deploy, chase, arriveAndDeploy, scriptedCops, escort, roadNear, beat, stealth, waves, scriptedHeli, flipCar, exterior, viewfinder, viewfinderCount, autopilot, stash, walkOff } from './storykit.js';
 import { HX } from './interiors_heist.js';
 import { defineSide } from './story_side.js';
 
@@ -952,6 +952,7 @@ function defineSafeDeposit(S) {
         await m.say('VALE', 'That\'s him. Don\'t follow too close, he checks his reflection in every shop window.', { fx: 'phone' });
       });
       let arrived = false; fk.drv.haltT = 0; fk.drv.ignoreTraffic = true; if (!fk.drv.driveTo(dest.x, dest.z, 14, () => { arrived = true; })) arrived = true;
+      pace(m, fk, 14, { near: 70, far: 115, slow: 0.45 });
       const b = m.blip(fk.v, 'target', 'Fisk', false);
       let sus = 0, far = 0;
       m.objective('Tail <u>Fisk</u>. Stay out of his mirrors.');
@@ -1496,6 +1497,7 @@ function defineProbableCause(S) {
       van.drv.ignoreTraffic = true; let gone = false; van.drv.driveTo(PB.street.x + 30, PB.street.z, 15, () => { gone = true; });
       van.v.invincible = false; van.v.maxHealth = van.v.health = Math.max(van.v.health, 900);
       const b = m.blip(van.v, 'target', 'Catering van', true);
+      pace(m, van, 15);
       m.failIf(() => gone, 'The van reached the pier. The uniforms are aboard.');
       m.failIf(() => van.v.exploded || van.v.inWater, 'The van is a fireball of canapes.');
       m.chatter([2, [['VALE', 'White van, green writing, Hartigan and Bloom. It\'s on Ocean Drive, heading for the pier. Stop it somewhere the gala can\'t see.', { fx: 'phone' }], ['VINCENT', 'How hard?'], ['VALE', 'Hard enough to stop. Soft enough that the uniforms don\'t smell of smoke. Waiters do not smell of smoke.', { fx: 'phone' }]]]);

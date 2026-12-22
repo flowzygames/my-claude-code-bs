@@ -4,7 +4,7 @@ import { G } from '../g.js';
 import { POI } from '../world/map.js';
 import { dist2, rand, pick, clamp } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { cast, look, at, lane, face, kb, inside, gangCar, deploy, chase, arriveAndDeploy, race, scriptedCops, onSet, setKind, exterior, stealth, viewfinder, viewfinderCount, flipCar, scriptedHeli, autopilot, waves, rooftopGunman, beat, opening, greet, toDoor, adopt, adoptProp, backToWork, walkOff, findPerson, companion, skipTo, walkTalk } from './storykit.js';
+import { cast, look, at, lane, face, kb, inside, gangCar, pace, deploy, chase, arriveAndDeploy, race, scriptedCops, onSet, setKind, exterior, stealth, viewfinder, viewfinderCount, flipCar, scriptedHeli, autopilot, waves, rooftopGunman, beat, opening, greet, toDoor, adopt, adoptProp, backToWork, walkOff, findPerson, companion, skipTo, walkTalk } from './storykit.js';
 
 let ashesStage = 0; // checkpoint inside "Ashes" (survives a retry)
 
@@ -66,6 +66,7 @@ export function defineAct2(S) {
         } else await m.phone('OKAFOR', [['OKAFOR', 'Grey unmarked, pulling out now. That is Pruitt. Three car lengths, Cross. He checks his mirrors like a man with a guilty conscience.']]);
         pr.drv.haltT = 0; const dest = { x: pl.door.x - 14, z: pl.door.z };
         let arrived = false; pr.drv.driveTo(dest.x, dest.z, 15, () => { arrived = true; });
+        pace(m, pr, 15, { near: 70, far: 115, slow: 0.45 });
         const b = m.blip(pr.v, 'target', 'Pruitt', false);
         let sus = 0, far = 0, still = 0, push = 0, warned = 0;
         m.objective('Tail <u>Sgt. Pruitt</u>. Stay out of his mirrors.');
