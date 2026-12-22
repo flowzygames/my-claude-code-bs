@@ -105,6 +105,7 @@ export class Destruction {
     }
     // fuel tank: low in the rear quarter (either side or the back)
     const tank = lf < -v.hl * 0.3 && ly < H * 0.58 && ly > 0.12 && (Math.abs(ll) > v.hw * 0.4 || lf < -v.hl * 0.78) && s.kind !== 'bike';
+    if (v.kept) return 'metal'; // (waiting for the player: no holes in the tank or the engine yet)
     if (tank && !v.s.armored) {
       if (wd.leak <= 0) { wd.leak = 0.6; wd.leakT = 0; this.stats.leaks++; dripSnd(x, y, z); if (G.particles) G.particles.burst('splash', x, y - 0.1, z, 2, 1.2, 0.5); if (by === 'player' && G.hud && G.hud.help && !this._tip) { this._tip = true; G.hud.help('Fuel leak — the tank will catch.', 2.5); } }
       else { wd.leak = Math.min(1, wd.leak + 0.25); if (!wd.tankFire && chance(w && w.dmg > 40 ? 0.6 : 0.3)) this.igniteTank(v); }

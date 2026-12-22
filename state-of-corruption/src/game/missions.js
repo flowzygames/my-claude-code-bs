@@ -379,6 +379,7 @@ export class MissionCtx {
   timeLeft() { return G.hud.timeLeft(); }
   // ---- world helpers (everything spawned is cleaned up automatically)
   ped(opts) {
+    if (opts.y == null && opts.x != null && this.P.interior && this.P.interior.y0 > 1) opts = { ...opts, y: this.floor(opts.x, opts.z) };
     // the person this mission was started by walking up to, asked for by name: hand them over rather than spawn a twin
     const g = this.giver, gp = g && g.ped;
     if (gp && !opts.fresh && opts.name && opts.name === g.who && !gp.removed && !gp.adopted && !gp.dead) {
@@ -416,6 +417,13 @@ export class MissionCtx {
   // Arrive somewhere. o: { r, text, vehicle (must be in this one), anyVehicle, onFoot, stop, park (a faint parking-bay
   // outline at the spot, lined up with o.yaw), cue: 'bay' | 'chevron' | 'glint' | 'none', pull (on by default with stop
   // or park: the car slows and pulls up by itself for the scene that follows), also: () => bool (an extra condition) }
+  // Out of the car the job is about: say so and point at it, until he is back in it. Called every frame; text: what to put back.
+  backIn(v, text) {
+    const P = this.P, out = P.vehicle !== v && !this.cineOn && !v.removed && !v.dead, B = this._bk;
+    if (out && (!B || B.v !== v)) { if (P.inVehicle || dist2(P.x, P.z, v.x, v.z) > 7 || (this._bkT = (this._bkT || 0) + G.dt) > 4) { if (B) this.backOff(); this._bkT = 0; this._bk = { v, text: text || this._objText || null, b: this.blip(v, 'dest', v.s.name, true), tag: this.marker({ x: v.x, z: v.z, r: 0.01, style: 'tag', obj: v, h: v.s.H + 0.6, color: 0xffd23d, inVehicle: true }) }; this.objective(`Get back in the <b>${v.s.name}</b>.`); } } else if (!out && B) this.backOff();
+    if (!out) this._bkT = 0;
+  }
+  backOff() { const B = this._bk; if (!B) return; this._bk = null; this.unblip(B.b); this.unmarker(B.tag); if (B.text && !this.dead) this.objective(B.text); }
   async arrive(pos, opts = {}) { await this.arriveAny([{ ...pos, yaw: opts.yaw, name: opts.name, type: opts.type, color: opts.color }], opts); }
   // Arrive at whichever of several places the player picks (a delivery with a choice). spots: [{ x, z, y?, yaw, name,
   // type, color, route }], opts as arrive(). Resolves with the index of the one he went to.
@@ -436,7 +444,7 @@ export class MissionCtx {
     };
     try {
       await this.until(() => {
-        if (opts.vehicle) this._gone(opts.vehicle);
+        if (opts.vehicle) { this._gone(opts.vehicle); if (opts.text) this.backIn(opts.vehicle, opts.text); }
         if (pu) { if (!pu.live) { pu = null; return false; } if (pu.update()) { pu.stop(); pu = null; if (ok(spots[puI])) { hit = puI; return true; } } return false; }
         for (let i = 0; i < spots.length; i++) {
           const s = spots[i], d = dist2(P.x, P.z, s.x, s.z);
@@ -609,7 +617,18 @@ export class MissionCtx {
     const fov = o.fov || 42;
     // a hand-placed camera that lands inside a wall, a car or behind cover is lifted and pulled in until it can see
     if (!o.ent && !o.follow && !o.comp && G.col && !clearCam(pos, look, [], null, null, null)) {
-      for (const [up, k] of [[1.5, 0], [0, 0.3], [3, 0.2], [5, 0.35], [8, 0.5]]) { const q = { x: lerp(pos.x, look.x, k), y: pos.y + up, z: lerp(pos.z, look.z, k) }; if (clearCam(q, look, [], null, null, null)) { if (o.to) o.to = { x: o.to.x + q.x - pos.x, y: o.to.y + q.y - pos.y, z: o.to.z + q.z - pos.z }; pos = q; break; } }
+      // (in a room it stays in the room: nearer, or round to one side. Lifted, it would be up through the ceiling looking at the street)
+      const I = this.P.interior; let put = false;
+      if (I) {
+        const dx = pos.x - look.x, dz = pos.z - look.z, sh = I.shell && G.inworld ? I.shell : null, y0 = I.y0 || 0, top = Math.max(pos.y, y0 + 2.1);
+        find: for (const k of [1, 0.85, 0.7, 0.55, 0.42]) for (const a of [0, 0.25, -0.25, 0.5, -0.5, 0.85, -0.85, 1.3, -1.3]) {
+          const c = Math.cos(a) * k, sn = Math.sin(a) * k, q = { x: look.x + dx * c + dz * sn, y: Math.min(pos.y, top), z: look.z + dz * c - dx * sn };
+          if (sh && G.inworld.at(q.x, q.z, q.y) !== sh || !clearCam(q, look, [], null, null, null)) continue;
+          if (o.to) { const mx = o.to.x - pos.x, mz = o.to.z - pos.z, to = { x: q.x + mx * k, y: o.to.y, z: q.z + mz * k }; o.to = (!sh || G.inworld.at(to.x, to.z, to.y) === sh) && clearCam(to, look, [], null, null, null) ? to : null; }
+          pos = q; put = true; break find;
+        }
+      }
+      if (!put) for (const [up, k] of [[1.5, 0], [0, 0.3], [3, 0.2], [5, 0.35], [8, 0.5]]) { const q = { x: lerp(pos.x, look.x, k), y: pos.y + up, z: lerp(pos.z, look.z, k) }; if (clearCam(q, look, [], null, null, null)) { if (o.to) o.to = { x: o.to.x + q.x - pos.x, y: o.to.y + q.y - pos.y, z: o.to.z + q.z - pos.z }; pos = q; break; } }
     }
     const prev = this.shotAnim;
     this.shotAnim = { p0: new THREE.Vector3(pos.x, pos.y, pos.z), l0: new THREE.Vector3(look.x, look.y, look.z), p1: o.to ? new THREE.Vector3(o.to.x, o.to.y, o.to.z) : null, l1: o.toLook ? new THREE.Vector3(o.toLook.x, o.toLook.y, o.toLook.z) : null, t: 0, dur: o.dur || 4, fov, fov1: o.fov1 || fov, ease: o.ease !== false, sway: o.sway ?? 0.35, roll: o.roll || 0, ent: o.ent || null, lookEnt: o.lookEnt || null, lookH: o.lookH ?? 1.0,
@@ -716,11 +735,13 @@ export class MissionCtx {
     const r = o.r || 34, h = o.h || 16, r1 = o.r1 || 13, h1 = o.h1 ?? 3.2, ly = o.lookY ?? 2.2;
     const base = o.a ?? (c.dir ? Math.atan2(c.dir.x, c.dir.z) : 0);
     let best = null;
-    for (let i = 0; i < 12 && !best; i++) {
-      const a = base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.42, b = a + (o.sweep ?? 0.32);
+    for (let i = 0; i < 24 && !best; i++) {
+      const n = i % 12, a = base + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.42, b = a + (i < 12 ? 1 : -1) * (o.sweep ?? 0.32);
       const p0 = { x: pt.x + Math.sin(a) * r, y: cy + h, z: pt.z + Math.cos(a) * r }, p1 = { x: pt.x + Math.sin(b) * r1, y: cy + h1, z: pt.z + Math.cos(b) * r1 };
       const okp = (p) => G.col.lineOfSight(p.x, p.y, p.z, pt.x, cy + ly, pt.z) && !G.col.pointBlocked(p.x, p.z, 0.4, p.y - 0.4, p.y + 0.4) && p.y > groundHeight(p.x, p.z) + 0.5;
-      if (okp(p0) && okp(p1)) best = [p0, p1];
+      // (the whole way along, not only both ends: it used to sail through the corner of a building in between)
+      const mid = (k) => okp({ x: lerp(p0.x, p1.x, k), y: lerp(p0.y, p1.y, k), z: lerp(p0.z, p1.z, k) });
+      if (okp(p0) && okp(p1) && mid(0.2) && mid(0.4) && mid(0.6) && mid(0.8)) best = [p0, p1];
     }
     if (!best) best = [{ x: pt.x + Math.sin(base) * r, y: cy + h + 12, z: pt.z + Math.cos(base) * r }, { x: pt.x + Math.sin(base) * r1, y: cy + h1 + 6, z: pt.z + Math.cos(base) * r1 }];
     const look = { x: pt.x, y: cy + ly + (o.lookUp || 0), z: pt.z };
@@ -807,13 +828,17 @@ export class MissionCtx {
   }
   act(ent, o = {}) { const c = ent.ch; if (!c) return; if (o.gest !== undefined) c.gest = o.gest; if (o.expr !== undefined) c.expr = o.expr; if (o.look !== undefined) ent.lookTo = o.look; if (o.anim) this.pose(ent, o.anim); }
   // put an actor exactly here (snap)
+  // The floor a scene is on. The story's own rooms are upstairs, over the bar or the lobby their building has at street
+  // level: asked for the ground there, the map gives the street, and the cast played the scene in the room below while
+  // the camera looked down into an empty one.
+  floor(x, z) { const I = this.P.interior; return I && I.shell && I.y0 > 1 && G.inworld && G.inworld.at(x, z, I.y0 + 0.5) === I.shell ? groundHeight(x, z, I.y0 + 0.3) : groundHeight(x, z); }
   put(ent, x, z, yaw = null, y = null) {
-    ent.x = x; ent.z = z; ent.y = y ?? groundHeight(x, z); ent.vx = ent.vz = 0; if (yaw != null) ent.yaw = yaw;
+    ent.x = x; ent.z = z; ent.y = y ?? this.floor(x, z); ent.vx = ent.vz = 0; if (yaw != null) ent.yaw = yaw;
     if (ent === this.P) { if (ent._sync) ent._sync(); } else { if (ent.state === 'goto' || ent.state === 'follow' || ent.state === 'walk') ent.setState('stand'); if (ent._syncCh) ent._syncCh(); }
   }
   // hold an actor on a mark in a pose (seats, beds, car bonnets): immune to collision shoving until unpinned
   seat(ent, x, z, yaw, o = {}) {
-    const anim = o.anim || 'sit', y = o.y ?? groundHeight(x, z);
+    const anim = o.anim || 'sit', f = this.floor(x, z), y = o.y === undefined ? f : f > 2 && o.y < f - 1 ? o.y + f : o.y; // (heights in a script are from the room's own floor)
     this.pins.set(ent, { x, z, y, yaw, anim }); this.put(ent, x, z, yaw, y);
     if (ent === this.P) ent.idleAnim = anim; else { ent.setState('scripted'); ent.idleAnim = anim; ent.faceTarget = null; }
     if (ent.ch) ent.ch.anim = anim;

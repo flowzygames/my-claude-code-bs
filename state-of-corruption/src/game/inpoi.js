@@ -19,12 +19,17 @@ export function poiEntry(kind, poi) {
   if (!e) { e = { id, poi, t, kind, x: poi.door.x, z: poi.door.z, story: !POI_ROOM.has(t.kind) }; ENTRIES.set(id, e); }
   return e;
 }
+// How high the story's rooms sit: clear of the room at street level and of the slab over it (its ceiling is solid for
+// 1.5 m). All of them used to be at 4.6 m, inside that slab everywhere but over the bar: the slab pushed the player out
+// through the wall the moment a scene began, the room was dropped behind him, and the scene played out in mid-air.
+const SLAB = 1.5;
+function upstairs(p) { const g = POI_ROOM.has(p.kind) && G.interiors.templateFor(p.kind, p); return Math.max(4.6, g && g.h ? g.h + SLAB + 0.1 : 0); }
 const KEYS = new Map(); let KN = 0; // a template is one group: two places sharing one can't both have it
 export function planPoi(e) {
   if (e._plan !== undefined) return e._plan;
   e._plan = null; const p = e.poi, t = e.t; if (!t.group || !t.cols) return null;
   const dx = Math.round(p.dir.x), dz = Math.round(p.dir.z); if (Math.abs(dx) + Math.abs(dz) !== 1) return null;
-  const rot = dz > 0 ? 0 : dx > 0 ? 1 : dz < 0 ? 2 : 3, dy = e.story ? 4.6 : 0;
+  const rot = dz > 0 ? 0 : dx > 0 ? 1 : dz < 0 ? 2 : 3, dy = e.story ? upstairs(p) : 0;
   const F = new Frame(t.x0 + t.w / 2, t.z0 + t.d + WALL + 0.02, p.door.x, p.door.z, rot, dy);
   const rect = F.rect(t.x0 - WALL, t.z0 - WALL, t.x0 + t.w + WALL, t.z0 + t.d + WALL), R = p.rect;
   // the room must stand inside the building (a little slack for the porch line)

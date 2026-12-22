@@ -200,6 +200,18 @@ export const face = (a, b) => { a.yaw = yawTo(a, b); if (a.ch) a.ch.yaw = a.yaw;
 // a road node near a point (for dropping pursuit cars onto tarmac)
 export const roadNear = (x, z) => { const n = M.nearestNode(x, z); return n ? { x: n.x, z: n.z } : { x, z }; };
 
+// The car waits out of sight while he is inside, and stands exactly where he left it when he comes out. (It used to keep
+// whatever speed it had: jumped out of at the pier, it rolled down the beach and was cleared away as sunk.)
+export function stash(m, v, spot) {
+  const type = v.type, color = v.color, yaw = v.yaw, gone = () => v.removed || v.dead || v.exploded || v.inWater, inv = v.invincible;
+  if (!gone()) { v.vx = v.vz = v.vy = 0; v.hidden = true; v.engineOn = false; v.parked = true; v.locked = true; v.invincible = true; }
+  // (driven off the pier on the way in: another one is waiting. Nobody plays the whole yacht to be told the car sank)
+  return () => {
+    if (gone()) { if (!v.removed) v.hidden = true; const n = m.vehicle(type, spot.x, spot.z, yaw, { color, parked: false }); n.locked = false; return n; }
+    v.hidden = false; v.locked = false; v.invincible = inv; v.parked = false; v.vx = v.vz = v.vy = 0; v.x = spot.x; v.z = spot.z; v.y = M.groundHeight(spot.x, spot.z); v.yaw = yaw; if (v.wake) v.wake(); return v;
+  };
+}
+
 // Run a cutscene inside a building. fn(I, x0, z0) stages the actors, fades in and plays; the room is left afterwards.
 export async function inside(m, kind, poi, fn, o = {}) {
   const P = m.P;

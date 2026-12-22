@@ -131,7 +131,7 @@ export class Player {
     if (v.driver && v.driver !== 'player') { if (G.peds) G.peds.ejectDriver(v, true); }
     if (v.ai) { if (v.ai.release) v.ai.release(); v.ai = null; }
     const wasOwner = v.owner;
-    this.vehicle = v; this.state = 'vehicle'; v.isPlayer = true; v.driver = 'player'; v.wake(); v.engineOn = !v.dead; v.handbrake = false; v.parked = false;
+    this.vehicle = v; this.state = 'vehicle'; v.isPlayer = true; v.ridden = true; v.driver = 'player'; v.wake(); v.engineOn = !v.dead; v.handbrake = false; v.parked = false;
     v.throttle = 0; v.steerIn = 0; v.brakeIn = 0;
     this.ch.visible = v.s.kind === 'bike'; this.ch.anim = 'ride'; this.ch.weapon = 'none'; this.lastVehicle = v;
     if (!silent) {

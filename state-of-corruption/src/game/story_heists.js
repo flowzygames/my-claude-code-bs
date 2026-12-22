@@ -9,7 +9,7 @@ import * as M from '../world/map.js';
 import { POI } from '../world/map.js';
 import { dist2, rand, clamp } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, roadNear, beat, stealth, waves, scriptedHeli, flipCar, exterior, viewfinder, viewfinderCount, autopilot } from './storykit.js';
+import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, roadNear, beat, stealth, waves, scriptedHeli, flipCar, exterior, viewfinder, viewfinderCount, autopilot, stash } from './storykit.js';
 import { HX } from './interiors_heist.js';
 import { defineSide } from './story_side.js';
 
@@ -76,6 +76,7 @@ export async function reach(m, pos, o = {}) {
   const b = m.blip({ x: pos.x, z: pos.z }, o.type || 'dest', o.name || '', true);
   const mk = m.marker({ x: pos.x, z: pos.z, y: pos.y, r, style: 'hidden', as: o.as || 'arrive', inVehicle: o.onFoot ? false : true });
   await m.until(() => {
+    if (o.vehicle && o.text) m.backIn(o.vehicle, o.text);
     if (dist2(P.x, P.z, pos.x, pos.z) > r + (P.inVehicle ? 1.5 : 0)) return false;
     if (o.vehicle && P.vehicle !== o.vehicle) return false;
     if (o.anyVehicle && !P.inVehicle) return false;
@@ -83,7 +84,7 @@ export async function reach(m, pos, o = {}) {
     if (o.stop && P.inVehicle && P.vehicle.speed > 3) return false;
     return true;
   });
-  m.unblip(b); m.unmarker(mk);
+  m.backOff(); m.unblip(b); m.unmarker(mk);
 }
 // a one-off line of in-world text under the objective (signs, readouts)
 export const flash = (title, text, color = '#ffd23d', dur = 3) => G.hud.toast(title, text, color, dur);
@@ -476,7 +477,7 @@ function defineCountingHouse(S) {
       truck = truck || (P.vehicle && P.vehicle.type === 'bastion' ? P.vehicle : null);
       if (!truck) { truck = m.vehicle('bastion', P.x + 3, P.z, P.yaw, { color: 0x4a5a6a, parked: false }); P.enterVehicle(truck, true); }
       m.failIf(() => truck.dead || truck.exploded || truck.inWater, 'The Corvane truck was destroyed.');
-      m.failIf(() => P.vehicle !== truck && dist2(P.x, P.z, truck.x, truck.z) > 60, 'You left the truck.');
+      m.failIf(() => P.vehicle !== truck && dist2(P.x, P.z, truck.x, truck.z) > 110, 'You left the truck.');
       // ---- the alarm, the cops, and the third tracker
       if (m.before(3)) {
         G.police.setLevel(2); G.police.lastSeen.x = P.x; G.police.lastSeen.z = P.z;
@@ -494,8 +495,8 @@ function defineCountingHouse(S) {
         const yard = { x: yd.clear.x - 2, z: yd.clear.z + 24 };
         m.objective('The truck is broadcasting. Lose the signal in the <b>container stacks</b> at the terminal.');
         const b = m.blip(yard, 'dest', 'Container stacks', true), mk = m.marker({ x: yard.x, z: yard.z, r: 7, style: 'hidden', as: 'arrive', inVehicle: 'only' });
-        await m.until(() => dist2(P.x, P.z, yard.x, yard.z) < 9 && P.vehicle === truck && truck.speed < 4);
-        m.unblip(b); m.unmarker(mk);
+        await m.until(() => { m.backIn(truck, 'The truck is broadcasting. Lose the signal in the <b>container stacks</b> at the terminal.'); return dist2(P.x, P.z, yard.x, yard.z) < 9 && P.vehicle === truck && truck.speed < 4; });
+        m.backOff(); m.unblip(b); m.unmarker(mk);
         // the signal dies; the cruisers chase the last place it was
         await scene(m, async () => {
           const cz = { x: yd.gate.x - 30, z: yd.gate.z - 8 };
@@ -1186,7 +1187,7 @@ function defineSafeDeposit(S) {
       if (m.before(3)) {
       // ---- going in
       m.policeOff(true); G.police.clear();
-      const ox = car.x, oz = car.z;
+      const ox = car.x, oz = car.z; let carBack = () => {};
       if (quiet) {
         await scene(m, async () => {
           m.carShot(car, 'front', { dur: 5 });
@@ -1206,7 +1207,7 @@ function defineSafeDeposit(S) {
         }, { stop: true });
       }
       await m.fade(1, 0.4);
-      if (P.inVehicle) P.leaveVehicle(true); if (gun.vehicle) gun.leaveVehicle(1); car.hidden = true;
+      if (P.inVehicle) P.leaveVehicle(true); if (gun.vehicle) gun.leaveVehicle(1); const kept = stash(m, car, { x: ox, z: oz }); carBack = () => { car = kept(); };
       G.interiors.enter('bank', bk, true); m.onCleanup(() => { if (P.interior && P.interior.id === 'bank') G.interiors.leave(true); });
       D.reset(); D.show(true);
       gateBox = G.col.addBox(X + 13.4, Z + 11.9, X + 16.6, Z + 12.1, 0, 2.7);
@@ -1353,7 +1354,7 @@ function defineSafeDeposit(S) {
       await m.fade(1, 0.4);
       G.interiors.leave(true, true); alarm = false; D.clear();
       for (const p of [...guards, ...civs, neilP]) if (p && !p.removed) G.peds.remove(p);
-      car.hidden = false; car.x = ox; car.z = oz; car.vx = car.vz = 0;
+      carBack();
       P.teleport(car.x + 2, car.z, car.yaw); P.enterVehicle(car, true); gun.followPlayer = false; gun.enterVehicle(car, 1); gun.showWeapon(false);
       m.policeOff(false); G.police.setLevel(quiet ? (alarm || !proH ? 2 : 1) : 4); G.police.lastSeen.x = P.x; G.police.lastSeen.z = P.z;
       await m.fade(0, 0.5);
@@ -1700,11 +1701,11 @@ function defineProbableCause(S) {
       if (m.before(6)) {
       showYacht(m);
       m.policeOff(true); G.police.clear();
-      const ox = car.x, oz = car.z;
+      const ox = car.x, oz = car.z; let carBack = () => {};
       const guests = [], cops = [];
       const board = async () => {
         await m.fade(1, 0.4);
-        if (P.inVehicle) P.leaveVehicle(true); if (gun.vehicle) gun.leaveVehicle(1); car.hidden = true;
+        if (P.inVehicle) P.leaveVehicle(true); if (gun.vehicle) gun.leaveVehicle(1); const kept = stash(m, car, { x: ox, z: oz }); carBack = () => { car = kept(); };
         G.interiors.enter('yacht', PB, true); m.onCleanup(() => { if (P.interior && P.interior.id === 'yacht') G.interiors.leave(true); });
         SD.reset(); SD.show(true);
         for (const [x, z, k2, a] of [[3, 36.2, 'suit', 'talk'], [3.8, 37.8, 'club', 'idle'], [8.6, 34.6, 'suit', 'talk'], [7.2, 36.2, 'club', 'talk'], [13.2, 36, 'suit', 'idle'], [3.2, 42.2, 'club', 'talk'], [8, 45.6, 'suit', 'phone'], [14.8, 46.2, 'suit', 'talk'], [14, 33.4, 'club', 'idle'], [9.6, 24, 'suit', 'talk'], [6.4, 22.6, 'club', 'idle']]) guests.push(m.ped({ x: X + x, z: Z + z, yaw: rand(0, 6.28), kind: k2, role: 'civ', anim: a, name: 'Guest' }));
@@ -1875,7 +1876,7 @@ function defineProbableCause(S) {
       const brain3 = allyBrain(m, [gun], 40);
       await m.killAll(E2, 'Fight your way <b>down the pier</b>.');
       m.clearFail(brain3);
-      car.hidden = false; car.x = ox; car.z = oz; car.vx = car.vz = 0; car.locked = false;
+      carBack();
       await m.enterVehicle(car, 'Get back to the <b>car</b>.');
       if (!gun.dead) gun.enterVehicle(car, 1);
       m.failIf(() => car.dead || car.exploded, 'The car was destroyed.');

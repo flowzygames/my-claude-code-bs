@@ -55,8 +55,12 @@ export class Vehicle {
   doorPos(side, out) { return this.local(side * (this.hw + 0.75), this.s.kind === 'bike' ? 0 : 0.1, out); } // side: +1 = left (driver)
   wake() { this.awake = true; this.parked = false; }
 
+  // A job's own car, parked and waiting to be taken (the blue Atlas in the middle of the yard you have to shoot your way
+  // into): crossfire marks it but does not write it off before anybody has sat in it.
+  get kept() { return this.mission && !this.hadDriver && !this.ridden && !this.fair; }
   damage(amount, by = null, isBullet = false) {
     if (this.dead || this.exploded) return;
+    if (this.kept) amount = Math.min(amount * (isBullet ? 0.08 : 0.2), Math.max(0, this.health - this.maxHealth * 0.55));
     if (this.s.armored) amount *= isBullet ? 0.25 : 0.5;
     amount /= tn(this, 'armour'); // TUNE: armour plating
     if (this.invincible) return;
@@ -73,7 +77,7 @@ export class Vehicle {
   stage() { if (this.burning > 0) return 4; const c = this.cond(); return c > 0.7 ? 0 : c > 0.45 ? 1 : c > 0.2 ? 2 : 3; }
   fuse() { return this.burning > 0 ? Math.max(0, BURN_T - this.burning) : -1; } // seconds until a burning car goes up
   fuseK() { return this.burning > 0 ? clamp(1 - this.burning / BURN_T, 0, 1) : 0; } // the same as a fraction of the whole fuse
-  ignite(by = null) { if (this.dead || this.exploded || this.invincible || this.burning > 0) return; this.burning = 0.01; if (by) this.lastHitBy = by; }
+  ignite(by = null) { if (this.kept) return; if (this.dead || this.exploded || this.invincible || this.burning > 0) return; this.burning = 0.01; if (by) this.lastHitBy = by; }
   // A crash can wreck a car but cannot set a sound one alight: one hit takes it down to critical at most (8 % left), and
   // for a moment after it turns critical the same pile-up cannot finish it. The fire always follows a stage the driver
   // has seen. (Bullets, explosions and petrol go through damage() / ignite() and are not softened.)

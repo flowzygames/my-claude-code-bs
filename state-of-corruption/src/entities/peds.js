@@ -660,7 +660,7 @@ export class Ped {
     // the people on the player's side (a companion, somebody the story knows): a stray round of his own barely counts, and
     // being caught in the crossfire does not turn them on anybody, least of all on him
     const friend = this.followPlayer || this.faction === 'ally' || (!!this.person && !this.hostile) || (this.role === 'story' && !this.hostile);
-    if (friend && byPlayer && kind !== 'car') amount *= 0.2;
+    if (friend && byPlayer && kind !== 'car') amount *= 0.2; else if (friend && this.followPlayer && this.weapon === 'fists' && kind === 'bullet') amount *= 0.45; // (whoever he is getting out of there keeps her head down)
     this.health -= amount; this.ch.hitT = 0.25;
     if (byPlayer) { this.lastHitByPlayer = true; this.hitByPT = G.time; }
     if (this.health <= 0) { this.die(from, kind, dx, dz); return; }
@@ -741,6 +741,17 @@ export class Ped {
   // to the nearest floor there is, like anyone would
   _unwedge() {
     const I = G.inworld, room = I ? I.at(this.x, this.z, this.y) : null;
+    // right inside something solid (thrown there, or let out of a car against a wall): out to the nearest open ground,
+    // on the player's side of it if there is a choice
+    if (!room && G.col.pointBlocked(this.x, this.z, 0.04, this.y + 0.6, this.y + 1.4)) {
+      const P = G.player; let bx = 0, bz = 0, bs = 1e9;
+      for (let r = 0.4; r < 14 && bs > r; r += 0.4) for (let k = 0; k < 16; k++) {
+        const a = k / 16 * TAU, x = this.x + Math.sin(a) * r, z = this.z + Math.cos(a) * r; if (G.col.pointBlocked(x, z, 0.36, this.y + 0.3, this.y + 1.6)) continue;
+        const gy = M.groundHeight(x, z, this.y + 0.6); if (Math.abs(gy - this.y) > 1.2 || gy < M.waterAt(x, z) - 0.3) continue;
+        const sc = r + Math.min(6, Math.hypot(x - P.x, z - P.z) * 0.08); if (sc < bs) { bs = sc; bx = x; bz = z; }
+      }
+      if (bs < 1e9) { this.x = bx; this.z = bz; this.y = M.groundHeight(bx, bz, this.y + 0.6); this._route = null; this._syncCh(); return true; }
+    }
     for (let r = 0.4; r < 2.7; r += 0.22) for (let k = 0; k < 14; k++) {
       const a = k / 14 * TAU + this.id, x = this.x + Math.sin(a) * r, z = this.z + Math.cos(a) * r;
       if (G.col.pointBlocked(x, z, 0.3, this.y + 0.3, this.y + 1.6) || (I && I.at(x, z, this.y) !== room) || !G.col.lineOfSight(this.x, this.y + 1.3, this.z, x, this.y + 1.3, z)) continue;
@@ -988,6 +999,9 @@ export class Ped {
 
   update(dt, near, pdist) {
     const ch = this.ch, P = G.player; this._near = near; this._pd = pdist;
+    // a fight that cannot end because one of them is inside a wall: looked at once a second or so
+    if ((this.hostile || this.persist) && !this.vehicle && !this.hidden && (this._solT = (this._solT || Math.random()) - dt) < 0) { this._solT = 0.9 + Math.random() * 0.4; if (!this.ragdoll && this.state !== 'scripted' && this.state !== 'down' && G.col.pointBlocked(this.x, this.z, 0.04, this.y + 0.6, this.y + 1.4)) { this._solN = (this._solN || 0) + 1; if (this._solN >= 2) { this._solN = 0; this._unwedge(); } } else this._solN = 0; }
+    if (this._joinAt && G.time > this._joinAt) { const t = this._joinT; this._joinAt = 0; if (!this.dead && this.state !== 'attack' && t && !t.dead) { this.attack(t); if (this.onAlert) { const f = this.onAlert; this.onAlert = null; f(this); } } } // the call reaches him
     if (this.reloadT > 0 && this.state !== 'attack') { this.reloadT = 0; this.clip = this._clipOf(); ch.reload = undefined; this.rushing = false; this.rushT = 0; } // a fight ended from outside (police.js stands units down)
     this.stateT += dt; if (this.barkT > 0) this.barkT -= dt; if (this.diveCd > 0) this.diveCd -= dt; if (this.dodgeCd > 0) this.dodgeCd -= dt; if (this.scareT > 0) this.scareT -= dt; if (this.tackleCd > 0) this.tackleCd -= dt; if (this.panicT > 0) this.panicT -= dt;
     if (this._in) { this._comeIn(dt); return; }
@@ -1071,6 +1085,7 @@ export class Ped {
       case 'cower': { anim = 'cower'; this.vx = this.vz = 0; if (this.stateT > (this.fleeTime || 6)) { this.flee(P.x, P.z, 6); } if (chance(dt * 0.25) && pdist < 6) this.say('cower'); break; }
       case 'goto': {
         const d = this._moveTo(this.tx, this.tz, this.goRun ? this.runSpeed : this.walkSpeed, dt); anim = this.goRun ? 'run' : 'walk';
+        if (this.guard && this.hostile) { this._guardLook(dt, pdist); if (this.state !== 'goto') return; }
         if (d < this.gotoTol || this.stateT > (this.goMax || 30)) { const cb = this.goCb; this.goCb = null; this.vx = this.vz = 0; this.setState('stand'); if (cb) cb(this); }
         break;
       }
@@ -1108,10 +1123,58 @@ export class Ped {
     ch.speed = Math.hypot(this.vx, this.vz);
     this._syncCh();
   }
+  // ---- on guard. Awareness builds while they can see you (faster close up, head on, when you run or carry a gun) and
+  // fades when they cannot: first a turned head, then they square up and come a few steps to look, and only then the
+  // alarm. A comrade lying dead in sight, or a shot, does the same. Between times they are people with a dull job.
   _guardLook(dt, pdist) {
     if (!this.hostile) return;
     const P = G.player; if (P.dead) return;
-    if (pdist < this.alertRange) { this.losT -= dt; if (this.losT <= 0) { this.losT = 0.4; const facing = Math.abs(wrapAngle(Math.atan2(P.x - this.x, P.z - this.z) - this.yaw)) < 1.9 || pdist < 7; if (facing && G.col.lineOfSight(this.x, this.y + 1.5, this.z, P.x, P.y + 1.2, P.z)) { this.attack(P); G.peds.rally(this, P); this.say(this.faction in BARKS ? this.faction : 'thug', true); if (this.onAlert) { const f = this.onAlert; this.onAlert = null; f(this); } } } }
+    this.losT -= dt;
+    if (this.losT <= 0) {
+      this.losT = 0.2; const R = this.alertRange; let gain = 0;
+      if (pdist < R) {
+        const off = Math.abs(wrapAngle(Math.atan2(P.x - this.x, P.z - this.z) - this.yaw));
+        if ((off < 1.9 || pdist < 7) && G.col.lineOfSight(this.x, this.y + 1.5, this.z, P.x, P.y + 1.2, P.z)) {
+          const k = 1 - pdist / R, gun = !P.inVehicle && P.ch.weapon && P.ch.weapon !== 'none' && P.ch.weapon !== 'phone';
+          gain = pdist < 4.5 ? 8 : (off < 1.25 ? 1 : 0.45) * (0.5 + 2.8 * k * k) * (P.crouched ? 0.5 : 1) * (P.speed > 4 ? 1.35 : P.speed < 0.5 ? 0.8 : 1) * (gun ? 1.5 : 1) * ((this._warn || 0) > G.time ? 1.7 : 1);
+        }
+      }
+      this.aw = clamp((this.aw || 0) + (gain || ((this._warn || 0) > G.time ? -0.05 : -0.16)) * 0.2, 0, 1); if (gain) { this.awx = P.x; this.awz = P.z; }
+      if (this.aw >= 1) { this.aw = 0; this.ch.lookAt = null; this.attack(P); G.peds.rally(this, P); this.say(this.faction in BARKS ? this.faction : 'thug', true); if (this.onAlert) { const f = this.onAlert; this.onAlert = null; f(this); } return; }
+      if ((this._bodyT = (this._bodyT || rand(0, 1)) - 0.2) <= 0) { // one of theirs, down?
+        this._bodyT = 0.9; for (const q of G.peds.list) { if (!q.dead || q.faction !== this.faction || q === this || q.deadT > 90 || (q._seenBy && q._seenBy[this.id])) continue; const d = dist2(q.x, q.z, this.x, this.z); if (d > 17 || Math.abs(wrapAngle(Math.atan2(q.x - this.x, q.z - this.z) - this.yaw)) > 1.5 && d > 4 || !G.col.lineOfSight(this.x, this.y + 1.5, this.z, q.x, q.y + 0.6, q.z)) continue;
+          (q._seenBy || (q._seenBy = {}))[this.id] = 1; this.say('gangDown', true); this.aw = Math.max(this.aw, 0.62); this.awx = q.x; this.awz = q.z; if (this.homeX === undefined) { this.homeX = this.x; this.homeZ = this.z; } if (!this.holdPost && !this.perch && d > 1.8) { this._invT = G.time + 9; this._gBack = G.time + rand(9, 14); this.goTo(q.x, q.z, true, (p) => { if (p.state === 'stand') { p.idleAnim = 'kneel'; p._gK = G.time + 2.2; } }, 1.3); } for (const g of G.peds.list) if (g.guard && g.hostile && !g.dead && g.faction === this.faction && dist2(g.x, g.z, this.x, this.z) < 32) { g._warn = G.time + 40; g.aw = Math.max(g.aw || 0, 0.4); if (g !== this) { g.awx = q.x; g.awz = q.z; } } break; }
+      }
+    }
+    const aw = this.aw || 0, ch = this.ch;
+    if (aw > 0.16) { const L = this._lkp || (this._lkp = { x: 0, y: 0, z: 0 }); L.x = this.awx; L.y = this.y + 1.4; L.z = this.awz; if (!ch.lookAt) ch.lookAt = L; } else if (ch.lookAt === this._lkp) ch.lookAt = null;
+    if (this.state !== 'stand') return;
+    if (aw > 0.36 && this.awx !== undefined) {
+      if (this._gK) { if (G.time > this._gK) { this._gK = 0; if (this.idleAnim === 'kneel') this.idleAnim = 'idle'; this.awx = this.x + rand(-12, 12); this.awz = this.z + rand(-12, 12); this.say('gangSearch'); } return; }
+      if (!this.faceTarget) this.yaw = dampAngle(this.yaw, Math.atan2(this.awx - this.x, this.awz - this.z), 5, dt);
+      if (!this._alert) { this._alert = true; this._idleWas = this.idleAnim; if (/smoke|phone|lean|talk|arms/.test(this.idleAnim || '')) this.idleAnim = 'idle'; this.showWeapon(true); }
+      // come and look
+      if (aw > 0.55 && !this.holdPost && !this.perch && G.time > (this._invT || 0)) { const d = dist2(this.awx, this.awz, this.x, this.z); if (d > 6) { this._invT = G.time + 9; if (this.homeX === undefined) { this.homeX = this.x; this.homeZ = this.z; } const k = Math.min(0.75, 9 / d); if (chance(0.5)) this.say('gangSearch'); this.goTo(this.x + (this.awx - this.x) * k, this.z + (this.awz - this.z) * k, false, null, 1); this._gBack = G.time + rand(5, 8); } }
+      return;
+    }
+    if (this._gK && G.time > this._gK) { this._gK = 0; if (this.idleAnim === 'kneel') this.idleAnim = 'idle'; this._gy = this.yaw + rand(1.5, 3); this.say('gangSearch'); }
+    if (this._alert && aw < 0.12) { this._alert = false; this.idleAnim = this._idleWas; this.showWeapon(false); }
+    if (this._gBack && G.time > this._gBack && aw < 0.3) { this._gBack = 0; if (dist2(this.x, this.z, this.homeX, this.homeZ) > 1.5) { this.goTo(this.homeX, this.homeZ, false, null, 0.8); return; } }
+    this._guardIdle(dt);
+  }
+  // a look the other way, a turn round the post, a word with the next man
+  _guardIdle(dt) {
+    if (this.faceTarget || this.holdPost || this.perch || this.sqUntil || G.mode !== 'play' || this._alert) return;
+    if (this._gy !== undefined) this.yaw = dampAngle(this.yaw, this._gy, 2.2, dt);
+    if ((this._gT = (this._gT ?? rand(2, 9)) - dt) > 0) return; this._gT = rand(5, 13);
+    if (this.homeX === undefined) { this.homeX = this.x; this.homeZ = this.z; this.homeYaw = this.yaw; }
+    const hy = this.homeYaw ?? this.yaw, r = Math.random();
+    let mate = null; for (const q of G.peds.list) if (q !== this && q.guard && q.hostile && !q.dead && q.faction === this.faction && q.state === 'stand' && dist2(q.x, q.z, this.x, this.z) < 3.8) { mate = q; break; }
+    if (mate && r < 0.4) { this._gy = Math.atan2(mate.x - this.x, mate.z - this.z); mate._gy = this._gy + Math.PI; if (!this._gA) { this._gA = this.idleAnim || 'idle'; } this.idleAnim = 'talk'; this._gT = rand(4, 8); return; }
+    if (this._gA) { this.idleAnim = this._gA; this._gA = null; }
+    if (r < 0.52) { this._gy = hy + rand(-1.3, 1.3); return; }
+    if (r < 0.68) { this._gA = this.idleAnim || 'idle'; this.idleAnim = pick(['arms', 'arms', 'smoke', 'phone']); this._gT = rand(5, 9); return; }
+    for (let k = 0; k < 6; k++) { const a = rand(0, TAU), d = rand(1.8, 4.6), x = this.homeX + Math.sin(a) * d, z = this.homeZ + Math.cos(a) * d; if (G.col.pointBlocked(x, z, 0.45, this.y + 0.3, this.y + 1.6) || !G.col.lineOfSight(this.x, this.y + 0.9, this.z, x, this.y + 0.9, z) || Math.abs(M.groundHeight(x, z, this.y) - this.y) > 0.4) continue; const w = this.walkSpeed; this.goTo(x, z, false, (p) => { p._gy = hy + rand(-0.9, 0.9); }, 0.4); void w; break; }
   }
 
   // ================================================================ combat
@@ -1723,7 +1786,7 @@ export class Peds {
   clearAround(x, z, r) { for (const p of this.list.slice()) if (!p.persist && !p.vehicle && dist2(p.x, p.z, x, z) < r) this.remove(p); }
   clearAmbient() { for (const p of this.list.slice()) if (!p.persist && !p.vehicle) this.remove(p); }
   // nearby allies of an alerted guard join the fight
-  rally(src, target) { for (const p of this.list) { if (p === src || p.dead || p.role === 'story' || p.followPlayer || p.person || p.faction !== src.faction || p.state === 'attack') continue; if (dist2(p.x, p.z, src.x, src.z) < 45 && (p.hostile || p.role === 'cop' || p.role === 'gang')) { p.attack(target); if (p.onAlert) { const f = p.onAlert; p.onAlert = null; f(p); } } } }
+  rally(src, target) { for (const p of this.list) { if (p === src || p.dead || p.role === 'story' || p.followPlayer || p.person || p.faction !== src.faction || p.state === 'attack') continue; if (dist2(p.x, p.z, src.x, src.z) < 45 && (p.hostile || p.role === 'cop' || p.role === 'gang')) { if (p.guard && target === G.player) { if (!p._joinAt) { p._joinAt = G.time + rand(0.15, 0.7) + dist2(p.x, p.z, src.x, src.z) * 0.012; p._joinT = target; } continue; } p.attack(target); if (p.onAlert) { const f = p.onAlert; p.onAlert = null; f(p); } } } }
   // is another fighter already using this spot?
   _claimed(x, z, self) { const L = this.list; for (let i = 0; i < L.length; i++) { const p = L[i], c = p.cover; if (!c || p === self || p.dead) continue; if (Math.abs(c.x - x) < 1.3 && Math.abs(c.z - z) < 1.3) return true; } return false; }
 
