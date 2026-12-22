@@ -9,7 +9,7 @@ import { BARKS, TOUGH } from '../entities/peds.js';
 import { POI, streetAt } from '../world/map.js';
 
 // ---- what Vincent says
-const HELLO = ['Hey. How you doing?', 'Morning. Or whatever it is.', 'Hey there.', 'How\'s it going?', 'You from around here?', 'Nice day for it.'];
+const HELLO = ['Hey. How you doing?', 'Morning.', 'Evening.', 'Hey there.', 'How\'s it going?', 'You from around here?', 'Nice day for it.'];
 const MORE = ['So what\'s new around here?', 'You live nearby?', 'Busy day?', 'Hear anything interesting?', 'What do people do for fun here?'];
 const SORRY = ['Hey. No offence. Bad day.', 'Forget it. My fault.', 'Look, I was out of line.'];
 const PROVOKE = ['Take a picture, it lasts longer.', 'You always look like that?', 'Move. You\'re in my light.', 'What are you staring at?', 'Did your mother pick that out?', 'I\'ve met parking meters with more to say.'];
@@ -22,7 +22,7 @@ const REPLY = {
   lawyer: ['Anything you say to me is billable.', 'Off the clock, I\'m a delight. I\'m not off the clock.'],
   courier: ['Can\'t stop, somebody\'s lunch is getting cold.', 'You order a parcel? No? Then I\'ve gotta run.'],
   techie: ['Hey. Is your phone listening to us? Mine is.', 'I moved here for the weather. I work indoors.'],
-  security: ['Afternoon, sir. Keep it moving, please.', 'Quiet shift. Let\'s keep it that way.'],
+  security: ['Sir. Keep it moving, please.', 'Quiet shift. Let\'s keep it that way.'],
   laborer: ['Twelve hours on my feet and you want to chat. Fine. Hi.', 'They\'re tearing down my building. I\'m the one tearing it down.'],
   corner: ['You buying or you talking?', 'Depends who\'s asking.'],
   vendor: ['Hot dog, cold drink, bad advice. Two of those cost money.', 'Hungry? You look hungry.'],
@@ -62,13 +62,17 @@ const STARED = ['Can I help you?', 'What?', 'Do I know you?', 'You lost, or just
 const COLD = ['You were rude to me. No.', 'Now you want to be nice? Walk away.', 'We\'re not friends.'];
 const FORGIVEN = ['Fine. Forget it.', 'Alright. We all have those days.', 'Yeah, yeah. Go get some sleep.'];
 const PHONE = ['I\'m on the phone.', 'Hold on. No, not you. Some guy.'];
-const COP = ['Evening. Everything alright?', 'Keep your nose clean and we\'ll get along.', 'If you didn\'t call it in, I\'m on my break.', 'Move along, sir. Nothing to see. For once.'];
+const COP = ['Evening. Everything alright?', 'Something I can help you with?', 'Keep your nose clean and we\'ll get along.', 'If you didn\'t call it in, I\'m on my break.', 'Move along, sir. Nothing to see. For once.'];
 const COP_WARN = ['Careful how you talk to a badge.', 'Say that again. Slowly.'];
 const COP_LAST = ['Last warning. Turn around and walk.', 'One more word and you ride in the back.'];
 const COP_CUFF = ['That\'s it. Hands where I can see them!', 'Disorderly conduct. Turn around!'];
 const TAKEN = { timid: ['Oh. Okay. Sorry.', 'I didn\'t do anything!', 'Please, I\'m just walking.'], normal: ['Wow. Okay.', 'What is your problem?', 'Does that ever work for you?', 'Says the guy talking to strangers.'], nosy: ['Oh, this is going online.', 'Say that again for the camera.'], drunk: ['Ha! You\'re funny. He\'s funny!'] };
 const LEAVE = ['I don\'t need this today.', 'You need help, man.', 'Yeah. I\'m done here.', 'Whatever. Freak.'];
 const NAMED = { gunshop: 'a gun shop', clothes: 'a clothes shop', hospital: 'a hospital', store: 'a corner store', modshop: 'a body shop', diner: 'a diner' };
+// only what fits the hour and the sky
+const day = () => { const h = G.sky ? G.sky.hour : 12; return h > 6 && h < 19; }, wet = () => !!(G.sky && G.sky.wet > 0.3) || !!(G.sky && G.sky.weather === 'rain');
+const WHEN = [[/^Morning/, () => { const h = G.sky.hour; return h > 5 && h < 11.5; }], [/^Evening/, () => { const h = G.sky.hour; return h > 17 && h < 23; }], [/^Nice day|for the beach|Flat all week/, () => day() && !wet()], [/meeting four minutes|no lunch|which way is the pier|^Busy day/, day], [/^You going in\?/, () => !day()], [/Water's warm/, () => !wet()]];
+const fits = (q) => { for (const [re, ok] of WHEN) if (re.test(q)) return ok(); return true; };
 const FREE = { walk: 1, idle: 1, group: 1, wait: 1, sit: 1, act: 1, gawk: 1, stand: 1 };
 
 // Vincent's own words over his own head (hud.bark wants somebody with a place in the world)
@@ -108,8 +112,10 @@ export class Social {
   }
   _soc(p) { return p.soc || (p.soc = { n: 0, prov: 0, t: -99, said: new Set() }); }
   // a line they have not said to him yet
-  _say(p, arr) { const s = this._soc(p); let a = arr.filter((q) => !s.said.has(q)); if (!a.length) a = arr; const q = pick(a); s.said.add(q); p.say(q, true); for (const b of G.hud.barkEls) if (b.ped === ME && b.t > 0.3) b.t = 0.3; return q; } // (his own words make way for the answer)
-  _me(arr, gest) { const P = G.player, q = pick(arr.length > 1 ? arr.filter((x) => x !== this._last) : arr); this._last = q; G.hud.bark(ME, q); if (G.voice && G.voice.lip && !G.voice.lip.speaking(P.ch)) G.voice.bark(ME, q); if (gest !== undefined && P.ch) { P.ch.gest = gest; this._pg = gest; this._pgT = G.time + 1.7; } return q; }
+  _say(p, arr) { const s = this._soc(p); arr = arr.filter(fits); let a = arr.filter((q) => !s.said.has(q)); if (!a.length) a = arr; if (!a.length) a = REPLY.normal; const q = pick(a); s.said.add(q); p.say(q, true); for (const b of G.hud.barkEls) if (b.ped === ME && b.t > 0.3) b.t = 0.3; return q; } // (his own words make way for the answer)
+  _me(arr, gest) { arr = arr.filter(fits); const P = G.player, q = pick(arr.length > 1 ? arr.filter((x) => x !== this._last) : arr); this._last = q; G.hud.bark(ME, q); if (G.voice && G.voice.lip && !G.voice.lip.speaking(P.ch)) G.voice.bark(ME, q); if (gest !== undefined && P.ch) { P.ch.gest = gest; this._pg = gest; this._pgT = G.time + 1.7; } return q; }
+  // a new exchange: whatever was still to come of the last one is dropped
+  _fresh(p) { this.queue = this.queue.filter((q) => q.p !== p); if (p.ch) p.ch.gest = ''; }
   _later(p, t, fn) { this.queue.push({ p, t, fn }); }
   // they stop for him and turn round: a walker stands, somebody sitting or busy only looks up
   _face(p, time) {
@@ -133,7 +139,7 @@ export class Social {
   }
   // friendly
   talk(p) {
-    const s = this._soc(p), P = G.player, A = p.arch, id = A ? A.id : ''; this.cd = 1.1; this.stat.talks++;
+    const s = this._soc(p), P = G.player, A = p.arch, id = A ? A.id : ''; this.cd = 1.1; this.stat.talks++; this._fresh(p);
     const w = G.combat && G.combat.current ? G.combat.current() : null, gun = !!(w && w.ranged), gone = G.time - s.t > 90; if (gone && s.n > 2) s.n = 1; const n = s.n++; s.t = G.time;
     this._me(s.prov ? SORRY : n === 0 ? HELLO : MORE, n === 0 && !s.prov && chance(0.5) ? 'wave' : '');
     if (p.role === 'cop') { this._face(p, 4); this._later(p, 1.0, (q) => this._say(q, s.prov ? COP_WARN : COP)); return; }
@@ -169,7 +175,7 @@ export class Social {
   }
   // provoking
   provoke(p) {
-    const s = this._soc(p), P = G.player, A = p.arch, id = A ? A.id : ''; this.cd = 1.2; this.stat.provokes++; if (G.time - s.t > 120) s.prov = 0; const n = s.prov++; s.t = G.time;
+    const s = this._soc(p), P = G.player, A = p.arch, id = A ? A.id : ''; this.cd = 1.2; this.stat.provokes++; this._fresh(p); if (G.time - s.t > 120) s.prov = 0; const n = s.prov++; s.t = G.time;
     this._me(n ? PROVOKE2 : PROVOKE, n ? 'point' : 'dismiss'); this._onlookers(p, n);
     if (p.sqUntil) { this._later(p, 0.5, (q) => { q.sqUntil = 0; q.faceTarget = null; this._drop(false); q.attack(P); q.say('fight', true); }); return; } // he was already waiting for an excuse
     if (p.role === 'cop') { this._face(p, 4.5); this._later(p, 0.9, (q) => { this._say(q, n === 0 ? COP_WARN : n === 1 ? COP_LAST : COP_CUFF); q.ch.gest = 'point'; if (n >= 2) this._later(q, 0.8, () => { this._drop(false); G.police.setLevel(Math.max(1, G.police.level)); G.police.lastSeen.x = P.x; G.police.lastSeen.z = P.z; }); }); this._later(p, 2.8, (q) => { q.ch.gest = ''; }); return; }

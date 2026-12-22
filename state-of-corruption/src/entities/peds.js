@@ -28,6 +28,7 @@ const _p = { x: 0, z: 0 }, _d = { x: 0, z: 0 }, _n = { x: 0, z: 0 }, _st = { x: 
 const _boxes = [], _props = [], _props2 = [], _doors = [];
 
 // Every spoken line in the street. Keys are situations; each array holds plain string literals (they are recorded as voice clips).
+const LEGS = { walk: 'idle', run: 'idle', panic: 'idle', sprint: 'idle', runGun: 'aim', walkGun: 'aim' }; // what somebody does who is trying to go but cannot
 export const BARKS = {
   // ---- civ: bumped by the player
   bump: ['Hey! Watch it!', 'Excuse you!', 'You blind?', 'Easy, pal.', 'Personal space!', 'Seriously?', 'Watch where you\'re going!', 'Whoa, slow down!', 'Sidewalk\'s big enough for both of us.', 'Rude.', 'Do you mind?', 'What is your problem?'],
@@ -998,7 +999,7 @@ export class Ped {
   }
 
   update(dt, near, pdist) {
-    const ch = this.ch, P = G.player; this._near = near; this._pd = pdist;
+    const ch = this.ch, P = G.player; let real = -1; this._near = near; this._pd = pdist;
     // a fight that cannot end because one of them is inside a wall: looked at once a second or so
     if ((this.hostile || this.persist) && !this.vehicle && !this.hidden && (this._solT = (this._solT || Math.random()) - dt) < 0) { this._solT = 0.9 + Math.random() * 0.4; if (!this.ragdoll && this.state !== 'scripted' && this.state !== 'down' && G.col.pointBlocked(this.x, this.z, 0.04, this.y + 0.6, this.y + 1.4)) { this._solN = (this._solN || 0) + 1; if (this._solN >= 2) { this._solN = 0; this._unwedge(); } } else this._solN = 0; }
     if (this._joinAt && G.time > this._joinAt) { const t = this._joinT; this._joinAt = 0; if (!this.dead && this.state !== 'attack' && t && !t.dead) { this.attack(t); if (this.onAlert) { const f = this.onAlert; this.onAlert = null; f(this); } } } // the call reaches him
@@ -1117,10 +1118,15 @@ export class Ped {
       }
       default: break;
     }
-    if (this.perch) { const B = this.perch; this.x = clamp(this.x + this.vx * dt, B.x0 + 0.4, B.x1 - 0.4); this.z = clamp(this.z + this.vz * dt, B.z0 + 0.4, B.z1 - 0.4); this.y = B.y; if (this.state !== 'attack') this.vx = this.vz = 0; } else this._integrate(dt, near);
+    if (this.perch) { const B = this.perch; this.x = clamp(this.x + this.vx * dt, B.x0 + 0.4, B.x1 - 0.4); this.z = clamp(this.z + this.vz * dt, B.z0 + 0.4, B.z1 - 0.4); this.y = B.y; if (this.state !== 'attack') this.vx = this.vz = 0; } else {
+      const ox = this.x, oz = this.z; this._integrate(dt, near); const want = Math.hypot(this.vx, this.vz);
+      // legs only go while the ground does: up against a wall, a desk or a crowd they stand and look for a way, not run on the spot
+      if (near && dt > 0 && want > 0.7 && LEGS[anim]) { this._go = damp(this._go === undefined ? want : this._go, Math.hypot(this.x - ox, this.z - oz) / dt, 9, dt); if (this._go < want * 0.22) this._noGo = (this._noGo || 0) + dt; else if (this._go > want * 0.45) this._noGo = 0; if (this._noGo > 0.2) { anim = LEGS[anim]; real = this._go; } }
+      else { this._go = undefined; this._noGo = 0; }
+    }
     if (this.dead || this.air) { this._syncCh(); return; }
     if (ch.anim !== 'punch' || ch.actionT > 0.35) ch.anim = anim;
-    ch.speed = Math.hypot(this.vx, this.vz);
+    ch.speed = real >= 0 ? real : Math.hypot(this.vx, this.vz);
     this._syncCh();
   }
   // ---- on guard. Awareness builds while they can see you (faster close up, head on, when you run or carry a gun) and
