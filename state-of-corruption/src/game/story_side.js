@@ -8,7 +8,7 @@ import { G } from '../g.js';
 import { POI } from '../world/map.js';
 import { dist2, rand, fmtTime } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, chase, arriveAndDeploy, escort, roadNear, race, beat, stealth, waves, flipCar, viewfinder, viewfinderCount, scriptedCops } from './storykit.js';
+import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, chase, arriveAndDeploy, escort, roadNear, race, beat, stealth, waves, flipCar, viewfinder, viewfinderCount, scriptedCops, walkOff } from './storykit.js';
 import { xcast, xlook, place, reach, scene, XLOOK } from './story_heists.js';
 import { HX } from './interiors_heist.js';
 
@@ -118,7 +118,7 @@ function defineSidewinder(S) {
           ['DUTCH', 'He said you got lucky on the bridge. I said you could beat him backwards. He said put it in writing. I put it in writing.', { shot: 'cu', gest: 'shrug' }],
           ['DUTCH', 'Crosstown and Valencia, midnight. Please come. I can\'t sell tyres out of a bus shelter.', { shot: 'ecu', gest: '' }],
         ]);
-        m.cine(false); G.peds.remove(dutch);
+        m.cine(false); walkOff(m, dutch, SHOP.door);
       }
       const st = { x: 900, z: 1200, yaw: Math.PI / 2 };
       const car = m.vehicle('tempest', st.x - 40, st.z - 6, Math.PI / 2, { color: 0xf0c828 }); car.locked = true;
@@ -137,7 +137,7 @@ function defineSidewinder(S) {
         await m.d('KESSLER', 'Pink slips. His shop, my car. Try to keep up, old man.', { shot: 'cu', to: 'DUTCH', gest: 'point' });
         m.unstage();
       }, { stop: true });
-      G.peds.remove(kes); car.locked = false;
+      walkOff(m, kes); car.locked = false;
       await m.enterVehicle(car, 'Get in the <b>Tempest</b>.');
       dutch.enterVehicle(car, 1); m.policeOff();
       const cps = [[1100, 1200], [1300, 1200], [1300, 900], [1000, 900], [700, 900], [700, 1200], [400, 1200]];
@@ -199,7 +199,7 @@ function defineSidewinder(S) {
         ]);
         dutch.ch.weapon = 'none';
       }, { stop: true });
-      G.peds.remove(dutch);
+      walkOff(m, dutch, SHOP.door);
       await reach(m, at(VILLA, 14), { r: 10, text: 'Drive up to the <b>Whitcombe house</b> in Vista Heights.', as: 'arrive' });
       if (P.inVehicle) P.leaveVehicle(true);
       // the garage door, a keypad, and a man with a torch
@@ -286,7 +286,7 @@ function defineSidewinder(S) {
         await m.d('WHITCOMBE', 'Racing, Kessler. I\'ll call the notes. I\'ve always been good at the notes.', { shot: 'cu', to: 'DUTCH', expr: 'smile' });
         m.unstage();
       }, { stop: true });
-      G.peds.remove(whit); G.peds.remove(kes);
+      walkOff(m, whit); walkOff(m, kes);
       comet.locked = false;
       await m.enterVehicle(comet, 'Get in the <b>Comet</b>.');
       dutch.enterVehicle(comet, 1); m.policeOff();
@@ -440,7 +440,7 @@ function defineLowTide(S) {
             ['DEZ', 'The Ninth Precinct. There\'s a van leaving for the city incinerator right now. They\'re burning the evidence of the evidence.', { shot: 'ots' }],
           ]);
         }, { stop: true });
-        G.peds.remove(dez);
+        walkOff(m, dez);
       }
       if (!P.inVehicle) { const v = m.vehicle('calder', P.x + 3, P.z, P.yaw, { color: 0x3a3a44, parked: false }); P.enterVehicle(v, true); }
       const vs = { x: pd.street.x + 10, z: pd.street.z }, van = m.driven('packrat', vs.x, vs.z, Math.PI / 2, { kind: 'cop', role: 'story', faction: 'civ', name: 'Officer', invincible: true }, { color: 0xe8ecf0 });
@@ -507,7 +507,7 @@ function defineLowTide(S) {
         ]);
         dez.ch.weapon = 'none';
       }, { stop: true });
-      G.peds.remove(dez);
+      walkOff(m, dez);
       await reach(m, { x: mp.street.x - 18, z: mp.street.z + 2 }, { r: 14, text: 'Wait for the <u>courier</u> outside <b>Meridian Tower</b>. Bring a car.', anyVehicle: true, as: 'arrive' });
       const c0 = roadNear(mp.door.x + 6, mp.door.z + 22), cur = m.driven('wasp', c0.x, c0.z, Math.PI / 2, { look: S.has('insideman') ? xlook('fisk') : undefined, kind: 'suit', role: 'story', faction: 'civ', name: 'Courier', invincible: true }, { color: 0x1c1c22, invincible: true });
       let arrived = false; cur.drv.ignoreTraffic = true; cur.drv.driveTo(Q.x - 18, Q.z, 15, () => { arrived = true; });

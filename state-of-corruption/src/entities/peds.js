@@ -2199,6 +2199,7 @@ export class Peds {
       const p = L[i];
       const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
       if (p.remove) { this.remove(p); continue; }
+      if (p.leaving && (G.hud.fadeV > 0.95 || d > 55 || (d > 12 && !p.dead && !inView(p.x, p.y + 1, p.z)))) { this.remove(p); continue; } // done with their scene, and nobody is looking (storykit.js walkOff)
       if (!p.persist && !p.vehicle) {
         if (d > goneA || (d > goneB && (dx * fx + dz * fz) < 0) || (p.dead && p.deadT > 40 && d > 30) || (p.dead && p.deadT > 120)) { if (!p.dead && (p.calling || p.wantCall || p.fleeThen === 'call') && G.police && G.police.offCall) G.police.offCall(p); this.remove(p); continue; } // a witness who walks out of range still makes the call
         if (P.remote && d > 60) { this.remove(p); continue; }

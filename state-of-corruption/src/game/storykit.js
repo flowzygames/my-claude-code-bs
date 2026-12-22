@@ -44,6 +44,15 @@ export function backToWork(ped, anim = null) {
   if (ped.homeYaw != null) ped.faceTarget = { x: ped.x + Math.sin(ped.homeYaw) * 6, z: ped.z + Math.cos(ped.homeYaw) * 6 };
   if (ped.ch) { ped.ch.gest = sc.gest || ''; ped.ch.lookAt = null; ped.ch.weapon = sc.prop || 'none'; }
 }
+// Whoever is done in a scene out in the open does not blink out of the world on the cut back to play: they walk off (or in
+// at a door), and are gone once nobody is looking (peds.js). to: { x, z } of a door close by
+export function walkOff(m, p, to = null) {
+  if (!p || p.removed) return; const P = G.player;
+  if (p.dead || p.vehicle || (G.hud && G.hud.fadeV > 0.9) || dist2(p.x, p.z, P.x, P.z) > 60) { G.peds.remove(p); return; }
+  const i = m.peds.indexOf(p); if (i >= 0) m.peds.splice(i, 1);
+  p.leaving = true; p.persist = false; p.faceTarget = null; p.lookTo = null; p.scene = null; p.block = null; p.person = null; if (p.ch) { p.ch.gest = ''; p.ch.lookAt = null; p.ch.weapon = 'none'; }
+  if (to && dist2(p.x, p.z, to.x, to.z) < 30) { p.goTo(to.x, to.z, false, (q) => { q.remove = true; }); } else p.setState('walk');
+}
 // Through the door together: Vincent (and whoever is with him) heads for the entrance with the camera walking beside
 // him, and the next scene (inside(), onSet()) fades in from the doorway. lines: banter on the way. o: { hold }
 export async function toDoor(m, poi, company = [], lines = null, o = {}) {
@@ -282,12 +291,13 @@ export function scriptedCops(m, n, behind = 60) {
 // Point-to-point race through checkpoints against AI drivers. Returns the player's finishing place (1 = won).
 export async function race(m, car, o) {
   const P = m.P, cps = o.cps, st = o.start, fx = Math.sin(st.yaw), fz = Math.cos(st.yaw), lx = fz, lz = -fx;
+  if (G.hud.fadeV < 0.9) await m.fade(1, 0.35); // the grid forms up behind a short black, not in front of him
   car.x = st.x + lx * 2; car.z = st.z + lz * 2; car.yaw = st.yaw; car.vx = car.vz = 0; car.angVel = 0; G.cam.snapBehind(st.yaw);
   const pts = []; let px = st.x, pz = st.z;
   for (const c of cps) { const seg = M.routeBetween(px, pz, c[0], c[1]) || [{ x: c[0], z: c[1] }]; seg.shift(); for (const q of seg) pts.push(q); px = c[0]; pz = c[1]; }
   const rivals = [];
   o.rivals.forEach((rv, i) => { const r = m.driven(rv.type, st.x + lx * (i % 2 ? 2 : -2.2) - fx * (i === 0 ? 0 : 6 + i * 6.5), st.z + lz * (i % 2 ? 2 : -2.2) - fz * (i === 0 ? 0 : 6 + i * 6.5), st.yaw, { kind: 'club', ...(rv.ped || {}) }, { color: rv.color }); r.drv.halt(99999); r.drv.ignoreTraffic = true; r.cp = 0; r.done = false; r.speed = rv.speed; rivals.push(r); });
-  P.controlLocked = true; car.handbrake = true;
+  P.controlLocked = true; car.handbrake = true; G.hud.fade(0, 0.5);
   if (o.intro) { try { await o.intro(rivals); } catch (e) { if (e && e.abort) throw e; console.error(e); } P.controlLocked = true; car.handbrake = true; }
   for (const n of ['3', '2', '1']) { G.hud.bigMessage(n, '', '#ffd23d', 0.9); if (G.audio) G.audio.play('tick', 0.8); await m.wait(0.9); }
   G.hud.bigMessage('GO!', o.name || '', '#9fe38a', 1.6); if (G.audio) G.audio.play('checkpoint', 0.8); P.controlLocked = false; car.handbrake = false;

@@ -82,7 +82,7 @@ export class Social {
   constructor() { this.target = null; this.scanT = 0; this.held = null; this.queue = []; this.dwell = 0; this.cd = 0; this.stat = { talks: 0, provokes: 0 }; }
   _free() { const P = G.player; return G.mode === 'play' && P && !P.dead && P.state === 'foot' && !P.controlLocked && !P.aiming && !P.cover && !P.wheelOpen && !P.interior && !(G.shops && G.shops.inside) && !(G.taxi && G.taxi.ride) && !(G.hud && (G.hud.cinema || G.hud.phoneOpen)); }
   _ok(p) {
-    if (p.dead || p.removed || p.hidden || p.vehicle || p.air || p.downT > 0 || p.crossing || p.calling || p.hostile || !(p.state in FREE)) return false;
+    if (p.dead || p.removed || p.leaving || p.hidden || p.vehicle || p.air || p.downT > 0 || p.crossing || p.calling || p.hostile || !(p.state in FREE)) return false;
     if (p.role === 'cop') return !p.persist && G.police && !(G.police.level > 0);
     if (p.role === 'gang') return !p.persist && !p.squad;
     return p.role === 'civ' && !p.persist && !p.afterIdle && !p.beat && !p._in;

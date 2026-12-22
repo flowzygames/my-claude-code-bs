@@ -4,7 +4,7 @@ import { G } from '../g.js';
 import { POI } from '../world/map.js';
 import { dist2, rand, pick, clamp } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { cast, look, at, lane, face, kb, inside, gangCar, deploy, chase, arriveAndDeploy, race, scriptedCops, onSet, setKind, exterior, stealth, viewfinder, viewfinderCount, flipCar, scriptedHeli, autopilot, waves, rooftopGunman, beat, opening, greet, toDoor, adopt, adoptProp, backToWork, findPerson, companion, skipTo, walkTalk } from './storykit.js';
+import { cast, look, at, lane, face, kb, inside, gangCar, deploy, chase, arriveAndDeploy, race, scriptedCops, onSet, setKind, exterior, stealth, viewfinder, viewfinderCount, flipCar, scriptedHeli, autopilot, waves, rooftopGunman, beat, opening, greet, toDoor, adopt, adoptProp, backToWork, walkOff, findPerson, companion, skipTo, walkTalk } from './storykit.js';
 
 let ashesStage = 0; // checkpoint inside "Ashes" (survives a retry)
 
@@ -275,7 +275,7 @@ export function defineAct2(S) {
       for (const u of [u1, u2]) for (const c of u.crew) if (!c.dead && !c.removed && dist2(c.x, c.z, P.x, P.z) > 30) G.peds.remove(c); else if (!c.dead && !c.removed) { c.hostile = false; c.flee(P.x, P.z); }
       m.cine(true, { blend: 1.0 });
       P.leaveVehicle(true); truck.locked = true;
-      if (pickI !== 0) G.peds.remove(petW); if (pickI !== 1) G.peds.remove(okW);
+      if (pickI !== 0) walkOff(m, petW); if (pickI !== 1) walkOff(m, okW);
       if (pickI === 0) {
         const pet = petW, pp = at(fp, 2.8); m.pose(pet, 'idle'); pet.faceTarget = P;
         m.frame('wide', pet, P, { dur: 6 }); await m.walk(P, pp.x, pp.z, { timeout: 4 }); face(P, pet);
@@ -674,7 +674,7 @@ export function defineAct2(S) {
       await m.d('IZZY', 'Hey. Don\'t talk. Listen. I ran a sweep on everything that has been near that laptop. There is a beacon on your car. The Brigand. It has been pinging a Hale server for nine days.', { fx: 'phone', shot: () => m.frame('cu', P, el, { dur: 14 }) });
       await m.d('IZZY', 'It\'s a shop unit. Cheap. The kind you would buy at exactly one parts counter in Ironside.', { fx: 'phone', shot: () => m.frame('ecu', P, el, { dur: 9 }) });
       await m.d('VINCENT', 'Jax.', { shot: 'hold', gest: '', expr: 'angry' });
-      m.unstage(); m.cine(false); G.peds.remove(el);
+      m.unstage(); m.cine(false); walkOff(m, el, hp.door);
       // ---- Wrench Works
       if (!car || car.removed || dist2(car.x, car.z, P.x, P.z) > 30) m.vehicle('calder', hp.park.x, hp.park.z, hp.parkYaw, { color: 0x3a3a44, parked: false });
       m.chatter([4, [['VINCENT', 'The storage unit. Elena\'s office. Rosa\'s.'], ['VINCENT', 'Every door I opened, they were already standing behind it.']]]);

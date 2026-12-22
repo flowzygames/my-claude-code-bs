@@ -9,7 +9,7 @@ import * as M from '../world/map.js';
 import { POI } from '../world/map.js';
 import { dist2, rand, clamp } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, roadNear, beat, stealth, waves, scriptedHeli, flipCar, exterior, viewfinder, viewfinderCount, autopilot, stash } from './storykit.js';
+import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, deploy, chase, arriveAndDeploy, scriptedCops, escort, roadNear, beat, stealth, waves, scriptedHeli, flipCar, exterior, viewfinder, viewfinderCount, autopilot, stash, walkOff } from './storykit.js';
 import { HX } from './interiors_heist.js';
 import { defineSide } from './story_side.js';
 
@@ -654,7 +654,7 @@ function defineCountingHouse(S) {
           m.carShot(truck, 'side', { dur: 4, fov: 28 });
           await m.say('GUARD', 'Bay\'s open. Don\'t scratch the rails, they bill us.', { ch: gk.ch });
         }, { stop: true });
-        G.peds.remove(gk);
+        walkOff(m, gk);
       } else {
         const gm = { x: dp.park.x, z: dp.park.z };
         m.objective('Ram the <b>gate</b>. Don\'t slow down.');
@@ -1564,7 +1564,7 @@ function defineProbableCause(S) {
             ['VINCENT', 'Four minutes.', { shot: 'cu' }],
             ['VALE', 'Four minutes is a very long time in the dark. Brandt has private security on the pier all week. Off-duty police. Try not to make them on-duty.', { shot: 'cu', expr: 'smile' }],
           ]);
-          vale.ch.weapon = 'none'; m.cine(false); m.mood(null); G.peds.remove(vale);
+          vale.ch.weapon = 'none'; m.cine(false); m.mood(null); walkOff(m, vale);
         }
         m.chatter([4, [['VINCENT', 'You built the timer?'], ['VALE', 'I built it in nineteen seventy-nine for a science fair. It came second. The boy who won went into insurance.', { fx: 'phone' }], ['VINCENT', 'Did it ever work?'], ['VALE', 'It has never once not worked. That\'s why it came second. The judges found it boring.', { fx: 'phone' }]]]);
         await reach(m, { x: 30, z: 952 }, { r: 14, text: 'Get to <b>Azure Pier</b>.', as: 'arrive' });
