@@ -43,6 +43,7 @@ npm run serve      # http://localhost:8080
 | Look behind | C | R3 |
 | Phone (messages, calls, car, taxi) | N | D-pad up |
 | Hail a free cab (on foot) | H | D-pad down |
+| Talk to / provoke whoever you are facing in the street | T / G | D-pad right / left |
 | Ride in the back of a cab · take the cab | Hold F by it · tap F twice | Hold Y by it · tap Y twice |
 | Radio station | T | D-pad left / right (in a vehicle) |
 | Start a taxi shift · Shoulder swap | G (in a Cabbie) · V | D-pad down (in a Cabbie) · D-pad left |
@@ -81,8 +82,8 @@ The d-pad changes with the situation, and a small legend above the radar says wh
 |---|---|---|---|
 | Up | Phone | Phone | Phone |
 | Down | Hail a cab (jammer near a shop's back door) | Taxi shift in a Cabbie, otherwise camera view | Jammer |
-| Left | Shoulder swap | Previous station | Scout (cameras and sensors) |
-| Right | Ski mask | Next station | Ski mask |
+| Left | Shoulder swap (facing somebody: provoke) | Previous station | Scout (cameras and sensors) |
+| Right | Ski mask (facing somebody: talk) | Next station | Ski mask |
 
 Inside a shop R3 shouts at the clerk. View opens the map, Menu pauses.
 
@@ -137,6 +138,8 @@ To read a number off a friend's machine: **Settings › Performance overlay › 
 **Voices.** Every line is spoken — 8,942 clips, about six and a half hours: the story, phone calls, the four radio stations (hosts, commercials and news that follows the story), dynamic events and walk-up conversations, plus pedestrian, gang and police shouts in 28 street voices. The voices are synthetic: they were generated offline with the open Kokoro speech model (Apache-2.0), not recorded by actors. Faces lip-sync to the clip that is playing (visemes from the sound and the text), blink, and look at whoever is talking.
 
 **Behind almost every door.** Interiors are built inside their real buildings and stream in as you approach, so you walk through the actual door and back out with no loading or teleport: every shopfront has its own interior fitted to its bay (restaurants with a kitchen and a walk-in, bookshops, florists, gyms that leave you fitter, arcades with a playable cabinet and a prize counter, nail salons, offices, check cashing, banks with a stair down to the vault, hotels with a room upstairs to sleep in, cinemas, gas stations, a car lot), and staff doors lead through the stock room to a back door onto the real alley. The bars in the nightlife districts are clubs with a bouncer at the door, a queue, a dance floor, a DJ, a VIP rope and a back office safe. Apartment blocks have a lobby, a lift to every floor and flats behind the doors; houses have bedrooms, a kitchen, a back door to the yard and a car in the carport; warehouses have a roll-up door, racking and a night guard; the fire station and the story's own rooms, Rosa's diner among them, sit in their buildings too. Every shop can be held up or burgled, and the police arrive at the real front door.
+
+**People.** Walk up to anyone in the street and a prompt offers a friendly word or a provoking one. What comes back depends on their job, their temper, the hour, what they can see (a mask, blood, a drawn gun) and what you have already said to them: small talk, a tip about a shop nearby, an apology, a phone in your face, a fist fight, or, if it was a cop, an arrest.
 
 **Getting around.** Valencia Cab Co. runs yellow cabs in every district, day and night, and one is always on its way past you while you are on foot. **Hail** one: with a free cab in sight a prompt appears, and the hail button (H, d-pad down) makes Vincent whistle and wave; the cab pulls over beside him. Or **call** one from the phone: the Taxi tab, or Valencia Cab Co. under Calls. A called cab comes in from out of sight on the quickest clear road (typically 10 to 20 seconds; one that gets held up pushes through or is replaced), shows as a cab icon on the radar even at its edge, stops beside you with a honk and waits about 45 seconds. **Hold** the enter button by it and Vincent walks to the back door, opens it, sits in the back and pulls it shut (a tap never takes the car; tap twice to carjack it, with the usual consequences). The destination menu lists places by kind — your waypoint and the job, a safehouse, the nearest gun store, clothes shop, mod shop, 24/7 store and hospital, places around town — with the fare on every row, or you can pick any point on the map. On the way a fare meter counts up and the ride's buttons stay on screen: **Hurry** (he drives fast and runs lights, for half the fare again), **Skip trip** (pay a little extra: the screen fades and you step out at the far kerb, the clock moved on by the travel time), **Stop here** (pay for the distance covered; hold it instead to jump out without paying), **New destination**, the camera (chase, cinematic cuts, or Vincent's eyes in the back seat) and the radio. The driver is a person: he says hello and grumbles about the traffic, will not take a wanted man (and throws one out), drives off or bails if you point a gun at his cab, hands over the day's takings if you hold it on him at the kerb, and when you run out on a fare he leans on the horn and, more often than not, gets out and phones the police. Stealing a cab still offers the taxi job. The Taxi tab's Places list also sets the GPS.
 
