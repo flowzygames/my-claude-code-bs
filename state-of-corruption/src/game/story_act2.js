@@ -675,7 +675,7 @@ export function defineAct2(S) {
       await m.d('IZZY', 'Hey. Don\'t talk. Listen. I ran a sweep on everything that has been near that laptop. There is a beacon on your car. The Brigand. It has been pinging a Hale server for nine days.', { fx: 'phone', shot: () => m.frame('cu', P, el, { dur: 14 }) });
       await m.d('IZZY', 'It\'s a shop unit. Cheap. The kind you would buy at exactly one parts counter in Ironside.', { fx: 'phone', shot: () => m.frame('ecu', P, el, { dur: 9 }) });
       await m.d('VINCENT', 'Jax.', { shot: 'hold', gest: '', expr: 'angry' });
-      m.unstage(); m.cine(false); walkOff(m, el, hp.door);
+      m.unstage(); m.cine(false); walkOff(m, el, hp);
       // ---- Wrench Works
       if (!car || car.removed || dist2(car.x, car.z, P.x, P.z) > 30) m.vehicle('calder', hp.park.x, hp.park.z, hp.parkYaw, { color: 0x3a3a44, parked: false });
       m.chatter([4, [['VINCENT', 'The storage unit. Elena\'s office. Rosa\'s.'], ['VINCENT', 'Every door I opened, they were already standing behind it.']]]);

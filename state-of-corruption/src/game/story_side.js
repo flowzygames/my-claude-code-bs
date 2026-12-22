@@ -118,7 +118,7 @@ function defineSidewinder(S) {
           ['DUTCH', 'He said you got lucky on the bridge. I said you could beat him backwards. He said put it in writing. I put it in writing.', { shot: 'cu', gest: 'shrug' }],
           ['DUTCH', 'Crosstown and Valencia, midnight. Please come. I can\'t sell tyres out of a bus shelter.', { shot: 'ecu', gest: '' }],
         ]);
-        m.cine(false); walkOff(m, dutch, SHOP.door);
+        m.cine(false); walkOff(m, dutch, SHOP);
       }
       const st = { x: 900, z: 1200, yaw: Math.PI / 2 };
       const car = m.vehicle('tempest', st.x - 40, st.z - 6, Math.PI / 2, { color: 0xf0c828 }); car.locked = true;
@@ -199,7 +199,7 @@ function defineSidewinder(S) {
         ]);
         dutch.ch.weapon = 'none';
       }, { stop: true });
-      walkOff(m, dutch, SHOP.door);
+      walkOff(m, dutch, SHOP);
       await reach(m, at(VILLA, 14), { r: 10, text: 'Drive up to the <b>Whitcombe house</b> in Vista Heights.', as: 'arrive' });
       if (P.inVehicle) P.leaveVehicle(true);
       // the garage door, a keypad, and a man with a torch

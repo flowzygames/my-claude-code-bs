@@ -46,7 +46,7 @@ export function backToWork(ped, anim = null) {
 }
 // Whoever is done in a scene does not blink out of the world on the cut back to play: they walk off (or in at a door)
 // and are gone once nobody is looking (peds.js sendOff). to: { x, z } of a door close by
-export function walkOff(m, p, to = null) { if (!p || p.removed) return; const i = m.peds.indexOf(p); if (i >= 0) m.peds.splice(i, 1); G.peds.sendOff(p, to); }
+export function walkOff(m, p, to = null) { if (!p || p.removed) return; const i = m.peds.indexOf(p); if (i >= 0) m.peds.splice(i, 1); G.peds.sendOff(p, to && to.door ? { x: to.door.x, z: to.door.z, dirX: to.dir.x, dirZ: to.dir.z, open: true } : to); }
 // Through the door together: Vincent (and whoever is with him) heads for the entrance with the camera walking beside
 // him, and the next scene (inside(), onSet()) fades in from the doorway. lines: banter on the way. o: { hold }
 export async function toDoor(m, poi, company = [], lines = null, o = {}) {

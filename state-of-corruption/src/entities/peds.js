@@ -558,6 +558,13 @@ export class Ped {
   flee(x, z, time = rand(8, 14), walk = false) { if (this.dead || this.noFlee || this.vehicle) return; this._leaveAct(); if (this.state === 'hide') this._dropCover(); this._dropCall(); this.fleeX = x; this.fleeZ = z; this.setState('flee'); this.fleeTime = time; this.fleeWalk = walk; this.fleeHT = 0; this.fleeThen = null; this.showWeapon(false); }
   cower(time = rand(4, 9)) { if (this.dead || this.noFlee || this.vehicle) return; this._leaveAct(); if (this.state === 'hide') this._dropCover(); this._dropCall(); this.setState('cower'); this.fleeTime = time; this.vx = this.vz = 0; }
   goTo(x, z, run = true, cb = null, tol = 0.6) { this.tx = x; this.tz = z; this.goRun = run; this.goCb = cb; this.gotoTol = tol; this.goMax = Math.max(30, Math.hypot(x - this.x, z - this.z) / (run ? this.runSpeed : this.walkSpeed) * 1.8 + 10); this.setState('goto'); }
+  thru(x, z, cb = null) { this.setState('thru'); this.tx = x; this.tz = z; this.goCb = cb; }
+  // in at a door e {x, z, dirX, dirZ}, and gone
+  // (e.open: a doorway you can see into; they turn aside behind the wall)
+  enterDoor(e) {
+    const gone = (q) => { q.remove = true; }, k = e.open ? 1.3 : 0.75, x = e.x - e.dirX * k, z = e.z - e.dirZ * k; this._sndDoor = 1;
+    this.thru(x, z, e.open ? (q) => q.thru(x - e.dirZ * 2.4, z + e.dirX * 2.4, gone) : gone);
+  }
   follow(dist = 3) { this.followDist = dist; this.followPlayer = true; this.setState('follow'); }
   stand(anim = 'idle', yaw = null) { this.setState('stand'); this.idleAnim = anim; if (yaw !== null) this.yaw = yaw; this.vx = this.vz = 0; }
   launch(vx, vy, vz, kind) { if (this.vehicle) return; this._leaveAct(); this.air = true; this.vx = vx; this.vy = vy; this.vz = vz; if (!this.dead) { this.ch.anim = 'ragdoll'; this.ch.actionT = 0; } if (this.ch.startRagdoll) this.ch.startRagdoll({ ix: vx, iy: vy, iz: vz, px: this.x, py: this.y + 0.9, pz: this.z, kind: kind || (vy > 5.5 ? 'explosion' : 'car') }); }
@@ -1098,6 +1105,13 @@ export class Ped {
         if (this.guard && this.hostile) { this._guardLook(dt, pdist); if (this.state !== 'goto') return; }
         if (d < this.gotoTol || this.stateT > (this.goMax || 30)) { const cb = this.goCb; this.goCb = null; this.vx = this.vz = 0; this.setState('stand'); if (cb) cb(this); }
         break;
+      }
+      case 'thru': { // the last step in at a door (or the first one out): straight through it, the wall and the glass do not count
+        const dx = this.tx - this.x, dz = this.tz - this.z, d = Math.hypot(dx, dz), st = Math.min(d, this.walkSpeed * dt); this.vx = this.vz = 0;
+        if (d > 1e-3) { this.x += dx / d * st; this.z += dz / d * st; this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 10, dt); }
+        this.y = damp(this.y, M.groundHeight(this.x, this.z, this.y), 20, dt); ch.anim = 'walk'; ch.speed = this.walkSpeed; this._syncCh();
+        if (d - st < 0.05 || this.stateT > 4) { const cb = this.goCb; this.goCb = null; this.setState('stand'); if (cb) cb(this); }
+        return;
       }
       case 'follow': anim = this._follow(dt); if (this.vehicle) return; break;
       case 'attack': anim = this._attack(dt, pdist, near); break;
@@ -1693,7 +1707,7 @@ export class Ped {
     }
     if (r < 0.39 && pdist > 11) { // in at a door: a shop, an office, home
       const e = G.peds._streetDoor(this.x, this.z, 16, 14, 1e9);
-      if (e) { G.peds.stat.in++; const f = (p) => { p._sndDoor = 1; p.goTo(e.x + e.dirX * 0.35, e.z + e.dirZ * 0.35, false, (q) => { if (Math.hypot(q.x - G.player.x, q.z - G.player.z) > 9) q.remove = true; else { q.block = null; q.setState('walk'); } }, 0.45); }; this.goTo(e.x + e.dirX * 1.4, e.z + e.dirZ * 1.4, false, f, 0.7); return; }
+      if (e) { G.peds.stat.in++; const f = (p) => { if (Math.hypot(p.x - e.x, p.z - e.z) < 2.4) p.enterDoor(e); else { p.block = null; p.setState('walk'); } }; this.goTo(e.x + e.dirX * 1.4, e.z + e.dirZ * 1.4, false, f, 0.7); return; }
     }
     if (r < 0.47 && inw.x + inw.z !== 0) { // window shopping
       const x = this.x + inw.x * 1.1, z = this.z + inw.z * 1.1;
@@ -1970,10 +1984,10 @@ export class Peds {
       if (side === 0) { x = b.x0 + m + t * (b.x1 - b.x0 - 2 * m); z = b.z0 + m; } else if (side === 2) { x = b.x0 + m + t * (b.x1 - b.x0 - 2 * m); z = b.z1 - m; } else if (side === 3) { x = b.x0 + m; z = b.z0 + m + t * (b.z1 - b.z0 - 2 * m); } else { x = b.x1 - m; z = b.z0 + m + t * (b.z1 - b.z0 - 2 * m); }
       // out of a doorway onto the pavement: that is allowed to be seen
       const door = !fill && hour > 6 && hour < 23 && chance(0.45) ? this._streetDoor(P.x, P.z, G.quality.lite ? 60 : 85, 20, 95) : null;
-      if (door) { x = door.x + door.dirX * 0.5; z = door.z + door.dirZ * 0.5; if (this.crowd.near(x, z, 1.4).length) continue; }
+      if (door) { x = door.x - door.dirX * 0.6; z = door.z - door.dirZ * 0.6; if (this.crowd.near(x, z, 2).length) continue; }
       else { if (!this._visibleSpot(x, z, fill)) continue; if (G.col.pointBlocked(x, z, 0.4)) continue; }
       const dist = b.district.id;
-      if (door) { const p = this.spawn({ x, z, role: 'civ', state: 'walk', arch: pickArch(dist, hour, rain, 'street', (A) => !A.jog && !A.dog, true) }); p.yaw = p.ch.yaw = Math.atan2(door.dirX, door.dirZ); this.stat.out++; p.goTo(door.x + door.dirX * 2.2, door.z + door.dirZ * 2.2, false, (q) => { if (chance(0.2)) q._idleAt(chance(0.5) ? 'phone' : 'idle', rand(2, 5)); else { q.block = null; q.setState('walk'); } }, 0.7); return p; }
+      if (door) { const p = this.spawn({ x, z, role: 'civ', state: 'walk', arch: pickArch(dist, hour, rain, 'street', (A) => !A.jog && !A.dog, true) }); p.yaw = p.ch.yaw = Math.atan2(door.dirX, door.dirZ); this.stat.out++; p.thru(door.x + door.dirX * 1.5, door.z + door.dirZ * 1.5, (q) => { if (chance(0.2)) q._idleAt(chance(0.5) ? 'phone' : 'idle', rand(2, 5)); else { q.block = null; q.setState('walk'); } }); return p; }
       const o = { x, z, role: 'civ', state: 'walk' };
       const r = Math.random();
       if (dist === 'NARROWS' && r < 0.1) { o.kind = 'poor'; o.arch = ARCH.corner; o.noHold = true; o.weapon = gangWeapon('street', chance(0.45) ? 'pistol' : chance(0.5) ? 'knife' : 'bat'); o.aggression = rand(0.55, 1); o.courage = 1; o.cash = randInt(60, 220); }
@@ -2011,7 +2025,7 @@ export class Peds {
     if (p.dead || p.vehicle || p.hidden || (G.hud && G.hud.fadeV > 0.9) || Math.hypot(p.x - P.x, p.z - P.z) > 60) { this.remove(p); return; }
     p.leaving = P.interior ? 2 : 1; p.persist = false; p.hostile = false; p.followPlayer = false; p.target = null; p.faceTarget = null; p.lookTo = null; p.scene = null; p.block = null; p.person = null; p.onAlert = null;
     if (p.ch) { p.ch.gest = ''; p.ch.lookAt = null; p.ch.weapon = 'none'; }
-    if (p.leaving === 2) { if (p.state !== 'sit') p.stand('idle'); } else if (to && Math.hypot(p.x - to.x, p.z - to.z) < 30) p.goTo(to.x, to.z, false, (q) => { q.remove = true; }); else p.setState('walk');
+    if (p.leaving === 2) { if (p.state !== 'sit') p.stand('idle'); } else if (to && Math.hypot(p.x - to.x, p.z - to.z) < 30) { if (to.dirX === undefined) p.goTo(to.x, to.z, false, (q) => { q.remove = true; }); else p.goTo(to.x + to.dirX * 1.2, to.z + to.dirZ * 1.2, false, (q) => { if (Math.hypot(q.x - to.x, q.z - to.z) < 2.6) q.enterDoor(to); else q.setState('walk'); }, 0.6); } else p.setState('walk');
   }
   _cull() {
     const P = G.player, cam = G.cam, fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw); let best = null, bd = 55;
