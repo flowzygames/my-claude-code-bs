@@ -265,12 +265,13 @@ export class Driver {
     return true;
   }
   // go round a car that is going nowhere: out into the next lane (or the oncoming one, when it is clear) and back
-  _goRound(o, gap) {
+  // (`side`: 1 on its left, -1 on its right; people are passed too, once they have been honked at for long enough)
+  _goRound(o, gap, side = 1) {
     const v = this.v, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), lx = fz, lz = -fx;
     const w0 = this.wps[0], sg = w0 && w0.seg; const dir = sg ? M.DIRS[sg.dir] : { x: fx, z: fz }; const dl = { x: dir.z, z: -dir.x }; // left of the lane
     const ll = (o.x - v.x) * dl.x + (o.z - v.z) * dl.z; // its offset to our left
-    const need = ll + extAcross(o, dir.x, dir.z) + v.hw + 0.7; if (need > 6.5 || need < 0.4) return false;
-    const len = extAlong(o, dir.x, dir.z) * 2, s0 = Math.max(2, gap - 4), s1 = gap + len + v.hl * 2 + 5;
+    const man = !o.hl, need = ll + side * ((man ? 0.45 : extAcross(o, dir.x, dir.z)) + v.hw + (man ? 0.85 : 0.7)); if (need * side > (side > 0 ? 6.5 : 4.2) || need * side < 0.4) return false;
+    const len = man ? 0.8 : extAlong(o, dir.x, dir.z) * 2, s0 = Math.max(2, gap - 4), s1 = gap + len + v.hl * 2 + 5;
     // the oncoming lane must be clear for as long as it takes to get by
     const passT = (s1 + 6) / 6;
     const L = vehiclesNear(v.x, v.z, 70, _near2);
@@ -278,6 +279,7 @@ export class Driver {
     // nothing solid out there (a kerb post, a wall)
     const ax = v.x + dir.x * (s0 + 2) + dl.x * need, az = v.z + dir.z * (s0 + 2) + dl.z * need, bx = v.x + dir.x * (s1 - 3) + dl.x * need, bz = v.z + dir.z * (s1 - 3) + dl.z * need;
     if (G.col.pointBlocked(ax, az, v.hw, v.y + 0.3, v.y + 1.4) || G.col.pointBlocked(bx, bz, v.hw, v.y + 0.3, v.y + 1.4)) return false;
+    if (man && !(M.isRoad(ax, az) && M.isRoad(bx, bz))) return false; // not over the pavement for that
     const back = Math.max(s1 + 9, 18);
     // keep the rest of the plan beyond the obstacle
     const rest = this.wps.filter((w) => (w.x - v.x) * dir.x + (w.z - v.z) * dir.z > back);
@@ -655,6 +657,10 @@ export class Driver {
     const lo = L && L.o;
     if (lo && lo.ai && lo.ai.atLight && L.gap < 12) this.atLight = true; // part of a queue at a red light
     if (L && L.ped && L.gap < 5 && spd < 0.5) { this.pedT = (this.pedT || 0) + dt; if (this.pedT > 2.5 && this.honkT <= 0) { if (G.audio) G.audio.horn(v); this.honkT = rand(3, 6); if (lo === G.player && v.driver && v.driver.say && chance(0.5)) v.driver.say('honk'); } } else this.pedT = 0;
+    // he is not going to move: round him, on whichever side is free (a pushy one soon, a mild one after a while)
+    if (this.pedT > (this.temp === 'pushy' ? 2.4 : this.temp === 'normal' ? 4.2 : 6.5) && stopAt === Infinity && G.time > (this.pedGo || 0)) {
+      this.pedGo = G.time + 1; if (this._goRound(lo, L.gap, 1) || this._goRound(lo, L.gap, -1)) { this.pedT = 0; return; }
+    }
     if (!blocked) { this.blockedT = Math.max(0, this.blockedT - dt * 2); this.slowT = L && L.gap < 25 && L.vl < this.vDes * 0.65 && !L.ped && spd > 3 ? this.slowT + dt : Math.max(0, this.slowT - dt); this._overtake(L, panic); return; }
     this.blockedT += dt;
     const pat = this.patience, cruise = this.mode === 'cruise';

@@ -1731,8 +1731,7 @@ function defineProbableCause(S) {
           await m.say('PRUITT', 'My cousin\'s been married four times.', { ch: pr.ch });
           await m.say('VINCENT', 'I did all of them.');
         }, { stop: true });
-        G.peds.remove(pr);
-        await board();
+        await board(); G.peds.remove(pr); // (once the picture is black)
         chief = brandt(); saint = castStory(m, 'saint', X + 13.2, Z + 43.8, -2.2, { anim: 'idle' }); saint.ch.weapon = 'none';
         m.put(P, X + 8, Z + 47.6, Math.PI); m.put(gun, X + 9.6, Z + 47.4, Math.PI); P.ch.weapon = 'none';
         await m.fade(0, 0.5);
