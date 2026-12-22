@@ -82,7 +82,7 @@ export function defineAct2(S) {
           const held = v.speed < 2.5 ? 0.35 : 1, gain = ((close ? 0.24 : 0) + (inMirror ? 0.11 * (1 - behind / 32) * (P.speed > v.speed + 3 ? 2 : 1) : 0)) * held; // (rolling up behind him at a light is only traffic)
           sus = gain > 0 ? Math.min(1, sus + gain * G.dt) : Math.max(0, sus - 0.06 * G.dt);
           if (d > 125) far += G.dt; else far = Math.max(0, far - G.dt * 2);
-          m.meter((d > 95 ? 'LOSING HIM' : 'PRUITT\'S SUSPICION') + ' · ' + Math.round(d) + ' M', d > 95 ? Math.min(1, far / 7) : sus, d > 95 ? '#7ad0ff' : sus > 0.6 ? '#ff5a3a' : '#ffd23d', sus > 0.6 || d > 95);
+          m.meter((d > 95 ? 'LOSING HIM' : 'PRUITT\'S SUSPICION') + ' · ' + Math.round(d) + ' M', d > 95 ? Math.min(1, far / 11) : sus, d > 95 ? '#7ad0ff' : sus > 0.6 ? '#ff5a3a' : '#ffd23d', sus > 0.6 || d > 95);
           if (sus > 0.55 && warned < 1) { warned = 1; m.banter([['OKAFOR', 'He is looking in his mirror, Cross. Back off.', { fx: 'phone' }]]); }
           if (sus < 0.2 && warned === 1) warned = 0;
           if (sus >= 1) m.fail('Pruitt spotted the tail.'); if (far > 11) m.fail('You lost Pruitt.');

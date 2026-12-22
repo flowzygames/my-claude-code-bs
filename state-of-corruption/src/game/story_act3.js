@@ -584,6 +584,7 @@ export function defineAct3(S) {
       const s0 = at(ep, 1.2), saint = m.enemy(s0.x, s0.z, 'hale', 'rifle', { look: look('saint'), name: 'Saint', health: 420, accuracy: 0.55, guard: false });
       const g1 = at(ep, 1.6, -3), g2 = at(ep, 1.6, 3), bg = [m.enemy(g1.x, g1.z, 'hale', 'shotgun', { guard: false, health: 160 }), m.enemy(g2.x, g2.z, 'hale', 'smg', { guard: false, health: 160 })];
       await beat(m, async () => {
+        face(saint, P); // (out of the door, towards the street: the camera goes where he looks)
         m.frame('low', saint, null, { dur: 4, push: 0.1 });
         await m.say('SAINT', 'You bring dock rats to my house, Vin? My house?', { ch: saint.ch });
         m.frame('cu', P, null, { dur: 2.5 });
