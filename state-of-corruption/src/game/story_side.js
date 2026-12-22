@@ -234,11 +234,11 @@ function defineSidewinder(S) {
       await m.fade(1, 0.4);
       G.interiors.leave(true, true); HX.alarmOff('garage');
       for (const v of G.vehicles.list.slice()) if (v.x > X - 5 && v.x < X + 40 && v.z > Z - 5 && v.z < Z + 25) G.vehicles.removeVehicle(v);
-      const comet2 = m.vehicle('tempest', VILLA.park.x, VILLA.park.z, VILLA.parkYaw, { color: 0xf0c828, parked: false }); comet2.maxHealth *= 1.3; comet2.health = comet2.maxHealth;
+      const comet2 = m.vehicle('tempest', VILLA.park.x, VILLA.park.z, VILLA.parkYaw, { color: 0xf0c828, parked: false }); comet2.maxHealth *= 1.8; comet2.health = comet2.maxHealth;
       P.teleport(comet2.x + 2, comet2.z, comet2.yaw); P.enterVehicle(comet2, true);
       await m.fade(0, 0.5);
       G.police.setLevel(2); G.police.lastSeen.x = P.x; G.police.lastSeen.z = P.z;
-      const u = gangCar(m, 'mesa', VILLA.street.x - 120, VILLA.street.z, Math.PI / 2, 'hale', ['smg', 'pistol']); chase(m, u); m.later(1.5, () => m.cutaway(u.v, { dur: 2.4 }));
+      const u = gangCar(m, 'mesa', VILLA.street.x - 190, VILLA.street.z, Math.PI / 2, 'hale', ['smg', 'pistol']); chase(m, u); m.later(1.5, () => m.cutaway(u.v, { dur: 2.4 }));
       m.failIf(() => comet2.dead || comet2.exploded || comet2.inWater, 'The Comet is wrecked. Dutch will never speak to you again.');
       m.chatter([4, [['VINCENT', 'Dutch. I have her.'], ['DUTCH', 'Is she all right? Is she in one piece? Don\'t tell me. Tell me. Don\'t tell me.', { fx: 'phone' }], ['VINCENT', 'She pulls left.'], ['DUTCH', 'She always pulled left! She\'s fine! Oh, she\'s fine!', { fx: 'phone' }]]]);
       await m.loseWanted('Lose the <b>cops</b>. Don\'t scratch the Comet.');

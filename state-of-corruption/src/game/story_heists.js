@@ -1595,8 +1595,10 @@ function defineProbableCause(S) {
       m.checkpoint(2, 'The transformer');
       // Pruitt arrives. Vincent hears more than he came for
       const pc = m.driven('cruiser', 60, 952, -Math.PI / 2, { look: lookStory('pruitt'), kind: 'cop', role: 'story', faction: 'civ', name: 'Pruitt', invincible: true }, { color: 0x2a2c32, invincible: true });
-      pc.drv.ignoreTraffic = true; pc.drv.setRoute([{ x: 8, z: 952 }], 10);
-      await m.until(() => dist2(pc.v.x, pc.v.z, 8, 952) < 6, 12); pc.drv.halt(99999);
+      pc.drv.ignoreTraffic = true; pc.drv.setRoute(G.vehicles.list.some((v) => v !== pc.v && !v.removed && v.x > 10 && v.x < 58 && Math.abs(v.z - 952) < 2.6) ? [{ x: 50, z: 947.6 }, { x: 14, z: 947.6 }, { x: 8, z: 952 }] : [{ x: 8, z: 952 }], 10);
+      // (the getaway car is usually left on this same bit of road: he pulls out round it, and if the road is blocked the cut to him covers the last few metres)
+      let still = 0; await m.until(() => { still = Math.abs(pc.v.speed) < 0.6 ? still + G.dt : 0; return dist2(pc.v.x, pc.v.z, 8, 952) < 6 || still > 3; }, 12); pc.drv.halt(99999);
+      if (dist2(pc.v.x, pc.v.z, 8, 952) > 9) { pc.v.x = 8; pc.v.z = 952; pc.v.yaw = -Math.PI / 2; pc.v.vx = pc.v.vz = 0; }
       const pr = pc.ped; pr.leaveVehicle(1);
       const hide = { x: XFMR.x + 1.4, z: XFMR.z + 2.4 }; m.put(P, hide.x, hide.z); m.pose(P, 'crouch');
       await scene(m, async () => {

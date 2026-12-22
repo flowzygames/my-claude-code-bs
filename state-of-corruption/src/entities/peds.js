@@ -1065,7 +1065,7 @@ export class Ped {
         }
         break;
       }
-      case 'scripted': { anim = this.idleAnim || ch.anim; this.vx = this.vz = 0; break; }
+      case 'scripted': { anim = this.idleAnim || (/^(walk|run|sprint|jog|runGun|walkGun|panic)$/.test(ch.anim) ? 'idle' : ch.anim); this.vx = this.vz = 0; break; } // (held in place: never left running on the spot)
       case 'idle': { this._halt(dt); anim = this.idleAnim || 'idle'; if (this.faceYaw !== undefined && this.faceYaw !== null) this.yaw = dampAngle(this.yaw, this.faceYaw, 5, dt); if (this.faceTarget && this.afterIdle) this.yaw = dampAngle(this.yaw, Math.atan2(this.faceTarget.x - this.x, this.faceTarget.z - this.z), 6, dt);
         if (this.stateT > this.idleTime) { this.faceYaw = null; this.block = null; this.idleAnim = null; this.faceTarget = null; const then = this.afterIdle; this.afterIdle = null; if (then === 'flee') { this.flee(P.x, P.z, rand(6, 10)); this.panicT = 3; } else this.setState('walk'); } break; }
       case 'flee': { // run the open way out, away from the trouble (pednav.js), looking back now and then

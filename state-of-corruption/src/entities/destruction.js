@@ -106,11 +106,14 @@ export class Destruction {
     // fuel tank: low in the rear quarter (either side or the back)
     const tank = lf < -v.hl * 0.3 && ly < H * 0.58 && ly > 0.12 && (Math.abs(ll) > v.hw * 0.4 || lf < -v.hl * 0.78) && s.kind !== 'bike';
     if (v.kept) return 'metal'; // (waiting for the player: no holes in the tank or the engine yet)
-    if (tank && !v.s.armored) {
+    // The car the player is in, or has to bring home: shots at it wear it down like any other, but one lucky round in the tank
+    // or the radiator does not doom a sound car. A leak needs it below a third, the engine goes with the body.
+    const his = by !== 'player' && this.his(v), hr = v.health / v.maxHealth;
+    if (tank && !v.s.armored && !(his && hr > 0.35)) {
       if (wd.leak <= 0) { wd.leak = 0.6; wd.leakT = 0; this.stats.leaks++; dripSnd(x, y, z); if (G.particles) G.particles.burst('splash', x, y - 0.1, z, 2, 1.2, 0.5); if (by === 'player' && G.hud && G.hud.help && !this._tip) { this._tip = true; G.hud.help('Fuel leak — the tank will catch.', 2.5); } }
       else { wd.leak = Math.min(1, wd.leak + 0.25); if (!wd.tankFire && chance(w && w.dmg > 40 ? 0.6 : 0.3)) this.igniteTank(v); }
     } else if (lf > v.hl * 0.42 && ly < H * 0.8) { // engine bay
-      wd.engine = Math.max(0, wd.engine - dmg / Math.max(250, v.maxHealth * 0.55));
+      wd.engine = Math.max(his ? Math.max(0, Math.min(wd.engine, hr - 0.25)) : 0, wd.engine - dmg / Math.max(250, v.maxHealth * 0.55));
     }
     return 'metal';
   }
@@ -121,6 +124,7 @@ export class Destruction {
     if (G.audio) G.audio.playAt('glass', x, y, z, 0.9);
     if (G.decals) G.decals.clearGlassFor(v);
   }
+  his(v) { return v === G.player.vehicle || !!(v.mission && v.ridden); }
   igniteTank(v) {
     const wd = this.st(v); if (wd.tankFire || v.exploded) return;
     wd.tankFire = true; this.stats.tankFires++; v.wake();
@@ -146,7 +150,7 @@ export class Destruction {
       // tyres pop in a big blast
       for (let i = 0; i < wd.tyre.length; i++) if (wd.tyre[i] === 'ok' && Math.random() < f * 0.7) { wd.tyre[i] = 'flat'; v.wheelGrip[i] = GRIP.flat; if (v.setTyre) v.setTyre(i, 'flat'); }
       // chain reaction: close cars go up after a beat, further ones catch and burn
-      if (v !== source && !v.exploded && !v.invincible) {
+      if (v !== source && !v.exploded && !v.invincible && !(by !== 'player' && this.his(v) && v.health > v.maxHealth * 0.2)) { // (his car, still sound after the blast: battered, not doomed)
         if (f > 0.5) { this.pending.push({ v, t: rand(0.35, 1.5) * (1.3 - f) * 1.6 }); this.stats.chains++; }
         else if (f > 0.22) { if (wd.leak <= 0) wd.leak = 0.5; this.igniteTank(v); }
       }
