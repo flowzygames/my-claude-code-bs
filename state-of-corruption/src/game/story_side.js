@@ -611,9 +611,9 @@ function defineLowTide(S) {
         return m.timeLeft() <= 0;
       });
       m.timer(null); wv.stop(); m.stopChatter();
-      for (const u of wv.units) for (const c of u.crew) if (!c.dead && !c.removed) c.damage(9999, P, 'bullet');
       // ---- cutscene 3: the sign-off
       await scene(m, async () => {
+        for (const u of wv.units) for (const c of u.crew) if (!c.dead && !c.removed) G.peds.remove(c); // (on the cut: they pull back, rather than all dropping dead at once)
         m.put(P, X + 7.6, Z + 10.4, Math.PI); m.stage({ VINCENT: P, DEZ: dez, DEE: dee, BERNIE: bern });
         await m.d('DEZ', 'That was Low Tide, live from the roof of Narrows eighty-eight three. If you heard it, tell somebody. If they already heard it, tell them again.', { shot: 'cu', to: 'DEE' });
         await m.d('DEE', 'Four hundred thousand, Desmond. On my little station.', { shot: 'cu', to: 'DEZ', expr: 'smile' });

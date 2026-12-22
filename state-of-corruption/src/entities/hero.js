@@ -91,10 +91,24 @@ export class Heroes {
     } catch (e) { console.error('hero head build failed', b.id, e); this.assets.set(b.id, null); this.busy = null; }
   }
   _msaa() { try { const p = G.gfx && G.gfx.post; return !!(p && p.sceneRT && p.sceneRT.samples > 0); } catch (e) { return false; } }
+  // Which of the cast a head is worth having for: the player, whoever is near the camera (or in the scene), nearest first,
+  // and no more of them than fit in the cache. Everybody named anywhere in the neighbourhood used to be asked for: with
+  // one more of them about than the cache holds, a head was thrown away as another was finished, missed, and built
+  // again, for as long as you stood there (Lite holds three: Rosa's Diner in mid-story ran at a twentieth of its speed).
+  _ask(cam, cine) {
+    const lite = !!(G.quality && G.quality.lite), reach = cine ? 40 : lite ? 0 : 26, W = this._wantL || (this._wantL = []); W.length = 0;
+    const m = G.missions && G.missions.active, far = m ? Math.max(reach, lite ? 14 : 34) : reach; // (a job is on: ready for its next scene)
+    for (const c of G.chars.list) { const id = this.castOf(c); if (!id || c.visible === false && !c.isPlayer) continue; const d = c.isPlayer ? 0 : Math.hypot(c.x - cam.position.x, c.z - cam.position.z); if (d <= far) W.push({ id, look: c.look, d }); }
+    W.sort((a, b) => a.d - b.d); const cap = this._keep(), seen = this._seen || (this._seen = new Set()); seen.clear();
+    for (const w of W) { if (seen.size >= cap) break; if (seen.has(w.id)) continue; seen.add(w.id); const a = this.assets.get(w.id); if (a === undefined) this.request(w.id, w.look); else if (a) a.need = this.t; }
+    // asked for a while ago and walked off since: not worth building any more
+    for (let i = this.queue.length - 1; i >= 0; i--) if (!seen.has(this.queue[i].id) && this.queue[i].id !== 'vincent') this.queue.splice(i, 1);
+  }
+  _keep() { return G.quality && G.quality.lite ? 4 : 6; }
   _evict() {
-    const keep = G.quality && G.quality.lite ? 3 : 5, list = [...this.assets.values()].filter(Boolean); if (list.length <= keep) return;
-    list.sort((a, b) => a.used - b.used);
-    for (const a of list.slice(0, list.length - keep)) { if ([...this.inst.values()].some((i) => i.asset === a)) continue; for (const t of a.maps.targets) t.dispose(); a.H.geo.dispose(); for (const m of a.mats) m.dispose(); this.assets.delete(a.id); }
+    const keep = this._keep(), list = [...this.assets.values()].filter(Boolean); if (list.length <= keep) return;
+    const at = (a) => Math.max(a.used || 0, a.need || 0); list.sort((a, b) => at(a) - at(b));
+    for (const a of list.slice(0, list.length - keep)) { if (a.id === 'vincent' || [...this.inst.values()].some((i) => i.asset === a)) continue; for (const t of a.maps.targets) t.dispose(); a.H.geo.dispose(); for (const m of a.mats) m.dispose(); this.assets.delete(a.id); }
   }
   // ---------------------------------------------------------------------------------------------------------------
   update(dt, cam) {
@@ -103,7 +117,7 @@ export class Heroes {
     if (!this.enabled || !G.chars) { this._releaseAll(); return; }
     if (G.noRender) { // headless runs: keep building the cast's assets, attach nothing
       this._releaseAll();
-      for (const c of G.chars.list) { const id = this.castOf(c); if (id && this.assets.get(id) === undefined) this.request(id, c.look); }
+      this._ask(cam, G.mode === 'cutscene');
       if (this.queue.length || this.busy) this._build();
       return;
     }
@@ -116,8 +130,7 @@ export class Heroes {
     for (const c of G.chars.list) {
       const id = this.castOf(c); if (!id) continue;
       const as = this.assets.get(id);
-      if (as === undefined) this.request(id, c.look);
-      else if (as && c.look.skin !== as.P.skin) { if (!c.look.castId) c.look.castId = id; c.look.skin = as.P.skin; } // the body (neck, chest, hands) wears the head's skin tone
+      if (as && c.look.skin !== as.P.skin) { if (!c.look.castId) c.look.castId = id; c.look.skin = as.P.skin; } // the body (neck, chest, hands) wears the head's skin tone
       const node = c.headNode ? c.headNode() : null;
       const live = node && node.visible !== false && node.userData && node.userData.frame === G.frame;
       if (!live) continue;
@@ -129,6 +142,7 @@ export class Heroes {
       want.push({ c, id, node, d });
     }
     want.sort((a, b) => a.d - b.d);
+    this._ask(cam, cine);
     // the player's head is built first, even before he is near the camera
     if (!this.assets.has('vincent') && G.player && G.player.ch) this.request('vincent', G.player.ch.look);
     if (this.queue.length || this.busy) this._build();

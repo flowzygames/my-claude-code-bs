@@ -545,7 +545,7 @@ export class MissionCtx {
         t -= G.dt; if (t <= 0) {
           t = 0.5; const P = this.P; let best = null, bd = 1e9;
           for (const p of list) { if (p.dead || p.removed) continue; if (!p.vehicle && p.y < groundHeight(p.x, p.z) - 4 && !p.perch) { p.damage(9999, null, 'hit'); continue; } const d = dist2(p.x, p.z, P.x, P.z); if (d < bd) { bd = d; best = p; } }
-          const want = best && bd > (b ? 48 : 62) ? best : null;
+          const want = best && bd > (b ? 30 : 42) ? best : null;
           if (want !== on && !(b && want && on && !on.dead && !on.removed)) { if (b) this.unblip(b); b = want ? this.blip(want, 'target', '', true) : null; on = want; }
         }
         return list.every((p) => p.dead || p.removed);

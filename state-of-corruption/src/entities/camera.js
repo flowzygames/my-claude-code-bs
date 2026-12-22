@@ -57,7 +57,13 @@ export class Cam {
   recoil(p, y = 0) { this.recoilP += p; this.recoilY += y; this.kick += p * 0.6; }
   // unit forward of the view (for aiming)
   dir(out) { const cp = Math.cos(this.vPitch); return out.set(Math.sin(this.vYaw) * cp, -Math.sin(this.vPitch), Math.cos(this.vYaw) * cp); }
-  snapBehind(yaw) { this.yaw = yaw; this.pitch = 0.14; this.first = true; this.lookBackT = 0; }
+  // (put down with a wall at his back, he would be seen from inside his own head: swing round to where there is room)
+  snapBehind(yaw) {
+    const P = G.player; if (P && G.col && !P.inVehicle) {
+      const free = (a) => { let r = 0.6; for (; r < 3.4; r += 0.4) if (G.col.pointBlocked(P.x - Math.sin(a) * r, P.z - Math.cos(a) * r, 0.2, P.y + 1.2, P.y + 2)) break; return r; };
+      if (free(yaw) < 1.8) { let b = yaw, br = 1.8; for (const o of [0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI]) { const r = free(yaw + o); if (r > br + 0.3) { br = r; b = yaw + o; if (r > 3) break; } } yaw = b; }
+    }
+    this.yaw = yaw; this.pitch = 0.14; this.first = true; this.lookBackT = 0; }
   // cinematic override. sway = handheld amount (0 locks the camera off; 1 is a nervous operator).
   // key < 0 hands the key light to the cutscene light rig (missions.js); focus = metres to the subject for depth of field.
   setCine(pos, look, fov = 50, roll = 0, sway = 0, key = 0, focus = 0) { this.cine = this.cine || { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50, roll: 0, sway: 0, key: 0, focus: 0 }; this.cine.pos.copy(pos); this.cine.look.copy(look); this.cine.fov = fov; this.cine.roll = roll; this.cine.sway = sway; this.cine.key = key; this.cine.focus = focus; this.mode = 'cine'; }
