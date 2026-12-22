@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from '../g.js';
 import { clamp, dist2, lerp, smoothstep, rand, TAU, damp, dampAngle } from '../util.js';
 import { groundHeight } from '../world/map.js';
-import { Driver } from '../entities/traffic.js';
+import { Driver, inView } from '../entities/traffic.js';
 
 // speaker id -> subtitle colour. Every spoken line in the game names one of these ids.
 export const SPEAKERS = {
@@ -392,7 +392,12 @@ export class MissionCtx {
     const o = { persist: true, state: 'stand', role: 'story', ...opts }; delete o.fresh;
     const p = G.peds.spawn(o); this.peds.push(p); return p;
   }
-  enemy(x, z, faction = 'hale', weapon = 'pistol', opts = {}) { const p = G.peds.spawnEnemy(x, z, faction, weapon, opts); this.peds.push(p); return p; }
+  enemy(x, z, faction = 'hale', weapon = 'pistol', opts = {}) {
+    const p = G.peds.spawnEnemy(x, z, faction, weapon, opts); this.peds.push(p);
+    // called up in the middle of play, in plain sight: he comes in from behind the nearest wall instead of appearing
+    if (G.mode === 'play' && !this.cineOn && !(G.hud && G.hud.fadeV > 0.6) && opts.y === undefined && inView(x, p.y, z, 90)) { const n = G.time - (this._inT || -9) < 0.5 ? ++this._inN : (this._inN = 0); this._inT = G.time; p.comeIn(x, z, n * 0.35); }
+    return p;
+  }
   ally(x, z, kind, weapon, opts = {}) { const p = G.peds.spawn({ x, z, kind, role: 'gang', faction: 'ally', weapon, persist: true, state: 'stand', accuracy: 0.5, health: 220, noFlee: true, showWeapon: true, ...opts }); p.blip = false; this.peds.push(p); return p; }
   vehicle(type, x, z, yaw, opts = {}) { const v = G.vehicles.spawn(type, x, z, yaw, { mission: true, persist: true, owner: 'mission', parked: true, ...opts }); this.vehicles.push(v); return v; }
   driven(type, x, z, yaw, pedOpts = {}, vehOpts = {}) { const r = G.traffic.spawnDriven(type, x, z, yaw, { persist: true, ...pedOpts }, { mission: true, persist: true, owner: 'mission', ...vehOpts }); this.vehicles.push(r.v); this.peds.push(r.ped); return r; }
@@ -974,7 +979,7 @@ export class MissionCtx {
     if (st) for (const a of st.list) { const c = a && a.ch; if (!c) continue; const t = a.lookTo; c.lookAt = t ? eyeOf(t, c._lk || (c._lk = {})) : null; }
     if (this.voiceCh && !G.voice) this.voiceCh.talk = 0.4 + 0.4 * Math.sin(G.time * 19) * Math.sin(G.time * 5.3);
     if (this.cineOn && !this.armed && this.P.ch && !this.P.inVehicle) this.P.ch.weapon = 'none'; // hands empty in scenes unless the script says otherwise
-    for (const [e, p] of this.perches) { if (e.removed || e.dead) { this.perches.delete(e); continue; } e.x = p.x; e.z = p.z; e.y = p.y; e.vx = e.vz = 0; const c = e.ch; if (c) { c.x = p.x; c.y = p.y; c.z = p.z; } }
+    for (const [e, p] of this.perches) { if (e.removed || e.dead) { this.perches.delete(e); continue; } if (e.perch) continue; e.x = p.x; e.z = p.z; e.y = p.y; e.vx = e.vz = 0; const c = e.ch; if (c) { c.x = p.x; c.y = p.y; c.z = p.z; } }
     for (const f of this.lates) { try { f(G.dt); } catch (e) { console.error(e); } }
   }
   _dispose(keepVehicles = false) {

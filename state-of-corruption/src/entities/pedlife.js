@@ -9,6 +9,7 @@
 import { G } from '../g.js';
 import { rand, randInt, pick, chance, clamp, dampAngle, TAU } from '../util.js';
 import * as M from '../world/map.js';
+import { inView } from './traffic.js';
 import { ARCH, pickArch } from './pedtypes.js';
 import { CONVOS } from './pedtalk.js';
 
@@ -216,7 +217,7 @@ export class PedLife {
   }
   _hidden(x, z, fill) { // spawn only where the player will not see people pop in
     const P = G.player, cam = G.cam, d = Math.hypot(x - P.x, z - P.z); if (d < (fill ? 22 : 30) || d > 105) return false;
-    if (fill || d > 62) return true; const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw); return ((x - P.x) * fx + (z - P.z) * fz) / d < 0.3;
+    if (fill || d > 98) return true; if (d > 62) return !inView(x, M.groundHeight(x, z), z); const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw); return ((x - P.x) * fx + (z - P.z) * fz) / d < 0.3;
   }
   _budget(n) { const pe = G.peds; return pe.ambientNow + n <= pe.target + 2 && this.count + n <= Math.max(4, pe.target * 0.45) && this.acts.length < Math.max(3, Math.round(pe.target / 6)); }
   _add(act) { this.acts.push(act); this.stat.acts++; return act; }
@@ -626,7 +627,7 @@ export class PedLife {
     const hour = G.sky ? G.sky.hour : 12, rain = G.sky ? G.sky.w.rain : 0;
     this.evT -= dt; if (this.evT <= 0) { this.evT = rand(30, 70); const am = G.missions && G.missions.active; if (G.mode === 'play' && (!am || am.id === 'taxi')) this._event(d, hour, rain); } // no street events in the middle of a story mission
     this.scanT -= dt; if (this.scanT > 0) return;
-    const fill = G.peds.ambientNow < G.peds.target * 0.35; this.scanT = fill ? 0.5 : 1.4;
+    const fill = G.peds.ambientNow < G.peds.target * 0.35 && G.time < G.peds._jumpT; this.scanT = fill ? 0.5 : 1.4;
     if (!G.peds.target) return;
     this._scan(d, hour, rain, fill);
   }

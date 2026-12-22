@@ -21,7 +21,8 @@ import { FX } from './facade.js';
 import { world } from './city.js';
 import { clamp } from '../util.js';
 
-const HALF = Math.PI / 2;
+const HALF = Math.PI / 2, _who = [];
+const COMING = new Set(['goto', 'follow', 'attack', 'arrest', 'flee', 'chase', 'gawk', 'hide']); // people on their way somewhere: doors open for them
 // ================================================================ frames
 // world = W + R(rot) * (source - A), y + dy. rot is a number of quarter turns; a source yaw a becomes a + rot * 90°.
 // R maps the source +z (yaw 0) onto the world direction (sin th, cos th): x' = c x + s z, z' = -s x + c z.
@@ -211,7 +212,7 @@ export class Door {
     if (!this.locked && this.auto) {
       let w = 0, by = null; const P = G.player, r = this.kind === 'front' ? 2.2 : 1.7;
       if (P && Math.abs(P.y - this.y) < 1.6 && this.near(P.x, P.z, r) && !P.inVehicle) { w = 1; by = P; }
-      else if (who) for (const p of who) { if (!p.dead && !p.removed && Math.abs(p.y - this.y) < 1.6 && (p.state === 'goto' || p.state === 'flee' || p.state === 'attack' || p.state === 'chase' || p.moving) && this.near(p.x, p.z, 1.6)) { w = 1; by = p; break; } }
+      else if (who) for (const p of who) { if (!p.dead && !p.removed && Math.abs(p.y - this.y) < 1.6 && (COMING.has(p.state) || p.moving) && this.near(p.x, p.z, 1.6)) { w = 1; by = p; break; } }
       // a closed door swings away from whoever opens it (out to the street when you leave, in when you come in), so the
       // leaf is never between the walker and the camera following behind
       if (w && this.open < 0.05 && by && this.both !== false) this.dir = this.dirIn * (((by.x - this.cx) * this.nx + (by.z - this.cz) * this.nz) > 0 ? -1 : 1);
@@ -219,7 +220,7 @@ export class Door {
     } else if (this.locked) this.want = 0;
     const o = this.open; this.open += (this.want - this.open) * Math.min(1, dt * (this.want > this.open ? 7 : 4));
     if (Math.abs(this.open - o) > 1e-4 || this._f) { this._f = false; this.root.rotation.y = this.base + this.open * this.swing * this.dir; }
-    this.col.dead = this.open > 0.35;
+    this.col.dead = this.open > 0.35; this.col.locked = !!this.locked || !this.auto;
   }
   dispose() { G.col.purge([this.col]); if (this.root.parent) this.root.parent.remove(this.root); }
 }
@@ -255,7 +256,7 @@ export class RollDoor {
       let w = 0; const P = G.player;
       if (P && Math.abs(P.y - this.y) < 1.6 && this.near(P.x, P.z, this.r) && !P.inVehicle) w = 1;
       else if (P && P.inVehicle && P.vehicle && this.near(P.vehicle.x, P.vehicle.z, this.r + 3)) w = 1;
-      else if (who) for (const p of who) { if (!p.dead && !p.removed && this.near(p.x, p.z, 2.2) && (p.state === 'goto' || p.state === 'flee' || p.state === 'attack' || p.moving)) { w = 1; break; } }
+      else if (who) for (const p of who) { if (!p.dead && !p.removed && this.near(p.x, p.z, 2.2) && (COMING.has(p.state) || p.moving)) { w = 1; break; } }
       this.want = w;
     } else if (this.locked) this.want = 0;
     const o = this.open; this.open += (this.want - this.open) * Math.min(1, dt * (this.want > this.open ? 1.6 : 1.2));
@@ -265,7 +266,7 @@ export class RollDoor {
       this.panel.scale.y = Math.max(0.02, hh); this.panel.position.y = this.h - hh;
       for (const m of this.lines) { const y = this.h - hh + m.userData.y * k; m.visible = y < this.h - 0.05 && hh > 0.2; m.position.y = y; }
     }
-    this.col.dead = this.open > 0.55;
+    this.col.dead = this.open > 0.55; this.col.locked = !!this.locked || !this.auto;
   }
   dispose() { G.col.purge([this.col]); if (this.root.parent) this.root.parent.remove(this.root); }
 }
@@ -375,7 +376,10 @@ export class InWorld {
     this._work();
     this.lift.tick(dt);
     // ---- doors
-    for (const s of this.shells.values()) if (s.ready && s.doors.length) { const who = s.people ? s.people() : null; for (const d of s.doors) d.tick(dt, who); }
+    // (whoever walks up to a door opens it: the room's own people, a companion, a cop on the player's heels, the crew he
+    // is fighting. The crowd grid only holds people on foot near the player, which is where the doors are.)
+    const CR = G.peds && G.peds.crowd;
+    for (const s of this.shells.values()) if (s.ready && s.doors.length) { const own = s.people ? s.people() : null; for (const d of s.doors) d.tick(dt, CR && d.near(P.x, P.z, 40) ? CR.near(d.cx, d.cz, 2.4, _who) : own); }
     // ---- where the player is
     const inS = P.inVehicle ? null : this.lift.busy && this.inside ? this.inside : this.at(P.x, P.z, P.y); // riding the lift between floors is still inside
     if (inS !== this.inside) {

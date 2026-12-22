@@ -172,6 +172,8 @@ export class Player {
   // ---------------------------------------------------------------- update
   update(dt) {
     const inp = G.input, ch = this.ch;
+    // the way he has come, newest first, a point every metre and a half: companions who fall behind come back along it
+    { const T = this.trail || (this.trail = []), q = T[0]; if (!q || (this.x - q.x) ** 2 + (this.z - q.z) ** 2 > 2.25) { if (q && (this.x - q.x) ** 2 + (this.z - q.z) ** 2 > 900) T.length = 0; const o = T.length > 60 ? T.pop() : { x: 0, y: 0, z: 0 }; o.x = this.x; o.y = this.y; o.z = this.z; T.unshift(o); } }
     if (this.invulnT > 0) this.invulnT -= dt;
     if (this.dead) {
       this.deadT += dt; this.vx = this.vz = 0; this._clearMoves();

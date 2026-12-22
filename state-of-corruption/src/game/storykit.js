@@ -213,7 +213,13 @@ export async function inside(m, kind, poi, fn, o = {}) {
   m.onCleanup(out);
   let r;
   try { r = await fn(I, I.x0, I.z0); }
-  finally { if (!m.dead) { try { await m.fade(1, 0.35); } catch (e) { /* aborted */ } } out(); }
+  finally {
+    if (!m.dead) { try { await m.fade(1, 0.35); } catch (e) { /* aborted */ } }
+    // the scene is over: its cast goes with it. (The room is a real one on the street: left where they sat, they would be
+    // seen through its window, and the next scene set here would put a second Elena in the lap of the first.)
+    if (I.shell && G.inworld) for (const p of m.peds.slice()) { if (p.removed || p.vehicle || p.followPlayer || G.inworld.at(p.x, p.z, p.y) !== I.shell) continue; m.unpin(p); G.peds.remove(p); }
+    out();
+  }
   if (o.stay) return r; // the caller keeps the letterbox up and fades in itself
   m.cine(false);
   await m.fade(0, 0.5);
@@ -336,7 +342,7 @@ export function rooftopGunman(m, x, z, weapon = 'rifle', o = {}) {
   const r = roofAt(x, z); if (!r) return null;
   const b = r.box, px = Math.max(b.x0 + 0.8, Math.min(b.x1 - 0.8, x)), pz = Math.max(b.z0 + 0.8, Math.min(b.z1 - 0.8, z));
   const e = m.enemy(px, pz, o.faction || 'hale', weapon, { y: r.y, accuracy: 0.34, health: 90, guard: false, ...o });
-  m.perches.set(e, { x: px, z: pz, y: r.y }); e.y = r.y; if (e.ch) e.ch.y = r.y;
+  m.perches.set(e, { x: px, z: pz, y: r.y }); e.perch = { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y: r.y }; e.y = r.y; if (e.ch) e.ch.y = r.y;
   return e;
 }
 // the police helicopter, flown by the script: arrives from a bearing, hangs over a target with its searchlight down.
@@ -462,7 +468,7 @@ export function waves(m, list, o = {}) {
       arriveAndDeploy(u, at.x + rand(-o.spread || -10, o.spread || 10), at.z + rand(-6, 6), w.speed || 24); units.push(u);
       const b = m.blip(u.v, 'target', '', false); blips.push([b, u]);
     } else {
-      const crew = []; for (const wp of w.crew || ['pistol']) { const e = m.enemy(fr.x + rand(-2.5, 2.5), fr.z + rand(-2.5, 2.5), w.faction || 'hale', wp, { guard: false }); e.attack(o.target || G.player); crew.push(e); }
+      const crew = []; for (const wp of w.crew || ['pistol']) { const ex = fr.x + rand(-1.2, 1.2), ez = fr.z + rand(-1.2, 1.2), e = m.enemy(ex, ez, w.faction || 'hale', wp, { guard: false }); e.showWeapon(true); e.comeIn(ex, ez, crew.length * 0.55, (q) => q.attack(o.target || G.player)); crew.push(e); } // through the door, one after another
       units.push({ crew, v: null, deployed: true });
     }
     if (w.call) m.banter(w.call);

@@ -10,6 +10,7 @@ import { KINDS, LOOT, CATALOG, cuisineOf, districtInfo } from './shopdata.js';
 import { props as VP } from '../world/venuefloor.js';
 import { BARKS } from '../entities/peds.js';
 import { randomLook } from '../entities/character.js';
+import { inView } from '../entities/traffic.js';
 import { RNG, clamp, rand, randInt, pick, chance, dist2, fmtMoney } from '../util.js';
 import { seedOf } from '../world/shopint.js';
 import { VT } from '../entities/vehicleTypes.js';
@@ -79,9 +80,16 @@ export class Venues {
   // ================================================================ the street outside the clubs: a bouncer, a queue, the bass through the wall
   outside(dt, near) {
     const P = G.player, X = this.ext; X.t -= dt; if (X.t > 0 && !P.interior) { this._muffle(); return; } X.t = 0.5;
-    const S = G.shops; let best = null, bd = 50 * 50;
-    if (!P.interior) for (const e of near) { if (e.kind !== 'club' || !S.isOpen(e)) continue; const d = dist2(e.x, e.z, P.x, P.z); if (d < bd) { bd = d; best = e; } }
-    if (X.club !== best) { this._clearExt(); X.club = best; if (best) this._spawnExt(best); }
+    // The people at the door are there before you can make them out: set up from 110 m away, or while you are looking
+    // elsewhere (they used to appear all at once 50 m in front of a car), and gone only well behind you.
+    const S = G.shops, cur = X.club; let best = null, bd = 110; void near;
+    if (!P.interior && cur && S.isOpen(cur) && Math.hypot(cur.x - P.x, cur.z - P.z) < 135) { best = cur; bd = Math.hypot(cur.x - P.x, cur.z - P.z) - 25; }
+    if (!P.interior) for (const e of S.nearby(P.x, P.z, 112, this._clubs || (this._clubs = []))) { if (e.kind !== 'club' || !S.isOpen(e)) continue; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } }
+    if (X.club !== best) {
+      const hid = (e, far) => { const d = Math.hypot(e.x - P.x, e.z - P.z); return d > far || !inView(e.x + e.dirX * 1.5, M.groundHeight(e.x, e.z), e.z + e.dirZ * 1.5) || (G.hud && G.hud.fadeV > 0.6); };
+      X.wait = (X.wait || 0) + 0.5;
+      if ((!cur || hid(cur, 70)) && (!best || hid(best, 66) || X.wait > 5)) { X.wait = 0; this._clearExt(); X.club = best; if (best) this._spawnExt(best); }
+    } else X.wait = 0;
     this._muffle();
   }
   _muffle() { const X = this.ext, P = G.player, A = G.audio; if (!A || P.interior) { X.music = false; return; } const e = X.club, d = e ? Math.hypot(e.x - P.x, e.z - P.z) : 99, want = d < 22 && !P.inVehicle; if (want && A.musicMode === 'off') { A.setMusic('clubOut'); X.music = true; } else if (!want && X.music) { if (A.musicMode === 'clubOut') A.setMusic(P.inVehicle ? 'radio' : 'off'); X.music = false; } }

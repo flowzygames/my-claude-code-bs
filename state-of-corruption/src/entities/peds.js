@@ -21,9 +21,11 @@ import { PedLife, ARCH_BARK } from './pedlife.js';
 import { PedProps, wantSockets, tintFor } from './pedprops.js';
 import { Animals } from './animals.js';
 import { Crowd, steer, fleeHeading, clearance } from './pednav.js';
+import { route, jammed, pathTick } from './pathing.js';
+import { inView } from './traffic.js';
 
-const _p = { x: 0, z: 0 }, _d = { x: 0, z: 0 }, _n = { x: 0, z: 0 }, _st = { x: 0, z: 0 }, _fh = { x: 0, z: 0 };
-const _boxes = [], _props = [], _props2 = [];
+const _p = { x: 0, z: 0 }, _d = { x: 0, z: 0 }, _n = { x: 0, z: 0 }, _st = { x: 0, z: 0 }, _fh = { x: 0, z: 0 }, _rt = { x: 0, z: 0 };
+const _boxes = [], _props = [], _props2 = [], _doors = [];
 
 // Every spoken line in the street. Keys are situations; each array holds plain string literals (they are recorded as voice clips).
 export const BARKS = {
@@ -554,7 +556,7 @@ export class Ped {
   }
   flee(x, z, time = rand(8, 14), walk = false) { if (this.dead || this.noFlee || this.vehicle) return; this._leaveAct(); if (this.state === 'hide') this._dropCover(); this._dropCall(); this.fleeX = x; this.fleeZ = z; this.setState('flee'); this.fleeTime = time; this.fleeWalk = walk; this.fleeHT = 0; this.fleeThen = null; this.showWeapon(false); }
   cower(time = rand(4, 9)) { if (this.dead || this.noFlee || this.vehicle) return; this._leaveAct(); if (this.state === 'hide') this._dropCover(); this._dropCall(); this.setState('cower'); this.fleeTime = time; this.vx = this.vz = 0; }
-  goTo(x, z, run = true, cb = null, tol = 0.6) { this.tx = x; this.tz = z; this.goRun = run; this.goCb = cb; this.gotoTol = tol; this.setState('goto'); }
+  goTo(x, z, run = true, cb = null, tol = 0.6) { this.tx = x; this.tz = z; this.goRun = run; this.goCb = cb; this.gotoTol = tol; this.goMax = Math.max(30, Math.hypot(x - this.x, z - this.z) / (run ? this.runSpeed : this.walkSpeed) * 1.8 + 10); this.setState('goto'); }
   follow(dist = 3) { this.followDist = dist; this.followPlayer = true; this.setState('follow'); }
   stand(anim = 'idle', yaw = null) { this.setState('stand'); this.idleAnim = anim; if (yaw !== null) this.yaw = yaw; this.vx = this.vz = 0; }
   launch(vx, vy, vz, kind) { if (this.vehicle) return; this._leaveAct(); this.air = true; this.vx = vx; this.vy = vy; this.vz = vz; if (!this.dead) { this.ch.anim = 'ragdoll'; this.ch.actionT = 0; } if (this.ch.startRagdoll) this.ch.startRagdoll({ ix: vx, iy: vy, iz: vz, px: this.x, py: this.y + 0.9, pz: this.z, kind: kind || (vy > 5.5 ? 'explosion' : 'car') }); }
@@ -629,7 +631,8 @@ export class Ped {
   _squareUp(t) { this._leaveAct(); this.idleAnim = 'guard'; this.faceTarget = t; this.sqUntil = G.time + rand(2.4, 3.6); this.setState('stand'); this.vx = this.vz = 0; this.say('shove', true); }
 
   enterVehicle(v, seat = 0) {
-    this._leaveAct();
+    this._leaveAct(); this._navSkipV = null; this._route = null; this._brd = 0;
+    if (seat > 0 && v.passengers.some((p) => p !== this && (p.seat || 1) === seat)) seat = this._freeSeat(v); // (somebody is sitting there)
     this.vehicle = v; this.seat = seat; this.hidden = v.s.kind !== 'bike' || seat > 0; this.ch.visible = !this.hidden; this.vx = this.vz = 0;
     if (seat === 0) { v.driver = this; v.hadDriver = true; } else if (!v.passengers.includes(this)) v.passengers.push(this);
     this.ch.anim = 'ride';
@@ -653,8 +656,12 @@ export class Ped {
       if ((fx * ax + fz * az) / al > 0.35) { amount *= 0.25; this.blockT = 0; this.ch.anim = 'guard'; if (G.peds) G.peds.blocks = (G.peds.blocks || 0) + 1; if (G.audio) G.audio.playAt('punch', this.x, this.y + 1.3, this.z, 0.35); }
     }
     if (this.armor > 0) { const a = Math.min(this.armor, amount * 0.7); this.armor -= a; amount -= a; }
-    this.health -= amount; this.ch.hitT = 0.25;
     const byPlayer = from === G.player || from === 'player';
+    // the people on the player's side (a companion, somebody the story knows): a stray round of his own barely counts, and
+    // being caught in the crossfire does not turn them on anybody, least of all on him
+    const friend = this.followPlayer || this.faction === 'ally' || (!!this.person && !this.hostile) || (this.role === 'story' && !this.hostile);
+    if (friend && byPlayer && kind !== 'car') amount *= 0.2;
+    this.health -= amount; this.ch.hitT = 0.25;
     if (byPlayer) { this.lastHitByPlayer = true; this.hitByPT = G.time; }
     if (this.health <= 0) { this.die(from, kind, dx, dz); return; }
     if (kind === 'melee' && this.role === 'civ' && G.peds && byPlayerHit(from)) G.peds.noteBrawl(this);
@@ -676,9 +683,11 @@ export class Ped {
         else if ((this.aggression > 0.72 || this.weapon !== 'fists' || (tough && amount < 30 && this.health > this.maxHealth * 0.35)) && kind === 'melee') { this.attack(G.player); this.say('fight', true); }
         else if (kind === 'melee' && this.temper !== 'timid' && chance(0.3)) { this.flee(G.player.x, G.player.z, rand(4, 7)); this.alarmKind = 'assault'; this._witness(); this.say('flee'); } // runs (whoever saw it may call: police.js)
         else { this.flee(G.player.x, G.player.z); this.say('flee'); }
-      } else if (this.role !== 'civ' && this.state !== 'attack' && this.faction !== 'ally') { this.attack(G.player); G.peds.rally(this, G.player); }
+      } else if (friend) { /* a look, no more */ }
+      else if (this.role !== 'civ' && this.state !== 'attack' && this.faction !== 'ally') { this.attack(G.player); G.peds.rally(this, G.player); }
       else if (this.state === 'attack' && this.target === G.player && !this.los) { this.lkx = G.player.x; this.lkz = G.player.z; if (this.cs === 'search') this.cs = 'hunt'; } // a hit tells them where you are
-    } else if (from && from !== this && from.x !== undefined && this.role !== 'civ' && this.state !== 'attack' && from.faction !== this.faction) this.attack(from);
+    } else if (friend && this.weapon === 'fists') this.duckT = G.time + rand(1.5, 3); // unarmed: head down and stay close (_follow)
+    else if (from && from !== this && from.x !== undefined && this.role !== 'civ' && this.state !== 'attack' && from.faction !== this.faction) this.attack(from);
   }
   die(from, kind, dx = 0, dz = 0) {
     if (this.dead) return;
@@ -707,19 +716,104 @@ export class Ped {
     if (byPlayer || kind !== 'car') { G.peds._body = this; G.peds.alarm(this.x, this.z, 22, 'body', from); G.peds._body = null; }
   }
 
-  // steer toward a point round people, street furniture, cars and walls (pednav.js); returns distance
-  _moveTo(tx, tz, speed, dt, face = true) {
-    let dx = tx - this.x, dz = tz - this.z; const d = Math.hypot(dx, dz) || 0.001;
-    dx /= d; dz /= d;
+  // walk toward a point: a path round buildings and through doors when the straight way is shut (pathing.js), and round
+  // people, street furniture and cars on the way (pednav.js); returns the distance left to the point itself.
+  // direct: no path-finding (running from something, a step back)
+  _moveTo(tx, tz, speed, dt, face = true, direct = false) {
+    let dx = tx - this.x, dz = tz - this.z; const left = Math.hypot(dx, dz) || 0.001; let d = left;
     let sp = speed * this.speedMul;
+    if (this._near && !direct && left > 1.2 && (this.persist || this.state !== 'walk' || this._pd < 50)) {
+      this._way = route(this, tx, tz, _rt, dt);
+      dx = _rt.x - this.x; dz = _rt.z - this.z; d = Math.hypot(dx, dz) || 0.001;
+      // no headway although nothing showed on the straight line (a knot of props, a car): have a path found
+      if (G.time - (this._pgAt || 0) > 0.3) { this._pgT = 0; this._pgx = this.x; this._pgz = this.z; } this._pgAt = G.time; this._pgT += dt;
+      if (this._pgT > 0.9) { if (sp > 0.8 && Math.hypot(this.x - this._pgx, this.z - this._pgz) < sp * 0.25) jammed(this); this._pgT = 0; this._pgx = this.x; this._pgz = this.z; }
+    }
+    dx /= d; dz /= d;
     if (this._near && sp > 0.3 && d > 0.12) { sp *= steer(this, dx, dz, d, sp, dt, _st); dx = _st.x; dz = _st.z; }
     if (this.avoidT > 0) { this.avoidT -= dt; const a = this.avoidDir * 1.25, c = Math.cos(a), s = Math.sin(a); const nx = dx * c - dz * s, nz = dx * s + dz * c; dx = nx; dz = nz; }
     else if (this.weave && this.state === 'walk') { const a = this.weave * Math.sin(G.time * 0.8 + this.id * 1.7), c = Math.cos(a), s = Math.sin(a); const nx = dx * c - dz * s, nz = dx * s + dz * c; dx = nx; dz = nz; } // a drunk's line home
     this.vx = damp(this.vx, dx * sp, 9, dt); this.vz = damp(this.vz, dz * sp, 9, dt);
     if (face) this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 9, dt);
-    return d;
+    return left;
+  }
+  // Arrive through a door, a stairwell or a lift: from behind the nearest wall to (x, z) and in to it at a run, one after
+  // another (wait: seconds before this one shows). then() once inside. Where no wall is near he is simply there.
+  comeIn(x, z, wait = 0, then = null) {
+    let b = null, bd = 9;
+    for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, ux = Math.sin(a), uz = Math.cos(a); for (let r = 0.5; r < bd; r += 0.25) if (G.col.pointBlocked(x + ux * r, z + uz * r, 0.05, this.y + 0.6, this.y + 1.6)) { bd = r; b = { ux, uz, r }; break; } }
+    if (!b) { if (then) then(this); return; }
+    this._in = { wait, tx: x, tz: z, hide: 0.9, gone: 0, then }; this.x = x + b.ux * (b.r + 0.9); this.z = z + b.uz * (b.r + 0.9); this.yaw = Math.atan2(-b.ux, -b.uz); this.ch.visible = false; this._syncCh();
+  }
+  _comeIn(dt) {
+    const q = this._in, ch = this.ch; q.wait -= dt; if (this.dead) { this._in = null; ch.visible = true; return; }
+    if (q.wait > 0) { this.vx = this.vz = 0; this._syncCh(); return; }
+    const dx = q.tx - this.x, dz = q.tz - this.z, d = Math.hypot(dx, dz), sp = this.runSpeed;
+    if (d < 0.2) { this._in = null; ch.visible = true; if (q.then) q.then(this); return; }
+    this.vx = dx / d * sp; this.vz = dz / d * sp; const s = Math.min(d, sp * dt); this.x += dx / d * s; this.z += dz / d * s; q.gone += s; this.yaw = Math.atan2(dx, dz);
+    ch.visible = q.gone > q.hide * 0.55; ch.anim = this.weapon !== 'fists' ? 'runGun' : 'run'; ch.speed = sp; this._syncCh();
   }
   _halt(dt, k = 10) { this.vx = damp(this.vx, 0, k, dt); this.vz = damp(this.vz, 0, k, dt); }
+  // ---- a companion. Keeps a place of their own behind the player's shoulder (nobody stands inside anybody), matches
+  // his pace, stops when he stops, gets out of his way, and gets into the car by a door with a free seat behind it.
+  // Left behind (a jump, a lift, a door that shut) they come back along the way he went, out of sight, never into a wall.
+  _follow(dt) {
+    const P = G.player, t = this.followTarget || P, ch = this.ch, v = (t.inVehicle || t.vehicle) ? t.vehicle : null;
+    if (v && !v.dead && v.s.kind !== 'bike') return this._board(v, dt);
+    this._brd = 0;
+    const d = Math.hypot(t.x - this.x, t.z - this.z), ts = Math.hypot(t.vx || 0, t.vz || 0), lvl = Math.abs(t.y - this.y);
+    // our place in the file: 1st behind the right shoulder, 2nd behind the left, and so on
+    if ((this._slT = (this._slT || 0) - dt) <= 0) { this._slT = 1; let n = 0; for (const p of G.peds.list) { if (p === this) break; if (!p.dead && p.followPlayer && !p.followTarget && !p.vehicle) n++; } this._sl = n; }
+    if (ts > 1.2) this._fy = Math.atan2(t.vx, t.vz); else if (this._fy === undefined) this._fy = t.yaw;
+    const n = this._sl || 0, side = n % 2 ? 1 : -1, row = 1 + (n >> 1), D = this.followDist, a = this._fy + Math.PI + side * (0.5 / row), r = D * (0.85 + 0.45 * (row - 1));
+    let gx = t.x + Math.sin(a) * r, gz = t.z + Math.cos(a) * r;
+    if (d > 8 || G.col.pointBlocked(gx, gz, 0.35, this.y + 0.4, this.y + 1.6)) { gx = t.x; gz = t.z; }
+    // lost: out of reach for a while and nobody looking
+    const lost = d > 38 || (d > 14 && this._way === false) || lvl > 2.6;
+    this._lostT = lost ? (this._lostT || 0) + dt : 0;
+    if (this._lostT > (d > 70 ? 0.8 : 3) && !P.remote && this._catchUp(t, d)) return 'idle';
+    const dg = Math.hypot(gx - this.x, gz - this.z), go = this._fgo ? d > D * 0.8 || dg > 1.6 && ts > 1 : d > D + 0.9 || (ts > 1.5 && dg > 1.3);
+    this._fgo = go;
+    if (!go) {
+      // too close while he is coming at us: step out of the way
+      if (d < 1.0 && ts > 0.8) { const s = ((this.x - t.x) * Math.cos(this._fy) - (this.z - t.z) * Math.sin(this._fy)) > 0 ? 1 : -1; this._moveTo(this.x + Math.cos(this._fy) * s * 2, this.z - Math.sin(this._fy) * s * 2, 2.6, dt, true, true); return 'walk'; }
+      this._halt(dt, 8);
+      if (G.time < (this.duckT || 0) || (this.weapon === 'fists' && G.time - (G.peds.lastShotT || -99) < 2.5 && Math.hypot(G.peds.lastShotX - this.x, G.peds.lastShotZ - this.z) < 40)) return 'cower'; // shots: down
+      // standing by: turn to him, then have a look round now and then rather than stare
+      if ((this._lookT = (this._lookT || 0) - dt) <= 0) { this._lookT = rand(3, 7); this._lookY = chance(0.55) ? null : t.yaw + rand(-1.6, 1.6); }
+      const want = this._lookY == null ? Math.atan2(t.x - this.x, t.z - this.z) : this._lookY; if (Math.abs(wrapAngle(want - this.yaw)) > 0.5) this.yaw = dampAngle(this.yaw, want, 3.5, dt);
+      return this.idleAnim || 'idle';
+    }
+    const far = d > 12 ? this.runSpeed * 1.35 : d > 6 ? Math.max(this.runSpeed, ts * 1.12) : clamp(ts + (dg - 0.6) * 1.3, this.walkSpeed * 0.9, Math.max(this.runSpeed, ts * 1.05));
+    this._moveTo(gx, gz, far, dt);
+    return far > 5.6 ? 'sprint' : far > 2.7 ? 'run' : 'walk';
+  }
+  // back in his tracks: the nearest point of the player's own trail that he has not got in view
+  _catchUp(t, d) {
+    const T = G.player.trail; if (!T || t !== G.player) return false;
+    for (let i = 3; i < T.length; i++) {
+      const q = T[i], dq = Math.hypot(q.x - t.x, q.z - t.z); if (dq < 7) continue; if (dq > Math.min(28, d - 6)) break;
+      if (Math.abs(q.y - t.y) > 2.2 || G.col.pointBlocked(q.x, q.z, 0.35, q.y + 0.4, q.y + 1.6) || inView(q.x, q.y + 1, q.z) || (d < 70 && inView(this.x, this.y + 1, this.z))) continue;
+      this.x = q.x; this.z = q.z; this.y = q.y; this.vx = this.vz = 0; this._route = null; this._lostT = 0; this._way = true; return true;
+    }
+    return false;
+  }
+  _freeSeat(v) { const g = G.vehicles.geo && G.vehicles.geo[v.type], n = g && g.seats ? g.seats.length : 4; for (let s = 1; s < Math.max(2, n); s++) if (!v.passengers.some((p) => p !== this && (p.seat || 1) === s)) return s; return Math.max(1, v.passengers.length + 1); }
+  _board(v, dt) {
+    const s = this._freeSeat(v), sd = s % 2 ? -1 : 1, back = s >= 2; v.doorPos(sd, _d); if (back) { _d.x -= Math.sin(v.yaw) * 0.85; _d.z -= Math.cos(v.yaw) * 0.85; }
+    const d = Math.hypot(_d.x - this.x, _d.z - this.z), dv = Math.hypot(v.x - this.x, v.z - this.z);
+    if (this._brd > 0) { // reaching for the handle, ducking in
+      this._brd -= dt; this.vx = this.vz = 0; this.yaw = dampAngle(this.yaw, v.yaw + (sd > 0 ? -Math.PI / 2 : Math.PI / 2), 14, dt);
+      if (this._brd <= 0 || v.speed > 1.5) { this._brd = 0; this.enterVehicle(v, s); if (G.audio && dv < 25) G.audio.playAt('door', this.x, this.y + 1, this.z, 0.5); }
+      return 'enterCar';
+    }
+    // he pulls away with somebody at the door: they are aboard; left standing well behind: aboard once he slows and is not looking
+    if (v.speed > 2.5 && dv < 7) { this.enterVehicle(v, s); return 'ride'; }
+    this._lostT = dv > 26 ? (this._lostT || 0) + dt : 0;
+    if (this._lostT > 2.5 && !inView(this.x, this.y + 1, this.z)) { this._lostT = 0; this.enterVehicle(v, s); return 'ride'; }
+    if (d < 0.75 || (dv < v.hl + 1.6 && this.stateT > 9)) { this._brd = 0.62; this.ch.anim = 'enterCar'; this.ch.actionT = 0; this.ch.actionLen = 0.7; this.ch.carSide = sd; return 'enterCar'; }
+    this._navSkipV = d < 3 ? v : null; this._moveTo(_d.x, _d.z, dv > 5 ? this.runSpeed * 1.2 : this.runSpeed * 0.8, dt); return 'run';
+  }
   // true once a mover has made no headway for a couple of seconds
   _stuck(dt) {
     this.stuckT += dt; if (this.stuckT < 1.1) return false;
@@ -869,9 +963,10 @@ export class Ped {
   }
 
   update(dt, near, pdist) {
-    const ch = this.ch, P = G.player; this._near = near;
+    const ch = this.ch, P = G.player; this._near = near; this._pd = pdist;
     if (this.reloadT > 0 && this.state !== 'attack') { this.reloadT = 0; this.clip = this._clipOf(); ch.reload = undefined; this.rushing = false; this.rushT = 0; } // a fight ended from outside (police.js stands units down)
     this.stateT += dt; if (this.barkT > 0) this.barkT -= dt; if (this.diveCd > 0) this.diveCd -= dt; if (this.dodgeCd > 0) this.dodgeCd -= dt; if (this.scareT > 0) this.scareT -= dt; if (this.tackleCd > 0) this.tackleCd -= dt; if (this.panicT > 0) this.panicT -= dt;
+    if (this._in) { this._comeIn(dt); return; }
     if (this.vehicle) { const v = this.vehicle; this.x = v.x; this.y = v.y; this.z = v.z; this.yaw = v.yaw; if (!this.hidden) { ch.x = v.x - Math.sin(v.yaw) * 0.32; ch.z = v.z - Math.cos(v.yaw) * 0.32; ch.y = v.y + 0.28; ch.yaw = v.yaw; ch.anim = this.dead ? 'dead' : 'ride'; } else { ch.x = this.x; ch.z = this.z; ch.y = this.y; } if (this.dead) this.deadT += dt; return; }
     if (ch.physBusy && !this.dead) { // charphys.js owns the body: follow it, and pick the AI up again once it is back on its feet
       const r = ch.ragdollPos(); if (r) { this.x = r.x; this.z = r.z; this.y = r.y; if (r.yaw !== undefined) this.yaw = r.yaw; }
@@ -896,7 +991,7 @@ export class Ped {
     if (this.downT > 0) { this.downT -= dt; this.vx = this.vz = 0; if (this.downT <= 0) { if (ch.ragdoll) { const r = ch.ragdollPos(); this.x = r.x; this.z = r.z; this.y = M.groundHeight(this.x, this.z, this.y); ch.x = this.x; ch.z = this.z; ch.y = this.y; ch.stopRagdoll(0.4); } ch.anim = 'stagger'; ch.actionT = 0; this.stagT = 0.4; if (this.role === 'civ' && this.state !== 'attack') this.flee(P.x, P.z); } this._syncCh(); return; }
     if (this.stagT > 0) { this.stagT -= dt; this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this._integrate(dt, near); this._syncCh(); return; }
     if (this.evadeT > 0) { // diving clear
-      this.evadeT -= dt; this._moveTo(this.x + this.evx * 6, this.z + this.evz * 6, this.runSpeed * 1.3, dt); this._integrate(dt, near);
+      this.evadeT -= dt; this._moveTo(this.x + this.evx * 6, this.z + this.evz * 6, this.runSpeed * 1.3, dt, true, true); this._integrate(dt, near);
       if (!this.dead && !this.air) { if (this._roll > 0) { this._roll -= dt; ch.anim = 'roll'; } else ch.anim = 'sprint'; ch.speed = this.speed; }
       if (this.evadeT <= 0) { this._roll = 0; if (this._dodged) { const v = this._dodged; this._dodged = null; if (this.role === 'civ' && this.state !== 'attack' && this.state !== 'flee' && this.state !== 'cower') this._afterDive(v); } }
       this._syncCh(); return;
@@ -919,9 +1014,10 @@ export class Ped {
       case 'idle': { this._halt(dt); anim = this.idleAnim || 'idle'; if (this.faceYaw !== undefined && this.faceYaw !== null) this.yaw = dampAngle(this.yaw, this.faceYaw, 5, dt); if (this.faceTarget && this.afterIdle) this.yaw = dampAngle(this.yaw, Math.atan2(this.faceTarget.x - this.x, this.faceTarget.z - this.z), 6, dt);
         if (this.stateT > this.idleTime) { this.faceYaw = null; this.block = null; this.idleAnim = null; this.faceTarget = null; const then = this.afterIdle; this.afterIdle = null; if (then === 'flee') { this.flee(P.x, P.z, rand(6, 10)); this.panicT = 3; } else this.setState('walk'); } break; }
       case 'flee': { // run the open way out, away from the trouble (pednav.js), looking back now and then
+        if (near && this.stateT > 1 && this._stuck(dt)) { this.stuckN = 0; this.cower(rand(4, 8)); break; } // nowhere left to run: down in the corner
         let dx = this.x - this.fleeX, dz = this.z - this.fleeZ; const d = Math.hypot(dx, dz) || 1;
         if (near) { this.fleeHT -= dt; if (this.fleeHT <= 0) { this.fleeHT = rand(0.45, 0.8); fleeHeading(this, this.fleeX, this.fleeZ, _fh); this.fhx = _fh.x; this.fhz = _fh.z; } dx = this.fhx; dz = this.fhz; } else { dx /= d; dz /= d; }
-        this._moveTo(this.x + dx * 10, this.z + dz * 10, this.fleeWalk ? this.walkSpeed * 1.5 : this.runSpeed, dt); anim = this.fleeWalk ? 'walk' : this.panicT > 0 ? 'panic' : 'run';
+        this._moveTo(this.x + dx * 10, this.z + dz * 10, this.fleeWalk ? this.walkSpeed * 1.5 : this.runSpeed, dt, true, true); anim = this.fleeWalk ? 'walk' : this.panicT > 0 ? 'panic' : 'run';
         ch.lookAt = this.stateT < 1.2 || (this.stateT % 3.2 > 2.6) ? (this._lkp || (this._lkp = { x: 0, y: 0, z: 0 })) : null; if (ch.lookAt) { ch.lookAt.x = this.fleeX; ch.lookAt.y = this.y + 1.4; ch.lookAt.z = this.fleeZ; }
         const wc = this.wantCall && G.time - this.wantCall.t < 25 ? this.wantCall : null; // police.js: a witness who means to phone it in, once clear
         if (this.stateT > (wc ? Math.min(this.fleeTime || 10, 3.5) : this.fleeThen === 'call' ? Math.min(this.fleeTime || 10, 5) : this.fleeTime || 10) || d > 85) { this.block = null; if (wc && !this.dead) { this.wantCall = null; this.fleeThen = null; this.callCops(wc.type, wc.x, wc.z); } else if (this.fleeThen === 'call' && !this.dead) { this.fleeThen = null; this.callCops(this.alarmKind || 'shooting', this.fleeX, this.fleeZ); } else this.setState('walk'); }
@@ -939,7 +1035,7 @@ export class Ped {
         break;
       }
       case 'call': { // phoning it in: a few steps back first, then half turned away, glancing back at the scene
-        if (this.stateT < (this.callBack || 0) && pdist < 14) { const ax = this.x - P.x, az = this.z - P.z, al = Math.hypot(ax, az) || 1; this._moveTo(this.x + ax / al * 4, this.z + az / al * 4, this.walkSpeed * 1.3, dt); anim = 'walk'; }
+        if (this.stateT < (this.callBack || 0) && pdist < 14) { const ax = this.x - P.x, az = this.z - P.z, al = Math.hypot(ax, az) || 1; this._moveTo(this.x + ax / al * 4, this.z + az / al * 4, this.walkSpeed * 1.3, dt, true, true); anim = 'walk'; }
         else { this._halt(dt); anim = 'phone'; this.yaw = dampAngle(this.yaw, Math.atan2(this.callX - this.x, this.callZ - this.z) + 0.9, 3, dt); }
         if (chance(dt * 0.2) && pdist < 15) this.say(GUN_CALL[this.callKind] ? 'callCops' : pick(CALL_PLAIN));
         if (pdist < 6 && !P.inVehicle && P.ch.weapon !== 'none') { this._dropCall(); this.flee(P.x, P.z, rand(6, 10)); this.panicT = 3; this.say('flee', true); break; } // he is coming over: run
@@ -951,17 +1047,10 @@ export class Ped {
       case 'cower': { anim = 'cower'; this.vx = this.vz = 0; if (this.stateT > (this.fleeTime || 6)) { this.flee(P.x, P.z, 6); } if (chance(dt * 0.25) && pdist < 6) this.say('cower'); break; }
       case 'goto': {
         const d = this._moveTo(this.tx, this.tz, this.goRun ? this.runSpeed : this.walkSpeed, dt); anim = this.goRun ? 'run' : 'walk';
-        if (d < this.gotoTol || (this.stateT > 30)) { const cb = this.goCb; this.goCb = null; this.vx = this.vz = 0; this.setState('stand'); if (cb) cb(this); }
+        if (d < this.gotoTol || this.stateT > (this.goMax || 30)) { const cb = this.goCb; this.goCb = null; this.vx = this.vz = 0; this.setState('stand'); if (cb) cb(this); }
         break;
       }
-      case 'follow': {
-        const t = this.followTarget || P;
-        if (t.inVehicle || t.vehicle) { const v = t.vehicle; if (v && pdist < 9 && v.s.kind !== 'bike') { this.enterVehicle(v, 1); return; } }
-        const d = Math.hypot(t.x - this.x, t.z - this.z);
-        if (d > this.followDist) { this._moveTo(t.x, t.z, d > 7 ? this.runSpeed * 1.25 : this.walkSpeed * 1.6, dt); anim = d > 7 ? 'run' : 'walk'; } else { this._halt(dt); anim = this.idleAnim || 'idle'; }
-        if (d > 60 && this.persist && !G.player.remote) { const a = rand(0, TAU); this.x = t.x + Math.cos(a) * 4; this.z = t.z + Math.sin(a) * 4; this.y = M.groundHeight(this.x, this.z, t.y); }
-        break;
-      }
+      case 'follow': anim = this._follow(dt); if (this.vehicle) return; break;
       case 'attack': anim = this._attack(dt, pdist, near); break;
       case 'arrest': anim = this._arrest(dt, pdist); break;
       case 'act': {
@@ -989,7 +1078,7 @@ export class Ped {
       }
       default: break;
     }
-    this._integrate(dt, near);
+    if (this.perch) { const B = this.perch; this.x = clamp(this.x + this.vx * dt, B.x0 + 0.4, B.x1 - 0.4); this.z = clamp(this.z + this.vz * dt, B.z0 + 0.4, B.z1 - 0.4); this.y = B.y; if (this.state !== 'attack') this.vx = this.vz = 0; } else this._integrate(dt, near);
     if (this.dead || this.air) { this._syncCh(); return; }
     if (ch.anim !== 'punch' || ch.actionT > 0.35) ch.anim = anim;
     ch.speed = Math.hypot(this.vx, this.vz);
@@ -1020,7 +1109,7 @@ export class Ped {
   //   is 'faction>P', e.g. 'police>P'); return 0 / undefined for the default of 2 (3 for six or more)
   _bark(gang, cop) { return this.say(this.role === 'cop' ? cop : gang); }
   _endAttack() {
-    this.target = null; this._dropCover(); this.showWeapon(false); this.cs = null; this.squad = null;
+    this.target = null; this._dropCover(); this.showWeapon(false); this.cs = null; this.squad = null; if ((this.role === 'civ' && !this.persist && !this.guard) || (this.role === 'cop' && G.police && G.police.level === 0)) this.hostile = false; // (a street scuffle that is over is over, and an officer who has stood down is no target)
     this.rushing = false; this.rushT = 0; this.reflank = null; this.wantThrow = false; this.hasTok = false; this.blockT = 0; this.windT = 0; if (this.reloadT > 0) { this.reloadT = 0; this.clip = this._clipOf(); } this.ch.reload = undefined;
     if (this.followPlayer) this.setState('follow');
     else if (this.beat) { this.block = null; this.setState(this.leader ? 'group' : 'walk'); }
@@ -1056,6 +1145,30 @@ export class Ped {
       if (c.flanked && !c.called) { c.called = true; this._bark('gangFlank', 'copCover'); }
     }
   }
+  // ---- a gunman on a roof (perch: the roof's box and height). He works the edge that looks down on the target: steps up
+  // to it and shoots, drops back out of sight to reload or when shot at, tries another stretch of it when he sees nothing.
+  _perchFight(dt, t, d, w) {
+    const B = this.perch, ch = this.ch, now = G.time, reloading = this._reloadTick(dt); if (this.suppT > 0) this.suppT -= dt;
+    const want = Math.atan2(t.x - this.x, t.z - this.z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), I = 0.55;
+    if (this.clip === undefined) this.clip = this._clipOf();
+    if (!B.pt || now > B.until || (!this.los && now > B.try)) {
+      B.up = !(B.up && this.los) && !reloading && !(this.suppT > 0.4); B.until = now + (B.up ? rand(2.2, 4) : rand(0.9, 1.8)); B.try = now + rand(1.6, 2.6);
+      if (B.up || !B.pt) { // the stretch of parapet with the best look at him, not far from the last one
+        let bs = -1e9, b = null; for (let k = 0; k < 7; k++) {
+          const a = want + (k ? rand(-1.3, 1.3) : 0), L = 40, ex = cl(this.x + Math.sin(a) * L, B.x0 + I, B.x1 - I), ez = cl(this.z + Math.cos(a) * L, B.z0 + I, B.z1 - I);
+          const go = Math.hypot(ex - this.x, ez - this.z), m = go > 9 ? 9 / go : 1, x = this.x + (ex - this.x) * m, z = this.z + (ez - this.z) * m;
+          const sc = (canSee(x, B.y + 1.5, z, t) ? 10 : 0) - Math.hypot(x - this.x, z - this.z) * 0.35 + rand(0, 1); if (sc > bs) { bs = sc; b = { x, z }; }
+        }
+        B.pt = b;
+      }
+    }
+    const cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2, cd = Math.hypot(cx - B.pt.x, cz - B.pt.z) || 1, bk = B.up ? 0 : Math.min(1.7, cd);
+    const gx = B.pt.x + (cx - B.pt.x) / cd * bk, gz = B.pt.z + (cz - B.pt.z) / cd * bk, dx = gx - this.x, dz = gz - this.z, dd = Math.hypot(dx, dz);
+    const sp = dd > 0.2 ? Math.min(2.9, dd * 4) : 0; this.vx = damp(this.vx, sp ? dx / dd * sp : 0, 10, dt); this.vz = damp(this.vz, sp ? dz / dd * sp : 0, 10, dt);
+    this.yaw = dampAngle(this.yaw, want, 10, dt); ch.aimPitch = clamp(Math.atan2((t.y + 1.1) - (this.y + 1.4), Math.max(1, d)), -0.9, 0.6);
+    this.low = !B.up && dd < 0.5; if (B.up && dd < 0.5) this._fire(dt, t, w, want, 1, false);
+    return dd > 0.35 ? 'strafe' : this.low ? 'coverLow' : 'aim';
+  }
   _coverValid(c) {
     if (c.kind === 'veh') { const v = c.ref; if (v.removed || v.burning > 0 || v.speed > 2.5 || Math.abs(v.x - c.vx) + Math.abs(v.z - c.vz) > 0.9) return false; }
     else if (c.kind === 'prop') { if (!c.ref.alive) return false; }
@@ -1080,6 +1193,7 @@ export class Ped {
     this.losT -= dt; if (this.losT <= 0) { this.losT = 0.26 + (this.id % 5) * 0.02; this._look(t, d); }
     if (this.tactics && this.tactics.think && this.tactics.think(this, dt)) return this.tacAnim || 'aim';
     if (w.melee) { this.low = false; return this._melee(dt, t, d, w, dx, dz); }
+    if (this.perch) return this._perchFight(dt, t, d, w);
     return this._gunfight(dt, t, d, w, near);
   }
   // ---- shooting. How well a fighter shoots right now: the aim settles over the first seconds on a target, is poor on
@@ -1475,12 +1589,16 @@ export class Ped {
         this.goTo(q.x + Math.sin(q.yaw) * 0.9, q.z + Math.cos(q.yaw) * 0.9, false, (p) => { if (p.sitProp === q && q.alive) { p.idleTime = rand(15, 45); p.setState('sit'); } else { p._leaveAct(); p.block = null; p.setState('walk'); } }, 0.8);
         return; }
     }
-    if (r < 0.44 && inw.x + inw.z !== 0) { // window shopping
+    if (r < 0.39 && pdist > 11) { // in at a door: a shop, an office, home
+      const e = G.peds._streetDoor(this.x, this.z, 16, 14, 1e9);
+      if (e) { G.peds.stat.in++; const f = (p) => { p._sndDoor = 1; p.goTo(e.x + e.dirX * 0.35, e.z + e.dirZ * 0.35, false, (q) => { if (Math.hypot(q.x - G.player.x, q.z - G.player.z) > 9) q.remove = true; else { q.block = null; q.setState('walk'); } }, 0.45); }; this.goTo(e.x + e.dirX * 1.4, e.z + e.dirZ * 1.4, false, f, 0.7); return; }
+    }
+    if (r < 0.47 && inw.x + inw.z !== 0) { // window shopping
       const x = this.x + inw.x * 1.1, z = this.z + inw.z * 1.1;
       if (!G.col.pointBlocked(x, z, 0.4)) { const yaw = Math.atan2(inw.x, inw.z); this.goTo(x, z, false, (p) => p._idleAt('idle', rand(4, 9), yaw), 0.6); return; }
     }
-    if (r < 0.52) { this.say(A && (A.id === 'exec' || A.id === 'lawyer') ? 'execPhone' : 'phone'); this._idleAt('phone', rand(6, 14)); return; }
-    if (r < 0.57) { this._idleAt('smoke', rand(8, 15)); return; }
+    if (r < 0.54) { this.say(A && (A.id === 'exec' || A.id === 'lawyer') ? 'execPhone' : 'phone'); this._idleAt('phone', rand(6, 14)); return; }
+    if (r < 0.59) { this._idleAt('smoke', rand(8, 15)); return; }
     if (r < 0.63 && G.traffic && G.traffic.hail && G.traffic.hail(this)) return;
     if (pdist < 6) this.say(this.onPhone ? 'phone' : this.temper === 'hothead' && chance(0.25) ? 'insult' : this.temper === 'nosy' && chance(0.2) ? 'flirt' : A && ARCH_BARK[A.id] && chance(0.5) ? ARCH_BARK[A.id] : 'chat');
   }
@@ -1557,6 +1675,7 @@ export class Peds {
     this.squads = new Map(); this.squadT = 0; this.coverBudget = 2; this.barkAt = 0; this.scanT = 0; this.nadeT = 0; this.bodyT = 3; this._body = null;
     // crowd: target is how many ambient people should be around right now; crowdScale backs off when frames drop
     this.target = 0; this.ambientNow = 0; this.crowdScale = 1; this.slowT = 0; this.fastT = 0; this.frameN = 0; this.cullT = 0;
+    this._due = []; this._jumpT = 0; this._jumped = false; this.stat = { in: 0, out: 0 }; // reactions waiting their moment (alarm); a free hand to fill the street after a jump across town; people through street doors
     this.life = new PedLife(); G.barks = BARKS; // (tests and tools look lines up by category)
     try { G.pedProps = new PedProps(G.scene); } catch (e) { console.error('pedprops', e); }
     try { G.animals = new Animals(G.scene); } catch (e) { console.error('animals', e); }
@@ -1580,7 +1699,7 @@ export class Peds {
   clearAround(x, z, r) { for (const p of this.list.slice()) if (!p.persist && !p.vehicle && dist2(p.x, p.z, x, z) < r) this.remove(p); }
   clearAmbient() { for (const p of this.list.slice()) if (!p.persist && !p.vehicle) this.remove(p); }
   // nearby allies of an alerted guard join the fight
-  rally(src, target) { for (const p of this.list) { if (p === src || p.dead || p.faction !== src.faction || p.state === 'attack') continue; if (dist2(p.x, p.z, src.x, src.z) < 45 && (p.hostile || p.role === 'cop' || p.role === 'gang')) { p.attack(target); if (p.onAlert) { const f = p.onAlert; p.onAlert = null; f(p); } } } }
+  rally(src, target) { for (const p of this.list) { if (p === src || p.dead || p.role === 'story' || p.followPlayer || p.person || p.faction !== src.faction || p.state === 'attack') continue; if (dist2(p.x, p.z, src.x, src.z) < 45 && (p.hostile || p.role === 'cop' || p.role === 'gang')) { p.attack(target); if (p.onAlert) { const f = p.onAlert; p.onAlert = null; f(p); } } } }
   // is another fighter already using this spot?
   _claimed(x, z, self) { const L = this.list; for (let i = 0; i < L.length; i++) { const p = L[i], c = p.cover; if (!c || p === self || p.dead) continue; if (Math.abs(c.x - x) < 1.3 && Math.abs(c.z - z) < 1.3) return true; } return false; }
 
@@ -1614,13 +1733,28 @@ export class Peds {
           else if (chance(0.6)) { p.gawk(x, z, rand(4, 9), 'idle', 4.5); if (chance(0.5)) p.say(chance(0.5) ? 'dead' : 'gawk'); }
           continue;
         }
-        // gunfire and explosions: the first few scream, everyone does what their nature says (Ped._react)
-        const what = p._react(kind, x, z, d, byPlayer, source && source !== 'player' ? source : null);
-        if (what === 'flee' || what === 'hide') { if (screams < 3 && d < 30) { screams++; p.say('flee', true); } else if (chance(0.25)) p.say('flee'); }
+        // gunfire and explosions: heads snap round first; then, each in their own time (sound travels, some freeze, some are
+        // on the phone), the first few scream and everyone does what their nature says (Ped._react)
+        if (p._reactDue) { if (d < p._reactDue.d - 8) { p._reactDue.x = x; p._reactDue.z = z; p._reactDue.d = d; p._reactDue.at = Math.min(p._reactDue.at, G.time + 0.15); } continue; }
+        const late = 0.1 + d * 0.009 + Math.random() * (p.temper === 'timid' ? 0.25 : 0.5) + (p.onPhone || p.state === 'act' ? 0.25 : 0) + (kind === 'explosion' ? -0.1 : 0);
+        p._reactDue = { at: G.time + Math.max(0.05, late), kind, x, z, d, byPlayer, src: source && source !== 'player' ? source : null, scream: screams < 3 && d < 30 }; if (p._reactDue.scream) screams++;
+        this._due.push(p);
+        if (p.state !== 'act' || !p._pinned) { p.vx *= 0.3; p.vz *= 0.3; } p.ch.lookAt = p._lkp || (p._lkp = { x: 0, y: 0, z: 0 }); p._lkp.x = x; p._lkp.y = 1.4; p._lkp.z = z; p._startle = 1;
       } else if (p.guard && p.hostile && p.state === 'stand' && byPlayer && d < 55 && kind !== 'body' && kind !== 'crash') { p.attack(P); if (p.onAlert) { const f = p.onAlert; p.onAlert = null; f(p); } }
     }
     if (G.traffic && kind !== 'crash' && !(kind === 'body' && !source)) G.traffic.alarm(x, z, radius * 0.8, kind);
     if (G.police && source && source !== P && source !== 'player' && source.faction && source.faction !== 'police' && kind === 'gunfire') G.police.noteCriminal(source);
+  }
+  // the reactions put off by alarm(), as their moment comes
+  _reactions() {
+    const Q = this._due; if (!Q.length) return; const now = G.time;
+    for (let i = Q.length - 1; i >= 0; i--) {
+      const p = Q[i], r = p._reactDue; if (r && r.at > now && !p.dead && !p.removed) continue;
+      Q.splice(i, 1); p._reactDue = null; if (!r || p.dead || p.removed || p.vehicle || p.air || p.role !== 'civ' || p.state === 'scripted' || p.state === 'attack' || p.state === 'flee') continue;
+      if (p.ch.lookAt === p._lkp) p.ch.lookAt = null;
+      const what = p._react(r.kind, r.x, r.z, Math.hypot(p.x - r.x, p.z - r.z), r.byPlayer, r.src);
+      if (what === 'flee' || what === 'hide') { if (r.scream) p.say('flee', true); else if (chance(0.25)) p.say('flee'); }
+    }
   }
   onHorn(v) {
     for (const p of this.list) { if (p.dead || p.vehicle || p.role !== 'civ') continue; const dx = p.x - v.x, dz = p.z - v.z; if (dx * dx + dz * dz > 144) continue; const f = dx * Math.sin(v.yaw) + dz * Math.cos(v.yaw); if (f > 0 && (p.state === 'walk' || p.state === 'wait')) { p.avoidT = 0.9; p.avoidDir = ((dx * Math.cos(v.yaw) - dz * Math.sin(v.yaw)) > 0) ? -1 : 1; p.speedMul = 1.8; setTimeout(() => { p.speedMul = 1; }, 1500); if (chance(0.3)) p.say('horn'); } }
@@ -1690,9 +1824,22 @@ export class Peds {
     const street = P.x < -9 ? 0.6 : 3; let r = Math.random() * (tot + street); if (r < street) return null; r -= street;
     for (let i = 0; i < W.length; i += 2) { r -= W[i + 1]; if (r <= 0) return W[i]; } return null;
   }
+  // a street door near the player that people can use right now: a shop or building entrance whose room is not built
+  // (there the painted door is the whole of it), some way off
+  _streetDoor(x, z, r, dMin, dMax) {
+    const S = G.shops, P = G.player; if (!S || !S.nearby) return null;
+    const L = S.nearby(x, z, r, _doors), sh = G.inworld ? G.inworld.shells : null; let n = 0, best = null;
+    for (const e of L) {
+      if (e.poi || e.dirX === undefined) continue; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < dMin || d > dMax) continue;
+      if (sh && sh.has('s:' + e.id)) continue; if (S.isOpen && !S.isOpen(e)) continue;
+      const fx = e.x + e.dirX * 1.1, fz = e.z + e.dirZ * 1.1; if (G.col.pointBlocked(fx, fz, 0.3)) continue;
+      n++; if (Math.random() < 1 / n) best = e;
+    }
+    return best;
+  }
   _visibleSpot(x, z, fill) {
     const P = G.player, cam = G.cam, d = dist2(x, z, P.x, P.z); if (d < (fill ? 24 : 34) || d > (G.quality.lite ? 82 : 115)) return false;
-    if (fill || d >= 62) return true; const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw); return ((x - P.x) * fx + (z - P.z) * fz) / d <= 0.25;
+    if (fill) return true; if (d >= 62) return d > (G.quality.lite ? 72 : 98) || !inView(x, M.groundHeight(x, z), z); const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw); return ((x - P.x) * fx + (z - P.z) * fz) / d <= 0.25;
   }
   _spawnZone(Z, fill, hour, rain) {
     const P = G.player;
@@ -1719,9 +1866,12 @@ export class Peds {
       const side = randInt(0, 3), t = Math.random(), m = 1.9;
       let x, z;
       if (side === 0) { x = b.x0 + m + t * (b.x1 - b.x0 - 2 * m); z = b.z0 + m; } else if (side === 2) { x = b.x0 + m + t * (b.x1 - b.x0 - 2 * m); z = b.z1 - m; } else if (side === 3) { x = b.x0 + m; z = b.z0 + m + t * (b.z1 - b.z0 - 2 * m); } else { x = b.x1 - m; z = b.z0 + m + t * (b.z1 - b.z0 - 2 * m); }
-      if (!this._visibleSpot(x, z, fill)) continue;
-      if (G.col.pointBlocked(x, z, 0.4)) continue;
+      // out of a doorway onto the pavement: that is allowed to be seen
+      const door = !fill && hour > 6 && hour < 23 && chance(0.45) ? this._streetDoor(P.x, P.z, G.quality.lite ? 60 : 85, 20, 95) : null;
+      if (door) { x = door.x + door.dirX * 0.5; z = door.z + door.dirZ * 0.5; if (this.crowd.near(x, z, 1.4).length) continue; }
+      else { if (!this._visibleSpot(x, z, fill)) continue; if (G.col.pointBlocked(x, z, 0.4)) continue; }
       const dist = b.district.id;
+      if (door) { const p = this.spawn({ x, z, role: 'civ', state: 'walk', arch: pickArch(dist, hour, rain, 'street', (A) => !A.jog && !A.dog, true) }); p.yaw = p.ch.yaw = Math.atan2(door.dirX, door.dirZ); this.stat.out++; p.goTo(door.x + door.dirX * 2.2, door.z + door.dirZ * 2.2, false, (q) => { if (chance(0.2)) q._idleAt(chance(0.5) ? 'phone' : 'idle', rand(2, 5)); else { q.block = null; q.setState('walk'); } }, 0.7); return p; }
       const o = { x, z, role: 'civ', state: 'walk' };
       const r = Math.random();
       if (dist === 'NARROWS' && r < 0.1) { o.kind = 'poor'; o.arch = ARCH.corner; o.noHold = true; o.weapon = gangWeapon('street', chance(0.45) ? 'pistol' : chance(0.5) ? 'knife' : 'bat'); o.aggression = rand(0.55, 1); o.courage = 1; o.cash = randInt(60, 220); }
@@ -1924,7 +2074,9 @@ export class Peds {
     this.bodyT -= dt; if (this.bodyT <= 0) { this.bodyT = 3; this._bodies(); }
     this.panicT2 = (this.panicT2 || 0) - dt; if (this.panicT2 <= 0) { this.panicT2 = 0.4; this._panicSpread(); }
     if (this.brawl) this._brawl(dt);
+    if (this._due.length) this._reactions();
     // population control: how busy this part of the city is at this hour, in this weather
+    if ((P.x - (this._px ?? 1e9)) ** 2 + (P.z - (this._pz ?? 1e9)) ** 2 > 3600) this._jumped = true; this._px = P.x; this._pz = P.z;
     this.frameN++; this.spawnT -= dt;
     let ambient = 0; for (const p of L) if (!p.persist && !p.vehicle) ambient++; this.ambientNow = ambient;
     { const hour = G.sky ? G.sky.hour : 12, rain = G.sky ? G.sky.w.rain : 0, d = M.districtAt(P.x, P.z), did = d ? d.id : '';
@@ -1937,7 +2089,9 @@ export class Peds {
       this.target = P.remote ? 0 : Math.max(2, Math.round(this.ambientCap * dens * this.crowdScale)); }
     if (this.enabled && this.spawnT <= 0 && !P.remote) {
       this.spawnT = 0.25;
-      const reserve = Math.max(0, Math.round(this.target * 0.3) - (this.life ? this.life.count : 0)), want = this.target - reserve, fill = ambient < this.target * 0.35;
+      const reserve = Math.max(0, Math.round(this.target * 0.3) - (this.life ? this.life.count : 0)), want = this.target - reserve, fill = ambient < this.target * 0.35 && !!G.hud && G.hud.fadeV > 0.6;
+      // just put down in another part of town: its street is peopled there and then, not a few at a time in plain sight
+      if (this._jumped) { this._jumped = false; this._jumpT = G.time + 0.05; for (let k = 0, n = Math.min(26, Math.round(want * 0.85) - ambient); k < n; k++) this._spawnAmbient(true); }
       const per = Math.max(1, Math.min(4, Math.round(this.ambientCap / 38)));
       for (let k = 0; k < per && ambient + k < want; k++) this._spawnAmbient(fill);
       if (ambient > this.target * 1.3 + 4) { this.cullT -= 0.25; if (this.cullT <= 0) { this.cullT = 1; this._cull(); } }
@@ -1945,7 +2099,7 @@ export class Peds {
     this._crowdAuto(dt);
     if (this.life) { try { this.life.update(dt); } catch (e) { if ((G.errCount = (G.errCount || 0) + 1) < 20) console.error(e); } }
     const cyaw = G.cam ? G.cam.yaw : 0, fx = Math.sin(cyaw), fz = Math.cos(cyaw);
-    this.crowd.build(L, P.x, P.z, 80);
+    this.crowd.build(L, P.x, P.z, 80); pathTick();
     const CP = G.chars && G.chars.phys; if (CP && !CP.onVehicleImpact) { const byCh = this._byCh || (this._byCh = new WeakMap()); CP.onVehicleImpact = (v, e) => { let p = byCh.get(e.ch); if (!p) { p = this.list.find((q) => q.ch === e.ch); if (p) byCh.set(e.ch, p); } if (p && !p.removed) p._ragCarHit(v, e.speed); }; }
     const QL = G.quality, goneB = QL.pedGone ? QL.pedGone[0] : 95, goneA = QL.pedGone ? QL.pedGone[1] : 150, lod2 = QL.lite ? 28 : 45, lod4 = QL.lite ? 52 : 75; // (Lite: a smaller bubble of ambient people, lite.js)
     for (let i = L.length - 1; i >= 0; i--) {
@@ -1959,7 +2113,7 @@ export class Peds {
       // simulation LOD: calm people far away think less often
       let n = 1; if (!p.persist && !p.vehicle && p.role !== 'cop' && (p.state in CALM || p.state === 'flee') && !p.air && !(p.evadeT > 0) && !(p.stagT > 0) && !(p.downT > 0)) n = d > lod4 ? 4 : d > lod2 ? 2 : 1;
       if (n > 1) { p._simAcc = (p._simAcc || 0) + dt; if ((this.frameN + p.id) % n) continue; const sdt = Math.min(0.3, p._simAcc); p._simAcc = 0; p.update(sdt, d < 75, d); }
-      else { p._simAcc = 0; p.update(dt, d < 75, d); }
+      else { p._simAcc = 0; p.update(dt, d < 75 || (p.persist && d < 170), d); }
     }
   }
 }

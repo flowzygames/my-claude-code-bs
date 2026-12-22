@@ -527,9 +527,10 @@ export function defineAct2(S) {
       const up = m.failIf(() => { m.meter('UPLOAD', 1 - Math.max(0, m.timeLeft()) / 40, '#7ad0ff'); return false; }, '');
       await m.until(() => m.timeLeft() <= 0);
       m.timer(null); wv.stop(); m.clearFail(leftT); m.clearFail(up); m.meter(null);
+      await m.fade(1, 0.4); // (behind the black, not before it: they used to drop dead together in front of you)
       for (const u of wv.units) for (const e of u.crew) if (!e.dead) e.damage(9999, null, 'hit');
       for (const e of guards) if (!e.dead) { e.damage(9999, null, 'hit'); }
-      await m.fade(1, 0.4); G.interiors.leave(true, true);
+      G.interiors.leave(true, true);
       // Lang: upstairs, on her own floor, with the city at her back
       await onSet(m, 'exec', mp, async (I2, X, Z) => {
         for (const p of G.interiors.npcs) if (!p.removed) G.peds.remove(p);

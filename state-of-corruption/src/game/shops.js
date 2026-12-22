@@ -400,7 +400,7 @@ export class Shops {
     const P = G.player, I = this.cur;
     if (I && I.shell) {
       const s = I.shell; if (s.dead) { this.leave(true, true); return; }
-      if (!this.inside && !(this._walk && this._walk.I === I)) { const f = s.plan.front, b = s.plan.back; const d = Math.min(Math.hypot(P.x - f.x, P.z - f.z), b ? Math.hypot(P.x - b.ex, P.z - b.ez) : 1e9); if (d > 24 || P.dead) { this.leave(true, true, I.lastVia || 'front'); } }
+      if (!this.inside && !(this._walk && this._walk.I === I)) { const f = s.plan.front, b = s.plan.back; const d = Math.min(Math.hypot(P.x - f.x, P.z - f.z), b ? Math.hypot(P.x - b.ex, P.z - b.ez) : 1e9); if (d > 32 || P.dead) { this.leave(true, true, I.lastVia || 'front'); } }
     }
   }
   _pickActive() {

@@ -14,7 +14,9 @@
 import * as THREE from 'three';
 import { G } from '../g.js';
 import { dist2, clamp, rand } from '../util.js';
-import { groundHeight } from '../world/map.js';
+import * as M from '../world/map.js';
+import { inView } from '../entities/traffic.js';
+const { groundHeight } = M;
 import { at, look as castLook, opening } from './storykit.js';
 
 export const hourNow = () => (G.sky && G.sky.hour != null ? G.sky.hour : 12);
@@ -109,6 +111,12 @@ export class People {
   _look(d) { return typeof d.look === 'object' && d.look ? d.look : castLook(lookIdOf(d)) || undefined; }
 
   // ---- spawning a scene: the person, what they are leaning on, who is with them
+  // people turn up where nobody is looking: far off, out of view, behind a black screen (or, when he stands there staring
+  // at the very spot, after a while anyway)
+  _unseen(o, sp, dd) {
+    if (dd > 72 || (G.hud && G.hud.fadeV > 0.6) || !inView(sp.x, M.groundHeight(sp.x, sp.z), sp.z, 120)) { o._stare = 0; return true; }
+    o._stare = (o._stare || 0) + (G.dt || 0.016); if (o._stare > 7) { o._stare = 0; return true; } return false;
+  }
   _spawnScene(owner, d, poi, scenes, lookId) {
     const sc = sceneFor(scenes), sp = spotOf(poi, sc);
     owner.scene = sc; owner.spot = sp; owner.hourKey = scenes.indexOf(sc);
@@ -254,7 +262,7 @@ export class People {
         if (live && free && dd < (d.place.r || 30) && !this.trouble()) this.begin(s);
         continue;
       }
-      if (live && free && dd < 115 && !s.ped && !this._taken(s.lookId, s)) { this._spawnScene(s, d, d.poi, d.scenes, s.lookId); s.armed = dd > (d.r || 8.5) + 3; }
+      if (live && free && dd < 115 && !s.ped && !this._taken(s.lookId, s) && this._unseen(s, sp, dd)) { this._spawnScene(s, d, d.poi, d.scenes, s.lookId); s.armed = dd > (d.r || 8.5) + 3; }
       else if (s.ped && (!live || dd > 150 || P.remote) && !busy) this._clearScene(s);
       else if (s.ped && dd > 90 && sceneFor(d.scenes, h) !== s.scene) this._clearScene(s); // their hours changed while nobody was looking
       if (s.ped) { s.rec.x = s.ped.x; s.rec.z = s.ped.z; } else { s.rec.x = sp.x; s.rec.z = sp.z; }
@@ -264,7 +272,7 @@ export class People {
     for (const c of this.cast) {
       if (c.talking) continue;
       const want = free && c.when(), sc = c.ped ? c.scene : sceneFor(c.scenes, h), sp = c.ped ? c.spot : spotOf(c.poi, sc), dd = dist2(P.x, P.z, sp.x, sp.z);
-      if (want && dd < 90 && !c.ped && !this._taken(c.id, c)) { this._spawnScene(c, c, c.poi, c.scenes, c.id); c.visit = false; }
+      if (want && dd < 90 && !c.ped && !this._taken(c.id, c) && this._unseen(c, sp, dd)) { this._spawnScene(c, c, c.poi, c.scenes, c.id); c.visit = false; }
       else if (c.ped && (!want || dd > 120) && !busy) { this._clearScene(c); if (c.rec) { G.markers.remove(c.rec); c.rec = null; } }
       if (c.gulls) c.gulls.update(dt, (q) => dist2(q.x, q.z, P.x, P.z) < (P.inVehicle ? 9 : 3.6));
       if (!c.ped || !free) continue;

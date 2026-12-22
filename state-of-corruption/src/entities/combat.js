@@ -494,7 +494,7 @@ export class Combat {
     const occ = []; if (v.driver && v.driver !== 'player') occ.push(v.driver); if (v.passengers) for (const p of v.passengers) occ.push(p);
     if (v.driver === 'player' || v === G.player.vehicle) { if (by !== G.player && Math.random() < 0.35) G.player.damage(dmg * 0.5, by, 'bullet'); return; }
     if (y < v.y + 0.35 || y > v.y + v.s.H * 0.95) return;
-    for (const p of occ) if (!p.dead && Math.random() < 0.6) { p.damage(dmg, by, 'bullet', dx, dz); if (G.particles) G.particles.burst('blood', x, y, z, 2, 1.5); break; }
+    for (const p of occ) if (!p.dead && typeof p.damage === 'function' && Math.random() < 0.6) { p.damage(dmg, by, 'bullet', dx, dz); if (G.particles) G.particles.burst('blood', x, y, z, 2, 1.5); break; }
   }
   _surface(r, x, y, z) {
     if (r.ground) { const s = surfaceAt(x, z); return s === 4 || y < WATER_Y + 0.05 ? 'water' : s === 2 || s === 3 ? 'dirt' : 'concrete'; }
@@ -561,7 +561,7 @@ export class Combat {
     v.damage(dmg * 1.1 * ((v.tune && v.tune.armour) ?? 1), by, true); v.wake(); if (by) v.lastHitBy = by; // mod-shop armour multiplier
     const surf = this.dest.bullet(v, x, y, z, dmg, w, by, glass);
     const d = v.driver; // rounds reach the driver through the glass
-    if (d && d !== 'player' && y > v.y + v.s.H * 0.55 && Math.random() < 0.45) { d.damage(dmg * 0.9, by === 'player' ? G.player : null, 'bullet', dx, dz); }
+    if (d && d !== 'player' && typeof d.damage === 'function' && y > v.y + v.s.H * 0.55 && Math.random() < 0.45) { d.damage(dmg * 0.9, by === 'player' ? G.player : null, 'bullet', dx, dz); }
     if (v.ai && v.ai.onShot) v.ai.onShot(by);
     if (by === 'player' && v.owner === 'police' && G.police) G.police.crime('shootCop', v.x, v.z);
     if (v.wd && v.wd.leak > 0 && !v.wd.tankFire && Math.random() < 0.18) this.dest.igniteTank(v); // sparks near spilled fuel
