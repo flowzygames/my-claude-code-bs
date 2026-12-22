@@ -235,7 +235,8 @@ export function defineAct3(S) {
       }
       // hangar
       const hx = hg.inside.x, hz = hg.inside.z;
-      const danny = cast(m, 'danny', hx - 12, hz - 12, 0, { anim: 'tied' }); danny.setState('scripted'); danny.idleAnim = 'tied';
+      // (the open floor at the back, past the jet's nose: by the boarding stairs the talk played inside the wing)
+      const danny = cast(m, 'danny', hx + 2, hz - 19, 0, { anim: 'tied' }); danny.setState('scripted'); danny.idleAnim = 'tied';
       const HE = [];
       if (m.before(3)) {
       for (const [ox, oz, w] of [[-20, 30, 'rifle'], [18, 32, 'smg'], [0, 40, 'pistol'], [-30, 44, 'smg'], [30, 46, 'rifle'], [-10, 8, 'shotgun'], [12, 6, 'smg'], [22, -6, 'pistol'], [-22, -4, 'rifle'], [0, -10, 'smg'], [-16, 52, 'pistol'], [14, 56, 'pistol']]) { const e = m.enemy(hx + ox, hz + oz, 'hale', w, { accuracy: 0.42 }); e.alertRange = 55; HE.push(e); }
@@ -270,12 +271,13 @@ export function defineAct3(S) {
       await m.say('VINCENT', 'I got your letter. Can you walk?', { ch: P.ch });
       if (danny.ch) danny.ch.lookAt = null;
       danny.setState('stand'); m.pose(danny, 'idle'); m.pose(P, 'idle'); face(danny, P);
+      m.frame('cu', danny, P, { dur: 5, push: 0.06 });
       await m.say('DANNY', 'I can run. Vin, listen. Before anything else, I have to', { ch: danny.ch });
-      const sx = danny.x + 6.5, sz = danny.z + 8.5;
-      const saint = cast(m, 'saint', sx, sz + 9, Math.PI), g1 = m.enemy(sx - 2.2, sz + 10.5, 'hale', 'smg', { hostile: false, guard: false, health: 140 }), g2 = m.enemy(sx + 2.4, sz + 10.8, 'hale', 'shotgun', { hostile: false, guard: false, health: 140 });
+      const sx = danny.x + 7, sz = danny.z + 1.6, ox = danny.x + 9.2, oz = danny.z + 13; // he comes in between the jet's nose and the crates
+      const saint = cast(m, 'saint', ox, oz, Math.PI), g1 = m.enemy(ox - 1.4, oz + 2.4, 'hale', 'smg', { hostile: false, guard: false, health: 140 }), g2 = m.enemy(ox + 1.3, oz + 2.8, 'hale', 'shotgun', { hostile: false, guard: false, health: 140 });
       g1.alertRange = g2.alertRange = 0; g1.invincible = g2.invincible = true;
-      const sw = m.walk(saint, sx, sz, { timeout: 8 }); g1.goTo(sx - 2.2, sz + 2, false, null, 0.6); g2.goTo(sx + 2.4, sz + 2.4, false, null, 0.6);
-      m.shot({ x: danny.x - 1.5, y: 1.3, z: danny.z - 2.2 }, { x: sx, y: 1.5, z: sz + 10 }, { toLook: { x: sx, y: 1.5, z: sz }, dur: 6, fov: 34, sway: 0.5 }); sting('hit');
+      const sw = m.walk(saint, sx, sz, { timeout: 8 }); g1.goTo(sx + 2.6, sz - 1.9, false, null, 0.6); g2.goTo(sx + 2.2, sz + 2.6, false, null, 0.6);
+      m.shot({ x: danny.x + 1.6, y: 1.35, z: danny.z - 1.7 }, { x: ox, y: 1.5, z: oz }, { toLook: { x: sx, y: 1.5, z: sz }, dur: 6, fov: 34, sway: 0.5 }); sting('hit');
       await m.say('SAINT', 'Let him finish, Vincent. He has been rehearsing it for five years.', { ch: saint.ch });
       await sw; face(saint, P); face(P, saint); face(danny, saint);
       await m.talk({ VINCENT: P, SAINT: saint, DANNY: danny }, [
@@ -293,11 +295,11 @@ export function defineAct3(S) {
         ['SAINT', 'I kept him alive. Lang wanted her money and a shallow grave. I am the only reason there is a jet.', { shot: 'cu', to: 'VINCENT', expr: 'angry' }],
         ['SAINT', 'Take him. Go on. Take your brother home, and look at him across a table. Then come and see me, and tell me who your family is.', { shot: 'low', to: 'VINCENT', expr: 'neutral' }],
       ], { face: false });
-      m.shot({ x: sx + 5, y: 1.4, z: sz - 3 }, { x: sx, y: 1.5, z: sz }, { toLook: { x: sx, y: 1.5, z: sz + 12 }, dur: 5, fov: 38, sway: 0.5 });
-      m.walk(saint, sx, sz + 16, { wait: false, timeout: 9, then: () => { if (!saint.removed) G.peds.remove(saint); } });
+      m.shot({ x: sx - 3.6, y: 1.4, z: sz - 3 }, { x: sx, y: 1.5, z: sz }, { toLook: { x: ox, y: 1.5, z: oz }, dur: 5, fov: 38, sway: 0.5 });
+      m.walk(saint, ox, oz, { wait: false, timeout: 9 });
       await m.say('SAINT', 'Deke. Let them run a little. Then bring me the accountant.', { ch: saint.ch });
       m.cine(false);
-      if (!saint.removed) saint.goTo(sx, sz + 30, true, (p) => p.exitOut(), 2);
+      if (!saint.removed) saint.goTo(ox + 1, oz + 34, true, (p) => p.exitOut(), 2);
       for (const g of [g1, g2]) { g.invincible = false; g.hostile = true; g.attack(P); }
       danny.invincible = false; danny.health = danny.maxHealth = 400;
       m.failIf(() => danny.dead, 'Danny was killed.');

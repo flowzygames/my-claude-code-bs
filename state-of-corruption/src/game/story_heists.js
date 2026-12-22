@@ -968,10 +968,10 @@ function defineSafeDeposit(S) {
         const gain = ((d < 16 ? 0.24 : 0) + (behind > 0 && behind < 30 && lat < 4 ? 0.1 * (1 - behind / 30) : 0)) * (v.speed < 2.5 ? 0.35 : 1);
         sus = gain > 0 ? Math.min(1, sus + gain * G.dt) : Math.max(0, sus - 0.07 * G.dt);
         if (d > 120) far += G.dt; else far = Math.max(0, far - G.dt * 2);
-        m.meter(d > 95 ? 'LOSING HIM' : 'FISK\'S SUSPICION', d > 95 ? Math.min(1, far / 7) : sus, d > 95 ? '#7ad0ff' : sus > 0.6 ? '#ff5a3a' : '#ffd23d', sus > 0.6 || d > 95);
-        return arrived || dist2(v.x, v.z, dest.x, dest.z) < 8 || sus >= 1 || far > 8;
+        m.meter(d > 95 ? 'LOSING HIM' : 'FISK\'S SUSPICION', d > 95 ? Math.min(1, far / 11) : sus, d > 95 ? '#7ad0ff' : sus > 0.6 ? '#ff5a3a' : '#ffd23d', sus > 0.6 || d > 95);
+        return arrived || dist2(v.x, v.z, dest.x, dest.z) < 8 || sus >= 1 || far > 12;
       });
-      if (sus >= 1) m.fail('Fisk made you.'); if (far > 8) m.fail('You lost Fisk.');
+      if (sus >= 1) m.fail('Fisk made you.'); if (far > 12) m.fail('You lost Fisk.');
       m.meter(null); m.unblip(b); m.stopChatter();
       m.checkpoint(3, 'Dot\'s Coffee');
       }
@@ -997,12 +997,12 @@ function defineSafeDeposit(S) {
       const sn = stealth(m, [{ ped: goon, yaw: cf.faceYaw - Math.PI / 2 }], { range: 11, half: 0.6, onSpotted: () => m.radio('THUG', 'Deke! Deke, that\'s the wheelman! Right there!', null) });
       const nearT = at(cf, 6.2, 9.5);
       await reach(m, nearT, { r: 3.5, text: 'Get within <b>cloning range</b> of Fisk\'s table. Keep out of sight of Deke\'s man.', onFoot: true, as: 'spot' });
-      let k = 0;
+      let k = 0; const R = 11; // (all of the spot he is sent to is in range)
       m.objective('Stay close while the cloner copies <u>Fisk\'s</u> phone.');
       await m.until(() => {
         const d = dist2(P.x, P.z, fisk.x, fisk.z);
-        if (d < 9 && !sn.spotted) k = Math.min(1, k + G.dt * (G.timeScale ?? 1) / 20); else if (d >= 9) k = Math.max(0, k - G.dt * 0.05);
-        m.meter(d < 9 ? 'CLONING' : 'OUT OF RANGE', k, d < 9 ? '#7ad0ff' : '#ff5a3a', d >= 9);
+        if (d < R && !sn.spotted) k = Math.min(1, k + G.dt * (G.timeScale ?? 1) / 20); else if (d >= R) k = Math.max(0, k - G.dt * 0.05);
+        m.meter(d < R ? 'CLONING' : 'OUT OF RANGE', k, d < R ? '#7ad0ff' : '#ff5a3a', d >= R);
         return k >= 1 || sn.spotted;
       });
       m.meter(null); sn.stop();

@@ -4,6 +4,7 @@ import { POI } from '../world/map.js';
 import * as M from '../world/map.js';
 import { dist2, rand, randInt, pick, chance, clamp, fmtTime, TAU } from '../util.js';
 import { Driver } from '../entities/traffic.js';
+import { racePace } from './storykit.js';
 
 const at = (p, fwd = 0, side = 0) => ({ x: p.front.x + p.dir.x * fwd + p.dir.z * side, z: p.front.z + p.dir.z * fwd - p.dir.x * side });
 // a random sidewalk-ish spot next to a road node
@@ -119,10 +120,11 @@ export class Activities {
       P.controlLocked = true; car.handbrake = true;
       for (const n of ['3', '2', '1']) { G.hud.bigMessage(n, '', '#ffd23d', 0.9); if (G.audio) G.audio.play('tick', 0.8); await m.wait(0.9); }
       G.hud.bigMessage('GO!', rc.name, '#9fe38a', 1.6); if (G.audio) G.audio.play('checkpoint', 0.8); P.controlLocked = false;
-      rivals.forEach((r, i) => { r.drv.haltT = 0; r.drv.setRoute(pts.map((q) => ({ x: q.x, z: q.z })), [30, 33, 35][i] * (0.92 + Math.min(0.14, G.economy.level() * 0.02))); r.drv.ignoreTraffic = true; });
-      m.failIf(() => P.vehicle !== car, 'You left your car.'); m.failIf(() => car.dead, 'Your car is wrecked.');
-      let place = 1; const t0 = G.time;
+      rivals.forEach((r, i) => { r.speed = [30, 33, 35][i] * (0.92 + Math.min(0.14, G.economy.level() * 0.02)); r.drv.haltT = 0; r.drv.setRoute(pts.map((q) => ({ x: q.x, z: q.z })), r.speed); r.drv.ignoreTraffic = true; });
+      m.leash(() => (P.vehicle === car ? 0 : 12 + Math.hypot(P.x - car.x, P.z - car.z)), 11, 'You left your car.', 'Get back in your <b>car</b>.', 6); m.failIf(() => car.dead, 'Your car is wrecked.');
+      let place = 1, at = 0; const t0 = G.time; racePace(m, rivals, rc.cps, () => at);
       for (let i = 0; i < rc.cps.length; i++) {
+        at = i;
         const c = rc.cps[i], last = i === rc.cps.length - 1;
         const b = m.blip({ x: c[0], z: c[1] }, 'race', '', true), mk = m.marker({ x: c[0], z: c[1], r: 9, color: last ? 0x9fe38a : 0xff9a3d, style: 'pillar', inVehicle: 'only' });
         await m.until(() => {

@@ -85,7 +85,7 @@ export function defineAct2(S) {
           m.meter((d > 95 ? 'LOSING HIM' : 'PRUITT\'S SUSPICION') + ' · ' + Math.round(d) + ' M', d > 95 ? Math.min(1, far / 7) : sus, d > 95 ? '#7ad0ff' : sus > 0.6 ? '#ff5a3a' : '#ffd23d', sus > 0.6 || d > 95);
           if (sus > 0.55 && warned < 1) { warned = 1; m.banter([['OKAFOR', 'He is looking in his mirror, Cross. Back off.', { fx: 'phone' }]]); }
           if (sus < 0.2 && warned === 1) warned = 0;
-          if (sus >= 1) m.fail('Pruitt spotted the tail.'); if (far > 7) m.fail('You lost Pruitt.');
+          if (sus >= 1) m.fail('Pruitt spotted the tail.'); if (far > 11) m.fail('You lost Pruitt.');
           if (G.police.level > 0) m.fail('You drew police attention.');
           return arrived;
         });

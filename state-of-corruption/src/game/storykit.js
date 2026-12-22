@@ -282,6 +282,18 @@ export function scriptedCops(m, n, behind = 60) {
   return { list, stop() { m.clearFail(keep); for (const c of list) { c.drv.halt(99999); c.v.siren = false; } }, remove() { m.clearFail(keep); for (const c of list) { if (!c.v.removed) G.vehicles.removeVehicle(c.v); if (!c.ped.removed) G.peds.remove(c.ped); } } };
 }
 
+// Rivals race the player, not the clock: somebody well ahead eases off until he is caught up with, somebody behind finds
+// a little more, and nobody runs away while a scene has the player's hands off the wheel. rivals: [{ v, drv, cp, done, speed }]
+export function racePace(m, rivals, cps, at) {
+  const P = m.P, X = (c) => c[0], Z = (c) => c[1], n = cps.length, legs = [0]; for (let i = n - 1; i > 0; i--) legs.unshift(legs[0] + dist2(X(cps[i]), Z(cps[i]), X(cps[i - 1]), Z(cps[i - 1])));
+  const left = (x, z, i) => (i >= n ? 0 : dist2(x, z, X(cps[i]), Z(cps[i])) + legs[i]);
+  return m.failIf(() => {
+    const mine = left(P.x, P.z, at());
+    for (const r of rivals) if (!r.done) { const up = mine - left(r.v.x, r.v.z, r.cp); r.up = up; r.drv.maxSpeed = r.speed * (up > 30 ? 1 - 0.42 * Math.min(1, (up - 30) / 170) : up < -60 ? 1.06 : 1) * (m.cineOn ? 0.7 : 1); }
+    return false;
+  });
+}
+
 // Point-to-point race through checkpoints against AI drivers. Returns the player's finishing place (1 = won).
 export async function race(m, car, o) {
   const P = m.P, cps = o.cps, st = o.start, fx = Math.sin(st.yaw), fz = Math.cos(st.yaw), lx = fz, lz = -fx;
@@ -296,10 +308,11 @@ export async function race(m, car, o) {
   for (const n of ['3', '2', '1']) { G.hud.bigMessage(n, '', '#ffd23d', 0.9); if (G.audio) G.audio.play('tick', 0.8); await m.wait(0.9); }
   G.hud.bigMessage('GO!', o.name || '', '#9fe38a', 1.6); if (G.audio) G.audio.play('checkpoint', 0.8); P.controlLocked = false; car.handbrake = false;
   for (const r of rivals) { r.drv.haltT = 0; r.drv.setRoute(pts.map((q) => ({ x: q.x, z: q.z })), r.speed); r.drv.ignoreTraffic = true; }
-  const f1 = m.failIf(() => P.vehicle !== car && dist2(P.x, P.z, car.x, car.z) > 12, 'You left your car.'), f2 = m.failIf(() => car.dead || car.exploded, 'Your car is wrecked.');
-  let place = 1; const t0 = G.time;
+  const f1 = m.leash(() => (P.vehicle === car ? 0 : dist2(P.x, P.z, car.x, car.z)), 12, 'You left your car.', 'Get back in your <b>car</b>.', 6), f2 = m.failIf(() => car.dead || car.exploded, 'Your car is wrecked.');
+  let place = 1, at = 0; const t0 = G.time;
+  const f3 = racePace(m, rivals, cps, () => at);
   for (let i = 0; i < cps.length; i++) {
-    const c = cps[i], last = i === cps.length - 1;
+    const c = cps[i], last = i === cps.length - 1; at = i;
     // a race gate across the road: two flare posts and a dashed line, square to the way the race comes in
     const pv = i > 0 ? cps[i - 1] : [st.x, st.z], gy = Math.atan2(c[0] - pv[0], c[1] - pv[1]);
     const b = m.blip({ x: c[0], z: c[1] }, 'race', '', true), mk = m.marker({ x: c[0], z: c[1], r: 10, color: last ? 0x9fe38a : 0xff9a3d, style: 'gate', yaw: gy, inVehicle: 'only' });
@@ -314,7 +327,7 @@ export async function race(m, car, o) {
   }
   place = 1 + rivals.filter((r) => r.done).length;
   for (const r of rivals) r.drv.halt(99999);
-  m.clearFail(f1); m.clearFail(f2);
+  m.clearFail(f1); m.clearFail(f2); m.clearFail(f3);
   return { place, rivals };
 }
 

@@ -519,8 +519,8 @@ function defineLowTide(S) {
       const b = m.blip(cur.v, 'target', 'Courier', false); let far = 0, close = 0;
       m.objective('Tail the <u>courier</u> to the quay. Keep your distance.');
       let stuck = 0;
-      await m.until(() => { if (cur.v.speed < 0.6) stuck += G.dt; else stuck = 0; if (stuck > 10) { stuck = 0; cur.drv.haltT = 0; if (!cur.drv.driveTo(Q.x - 18, Q.z, 15, () => { arrived = true; })) arrived = true; } const d = dist2(P.x, P.z, cur.v.x, cur.v.z); if (d < 14) close += G.dt; else close = Math.max(0, close - G.dt); if (d > 120) far += G.dt; else far = Math.max(0, far - G.dt * 2); m.meter(d > 95 ? 'LOSING HIM' : 'TOO CLOSE', d > 95 ? Math.min(1, far / 7) : Math.min(1, close / 5), d > 95 ? '#7ad0ff' : '#ff5a3a', close > 2 || d > 95); return arrived || dist2(cur.v.x, cur.v.z, Q.x - 18, Q.z) < 10 || close > 5 || far > 8; });
-      if (close > 5) m.fail('The courier made you.'); if (far > 8) m.fail('You lost the courier.');
+      await m.until(() => { if (cur.v.speed < 0.6) stuck += G.dt; else stuck = 0; if (stuck > 10) { stuck = 0; cur.drv.haltT = 0; if (!cur.drv.driveTo(Q.x - 18, Q.z, 15, () => { arrived = true; })) arrived = true; } const d = dist2(P.x, P.z, cur.v.x, cur.v.z); if (d < 14) close += G.dt; else close = Math.max(0, close - G.dt); if (d > 120) far += G.dt; else far = Math.max(0, far - G.dt * 2); m.meter(d > 95 ? 'LOSING HIM' : 'TOO CLOSE', d > 95 ? Math.min(1, far / 11) : Math.min(1, close / 5), d > 95 ? '#7ad0ff' : '#ff5a3a', close > 2 || d > 95); return arrived || dist2(cur.v.x, cur.v.z, Q.x - 18, Q.z) < 10 || close > 5 || far > 12; });
+      if (close > 5) m.fail('The courier made you.'); if (far > 12) m.fail('You lost the courier.');
       m.meter(null); m.unblip(b); cur.drv.halt(99999);
       // the quay: a vantage point by the crane, a long lens, and a face
       const hm = m.ped({ x: Q.x - 14, z: Q.z + 3, yaw: -Math.PI / 2, kind: 'worker', role: 'story', name: 'Harbour man', invincible: true, anim: 'smoke' });
