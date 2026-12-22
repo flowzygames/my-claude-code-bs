@@ -460,7 +460,7 @@ export function defineAct1(S) {
         m.cine(true);
         m.shot({ x: unit.x + st.dir.x * 3 - st.dir.z * 2, y: 1.5, z: unit.z + st.dir.z * 3 + st.dir.x * 2 }, { x: u1.v.x, y: 1.0, z: u1.v.z }, { lookEnt: u1.v, lookH: 1.0, dur: 3, fov: 30, sway: 1.0, light: null });
         await m.wait(1.6);
-        if (roof.length) { const r0 = roof[0]; m.shot({ x: P.x + st.dir.x * 1.5, y: P.y + 1.2, z: P.z + st.dir.z * 1.5 }, { x: r0.x, y: r0.y + 1.4, z: r0.z }, { dur: 2.5, fov: 22, sway: 1.1, light: null }); await m.say('THUG', 'That\'s him! Saint wants the laptop, and he wants him breathing! Mostly!', { ch: r0.ch }); }
+        if (roof.length) { const r0 = roof[0]; m.shot({ x: P.x + st.dir.x * 1.5, y: P.y + 1.2, z: P.z + st.dir.z * 1.5 }, { x: r0.x, y: r0.y + 1.4, z: r0.z }, { lookEnt: r0, lookH: 1.2, dur: 2.5, fov: 30, sway: 1.1, light: null }); await m.say('THUG', 'That\'s him! Saint wants the laptop, and he wants him breathing! Mostly!', { ch: r0.ch }); }
         m.cine(false);
         m.banter([['VINCENT', 'Somebody paid a lot of men to sit on one storage unit.']]);
         const all = [...u1.crew, ...u2.crew, ...roof];

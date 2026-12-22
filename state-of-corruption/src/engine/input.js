@@ -223,7 +223,8 @@ export class Input {
   dpadMap(ctx = this.padCtx) {
     if (ctx === 'car') { const job = G.activities && G.activities.subAvailable && G.activities.subAvailable(); return { UP: 'phone', DOWN: job ? 'sub' : 'camera', LEFT: 'radioPrev', RIGHT: 'radio' }; }
     if (G.shops && G.shops.inside) return { UP: 'phone', LEFT: 'scout', RIGHT: 'mask', DOWN: 'jam' };
-    return { UP: 'phone', LEFT: 'camera', RIGHT: 'mask', DOWN: G.taxi && G.taxi.padHail && G.taxi.padHail() ? 'hail' : 'jam' }; // down whistles for a cab (game/taxi.js) unless a jammer has a back door to work on
+    const tk = ctx === 'foot' && G.social && G.social.padOn; // somebody to talk to: the sides are for him (game/social.js)
+    return { UP: 'phone', LEFT: tk ? 'provoke' : 'camera', RIGHT: tk ? 'talk' : 'mask', DOWN: G.taxi && G.taxi.padHail && G.taxi.padHail() ? 'hail' : 'jam' }; // down whistles for a cab (game/taxi.js) unless a jammer has a back door to work on
   }
   // the controller button an action is on (for prompts): context bindings, then fixed buttons, then the d-pad
   padButtonFor(action, ctx = null) {

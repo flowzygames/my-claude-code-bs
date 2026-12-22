@@ -27,7 +27,7 @@ export function defineAct2(S) {
         await onSet(m, 'diner', cp, async (I, X, Z) => {
           const ok = okOut || cast(m, 'okafor', ...I.at(12.6, 6.75), I.yaw(Math.PI));
           m.seat(ok, ...I.at(12.6, 6.75), I.yaw(Math.PI)); m.put(P, ...I.at(7, 8.3), I.yaw(Math.PI));
-          m.shot(I.p3(7.4, 1.7, 2.6), I.p3(12.4, 1.1, 6.6), { to: I.p3(8.6, 1.5, 3.6), dur: 9, fov: 40, sway: 0.3, light: ok });
+          m.shot(I.p3(8.6, 1.65, 3.9), I.p3(11.6, 1.1, 6.7), { to: I.p3(9.3, 1.5, 4.2), dur: 9, fov: 46, sway: 0.3, light: ok }); // (this side of the counter: from behind it the coffee machine filled the frame)
           await m.fade(0, 0.6);
           const w = m.walk(P, ...I.at(10.9, 6.0), { timeout: 7 });
           m.stage({ VINCENT: P, OKAFOR: ok }, { face: false, noMaster: true });
@@ -505,17 +505,19 @@ export function defineAct2(S) {
       await m.arrive(term, { r: 2, text: 'Reach the <b>executive terminal</b> behind the security line. Stay unseen if you can.', onFoot: true, cue: 'glint', h: 1.15 });
       m.stopChatter(); sneak.stop();
       const quiet = !sneak.spotted;
-      for (const e of guards) { e.hostile = true; if (!e.dead && e.state !== 'attack') e.attack(P); }
-      G.peds.alarm(term.x, term.z, 60, 'gunfire', P); aldane.invincible = true; aldane.cower(60);
+      // (not seen: nobody moves until one of them looks round and shouts. They used to come running while Izzy was still talking)
+      let raised = false; const raise = () => { if (raised) return; raised = true; for (const e of guards) { e.hostile = true; if (!e.dead && e.state !== 'attack') e.attack(P); } G.peds.alarm(term.x, term.z, 60, 'gunfire', P); aldane.cower(60); };
+      aldane.invincible = true; if (!quiet) raise(); else for (const e of guards) if (!e.dead) { e.stand('idle', e.yaw); e.hostile = false; }
       // the drive goes in, the screens wake up, and the room turns round
       await beat(m, async () => {
         P.ch.weapon = 'phone'; m.armed = true;
         m.frame('cu', P, null, { dur: 3, push: 0.08 });
         await m.say('IZZY', 'Plugged in. I\'m pulling it now. Forty seconds. Be boring for forty seconds.', { fx: 'phone' });
         const g0 = guards.find((g) => !g.dead);
-        if (g0 && quiet) { m.frame('cu', g0, P, { dur: 2.5, hand: true }); await m.say('GUARD', 'Terminal! Somebody\'s on the terminal! Take him down!', { ch: g0.ch }); }
+        if (g0 && quiet) { face(g0, P); m.frame('cu', g0, P, { dur: 2.5, hand: true }); raise(); g0.stand('idle'); await m.say('GUARD', 'Terminal! Somebody\'s on the terminal! Take him down!', { ch: g0.ch }); }
         m.armed = false; P.ch.weapon = 'none';
       });
+      raise(); for (const e of guards) if (!e.dead && e.state !== 'attack') e.attack(P);
       m.objective('Hold the terminal while the <i>ledger uploads</i>.'); m.timer(40, 'UPLOAD');
       // three ways in: the front doors, the left stairwell, the service lift on the right. Izzy calls each one off the cameras.
       const wv = waves(m, [
