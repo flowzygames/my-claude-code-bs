@@ -44,15 +44,9 @@ export function backToWork(ped, anim = null) {
   if (ped.homeYaw != null) ped.faceTarget = { x: ped.x + Math.sin(ped.homeYaw) * 6, z: ped.z + Math.cos(ped.homeYaw) * 6 };
   if (ped.ch) { ped.ch.gest = sc.gest || ''; ped.ch.lookAt = null; ped.ch.weapon = sc.prop || 'none'; }
 }
-// Whoever is done in a scene out in the open does not blink out of the world on the cut back to play: they walk off (or in
-// at a door), and are gone once nobody is looking (peds.js). to: { x, z } of a door close by
-export function walkOff(m, p, to = null) {
-  if (!p || p.removed) return; const P = G.player;
-  if (p.dead || p.vehicle || (G.hud && G.hud.fadeV > 0.9) || dist2(p.x, p.z, P.x, P.z) > 60) { G.peds.remove(p); return; }
-  const i = m.peds.indexOf(p); if (i >= 0) m.peds.splice(i, 1);
-  p.leaving = true; p.persist = false; p.faceTarget = null; p.lookTo = null; p.scene = null; p.block = null; p.person = null; if (p.ch) { p.ch.gest = ''; p.ch.lookAt = null; p.ch.weapon = 'none'; }
-  if (to && dist2(p.x, p.z, to.x, to.z) < 30) { p.goTo(to.x, to.z, false, (q) => { q.remove = true; }); } else p.setState('walk');
-}
+// Whoever is done in a scene does not blink out of the world on the cut back to play: they walk off (or in at a door)
+// and are gone once nobody is looking (peds.js sendOff). to: { x, z } of a door close by
+export function walkOff(m, p, to = null) { if (!p || p.removed) return; const i = m.peds.indexOf(p); if (i >= 0) m.peds.splice(i, 1); G.peds.sendOff(p, to); }
 // Through the door together: Vincent (and whoever is with him) heads for the entrance with the camera walking beside
 // him, and the next scene (inside(), onSet()) fades in from the doorway. lines: banter on the way. o: { hold }
 export async function toDoor(m, poi, company = [], lines = null, o = {}) {

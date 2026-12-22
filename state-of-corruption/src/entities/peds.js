@@ -1995,6 +1995,15 @@ export class Peds {
     else { this.slowT = Math.max(0, this.slowT - dt * 0.5); this.fastT = 0; }
   }
   // too many people for the moment (night falling, the crowd backing off): drop someone out of sight
+  // done with a scene (storykit.js walkOff, the end of a mission): off down the street, or in at a door, like anyone would.
+  // In a room they stay where they stand. Taken away for good once nobody is looking (update).
+  sendOff(p, to = null) {
+    const P = G.player; if (!p || p.removed) return;
+    if (p.dead || p.vehicle || p.hidden || (G.hud && G.hud.fadeV > 0.9) || Math.hypot(p.x - P.x, p.z - P.z) > 60) { this.remove(p); return; }
+    p.leaving = P.interior ? 2 : 1; p.persist = false; p.hostile = false; p.followPlayer = false; p.target = null; p.faceTarget = null; p.lookTo = null; p.scene = null; p.block = null; p.person = null; p.onAlert = null;
+    if (p.ch) { p.ch.gest = ''; p.ch.lookAt = null; p.ch.weapon = 'none'; }
+    if (p.leaving === 2) { if (p.state !== 'sit') p.stand('idle'); } else if (to && Math.hypot(p.x - to.x, p.z - to.z) < 30) p.goTo(to.x, to.z, false, (q) => { q.remove = true; }); else p.setState('walk');
+  }
   _cull() {
     const P = G.player, cam = G.cam, fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw); let best = null, bd = 55;
     for (const p of this.list) { if (p.persist || p.vehicle || p.act || p.state !== 'walk' || p.followers || p.leader) continue; const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz); if (d < bd || (dx * fx + dz * fz) > 0) continue; bd = d; best = p; }
@@ -2199,7 +2208,7 @@ export class Peds {
       const p = L[i];
       const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
       if (p.remove) { this.remove(p); continue; }
-      if (p.leaving && (G.hud.fadeV > 0.95 || d > 55 || (d > 12 && !p.dead && !inView(p.x, p.y + 1, p.z)))) { this.remove(p); continue; } // done with their scene, and nobody is looking (storykit.js walkOff)
+      if (p.leaving && (G.hud.fadeV > 0.95 || d > 55 || (p.leaving === 2 && !P.interior) || (d > (p.leaving === 2 ? 5 : 12) && !p.dead && !inView(p.x, p.y + 1, p.z)))) { this.remove(p); continue; } // done with their scene, and nobody is looking (sendOff)
       if (!p.persist && !p.vehicle) {
         if (d > goneA || (d > goneB && (dx * fx + dz * fz) < 0) || (p.dead && p.deadT > 40 && d > 30) || (p.dead && p.deadT > 120)) { if (!p.dead && (p.calling || p.wantCall || p.fleeThen === 'call') && G.police && G.police.offCall) G.police.offCall(p); this.remove(p); continue; } // a witness who walks out of range still makes the call
         if (P.remote && d > 60) { this.remove(p); continue; }
