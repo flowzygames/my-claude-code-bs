@@ -419,7 +419,7 @@ export class Driver {
     // ---- throttle and brake
     this._actuate(aCmd, vDes, vf, dt);
     v.handbrake = false;
-    v.lights = G.sky ? G.sky.lampsOn > 0.3 : false;
+    v.lights = G.sky && !v.noLights ? G.sky.lampsOn > 0.3 : false;
     this._progress(dt, aCmd, vDes, L, stopAt);
   }
 

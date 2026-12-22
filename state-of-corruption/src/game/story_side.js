@@ -375,14 +375,14 @@ function defineLowTide(S) {
       m.objective('Get <i>Dez</i> into a vehicle.');
       await intoVehicle(m, () => P.inVehicle && dez.vehicle === P.vehicle);
       m.chatter([2, [['DEZ', 'Can I ask you questions while you drive? Background only. Off the record. Deep background.'], ['VINCENT', 'No.'], ['DEZ', 'Great. Question one. Do you think the bridge toll is actually temporary?'], ['VINCENT', 'No.'], ['DEZ', 'See, that\'s great tape. Nobody ever says no that confidently. That\'s a clip.']], 10, [['DEZ', 'Forty thousand listeners. Well. Forty thousand downloads. Some of those are my mum on different devices.'], ['VINCENT', 'How many devices does she have?'], ['DEZ', 'She\'s very supportive.']]]);
-      const meet = at(cb, 7, 8);
-      await reach(m, meet, { r: 9, text: 'Drive <i>Dez</i> to the meeting behind the <b>Valencia Cab Co.</b> lot.', anyVehicle: true, as: 'meet' });
+      const meet = at(cb, 5, 8); // (the kerb: they talk on the pavement, not in the traffic)
+      await reach(m, meet, { r: 9, text: 'Drive <i>Dez</i> to the meeting outside the <b>Valencia Cab Co.</b>', anyVehicle: true, as: 'meet' });
       m.stopChatter();
       // ---- the source
-      const b0 = at(cb, 2.4, 10), bern = scast(m, 'bernie', b0.x, b0.z, cb.faceYaw, { anim: 'smoke', invincible: false, health: 260 });
+      const b0 = at(cb, 0.4, 10.6), bern = scast(m, 'bernie', b0.x, b0.z, cb.faceYaw, { anim: 'smoke', invincible: false, health: 260 });
       if (P.inVehicle) P.leaveVehicle(true); if (dez.vehicle) dez.leaveVehicle(1);
       await scene(m, async () => {
-        const sp = at(cb, 4.6, 8.4); m.put(P, sp.x, sp.z); m.put(dez, sp.x + 1.4, sp.z + 1.2); face(P, bern); face(bern, P); face(dez, bern);
+        const sp = at(cb, 1.2, 8.4), dp = at(cb, -0.3, 8.0); m.put(P, sp.x, sp.z); m.put(dez, dp.x, dp.z); face(P, bern); face(bern, P); face(dez, bern);
         m.stage({ VINCENT: P, DEZ: dez, BERNIE: bern });
         await m.d('BERNIE', 'You said one person, Desmond. This is two people, and one of them is the man from the news.', { shot: 'cu', to: 'DEZ' });
         await m.d('DEZ', 'He\'s background. He\'s deep background.', { shot: 'cu', to: 'BERNIE' });
@@ -392,10 +392,11 @@ function defineLowTide(S) {
         m.unstage();
       }, { stop: true });
       // ---- the ambush: a car comes round the corner with its lights off
-      const u1 = gangCar(m, 'warden', cb.street.x + 120, cb.street.z, Math.PI / 2, 'hale', ['smg', 'pistol', 'smg']), u2 = gangCar(m, 'mesa', cb.street.x - 130, cb.street.z, -Math.PI / 2, 'hale', ['pistol', 'shotgun']);
-      arriveAndDeploy(u1, meet.x + 8, meet.z, 22); arriveAndDeploy(u2, meet.x - 10, meet.z + 4, 22);
+      // (one from each end of the avenue the lot is on, in the right-hand lane, pointing at the meeting)
+      const ln = 3.2, u1 = gangCar(m, 'warden', cb.street.x + ln, cb.street.z + 104, Math.PI, 'hale', ['smg', 'pistol', 'smg']), u2 = gangCar(m, 'mesa', cb.street.x - ln, cb.street.z - 125, 0, 'hale', ['pistol', 'shotgun']);
+      arriveAndDeploy(u1, cb.street.x + ln, meet.z + 17, 22); arriveAndDeploy(u2, cb.street.x - ln, meet.z - 15, 22); u1.v.lights = u2.v.lights = false; u1.v.noLights = u2.v.noLights = true;
       await scene(m, async () => {
-        m.shot({ x: bern.x - 3, y: 1.4, z: bern.z + 3 }, { x: u1.v.x, y: 1.0, z: u1.v.z }, { lookEnt: u1.v, lookH: 1, dur: 4, fov: 28, sway: 0.9, light: null });
+        m.shot({ x: meet.x + 1.5, y: 1.5, z: meet.z + 5.5 }, { x: u1.v.x, y: 1.0, z: u1.v.z }, { lookEnt: u1.v, lookH: 1, dur: 4, fov: 26, sway: 0.9, light: null });
         await m.say('DEZ', 'Is that car supposed to have its lights off? I feel like that car is not supposed to have its lights off.', { ch: dez.ch, expr: 'fear' });
         m.frame('cu', P, null, { dur: 3 });
         await m.say('VINCENT', 'Everybody down.');
