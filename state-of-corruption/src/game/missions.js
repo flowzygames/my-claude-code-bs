@@ -369,6 +369,16 @@ export class MissionCtx {
   until(pred, timeout = null) { this._check(); return new Promise((res, rej) => { this.watch.push({ pred, res, rej, t: timeout }); }); }
   wait(sec) { let t = sec; return this.until(() => { t -= G.dt * (G.timeScale ?? 1); return t <= 0 || (this.cineOn && this.skipTalk && t < sec - 0.15); }); }
   failIf(pred, reason) { const f = { pred, reason }; this.fails.push(f); return f; }
+  // Walking away from somebody (or something) that needs the player: told to go back first, and it only counts as leaving
+  // after `grace` seconds out there, or at three times the distance. d(): metres away, 0 when he is where he ought to be
+  leash(d, r, reason, back = 'You are leaving. <b>Go back.</b>', grace = 8) {
+    let t = 0, said = -99;
+    return this.failIf(() => {
+      const q = d(); if (q <= r) { t = Math.max(0, t - G.dt * 2); return false; }
+      t += G.dt; if (G.time - said > 4) { said = G.time; this.help(back, 4); }
+      return t > grace || q > r * 3 + 30;
+    }, reason);
+  }
   clearFail(f) { const i = this.fails.indexOf(f); if (i >= 0) this.fails.splice(i, 1); }
   fail(reason) { throw new Abort(reason, true); }
   // ---- HUD

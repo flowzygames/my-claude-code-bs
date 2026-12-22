@@ -526,7 +526,7 @@ export function defineAct2(S) {
         { from: { x: gx + 3, z: gz + 18 }, car: null, crew: ['smg', 'shotgun'], call: [['IZZY', 'Left stairwell. Three suits. I can see them on the cameras.', { fx: 'phone' }]], help: 'From the <b>left stairwell</b>.' },
         { from: { x: gx + I.w - 3, z: gz + 16 }, car: null, crew: ['smg', 'pistol', 'shotgun'], call: [['IZZY', 'Service lift, right side. Ding.', { fx: 'phone' }], ['IZZY', 'Halfway. They are sending more suits. Why are there always more suits.', { fx: 'phone' }]], help: 'From the <b>service lift</b>, right.' },
       ], { at: term, first: 8, every: 11, target: P });
-      const leftT = m.failIf(() => dist2(P.x, P.z, term.x, term.z) > 16, 'You left the terminal. The upload was cut.');
+      const leftT = m.leash(() => dist2(P.x, P.z, term.x, term.z), 16, 'You left the terminal. The upload was cut.', 'Stay near the <b>terminal</b>. The upload is dropping.', 5);
       const up = m.failIf(() => { m.meter('UPLOAD', 1 - Math.max(0, m.timeLeft()) / 40, '#7ad0ff'); return false; }, '');
       await m.until(() => m.timeLeft() <= 0);
       m.timer(null); wv.stop(); m.clearFail(leftT); m.clearFail(up); m.meter(null);
@@ -607,7 +607,7 @@ export function defineAct2(S) {
         await m.say('VINCENT', 'No. No, no, no.');
         m.cine(false); m.mood(null);
         for (const e of E) { e.idleAnim = null; e.hostile = true; e.attack(P); }
-        m.failIf(() => dist2(P.x, P.z, rp.front.x, rp.front.z) > 110, 'You left Rosa and Elena to die.');
+        m.leash(() => dist2(P.x, P.z, rp.front.x, rp.front.z), 110, 'You left Rosa and Elena to die.', 'Rosa and Elena need you. <b>Go back.</b>');
         m.objective('Kill the <u>men attacking the diner</u>.');
         await m.until(() => m.alive(E) <= 2);
         const u = gangCar(m, 'calder', rp.street.x + 140, rp.street.z, -Math.PI / 2, 'hale', ['smg', 'shotgun', 'pistol']); arriveAndDeploy(u, rp.street.x + 16, rp.street.z, 24);
@@ -642,7 +642,7 @@ export function defineAct2(S) {
         car.locked = false; if (P.vehicle !== car) { if (P.inVehicle) P.leaveVehicle(true); P.enterVehicle(car, true); }
         const rosa = cast(m, 'rosa', car.x, car.z + 2), el = cast(m, 'elena', car.x, car.z - 2); rosa.enterVehicle(car, 1); el.enterVehicle(car, 2);
         m.timer(135, 'ROSA'); m.failIf(() => m.timeLeft() <= 0, 'Rosa didn\'t make it.');
-        m.failIf(() => car.dead || car.exploded || car.inWater, 'The car was wrecked.'); m.failIf(() => P.vehicle !== car && dist2(P.x, P.z, car.x, car.z) > 20, 'You left Rosa in the car.');
+        m.failIf(() => car.dead || car.exploded || car.inWater, 'The car was wrecked.'); m.leash(() => (P.vehicle === car ? 0 : dist2(P.x, P.z, car.x, car.z)), 20, 'You left Rosa in the car.', 'Rosa is in the car. <b>Go back.</b>');
         m.objective('Get <i>Rosa</i> to <b>Valencia General</b>. Fast — and smooth. Every crash costs her.');
         let lastH = car.health, hitT = 0, hits = 0;
         m.failIf(() => { hitT -= G.dt; if (car.health < lastH - 9 && hitT <= 0) { hitT = 2.5; hits++; if (hits < 8) G.hud.timerEnd -= 4; m.help('<b>Easy!</b> Every crash costs Rosa time.', 2); G.cam.shake(0.4); if (hits === 1) m.banter([['ROSA', 'Ay! Who taught you to drive?'], ['VINCENT', 'You did. In the bread van.'], ['ROSA', 'I did, didn\'t I.']]); else if (hits === 3) m.banter([['ELENA', 'She\'s bleeding through the towel! Easy!']]); } lastH = car.health; return false; }, '');

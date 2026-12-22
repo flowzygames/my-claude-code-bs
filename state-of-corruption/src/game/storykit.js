@@ -586,3 +586,12 @@ export async function reel(m, shots, lines) {
     await m.say(L[i][0], L[i][1], L[i][2] || {});
   }
 }
+
+// Burn the getaway car where it stands. It catches at once and goes up only when the player is well clear of it: set off
+// beside him, the blast took the clean car with it (chain reaction) and failed the job on the spot.
+// Call it after the mission has cleared its fail rules: it watches the distance through one.
+export function torch(m, v) {
+  const P = G.player; if (!v || v.removed || v.exploded) return;
+  v.locked = true; v.ignite();
+  m.failIf(() => { if (v.burning > 0 && !v.exploded && dist2(P.x, P.z, v.x, v.z) < 26) v.burning = Math.min(v.burning, 2); return false; });
+}

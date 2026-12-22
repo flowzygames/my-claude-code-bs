@@ -9,7 +9,7 @@ import * as M from '../world/map.js';
 import { POI } from '../world/map.js';
 import { dist2, rand, clamp } from '../util.js';
 import { sting, animOr } from './missions.js';
-import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, pace, deploy, chase, arriveAndDeploy, scriptedCops, escort, roadNear, beat, stealth, waves, scriptedHeli, flipCar, exterior, viewfinder, viewfinderCount, autopilot, stash, walkOff } from './storykit.js';
+import { LOOK, cast as castStory, look as lookStory, at, face, inside, gangCar, pace, deploy, chase, arriveAndDeploy, scriptedCops, escort, roadNear, beat, stealth, waves, scriptedHeli, flipCar, exterior, viewfinder, viewfinderCount, autopilot, stash, walkOff, torch } from './storykit.js';
 import { HX } from './interiors_heist.js';
 import { defineSide } from './story_side.js';
 
@@ -282,9 +282,10 @@ async function theSwitch(m, pick, hot, near, o = {}) {
   }, { stop: true });
   // a good driver takes the hot car away with its lights on and the heat follows her; a cheap one, you burn it where it stands
   if (proD) { dr.enterVehicle(cur, 0); autopilot(m, cur, { to: roadNear(cur.x + 600, cur.z + 600), speed: 24 }); G.police.setLevel(Math.min(G.police.level, 1)); m.later(30, () => { if (!cur.removed) G.vehicles.removeVehicle(cur); if (!dr.removed) G.peds.remove(dr); }); }
-  else { G.combat.explosion(cur.x, cur.y + 1, cur.z, 4, 0, null); cur.health = 0; dr.enterVehicle(clean, 2); }
+  else dr.enterVehicle(clean, 2);
   P.enterVehicle(clean, true); let seat = 1; for (const a of o.crew || []) if (a && !a.dead && !a.removed) a.enterVehicle(clean, seat++ === 2 && !proD ? 3 : seat - 1);
   m.fails.length = 0; m.failIf(() => clean.dead || clean.exploded, 'The switch car was wrecked.');
+  if (!proD) torch(m, cur);
   return clean;
 }
 
@@ -477,7 +478,7 @@ function defineCountingHouse(S) {
       truck = truck || (P.vehicle && P.vehicle.type === 'bastion' ? P.vehicle : null);
       if (!truck) { truck = m.vehicle('bastion', P.x + 3, P.z, P.yaw, { color: 0x4a5a6a, parked: false }); P.enterVehicle(truck, true); }
       m.failIf(() => truck.dead || truck.exploded || truck.inWater, 'The Corvane truck was destroyed.');
-      m.failIf(() => P.vehicle !== truck && dist2(P.x, P.z, truck.x, truck.z) > 110, 'You left the truck.');
+      m.leash(() => (P.vehicle === truck ? 0 : dist2(P.x, P.z, truck.x, truck.z)), 110, 'You left the truck.', 'You are leaving the <b>truck</b>. <b>Go back.</b>');
       // ---- the alarm, the cops, and the third tracker
       if (m.before(3)) {
         G.police.setLevel(2); G.police.lastSeen.x = P.x; G.police.lastSeen.z = P.z;
@@ -1086,7 +1087,7 @@ function defineSafeDeposit(S) {
       }, { stop: true });
       m.checkpoint(3, 'The drill');
       m.failIf(() => drill.dead || drill.exploded || drill.inWater, 'The drill was destroyed.');
-      m.failIf(() => P.vehicle !== drill && dist2(P.x, P.z, drill.x, drill.z) > 60, 'You left the drill.');
+      m.leash(() => (P.vehicle === drill ? 0 : dist2(P.x, P.z, drill.x, drill.z)), 60, 'You left the drill.', 'You are leaving the <b>drill</b> behind. <b>Go back.</b>');
       const u1 = gangCar(m, 'mesa', site.x - 140, site.z - 160, 0.5, 'hale', ['smg', 'pistol']), u2 = gangCar(m, 'warden', site.x - 150, site.z + 170, 2.6, 'hale', ['smg', 'rifle']);
       chase(m, u1); chase(m, u2); m.later(2, () => m.cutaway(u1.v, { dur: 2.4 }));
       m.chatter([3, [['VALE', 'Mister Cross. That drill weighs four tons. It does not corner. It negotiates.', { fx: 'phone' }], ['VINCENT', 'I\'m negotiating.']], 10, [['VALE', 'Do not take the bridge. Do not take anything with a weight limit. Come home by the flat roads, like a pensioner.', { fx: 'phone' }]]]);
@@ -1423,8 +1424,7 @@ function defineSafeDeposit(S) {
       const clean = m.vehicle('calder', at0.x + 4, at0.z - 3, car.yaw, { color: 0x2a4a7a, parked: false });
       await m.enterVehicle(clean, 'Get in the <b>clean car</b>. Leave the orange one.');
       if (!gun.dead) gun.enterVehicle(clean, 1);
-      if (!car.dead) { G.combat.explosion(car.x, car.y + 1, car.z, 4, 0, null); car.health = 0; }
-      m.fails.length = 0; m.failIf(() => clean.dead || clean.exploded, 'The clean car was wrecked.');
+      m.fails.length = 0; m.failIf(() => clean.dead || clean.exploded, 'The clean car was wrecked.'); torch(m, car);
       m.checkpoint(4, 'The switch');
       }
       m.chatter([2, proG ? [['HOLLIS', 'Your friend Saint. Is he the kind of friend who waits outside banks for you?'], ['VINCENT', 'He\'s the kind who sends someone.'], ['HOLLIS', 'I had a sergeant like that. We gave him a medal and a transfer.']] : [['RUDY', 'Who was that guy? The bald guy? He looked at me like I owed him money.'], ['VINCENT', 'Everybody owes Deke money. Deke just doesn\'t know which of us.']]]);

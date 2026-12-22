@@ -367,7 +367,7 @@ export function defineAct3(S) {
       danny.idleAnim = 'idle'; const esc = walkTalk(m, danny, [['DANNY', 'You still drive with both hands at ten and two?'], ['VINCENT', 'I drive with whatever\'s free.']], 2.4);
       await m.enterVehicle(car, 'Get in the <b>Brigand</b>.');
       await m.until(() => danny.vehicle === car || P.vehicle !== car, 6); if (!danny.vehicle) danny.enterVehicle(car, 1);
-      m.failIf(() => car.dead || car.exploded || car.inWater, 'The Brigand is gone.'); m.failIf(() => P.vehicle !== car && dist2(P.x, P.z, car.x, car.z) > 40, 'You left Danny in the car.');
+      m.failIf(() => car.dead || car.exploded || car.inWater, 'The Brigand is gone.'); m.leash(() => (P.vehicle === car ? 0 : dist2(P.x, P.z, car.x, car.z)), 40, 'You left Danny in the car.', 'Danny is in the car. <b>Go back.</b>');
       m.objective('Drive <i>Danny</i> to the turnout below <b>Cape Light</b>. Take your time.');
       const conv = m.banter([
         3,
@@ -670,7 +670,7 @@ export function defineAct3(S) {
       ]);
       m.cine(false); ok.stand('aim'); ok.holdPost = true;
       m.objective('Defend the <b>Valencia Ledger</b> until the story is out.'); m.timer(150, 'PUBLISHING');
-      m.failIf(() => ok.dead, 'Detective Okafor was killed.'); m.failIf(() => dist2(P.x, P.z, lp.front.x, lp.front.z) > 80, 'You left the Ledger undefended.');
+      m.failIf(() => ok.dead, 'Detective Okafor was killed.'); m.leash(() => dist2(P.x, P.z, lp.front.x, lp.front.z), 80, 'You left the Ledger undefended.', 'The <b>Ledger</b> is undefended. <b>Go back.</b>');
       // six attacks from four directions; Okafor calls each one as it comes round the corner
       const E1 = { x: lp.street.x + 150, z: lp.street.z, yaw: -Math.PI / 2 }, W1 = { x: lp.street.x - 150, z: lp.street.z, yaw: Math.PI / 2 }, N1 = { x: lp.street.x + 10, z: lp.street.z + 160, yaw: Math.PI }, N2 = { x: lp.street.x - 10, z: lp.street.z + 160, yaw: Math.PI };
       const wv = waves(m, [

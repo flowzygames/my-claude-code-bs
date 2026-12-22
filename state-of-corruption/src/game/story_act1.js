@@ -89,7 +89,7 @@ export function defineAct1(S) {
 
         // ---- the run to the docks
         const cops = scriptedCops(m, 2, 70); let air = null;
-        const bail = m.failIf(() => P.vehicle !== car && dist2(P.x, P.z, car.x, car.z) > 25, 'You walked away from your crew.');
+        const bail = m.leash(() => (P.vehicle === car ? 0 : dist2(P.x, P.z, car.x, car.z)), 25, 'You walked away from your crew.', 'Your crew is in the car. <b>Go back.</b>');
         m.chatter([
           { kbm: 'Drive with [[key:KeyW]][[key:KeyA]][[key:KeyS]][[key:KeyD]]. Follow the <b>yellow line</b> on the radar.', pad: 'Steer with [[LS]], [[car:gas]] gas, [[car:brake]] brake. Follow the <b>yellow line</b> on the radar.', touch: 'Steer with the left thumb. GAS and BRAKE are on the right. Follow the <b>yellow line</b> on the radar.' },
           3.5,
@@ -164,7 +164,7 @@ export function defineAct1(S) {
       // ---- going loud: every siren in the city, and Air One overhead
       const cops2 = scriptedCops(m, 4, 55);
       const air2 = scriptedHeli(m, () => P, { h: 40, r: 24, from: car.yaw + 2 });
-      const bail2 = m.failIf(() => P.vehicle !== car && dist2(P.x, P.z, car.x, car.z) > 25, 'You were supposed to be the one they chased.');
+      const bail2 = m.leash(() => (P.vehicle === car ? 0 : dist2(P.x, P.z, car.x, car.z)), 25, 'You were supposed to be the one they chased.', 'You are the one they chase. <b>Get back in the car.</b>');
       const end = { x: 1300, z: 1500 };
       m.chatter([
         'The longer they chase you, the further Danny gets. <b>Make them look at you.</b>',
@@ -571,7 +571,7 @@ export function defineAct1(S) {
         await m.wait(2.4);
         m.cine(false);
         m.objective('Wait for the crew. <b>Keep the engine running.</b>'); m.timer(26, 'CREW INSIDE');
-        const leftF = m.failIf(() => dist2(P.x, P.z, jw.park.x, jw.park.z) > 45, 'You abandoned the crew.');
+        const leftF = m.leash(() => dist2(P.x, P.z, jw.park.x, jw.park.z), 45, 'You abandoned the crew.', 'The crew is still inside. <b>Go back.</b>');
         await m.wait(4); m.banter([['VINCENT', 'Same street. Same store. Same rain, almost. He thinks that\'s funny.']]);
         // a patrol car rolls by at walking pace: sit tight or the job is blown
         const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
@@ -707,7 +707,7 @@ export function defineAct1(S) {
         G.police.setLevel(2); G.police.lastSeen.x = P.x; G.police.lastSeen.z = P.z;
       }
       m.failIf(() => vireo.dead || vireo.exploded || vireo.inWater, 'The Vireo was destroyed.');
-      m.failIf(() => P.vehicle !== vireo && dist2(P.x, P.z, vireo.x, vireo.z) > 60, 'You abandoned the Vireo.');
+      m.leash(() => (P.vehicle === vireo ? 0 : dist2(P.x, P.z, vireo.x, vireo.z)), 60, 'You abandoned the Vireo.', 'You are leaving the <b>Vireo</b> behind.');
       m.timer(240, 'BUYER WAITING'); m.failIf(() => m.timeLeft() <= 0, 'The buyer got tired of waiting.');
       m.objective('Deliver the <b>Vireo</b> to the buyer at Dockside Freight. Lose the cops on the way. <b>Keep it pretty.</b>');
       let lastH = vireo.health, dings = 0, dingT = 0;
