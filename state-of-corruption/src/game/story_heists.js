@@ -964,7 +964,7 @@ function defineSafeDeposit(S) {
         if (v.speed < 0.6) stuck += G.dt; else stuck = 0;
         if (stuck > 10) { stuck = 0; fk.drv.haltT = 0; fk.drv.ignoreTraffic = true; if (!fk.drv.driveTo(dest.x, dest.z, 14, () => { arrived = true; })) arrived = true; }
         const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), rx = P.x - v.x, rz = P.z - v.z, behind = -(rx * fx + rz * fz), lat = Math.abs(rx * fz - rz * fx);
-        const gain = (d < 16 ? 0.34 : 0) + (behind > 0 && behind < 30 && lat < 4 ? 0.1 * (1 - behind / 30) : 0);
+        const gain = ((d < 16 ? 0.24 : 0) + (behind > 0 && behind < 30 && lat < 4 ? 0.1 * (1 - behind / 30) : 0)) * (v.speed < 2.5 ? 0.35 : 1);
         sus = gain > 0 ? Math.min(1, sus + gain * G.dt) : Math.max(0, sus - 0.07 * G.dt);
         if (d > 120) far += G.dt; else far = Math.max(0, far - G.dt * 2);
         m.meter(d > 95 ? 'LOSING HIM' : 'FISK\'S SUSPICION', d > 95 ? Math.min(1, far / 7) : sus, d > 95 ? '#7ad0ff' : sus > 0.6 ? '#ff5a3a' : '#ffd23d', sus > 0.6 || d > 95);
@@ -1055,7 +1055,7 @@ function defineSafeDeposit(S) {
       }
       // ---- the quay at night
       const site = SITE, E = [];
-      drill = m.vehicle('bulldog', site.x, site.z + 6, Math.PI, { color: 0xd86a28, lights: true }); drill.locked = true;
+      drill = m.vehicle('bulldog', site.x, site.z + 6, Math.PI, { color: 0xd86a28, lights: true }); drill.locked = true; drill.maxHealth = drill.health = 1900; // four tons of it
       for (const [ox, oz, t, yw] of [[-8, -10, 'atlas', 0.2], [10, -4, 'atlas', -0.3], [-12, 14, 'packrat', 1.4], [12, 18, 'bulldog', 2.8], [0, -22, 'atlas', 1.6], [-4, 28, 'packrat', 0]]) { const v = m.vehicle(t, site.x + ox, site.z + oz, yw, { color: t === 'atlas' ? 0xd86a28 : 0x5a5e64 }); v.locked = true; }
       for (const [ox, oz, w] of [[-6, -4, 'smg'], [6, 2, 'pistol'], [-10, 8, 'shotgun'], [8, 12, 'smg'], [2, -14, 'rifle'], [-4, 20, 'pistol'], [12, -12, 'pistol']]) { const e = m.enemy(site.x + ox, site.z + oz, 'hale', w, { guard: true }); e.alertRange = 26; E.push(e); }
       if (m.before(2)) {

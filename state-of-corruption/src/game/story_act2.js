@@ -79,7 +79,7 @@ export function defineAct2(S) {
           // his mirrors: right behind him and close is the worst place to be; side streets and traffic hide you
           const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), rx = P.x - v.x, rz = P.z - v.z, behind = -(rx * fx + rz * fz), lat = Math.abs(rx * fz - rz * fx);
           const inMirror = behind > 0 && behind < 32 && lat < 4.5, close = d < 18;
-          const gain = (close ? 0.32 : 0) + (inMirror ? 0.11 * (1 - behind / 32) * (P.speed > v.speed + 3 ? 2 : 1) : 0);
+          const held = v.speed < 2.5 ? 0.35 : 1, gain = ((close ? 0.24 : 0) + (inMirror ? 0.11 * (1 - behind / 32) * (P.speed > v.speed + 3 ? 2 : 1) : 0)) * held; // (rolling up behind him at a light is only traffic)
           sus = gain > 0 ? Math.min(1, sus + gain * G.dt) : Math.max(0, sus - 0.06 * G.dt);
           if (d > 125) far += G.dt; else far = Math.max(0, far - G.dt * 2);
           m.meter((d > 95 ? 'LOSING HIM' : 'PRUITT\'S SUSPICION') + ' · ' + Math.round(d) + ' M', d > 95 ? Math.min(1, far / 7) : sus, d > 95 ? '#7ad0ff' : sus > 0.6 ? '#ff5a3a' : '#ffd23d', sus > 0.6 || d > 95);

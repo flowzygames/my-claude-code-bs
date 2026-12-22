@@ -26,7 +26,7 @@ const kb = () => G.input && G.input.lastDevice === 'kbm';
 const off = (o, dx, dz) => { const t = o.frot || 0, c = Math.cos(t), s = Math.sin(t); return { x: o.x + c * dx + s * dz, z: o.z - s * dx + c * dz }; };
 
 export class Venues {
-  constructor() { this.reset(); this.ext = { club: null, bouncer: null, queue: [], t: 0, music: false }; }
+  constructor() { this.reset(); this.exts = [0, 1].map(() => ({ club: null, bouncer: null, queue: [], kit: null })); this.ext = this.exts[0]; this.extT = 0; }
   reset() {
     this.tokens = 0; this.tickets = 0; this.fitness = 0; this.perks = {}; this.gymMember = false; this.gymDay = -1; this.drunk = 0; this.rooms = {}; this.pass = null; this.clubOk = {}; this.vipOk = {}; this.best = 0;
   }
@@ -59,7 +59,7 @@ export class Venues {
   // ================================================================ the front door (clubs have a bouncer)
   frontDoor(e) {
     const K = KINDS[e.kind]; if (K.door !== 'club' || !G.shops.isOpen(e)) return false;
-    const P = G.player, ok = this.clubOk[e.id] === G.sky.dayCount, b = this.ext.bouncer;
+    const P = G.player, ok = this.clubOk[e.id] === G.sky.dayCount, b = (this.exts.find((X) => X.club === e) || this.ext).bouncer;
     if (ok) return false;
     if (G.police.level >= 1) { if (b) say(b, 'bouncerRefuse', true); help('"Not with sirens on you, pal. Walk."', 3); return true; }
     const dressed = DRESS.includes(P.outfit), rep = G.economy && G.economy.level ? G.economy.level() : 0;
@@ -79,22 +79,27 @@ export class Venues {
 
   // ================================================================ the street outside the clubs: a bouncer, a queue, the bass through the wall
   outside(dt, near) {
-    const P = G.player, X = this.ext; X.t -= dt; if (X.t > 0 && !P.interior) { this._muffle(); return; } X.t = 0.5;
+    const P = G.player; this.extT -= dt; if (this.extT > 0 && !P.interior) { this._muffle(); return; } this.extT = 0.5; void near;
     // The people at the door are there before you can make them out: set up from 110 m away, or while you are looking
-    // elsewhere (they used to appear all at once 50 m in front of a car), and gone only well behind you.
-    const S = G.shops, cur = X.club; let best = null, bd = 110; void near;
-    if (!P.interior && cur && S.isOpen(cur) && Math.hypot(cur.x - P.x, cur.z - P.z) < 135) { best = cur; bd = Math.hypot(cur.x - P.x, cur.z - P.z) - 25; }
-    if (!P.interior) for (const e of S.nearby(P.x, P.z, 112, this._clubs || (this._clubs = []))) { if (e.kind !== 'club' || !S.isOpen(e)) continue; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } }
-    if (X.club !== best) {
-      const hid = (e, far) => { const d = Math.hypot(e.x - P.x, e.z - P.z); return d > far || !inView(e.x + e.dirX * 1.5, M.groundHeight(e.x, e.z), e.z + e.dirZ * 1.5) || (G.hud && G.hud.fadeV > 0.6); };
-      X.wait = (X.wait || 0) + 0.5;
-      if ((!cur || hid(cur, 70)) && (!best || hid(best, 66) || X.wait > 5)) { X.wait = 0; this._clearExt(); X.club = best; if (best) this._spawnExt(best); }
-    } else X.wait = 0;
+    // elsewhere, and gone only well behind you. Two doors at a time: with one, the second club of a street got its queue
+    // when the first was out of sight, by which time you were right in front of it
+    const S = G.shops, dist = (e) => Math.hypot(e.x - P.x, e.z - P.z), has = (e) => this.exts.some((X) => X.club === e);
+    // (looked at: the door, or any of the pavement where they stand in line)
+    const seen = (e) => !(G.hud && G.hud.fadeV > 0.6) && [0, -4.5, -9, 2.5].some((k) => inView(e.x + e.dirX * 1.4 - e.dirZ * k, M.groundHeight(e.x, e.z), e.z + e.dirZ * 1.4 + e.dirX * k));
+    const want = [];
+    if (!P.interior) {
+      const L = S.nearby(P.x, P.z, 134, this._clubs || (this._clubs = [])).filter((e) => e.kind === 'club' && S.isOpen(e) && (dist(e) < 118 || has(e)));
+      for (const e of L) e._doorS = dist(e) - (has(e) ? 25 : 0) + (dist(e) < 25 || seen(e) ? 0 : 60); // the ones ahead come before the ones just passed
+      L.sort((a, b) => a._doorS - b._doorS); for (const e of L) if (want.length < (G.quality.lite ? 1 : 2) && !want.some((o) => Math.hypot(o.x - e.x, o.z - e.z) < 18)) want.push(e);
+    }
+    for (const X of this.exts) if (X.club && !want.includes(X.club) && (dist(X.club) > 95 || (dist(X.club) > 22 && !seen(X.club)) || P.interior)) this._clearExt(X);
+    for (const e of want) if (!has(e) && (dist(e) > 78 || !seen(e)) && !this.exts.some((q) => q.club && Math.hypot(q.club.x - e.x, q.club.z - e.z) < 18)) { const X = this.exts.find((q) => !q.club); if (X) { X.club = e; this._spawnExt(e, X); } }
+    this.ext = this.exts.reduce((a, b) => (b.club && (!a.club || dist(b.club) < dist(a.club)) ? b : a));
     this._muffle();
   }
-  _muffle() { const X = this.ext, P = G.player, A = G.audio; if (!A || P.interior) { X.music = false; return; } const e = X.club, d = e ? Math.hypot(e.x - P.x, e.z - P.z) : 99, want = d < 22 && !P.inVehicle; if (want && A.musicMode === 'off') { A.setMusic('clubOut'); X.music = true; } else if (!want && X.music) { if (A.musicMode === 'clubOut') A.setMusic(P.inVehicle ? 'radio' : 'off'); X.music = false; } }
-  _spawnExt(e) {
-    const X = this.ext, tx = -e.dirZ, tz = e.dirX, r = new RNG(seedOf(e.id) + G.sky.dayCount), out = 1.1, hr = G.sky.hour, peak = hr >= 23 || hr < 2;
+  _muffle() { const X = this.exts[0], N = this.ext, P = G.player, A = G.audio; if (!A || P.interior) { X.music = false; return; } const e = N.club, d = e ? Math.hypot(e.x - P.x, e.z - P.z) : 99, want = d < 22 && !P.inVehicle; if (want && A.musicMode === 'off') { A.setMusic('clubOut'); X.music = true; } else if (!want && X.music) { if (A.musicMode === 'clubOut') A.setMusic(P.inVehicle ? 'radio' : 'off'); X.music = false; } }
+  _spawnExt(e, X) {
+    const tx = -e.dirZ, tz = e.dirX, r = new RNG(seedOf(e.id) + G.sky.dayCount), out = 1.1, hr = G.sky.hour, peak = hr >= 23 || hr < 2;
     const look = { shirt: 0x101012, jacket: 0x101012, pants: 0x101012, hat: 0, glasses: 'shades', height: 1.06 };
     X.bouncer = G.peds.spawn({ x: e.x + e.dirX * out + tx * 1.3, z: e.z + e.dirZ * out + tz * 1.3, yaw: Math.atan2(e.dirX, e.dirZ), kind: 'kozak', look: Object.assign(randomLook('kozak'), look), role: 'civ', faction: 'civ', state: 'stand', anim: 'idle', persist: true, health: 160, noFlee: true, courage: 1 });
     X.bouncer.idleAnim = 'arms'; X.bouncer.clubDoor = true;
@@ -102,12 +107,15 @@ export class Venues {
     for (let k = 0; k < n; k++) { const d = 2.4 + k * 0.85, x = e.x + e.dirX * (out + 0.2) - tx * d, z = e.z + e.dirZ * (out + 0.2) - tz * d; if (G.col.pointBlocked(x, z, 0.3)) break; const p = G.peds.spawn({ x, z, yaw: Math.atan2(tx, tz), kind: r.pick(['club', 'club', 'beach', 'civ']), role: 'civ', faction: 'civ', state: 'stand', anim: r.pick(['idle', 'phone', 'smoke', 'talk']), persist: true }); p.idleAnim = p.ch.anim; p.queueClub = e.id; X.queue.push(p); }
     X.barkT = rand(3, 8);
     // a red carpet, brass posts and a rope between the door and the queue
-    const K = this._kit || (this._kit = (() => { const g = new THREE.Group(); g.name = 'club door kit'; const brass = new THREE.MeshStandardMaterial({ color: 0xd8b040, roughness: 0.3, metalness: 1 }), rope = new THREE.MeshLambertMaterial({ color: 0x8a1420 }); const carpet = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.6), new THREE.MeshLambertMaterial({ color: 0x7a0a14 })); carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.03, 1.8); g.add(carpet); const postG = new THREE.CylinderGeometry(0.04, 0.05, 1.0, 8); postG.translate(0, 0.5, 0); const baseG = new THREE.CylinderGeometry(0.16, 0.16, 0.04, 12); for (let k = 0; k < 3; k++) { const p = new THREE.Mesh(postG, brass); p.position.set(1.0, 0, 0.6 + k * 1.4); g.add(p); const bb = new THREE.Mesh(baseG, brass); bb.position.set(1.0, 0.02, 0.6 + k * 1.4); g.add(bb); if (k < 2) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.4, 6), rope); r.rotation.x = Math.PI / 2; r.position.set(1.0, 0.86, 1.3 + k * 1.4); g.add(r); } } G.scene.add(g); return g; })());
+    const K = X.kit || (X.kit = (() => { const g = new THREE.Group(); g.name = 'club door kit'; const brass = new THREE.MeshStandardMaterial({ color: 0xd8b040, roughness: 0.3, metalness: 1 }), rope = new THREE.MeshLambertMaterial({ color: 0x8a1420 }); const carpet = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.6), new THREE.MeshLambertMaterial({ color: 0x7a0a14 })); carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.03, 1.8); g.add(carpet); const postG = new THREE.CylinderGeometry(0.04, 0.05, 1.0, 8); postG.translate(0, 0.5, 0); const baseG = new THREE.CylinderGeometry(0.16, 0.16, 0.04, 12); for (let k = 0; k < 3; k++) { const p = new THREE.Mesh(postG, brass); p.position.set(1.0, 0, 0.6 + k * 1.4); g.add(p); const bb = new THREE.Mesh(baseG, brass); bb.position.set(1.0, 0.02, 0.6 + k * 1.4); g.add(bb); if (k < 2) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.4, 6), rope); r.rotation.x = Math.PI / 2; r.position.set(1.0, 0.86, 1.3 + k * 1.4); g.add(r); } } G.scene.add(g); return g; })());
     K.position.set(e.x, M.groundHeight(e.x + e.dirX, e.z + e.dirZ), e.z); K.rotation.set(0, Math.atan2(e.dirX, e.dirZ), 0); K.visible = true;
   }
-  _clearExt() { if (this._kit) this._kit.visible = false; const X = this.ext; if (X.bouncer && !X.bouncer.removed) G.peds.remove(X.bouncer); X.bouncer = null; for (const p of X.queue) if (!p.removed) G.peds.remove(p); X.queue.length = 0; }
+  _clearExt(X) { X.club = null; if (X.kit) X.kit.visible = false; if (X.bouncer && !X.bouncer.removed) G.peds.remove(X.bouncer); X.bouncer = null; for (const p of X.queue) if (!p.removed) G.peds.remove(p); X.queue.length = 0; }
   outsideTick(dt) {
-    const X = this.ext, P = G.player; if (!X.club || P.interior) return;
+    const P = G.player; if (P.interior) return; for (const X of this.exts) this._doorTick(X, dt, P);
+  }
+  _doorTick(X, dt, P) {
+    if (!X.club) return;
     X.barkT = (X.barkT || 0) - dt; if (X.barkT <= 0) { X.barkT = rand(6, 12); const q = X.queue.find((p) => !p.dead && dist2(p.x, p.z, P.x, P.z) < 100); if (q && chance(0.6)) say(q, 'clubQueue'); else if (X.bouncer && dist2(X.bouncer.x, X.bouncer.z, P.x, P.z) < 64) say(X.bouncer, 'bouncerIdle'); }
     if (X.bouncer && !X.bouncer.dead && X.bouncer.state === 'stand') X.bouncer.faceTarget = dist2(X.bouncer.x, X.bouncer.z, P.x, P.z) < 30 ? P : null;
   }
