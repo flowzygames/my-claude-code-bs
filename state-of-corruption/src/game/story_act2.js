@@ -123,7 +123,7 @@ export function defineAct2(S) {
       await m.say('VINCENT', 'Smile, Sergeant.');
       m.cine(false); m.mood(null);
       for (const e of [gA, gB, gC]) { if (e.dead) continue; e.hostile = true; e.alertRange = 40; e.attack(P); } m.radio('DEKE', 'Camera! In the yard! That\'s Cross! Drop him!', null);
-      const run = { x: yard.x + 40, z: yard.z + 30 }; dk.invincible = true; dk.goTo(run.x, run.z, true, (p) => G.peds.remove(p), 3); m.later(0.6, () => m.cutaway(dk, { dur: 2.2, lookH: 1.3 })); pr.goTo(run.x - 4, run.z, true, (p) => G.peds.remove(p), 3);
+      const run = { x: yard.x + 40, z: yard.z + 30 }; dk.invincible = true; dk.goTo(run.x, run.z, true, (p) => p.exitOut(), 3); m.later(0.6, () => m.cutaway(dk, { dur: 2.2, lookH: 1.3 })); pr.goTo(run.x - 4, run.z, true, (p) => p.exitOut(), 3);
       m.objective('You\'ve been made. <b>Get out</b> of the yard.');
       await m.until(() => dist2(P.x, P.z, yard.x, yard.z) > 120 || [gA, gB, gC].every((e) => e.dead));
       G.police.setLevel(2); m.radio('PRUITT', 'All units, armed suspect fleeing Valencia Power. Suspect assaulted an officer. Shoot on sight.');

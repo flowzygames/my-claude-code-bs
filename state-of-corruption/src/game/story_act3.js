@@ -296,7 +296,7 @@ export function defineAct3(S) {
       m.walk(saint, sx, sz + 16, { wait: false, timeout: 9, then: () => { if (!saint.removed) G.peds.remove(saint); } });
       await m.say('SAINT', 'Deke. Let them run a little. Then bring me the accountant.', { ch: saint.ch });
       m.cine(false);
-      if (!saint.removed) saint.goTo(sx, sz + 30, true, (p) => G.peds.remove(p), 2);
+      if (!saint.removed) saint.goTo(sx, sz + 30, true, (p) => p.exitOut(), 2);
       for (const g of [g1, g2]) { g.invincible = false; g.hostile = true; g.attack(P); }
       danny.invincible = false; danny.health = danny.maxHealth = 400;
       m.failIf(() => danny.dead, 'Danny was killed.');

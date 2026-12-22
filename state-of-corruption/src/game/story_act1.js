@@ -355,9 +355,9 @@ export function defineAct1(S) {
           await m.d('DEKE', 'Okay! Okay. Keys are in it. They\'re always in it. Saint says nobody\'s stupid enough.', { shot: 'high', expr: 'fear', anim: 'cower' });
           await m.d('VINCENT', 'Tell Saint I said hello. Tell him I\'m home.', { shot: 'low', gest: 'point', push: 0.12 });
           m.unstage(); m.cine(false);
-          deke.stand('idle'); deke.goTo(route[2].x + 60, route[2].z + 40, true, (p) => G.peds.remove(p), 3);
+          deke.stand('idle'); deke.goTo(route[2].x + 60, route[2].z + 40, true, (p) => p.exitOut(), 3);
           m.reward(300, 15); G.hud.toast('CAUGHT DEKE', '+$300', '#9fe38a', 2.5); S.flags.caughtDeke = true;
-        } else if (!deke.removed) { deke.goTo(route[2].x + 60, route[2].z + 40, true, (p) => G.peds.remove(p), 3); }
+        } else if (!deke.removed) { deke.goTo(route[2].x + 60, route[2].z + 40, true, (p) => p.exitOut(), 3); }
         m.help({ kbm: 'Drive with [[key:KeyW]][[key:KeyA]][[key:KeyS]][[key:KeyD]]. [[key:Space]] is the handbrake. [[key:KeyC]] looks behind.', pad: '[[car:gas]] gas, [[car:brake]] brake, [[car:handbrake]] handbrake. [[car:lookBack]] looks behind.', touch: 'Steer with the left thumb. GAS and BRAKE are on the right. DRIFT pulls the handbrake.' }, 12);
         await m.enterVehicle(car, 'Take your father\'s <b>Brigand</b>.');
         car.owner = 'player';

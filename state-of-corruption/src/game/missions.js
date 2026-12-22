@@ -436,6 +436,7 @@ export class MissionCtx {
     };
     try {
       await this.until(() => {
+        if (opts.vehicle) this._gone(opts.vehicle);
         if (pu) { if (!pu.live) { pu = null; return false; } if (pu.update()) { pu.stop(); pu = null; if (ok(spots[puI])) { hit = puI; return true; } } return false; }
         for (let i = 0; i < spots.length; i++) {
           const s = spots[i], d = dist2(P.x, P.z, s.x, s.z);
@@ -493,6 +494,7 @@ export class MissionCtx {
     const tag = this.marker({ x: ent.x, z: ent.z, r: o.r ?? 8, style: 'tag', obj: ent, color: o.color ?? 0xffd23d, inVehicle: !foot, trigger: true });
     try {
       await this.until(() => {
+        if (ent && !ent.s && (ent.dead || (ent.removed && !ent.adopted))) this.fail(`${ent.name || 'Your contact'} is dead.`); // nobody left to meet
         // someone you have to walk up to: pull up close and Vincent gets out of the car
         if (foot && P.inVehicle && !this.cineOn && P.vehicle.speed < 1.2 && dist2(P.x, P.z, ent.x, ent.z) < 16) P.leaveVehicle(true);
         return this.near(ent, o);
@@ -522,15 +524,33 @@ export class MissionCtx {
     try { await this.until(() => !P.inVehicle && dist2(P.x, P.z, pos.x, pos.z) < (o.r || 1.3)); } finally { this.unblip(b); this.unmarker(g); }
   }
   // get in a car: it is blipped and wears a faint tag on its roof until you are close
+  // While he is on his way to it nothing can wreck it (a stray grenade used to leave the job asking for a burnt-out truck
+  // for ever); if it is already gone, so is the job.
   async enterVehicle(v, text) {
     if (text) this.objective(text);
+    this._gone(v); const wasInv = v.invincible; v.invincible = true;
     const b = this.blip(v, 'dest', v.s.name, true), tag = this.marker({ x: v.x, z: v.z, r: 0.01, style: 'tag', obj: v, h: v.s.H + 0.6, color: 0xffd23d, inVehicle: true });
-    try { await this.until(() => this.P.vehicle === v); } finally { this.unblip(b); this.unmarker(tag); }
+    try { await this.until(() => { this._gone(v); return this.P.vehicle === v; }); } finally { v.invincible = wasInv; this.unblip(b); this.unmarker(tag); }
   }
+  // a car the script cannot do without: fail the job, with a reason, the moment it is wrecked, sunk or lost
+  _gone(v) { if (v && (v.removed || v.dead || v.exploded || v.inWater)) this.fail(v.inWater ? `The ${v.s.name} is at the bottom of the bay.` : `The ${v.s.name} was wrecked.`); }
   async killAll(list, text) {
     if (text) this.objective(text);
     for (const p of list) p.hostile = true;
-    await this.until(() => list.every((p) => p.dead || p.removed));
+    // the way to whoever is left, whenever none of them is close enough to show on the radar; and nobody who has got
+    // himself somewhere no bullet can follow (under the pier, off the map) holds the job up
+    let b = null, on = null, t = 0;
+    try {
+      await this.until(() => {
+        t -= G.dt; if (t <= 0) {
+          t = 0.5; const P = this.P; let best = null, bd = 1e9;
+          for (const p of list) { if (p.dead || p.removed) continue; if (!p.vehicle && p.y < groundHeight(p.x, p.z) - 4 && !p.perch) { p.damage(9999, null, 'hit'); continue; } const d = dist2(p.x, p.z, P.x, P.z); if (d < bd) { bd = d; best = p; } }
+          const want = best && bd > (b ? 48 : 62) ? best : null;
+          if (want !== on && !(b && want && on && !on.dead && !on.removed)) { if (b) this.unblip(b); b = want ? this.blip(want, 'target', '', true) : null; on = want; }
+        }
+        return list.every((p) => p.dead || p.removed);
+      });
+    } finally { if (b) this.unblip(b); }
   }
   async loseWanted(text = 'Lose the <b>cops</b>.') { if (G.police.level > 0) { this.objective(text); await this.until(() => G.police.level === 0); } }
   alive(list) { return list.filter((p) => !p.dead && !p.removed).length; }
@@ -961,8 +981,8 @@ export class MissionCtx {
     this._applyShot(dt);
     // scripted player movement
     if (this.walks.length) { const P = this.P; let mv = null; for (const w of this.walks) if (w.ent === P) { const dx = w.x - P.x, dz = w.z - P.z, d = Math.hypot(dx, dz) || 1; mv = { x: dx / d * w.mag, z: dz / d * w.mag }; } P.autoMove = mv; }
-    for (const f of this.fails) { if (f.pred()) { this.sys._abort(new Abort(f.reason, true)); return; } }
-    for (let i = this.watch.length - 1; i >= 0; i--) { const w = this.watch[i]; let ok = false; try { ok = w.pred(); } catch (e) { console.error(e); ok = true; } if (ok) { this.watch.splice(i, 1); w.res(); } else if (w.t != null) { w.t -= dt; if (w.t <= 0) { this.watch.splice(i, 1); w.res('timeout'); } } }
+    for (const f of this.fails.slice()) { let bad = false; try { bad = f.pred(); } catch (e) { if (e && e.abort) { this.sys._abort(e); return; } if (!f.err) { f.err = true; console.error(e); } } if (bad) { this.sys._abort(new Abort(f.reason, true)); return; } }
+    for (let i = this.watch.length - 1; i >= 0; i--) { const w = this.watch[i]; let ok = false; try { ok = w.pred(); } catch (e) { if (e && e.abort) { this.sys._abort(e); return; } console.error(e); ok = true; } if (ok) { this.watch.splice(i, 1); w.res(); } else if (w.t != null) { w.t -= dt; if (w.t <= 0) { this.watch.splice(i, 1); w.res('timeout'); } } }
   }
   // after characters have moved this frame: hold seated actors on their marks, keep eye-lines on target
   _late() {

@@ -70,7 +70,7 @@ export class Police {
     this.level = 0; this.heat = 0; this.unseenT = 0; this.bustT = 0; this.wantT = 0; this.backup = 0; this.searchBark = false; this.warn = null; this.onFile = null; this.blind = false; this.offQ = null; this.epoch++;
     if (G.hud) G.hud.wantedChanged(0, false);
     for (const u of this.units) if (!u.kind) this._standDown(u);
-    for (const p of G.peds.list) if (p.role === 'cop' && !p.dead && (p.state === 'attack' || p.state === 'arrest') && p.target === G.player) { p.target = null; p._dropCover(); p.cs = null; p.setState(p.vehicle ? 'stand' : p.leader ? 'group' : 'walk'); p.showWeapon(false); p.block = null; }
+    for (const p of G.peds.list) if (p.role === 'cop' && !p.dead && (p.state === 'attack' || p.state === 'arrest') && p.target === G.player) { p.target = null; p.hostile = false; p._dropCover(); p.cs = null; p.setState(p.vehicle ? 'stand' : p.leader ? 'group' : 'walk'); p.showWeapon(false); p.block = null; }
     if (G.missions) G.missions.emit('wanted', 0);
   }
   _standDown(u) { u.standDown = true; if (u.drv) { u.drv.mode = 'cruise'; u.drv.tactic = null; u.drv.cap = null; u.drv.target = null; u.drv.follow = null; u.drv.matchV = null; u.v.siren = false; u.drv.maxSpeed = null; if (!u.drv.rejoin()) { const n = M.nearestNode(u.v.x, u.v.z); let dir = 0; for (let d = 0; d < 4; d++) if (n.links[d]) { dir = d; break; } u.drv.startOn(n, dir, 0); } u.v.persist = false; } } // back on patrol, the way the car is facing

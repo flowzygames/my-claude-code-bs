@@ -109,12 +109,14 @@ export class Player {
 
   // ---------------------------------------------------------------- vehicles
   findVehicle() {
+    // (the car a job is asking for wins over whatever is parked beside it)
+    const m = G.missions && G.missions.ctx, want = m ? m.blips : null;
     let best = null, bd = 4.2 * 4.2, side = 1;
     for (const v of G.vehicles.list) {
-      if (v.exploded || v.inWater || v.locked) continue;
+      if (v.exploded || v.inWater || v.locked) continue; const job = want && want.some((b) => b.obj === v && b.type === 'dest') ? 0.12 : 1;
       const dx = v.x - this.x, dz = v.z - this.z; if (dx * dx + dz * dz > (v.hl + 4.5) ** 2) continue;
       if (Math.abs(v.y - this.y) > 2) continue;
-      for (const s of [1, -1]) { v.doorPos(s, _d); const d = (_d.x - this.x) ** 2 + (_d.z - this.z) ** 2; if (d < bd) { bd = d; best = v; side = s; } }
+      for (const s of [1, -1]) { v.doorPos(s, _d); const d0 = (_d.x - this.x) ** 2 + (_d.z - this.z) ** 2, d = d0 > (job < 1 ? 5.2 * 5.2 : 4.2 * 4.2) ? 1e9 : d0 * job; if (d < bd) { bd = d; best = v; side = s; } }
     }
     this._vside = side; return best;
   }

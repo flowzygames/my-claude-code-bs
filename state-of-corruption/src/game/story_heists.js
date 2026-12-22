@@ -1014,7 +1014,7 @@ function defineSafeDeposit(S) {
         await m.say('DEKE', 'Legend. Of course it\'s you.', { ch: deke.ch });
       });
       m.unpin(fisk); fisk.ch.weapon = 'none'; fisk.goTo(fk.v.x, fk.v.z, true, (p) => { p.enterVehicle(fk.v, 0); fk.drv.haltT = 0; fk.drv.driveTo(mp.street.x, mp.street.z, 20); }, 1.4);
-      deke.invincible = true; deke.goTo(at(cf, 2, -30).x, at(cf, 2, -30).z, true, (p) => G.peds.remove(p), 2); m.later(0.8, () => m.cutaway(deke, { dur: 2.2, lookH: 1.4 }));
+      deke.invincible = true; deke.goTo(at(cf, 2, -30).x, at(cf, 2, -30).z, true, (p) => p.exitOut(), 2); m.later(0.8, () => m.cutaway(deke, { dur: 2.2, lookH: 1.4 }));
       goon.hostile = true; goon.attack(P);
       const u = gangCar(m, 'warden', cf.street.x - cf.dir.z * 140, cf.street.z + cf.dir.x * 140, cf.parkYaw + Math.PI, 'hale', ['smg', 'pistol', 'pistol']);
       arriveAndDeploy(u, tb.x + cf.dir.x * 7, tb.z + cf.dir.z * 7, 22); m.later(2.5, () => m.cutaway(u.v, { dur: 2.4 }));
@@ -1409,7 +1409,7 @@ function defineSafeDeposit(S) {
           await m.say('DEKE', 'He did. This is nicely.', { ch: deke.ch, expr: 'angry' });
         }, { stop: true });
         m.armed = false; wes.stand('cower'); wes.cower(30);
-        for (const c of dk.crew) { c.hostile = true; c.attack(P); } deke.invincible = true; deke.goTo(at0.x + 60, at0.z + 60, true, (p) => G.peds.remove(p), 2);
+        for (const c of dk.crew) { c.hostile = true; c.attack(P); } deke.invincible = true; deke.goTo(at0.x + 60, at0.z + 60, true, (p) => p.exitOut(), 2);
         const brain3 = allyBrain(m, [gun], 30);
         await m.killAll(dk.crew, 'Deke\'s crew want the box. <u>Keep it</u>.');
         m.clearFail(brain3);
@@ -1523,7 +1523,7 @@ function defineProbableCause(S) {
         if (S.flags.h2 && S.flags.h2.betrayed) await m.say('VINCENT', 'Last time he sent Deke to meet me. This time he\'s coming himself.');
         await m.say('PIP', 'He tips in cash and stares at the shrimp like they owe him money. Can I go now? I\'m taking a tray. I\'m taking two trays.', { ch: pip.ch });
       }, { stop: true });
-      pip.ch.weapon = 'none'; pip.ch.weapon = 'bag'; pip.goTo(back.x + 40, back.z + 40, true, (p) => G.peds.remove(p), 2);
+      pip.ch.weapon = 'none'; pip.ch.weapon = 'bag'; pip.goTo(back.x + 40, back.z + 40, true, (p) => p.exitOut(), 2);
       // the van reports itself
       van.drv.release(); van.v.locked = false;
       await m.enterVehicle(van.v, 'Take the <b>van</b>.');
@@ -1780,7 +1780,7 @@ function defineProbableCause(S) {
         alarm = true;
         for (const g of guests) g.cower(90);
         // Saint simply walks off the boat
-        saint.invincible = true; saint.goTo(X + 8, Z + 49.6, false, (p) => G.peds.remove(p), 1);
+        saint.invincible = true; saint.goTo(X + 8, Z + 49.6, false, (p) => p.exitOut(), 1);
         m.later(1.2, () => m.cutaway(saint, { dur: 2.6, lookH: 1.6 }));
         m.banter([['SAINT', 'Gentlemen. Chief. Lovely party. I\'ll see myself out.'], ['BRANDT', 'Hale! Hale, where are you going? Hale!']]);
         for (const [x, z, w] of [[2, 40, 'smg'], [14, 41, 'pistol'], [8, 33, 'shotgun'], [4, 30.6, 'pistol']]) { const e = m.enemy(X + x, Z + z, 'police', w, { kind: 'suit', name: 'Security', guard: false }); cops.push(e); }
