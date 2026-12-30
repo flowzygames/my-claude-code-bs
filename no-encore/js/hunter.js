@@ -22,7 +22,7 @@ class Vane {
   hear(x, z, r) {
     if (this.state === 'chase' || this.state === 'caught') return false;
     const d = this.reach(x, z) * (this.sees(x, z, false) ? 1 : 1.25), R = r * this.D.hear; if (d > R) return false;
-    if (this.state === 'trim' && d > R * 0.5) return false;
+    if (this.state === 'trim' && d > R * 0.5) return false; if (this.goal && this.goal.flare && (this.state === 'lure' || this.state === 'trim')) return false;
     const j = (1 - d / R < 0.4 ? 2.4 : 0.8), a = Math.random() * TAU; this.lure({ x: x + Math.cos(a) * j, z: z + Math.sin(a) * j, kind: 'sound' }); return true;
   }
   lure(g) {
@@ -36,11 +36,13 @@ class Vane {
     const G = this.G, p = G.pl, dx = p.x - this.x, dz = p.z - this.z, d = Math.hypot(dx, dz), same = this.zoneOf(this.x, this.z) === this.zoneOf(p.x, p.z);
     const dir = this.yaw + this.head, off = Math.abs(wrapAngle(Math.atan2(dx, dz) - dir)), out = !p.hide && !p.under;
     const los = same && out && d < 18 && this.sees(p.x, p.z, p.crouch); this.see = false;
-    if (los && this.blind <= 0) {
+    /* a camera has all of his attention until he has posed, unless you walk into him */
+    const vain = !!(this.goal && this.goal.flare) && (this.state === 'lure' || this.state === 'trim') && d > 1.3; if (vain) this.aw = Math.min(this.aw, 0.3);
+    if (los && this.blind <= 0 && !vain) {
       let g = 0; if (off < HALF && d < RANGE) { g = lerp(4.2, 0.75, clamp(d / RANGE, 0, 1)) * (p.crouch ? 0.7 : 1) * (p.torch ? 1.35 : 1); this.see = true; }
       else if (d < 1.5) { g = p.crouch && p.speed < 0.2 ? 0.5 : 1.8; this.see = d < 1; }
       this.aw = clamp(this.aw + g * this.D.sight * dt - (g ? 0 : 0.22 * dt), 0, 1);
-      if (p.torch && !this.see && off < 1.9 && d < 15 && this.state !== 'chase') { this.torchT = (this.torchT || 0) + dt; if (this.torchT > 0.7) { this.torchT = 0; if (this.state !== 'lure') this.lure({ x: p.x, z: p.z, kind: 'light' }); else if (this.goal && this.goal.kind !== 'lamp') { this.goal.x = p.x; this.goal.z = p.z; } } }
+      if (p.torch && !this.see && off < 1.9 && d < 15 && this.state !== 'chase') { this.torchT = (this.torchT || 0) + dt; if (this.torchT > 0.7) { this.torchT = 0; if (this.state !== 'lure') this.lure({ x: p.x, z: p.z, kind: 'light' }); else if (this.goal && this.goal.kind !== 'lamp' && this.goal.kind !== 'flare') { this.goal.x = p.x; this.goal.z = p.z; } } }
     } else this.aw = Math.max(0, this.aw - (this.state === 'chase' ? 0.12 : 0.22) * dt);
     this.los = los; this.dist = same ? d : 99;
     if (this.aw >= 1 && this.state !== 'chase') this.chase();
@@ -104,9 +106,9 @@ class Vane {
       case 'look': this.v = 0; sweep = 0.95; this.timer -= dt; if (this.timer <= 0) this.state = 'patrol'; break;
       case 'lure': {
         const g = this.goal; sweep = 0.22; if (!g || (g.lamp && !g.lamp.on) || (g.flare && !g.flare.live)) { this.search(5); break; }
-        if (this.go(dt, g.x, g.z, D.lure * rush, g.kind === 'flare' ? 1.0 : 0.6)) { if (g.lamp || g.flare) { this.state = 'trim'; this.timer = 1.5; this.tx2 = g.lamp ? g.fx : g.x; this.tz2 = g.lamp ? g.fz : g.z; } else this.search(g.kind === 'sight' ? 9 : 6); } break;
+        if (this.go(dt, g.x, g.z, D.lure * rush, g.kind === 'flare' ? 1.0 : 0.6)) { if (g.lamp || g.flare) { this.state = 'trim'; this.timer = g.flare ? 2.8 : 1.5; this.tx2 = g.lamp ? g.fx : g.x; this.tz2 = g.lamp ? g.fz : g.z; } else this.search(g.kind === 'sight' ? 9 : 6); } break;
       }
-      case 'trim': { mode = 'trim'; sweep = 0; this.v = 0; const g = this.goal, a = wrapAngle(Math.atan2(this.tx2 - this.x, this.tz2 - this.z) - this.yaw); this.yaw = wrapAngle(this.yaw + clamp(a, -4 * dt, 4 * dt)); this.timer -= dt; if (this.timer < 0.55 && !this.cutDone) { this.cutDone = true; this.snipAt = 0.16; if (g.lamp) Snd.scratch(); else Snd.shutter(); G.cue(g.lamp ? 'song' : 'pose'); if (g.lamp) { g.lamp.on = false; g.lamp.seen = 0; G.S.lamps[g.lamp.L.i] = 0; } if (g.flare) g.flare.live = false; } if (this.timer <= 0) { this.cutDone = false; this.goal = null; this.search(3); } break; }
+      case 'trim': { mode = 'trim'; sweep = 0; this.v = 0; const g = this.goal, a = wrapAngle(Math.atan2(this.tx2 - this.x, this.tz2 - this.z) - this.yaw); this.yaw = wrapAngle(this.yaw + clamp(a, -4 * dt, 4 * dt)); this.timer -= dt; if (this.timer < (g && g.flare ? 2.1 : 0.55) && !this.cutDone) { this.cutDone = true; this.snipAt = 0.16; if (g.lamp) Snd.scratch(); else Snd.shutter(); G.cue(g.lamp ? 'song' : 'pose'); if (g.lamp) { g.lamp.on = false; g.lamp.seen = 0; G.S.lamps[g.lamp.L.i] = 0; } if (g.flare) g.flare.live = false; } if (this.timer <= 0) { this.cutDone = false; this.goal = null; this.search(3); } break; }
       case 'search': {
         sweep = 0.85; this.timer -= dt; if (!this.goal) { this.goal = this.near(7) || { x: this.x, z: this.z }; this.pauseT = 0.9; }
         if (this.check) { if (this.go(dt, this.check.x, this.check.z, D.lure, 1.05)) { this.checkT = (this.checkT || 0) + dt; this.v = 0; sweep = 0.1; if (this.checkT > 1.3) { if (p.hide === this.check) G.caught(true); this.check = null; this.checkT = 0; } } break; }
