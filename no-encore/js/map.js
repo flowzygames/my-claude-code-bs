@@ -1,81 +1,53 @@
 'use strict';
-/* Vane Manor, declared as rooms on a grid. One cell is C metres. Ramps join three levels: the basement,
-   the ground floor and the bedroom wing. The roof sits off to one side of the grid and is joined by the lift. */
-const C = 1.4, GW = 51, GH = 42;
+/* Vane Manor: ten rooms round a great hall, all on one floor. One cell of the grid is C metres.
+   Nearly every room has two ways out, so there is always somewhere to run. */
+const C = 1.4, GW = 30, GH = 23;
 
 const ROOMS = [
-  { id: 'studio',  name: 'Recording studio', r: [2, 1, 8, 7],    y: 0, h: 3.0, floor: 'carpet',   wall: 'plaster', tint: [0.42, 0.26, 0.40], amb: [0.075, 0.060, 0.080] },
-  { id: 'closet',  name: 'Shoe closet',      r: [11, 1, 8, 6],   y: 0, h: 3.0, floor: 'parquet',  wall: 'plaster', tint: [1.0, 0.62, 0.62],  amb: [0.085, 0.070, 0.072] },
-  { id: 'awards',  name: 'Hall of awards',   r: [20, 1, 12, 6],  y: 0, h: 3.6, floor: 'carpet',   wall: 'plaster', tint: [0.62, 0.13, 0.15], amb: [0.090, 0.070, 0.062] },
-  { id: 'bedroom', name: 'Master bedroom',   r: [33, 2, 10, 9],  y: 1.4, h: 3.4, floor: 'carpet', wall: 'plaster', tint: [0.24, 0.50, 0.55], amb: [0.070, 0.074, 0.084] },
-  { id: 'lift',    name: 'Private lift',     r: [44, 3, 5, 6],   y: 1.4, h: 3.2, floor: 'marble', wall: 'marble',  tint: [0.95, 0.88, 0.80], amb: [0.080, 0.070, 0.066] },
-  { id: 'lounge',  name: 'Lounge',           r: [2, 9, 12, 9],   y: 0, h: 3.6, floor: 'parquet',  wall: 'plaster', tint: [1.0, 0.80, 0.56],  amb: [0.085, 0.072, 0.064] },
-  { id: 'atrium',  name: 'Atrium',           r: [15, 8, 14, 11], y: 0, h: 6.6, floor: 'checker',  wall: 'marble',  tint: [1.0, 0.95, 0.88],  amb: [0.105, 0.088, 0.092] },
-  { id: 'gym',     name: 'Gym',              r: [30, 13, 13, 7], y: 0, h: 3.2, floor: 'rubber',   wall: 'plaster', tint: [0.98, 0.78, 0.20], amb: [0.080, 0.074, 0.066] },
-  { id: 'vault',   name: 'Tape vault',       r: [44, 14, 5, 5],  y: 0, h: 2.8, floor: 'concrete', wall: 'concrete', tint: [0.72, 0.76, 0.82], amb: [0.070, 0.072, 0.080] },
-  { id: 'kitchen', name: 'Kitchen',          r: [2, 19, 7, 8],   y: 0, h: 3.0, floor: 'checker',  wall: 'mosaic',  tint: [0.66, 0.95, 0.80], amb: [0.080, 0.082, 0.074] },
-  { id: 'dining',  name: 'Dining room',      r: [10, 20, 9, 7],  y: 0, h: 3.4, floor: 'parquet',  wall: 'plaster', tint: [0.20, 0.28, 0.52], amb: [0.078, 0.070, 0.074] },
-  { id: 'cinema',  name: 'Private cinema',   r: [20, 20, 13, 7], y: 0, h: 3.6, floor: 'carpet',   wall: 'plaster', tint: [0.60, 0.10, 0.20], amb: [0.080, 0.058, 0.068] },
-  { id: 'spa',     name: 'Spa',              r: [34, 21, 8, 6],  y: 0, h: 3.0, floor: 'mosaic',   wall: 'mosaic',  tint: [0.40, 0.86, 0.90], amb: [0.064, 0.086, 0.090] },
-  { id: 'stairC',  name: 'Bedroom stairs',   r: [29, 9, 4, 2],   ramp: 'x', y0: 0, y1: 1.4, h: 3.2, floor: 'marble', wall: 'marble', tint: [1.0, 0.94, 0.86], amb: [0.090, 0.076, 0.078] },
-  { id: 'stairD',  name: 'Gym stairs',       r: [40, 11, 2, 2],  ramp: 'z', y0: 1.4, y1: 0, h: 2.9, floor: 'marble', wall: 'plaster', tint: [0.98, 0.78, 0.20], amb: [0.076, 0.070, 0.066] },
-  { id: 'stairA',  name: 'Cellar stairs',    r: [4, 28, 2, 5],   ramp: 'z', y0: 0, y1: -2.8, h: 2.7, floor: 'concrete', wall: 'brick', tint: [1, 0.95, 0.9], amb: [0.060, 0.050, 0.050] },
-  { id: 'cellar',  name: 'Bubbly cellar',    r: [2, 33, 10, 6],  y: -2.8, h: 2.9, floor: 'concrete', wall: 'brick', tint: [1.0, 0.92, 0.86], amb: [0.070, 0.056, 0.052] },
-  { id: 'tunnel',  name: 'Service tunnel',   r: [13, 35, 6, 2],  y: -2.8, h: 2.4, floor: 'concrete', wall: 'concrete', tint: [0.9, 0.9, 0.92], amb: [0.060, 0.060, 0.066] },
-  { id: 'garage',  name: 'Garage',           r: [20, 30, 14, 10], y: -2.8, h: 4.0, floor: 'concrete', wall: 'concrete', tint: [0.94, 0.95, 1.0], amb: [0.066, 0.068, 0.082] },
-  { id: 'service', name: 'Plant room',       r: [35, 33, 5, 4],  y: -2.8, h: 2.8, floor: 'rubber', wall: 'concrete', tint: [0.9, 0.86, 0.8], amb: [0.066, 0.062, 0.062] },
-  { id: 'stairB',  name: 'Garage stairs',    r: [37, 28, 2, 5],  ramp: 'z', y0: 0, y1: -2.8, h: 2.7, floor: 'concrete', wall: 'concrete', tint: [0.9, 0.9, 0.95], amb: [0.060, 0.058, 0.064] },
-  { id: 'roof',    name: 'Roof stage',       r: [42, 30, 7, 9],  y: 16, h: 3.4, floor: 'rubber', wall: 'marble', tint: [0.95, 0.88, 0.84], amb: [0.135, 0.092, 0.105], open: true, low: 0.95 }
+  { id: 'bedroom', name: 'His bedroom',  r: [1, 1, 6, 5],   h: 3.2, floor: 'carpet',   wall: 'plaster',  tint: [0.20, 0.42, 0.46], amb: [0.030, 0.034, 0.044] },
+  { id: 'closet',  name: 'Shoe closet',  r: [8, 1, 6, 5],   h: 3.0, floor: 'parquet',  wall: 'plaster',  tint: [0.80, 0.44, 0.44], amb: [0.036, 0.029, 0.032] },
+  { id: 'awards',  name: 'Trophy room',  r: [15, 1, 6, 5],  h: 3.4, floor: 'carpet',   wall: 'plaster',  tint: [0.55, 0.11, 0.13], amb: [0.036, 0.027, 0.027] },
+  { id: 'studio',  name: 'Studio',       r: [22, 1, 6, 5],  h: 3.0, floor: 'carpet',   wall: 'plaster',  tint: [0.38, 0.22, 0.38], amb: [0.031, 0.025, 0.038] },
+  { id: 'lounge',  name: 'Lounge',       r: [1, 7, 6, 6],   h: 3.2, floor: 'parquet',  wall: 'plaster',  tint: [0.80, 0.58, 0.36], amb: [0.036, 0.029, 0.027] },
+  { id: 'hall',    name: 'Great hall',   r: [8, 7, 13, 6],  h: 5.4, floor: 'checker',  wall: 'marble',   tint: [0.92, 0.84, 0.76], amb: [0.036, 0.032, 0.040] },
+  { id: 'gym',     name: 'Gym',          r: [22, 7, 6, 6],  h: 3.2, floor: 'rubber',   wall: 'plaster',  tint: [0.78, 0.58, 0.14], amb: [0.034, 0.030, 0.030] },
+  { id: 'kitchen', name: 'Kitchen',      r: [1, 14, 6, 6],  h: 3.0, floor: 'checker',  wall: 'mosaic',   tint: [0.50, 0.76, 0.64], amb: [0.030, 0.034, 0.034] },
+  { id: 'dining',  name: 'Dining room',  r: [8, 14, 6, 6],  h: 3.2, floor: 'parquet',  wall: 'plaster',  tint: [0.17, 0.23, 0.44], amb: [0.033, 0.028, 0.032] },
+  { id: 'cinema',  name: 'Cinema',       r: [15, 14, 6, 6], h: 3.4, floor: 'carpet',   wall: 'plaster',  tint: [0.50, 0.08, 0.17], amb: [0.034, 0.023, 0.030] },
+  { id: 'garage',  name: 'Garage',       r: [22, 14, 7, 8], h: 3.8, floor: 'concrete', wall: 'concrete', tint: [0.86, 0.88, 0.95], amb: [0.029, 0.030, 0.042] }
 ];
 /* c is the doorway cell. ax is the direction you walk through it. */
 const DOORS = [
-  { id: 'd_studio_lounge',  c: [5, 8],   ax: 'z', sign: [0, 1, 'STUDIO'] },
-  { id: 'd_studio_closet',  c: [10, 4],  ax: 'x' },
-  { id: 'd_closet_awards',  c: [19, 3],  ax: 'x' },
-  { id: 'd_closet_atrium',  c: [17, 7],  ax: 'z', sign: [0, 1, 'SHOES'] },
-  { id: 'd_awards_atrium',  c: [26, 7],  ax: 'z', sign: [0, 1, 'MY AWARDS'] },
-  { id: 'd_lounge_atrium',  c: [14, 11], ax: 'x', sign: [1, 0, 'LOUNGE'] },
-  { id: 'd_lounge_atrium2', c: [14, 16], ax: 'x', sign: [1, 0, 'LOUNGE'] },
-  { id: 'd_lounge_kitchen', c: [4, 18],  ax: 'z', sign: [0, -1, 'KITCHEN'] },
-  { id: 'd_atrium_dining',  c: [17, 19], ax: 'z', sign: [0, -1, 'DINING'] },
-  { id: 'd_atrium_cinema',  c: [23, 19], ax: 'z', sign: [0, -1, 'CINEMA'] },
-  { id: 'd_atrium_gym',     c: [29, 15], ax: 'x', sign: [-1, 0, 'GYM'] },
-  { id: 'd_gym_vault',      c: [43, 16], ax: 'x', sign: [-1, 0, 'VAULT'], lock: 'key' },
-  { id: 'd_gym_spa',        c: [36, 20], ax: 'z', sign: [0, -1, 'SPA'] },
-  { id: 'd_bed_lift',       c: [43, 5],  ax: 'x', sign: [-1, 0, 'TO THE STAGE'], lock: 'code' },
-  { id: 'd_kitchen_dining', c: [9, 22],  ax: 'x' },
-  { id: 'd_dining_cinema',  c: [19, 24], ax: 'x' },
-  { id: 'd_cinema_spa',     c: [33, 23], ax: 'x' },
-  { id: 'd_kitchen_stair',  c: [4, 27],  ax: 'z', sign: [0, -1, 'BUBBLY'] },
-  { id: 'd_cellar_tunnel',  c: [12, 35], ax: 'x' },
-  { id: 'd_tunnel_garage',  c: [19, 35], ax: 'x', sign: [-1, 0, 'GARAGE'] },
-  { id: 'd_garage_service', c: [34, 35], ax: 'x', sign: [-1, 0, 'POWER'] },
-  { id: 'd_spa_stair',      c: [37, 27], ax: 'z', sign: [0, -1, 'GARAGE'] }
+  { id: 'd_bed_closet',     c: [7, 3],   ax: 'x' },
+  { id: 'd_bed_lounge',     c: [3, 6],   ax: 'z', sign: [0, 1, 'HIS BEDROOM'] },
+  { id: 'd_closet_hall',    c: [10, 6],  ax: 'z', sign: [0, 1, 'SHOES'] },
+  { id: 'd_closet_awards',  c: [14, 3],  ax: 'x' },
+  { id: 'd_awards_hall',    c: [18, 6],  ax: 'z', sign: [0, 1, 'TROPHIES'] },
+  { id: 'd_awards_studio',  c: [21, 3],  ax: 'x' },
+  { id: 'd_studio_gym',     c: [25, 6],  ax: 'z', sign: [0, 1, 'STUDIO'] },
+  { id: 'd_lounge_hall',    c: [7, 10],  ax: 'x', sign: [1, 0, 'LOUNGE'] },
+  { id: 'd_hall_gym',       c: [21, 10], ax: 'x', sign: [-1, 0, 'GYM'] },
+  { id: 'd_lounge_kitchen', c: [3, 13],  ax: 'z', sign: [0, -1, 'KITCHEN'] },
+  { id: 'd_hall_dining',    c: [10, 13], ax: 'z', sign: [0, -1, 'DINING'] },
+  { id: 'd_kitchen_dining', c: [7, 16],  ax: 'x' },
+  { id: 'd_hall_cinema',    c: [18, 13], ax: 'z', sign: [0, -1, 'CINEMA'] },
+  { id: 'd_dining_cinema',  c: [14, 16], ax: 'x' },
+  { id: 'd_gym_garage',     c: [25, 13], ax: 'z', sign: [0, -1, 'GARAGE'], lock: 'key' },
+  { id: 'd_cinema_garage',  c: [21, 17], ax: 'x', sign: [-1, 0, 'GARAGE'], lock: 'key' }
 ];
-const LINK = { a: [46, 6], b: [46, 37] };   // private lift <-> roof
-const START = [30.2, 25.4, Math.PI * 0.5], LAIR = [38.5, 8.5];
+const LAIR = [19.5, 10.4];                 // where he waits while you catch your breath
 
 const roomById = {}, grid = new Int16Array(GW * GH).fill(-1), REGIONS = [];
-ROOMS.forEach(R => { roomById[R.id] = R; R.idx = REGIONS.push(R) - 1; carve(R); });
+ROOMS.forEach(R => { R.y = 0; roomById[R.id] = R; R.idx = REGIONS.push(R) - 1; carve(R); });
 DOORS.forEach(d => {
-  const [x, z] = d.c, back = regionAtCell(d.ax === 'x' ? x - 1 : x, d.ax === 'x' ? z : z - 1);
-  const y = back.ramp ? 0 : back.y;
-  d.region = { id: d.id, name: '', r: [x, z, 1, 1], y, h: 2.3, floor: 'marble', wall: 'plaster', tint: [0.95, 0.88, 0.80], amb: [0.080, 0.070, 0.068], door: d };
+  const [x, z] = d.c;
+  d.region = { id: d.id, name: '', r: [x, z, 1, 1], y: 0, h: 2.3, floor: 'marble', wall: 'plaster', tint: [0.5, 0.42, 0.38], amb: [0.030, 0.026, 0.028], door: d };
   d.region.idx = REGIONS.push(d.region) - 1; carve(d.region);
-  d.x = (x + 0.5) * C; d.z = (z + 0.5) * C; d.y = y;
+  d.x = (x + 0.5) * C; d.z = (z + 0.5) * C; d.y = 0; d.rooms = (d.ax === 'x' ? [[x - 1, z], [x + 1, z]] : [[x, z - 1], [x, z + 1]]).map(c => REGIONS[grid[c[1] * GW + c[0]]]);
 });
 function carve(R) { const [x, z, w, h] = R.r; for (let j = z; j < z + h; j++) for (let i = x; i < x + w; i++) grid[j * GW + i] = R.idx; }
 function regionAtCell(i, j) { return i < 0 || j < 0 || i >= GW || j >= GH ? null : REGIONS[grid[j * GW + i]] || null; }
 function regionAt(x, z) { return regionAtCell(Math.floor(x / C), Math.floor(z / C)); }
-/* Name of the room you are standing in; doorways count as the room behind you. */
-function floorIn(R, x, z) {
-  if (!R) return 0;
-  if (!R.ramp) return R.y;
-  const [rx, rz, rw, rh] = R.r;
-  const t = R.ramp === 'z' ? (z / C - rz) / rh : (x / C - rx) / rw;
-  return lerp(R.y0, R.y1, clamp(t, 0, 1));
-}
-const floorAt = (x, z) => floorIn(regionAt(x, z), x, z);
 const cellCentre = (i, j) => ({ x: (i + 0.5) * C, z: (j + 0.5) * C });
 
 /* ---- furniture ----------------------------------------------------------
@@ -86,22 +58,20 @@ const PROPS = [], propById = {};
 const SIZE = {
   console: [2.6, 0.95, 1.05], speaker: [0.75, 0.6, 1.75], sofa: [2.2, 0.9, 0.85], amps: [0.75, 0.6, 1.6], mic: [0.4, 0.4, 0],
   wardrobe: [0.95, 0.66, 2.15], shoes: [2.2, 0.45, 2.1], island: [2.0, 0.95, 0.95], mirror: [1.3, 0.3, 2.1], rail: [1.8, 0.5, 1.6], sealed: [0.95, 0.7, 0.74],
-  trophies: [1.7, 0.5, 2.1], plinth: [0.6, 0.6, 1.2], pouf: [1.6, 0.6, 0.48], bed: [2.8, 2.3, 0.85], nightstand: [0.6, 0.5, 0.6], vanity: [1.6, 0.52, 0.85],
-  plant: [0.6, 0.6, 1.9], lift: [2.0, 1.7, 2.9], fireplace: [2.6, 0.6, 1.6], coffee: [1.3, 0.8, 0.42], piano: [1.6, 1.9, 1.05], bar: [2.6, 0.7, 1.12], shelfwall: [2.2, 0.42, 2.2],
-  statue: [2.4, 2.4, 5.2], planter: [1.9, 0.7, 1.0], column: [0.8, 0.8, 6.5], chandelier: [0, 0, 0],
-  treadmill: [0.85, 1.8, 1.3], weights: [1.9, 0.5, 1.1], benchpress: [1.4, 1.5, 1.05], safe: [1.3, 0.62, 1.7], bullion: [1.2, 0.7, 0.8],
+  trophies: [1.7, 0.5, 2.1], pouf: [1.6, 0.6, 0.48], bed: [2.8, 2.3, 0.85], nightstand: [0.6, 0.5, 0.6], vanity: [1.6, 0.52, 0.85],
+  plant: [0.6, 0.6, 1.9], fireplace: [2.6, 0.6, 1.6], coffee: [1.3, 0.8, 0.42], piano: [1.6, 1.9, 1.05], bar: [2.6, 0.7, 1.12], shelfwall: [2.2, 0.42, 2.2],
+  statue: [2.0, 2.0, 5.0], planter: [1.9, 0.7, 1.0], figure: [0.7, 0.7, 2.4], disc: [0, 0, 0], chandelier: [0, 0, 0],
+  treadmill: [0.85, 1.8, 1.3], weights: [1.9, 0.5, 1.1], benchpress: [1.4, 1.5, 1.05],
   counter: [2.0, 0.65, 0.93], fridge: [1.3, 0.75, 2.1], kisland: [2.3, 1.0, 0.95], dtable: [4.4, 1.3, 0.8], sideboard: [1.9, 0.5, 0.95],
-  screen: [5.4, 0.2, 0], seats: [4.4, 0.9, 1.05], popcorn: [0.8, 0.6, 1.7], sidetable: [1.3, 0.5, 0.8], hottub: [2.4, 2.4, 0.85], massage: [0.85, 1.95, 0.82], basins: [1.6, 0.5, 0.9], divider: [2.0, 0.12, 0],
-  generator: [2.3, 1.1, 1.35], buggy: [1.5, 2.6, 1.75], car: [2.0, 4.4, 1.3], hoist: [0.9, 0.5, 1.3], bench: [1.8, 0.62, 0.88], tyres: [0.9, 0.9, 1.0],
-  bottles: [3.2, 0.62, 2.1], barrel: [0.7, 0.7, 0.95], desk: [2.2, 1.0, 1.15], stack: [1.0, 0.8, 2.9], pipes: [0, 0, 0]
+  screen: [5.4, 0.2, 0], seats: [4.4, 0.9, 1.05], popcorn: [0.8, 0.6, 1.7], sidetable: [1.3, 0.5, 0.8],
+  buggy: [1.5, 2.6, 1.75], car: [2.0, 4.4, 1.3], hoist: [0.9, 0.5, 1.3], bench: [1.8, 0.62, 0.88], tyres: [0.9, 0.9, 1.0]
 };
 function addProp(type, x, z, rot, o) {
-  const [w, d, h] = SIZE[type], odd = rot % 2, p = Object.assign({ type, x, z, rot, w, d, h, y: floorAt(x, z) }, o);
+  const [w, d, h] = SIZE[type], odd = rot % 2, p = Object.assign({ type, x, z, rot, w, d, h, y: 0 }, o);
   p.hx = (odd ? d : w) / 2; p.hz = (odd ? w : d) / 2;
   p.region = regionAt(x, z);
   p.solid = p.solid !== false && h > 0;
   p.cover = h > 1.35 ? 2 : h >= 0.7 ? 1 : 0;          // 2 blocks sight, 1 blocks it only if you crouch
-  if (type === 'divider') { p.cover = 2; p.solid = false; }
   if (p.id) propById[p.id] = p;
   PROPS.push(p); return p;
 }
@@ -114,51 +84,40 @@ function W(type, room, side, along, o = {}) {
   return addProp(type, (rx + rw) * C - d, along * C, 3, o);
 }
 const HIDE = { hide: 'closet' };
-W('console', 'studio', 'n', 5.2, { id: 'console' }); W('speaker', 'studio', 'n', 3.3); W('speaker', 'studio', 'n', 7.1); W('sofa', 'studio', 'w', 5.4); W('amps', 'studio', 'e', 2.0); P('mic', 7.6, 5.0); W('wardrobe', 'studio', 's', 8.8, HIDE); W('amps', 'studio', 'n', 9.0);
+W('bed', 'bedroom', 'n', 3.7, { hide: 'bed' }); W('nightstand', 'bedroom', 'n', 5.05, { id: 'nightstand' }); W('nightstand', 'bedroom', 'n', 2.3); W('wardrobe', 'bedroom', 'w', 4.9, HIDE); W('vanity', 'bedroom', 's', 5.4, { id: 'vanity' }); W('plant', 'bedroom', 'n', 6.6); W('mirror', 'bedroom', 'w', 2.6);
 
-W('wardrobe', 'closet', 'n', 11.7, HIDE); W('shoes', 'closet', 'n', 13.6); W('shoes', 'closet', 'n', 15.7); P('island', 14.4, 4.0, 0, { id: 'closetIsland' }); W('rail', 'closet', 's', 12.4); W('sealed', 'closet', 'e', 6.2, { id: 'crate0' }); W('mirror', 'closet', 's', 14.8);
+W('wardrobe', 'closet', 'n', 11.0, { hide: 'closet', id: 'start' }); W('shoes', 'closet', 'n', 9.3); W('shoes', 'closet', 'n', 12.8); P('island', 11.6, 4.3, 0, { id: 'closetIsland' }); W('rail', 'closet', 's', 12.8); W('mirror', 'closet', 's', 8.8);
 
-W('trophies', 'awards', 'n', 21.6); W('trophies', 'awards', 'n', 24.0); W('trophies', 'awards', 'n', 26.4); W('trophies', 'awards', 'n', 28.8); P('plinth', 22.6, 4.0, 0, { id: 'plinthA' }); P('plinth', 28.6, 4.0, 0, { id: 'plinthB' }); W('pouf', 'awards', 's', 22.6); W('wardrobe', 'awards', 's', 30.4, HIDE); P('plinth', 25.4, 4.6);
+W('trophies', 'awards', 'n', 16.3); W('trophies', 'awards', 'n', 19.7); W('sealed', 'awards', 'n', 18.0, { id: 'case1' }); W('wardrobe', 'awards', 's', 20.2, HIDE); W('pouf', 'awards', 's', 16.6); P('figure', 18.0, 3.9, 0, { pose: 'star' });
 
-W('bed', 'bedroom', 'n', 37.6, { hide: 'bed' }); W('nightstand', 'bedroom', 'n', 35.8, { id: 'nightstand' }); W('nightstand', 'bedroom', 'n', 39.4); W('wardrobe', 'bedroom', 'n', 41.9, HIDE); W('mirror', 'bedroom', 'w', 4.4); W('sofa', 'bedroom', 's', 35.4); W('vanity', 'bedroom', 'e', 8.4, { id: 'vanity' }); W('plant', 'bedroom', 'w', 7.4);
-W('lift', 'lift', 'n', 46.5, { id: 'liftCage' }); W('plant', 'lift', 'e', 8.4); W('wardrobe', 'lift', 's', 45.0, HIDE);
+W('console', 'studio', 'n', 25.0, { id: 'console' }); W('speaker', 'studio', 'n', 23.6); W('speaker', 'studio', 'n', 26.4); W('sofa', 'studio', 'w', 5.0); W('sealed', 'studio', 'e', 2.5, { id: 'case0' }); W('wardrobe', 'studio', 'e', 5.2, HIDE); W('amps', 'studio', 'e', 3.7); P('mic', 26.2, 3.9);
 
-W('fireplace', 'lounge', 'w', 13.5, { id: 'fireplace' }); P('sofa', 7.0, 13.5, 3); P('sofa', 5.2, 11.4, 0); P('coffee', 5.2, 13.5, 1, { id: 'coffee' }); P('piano', 11.0, 11.6, 0, { id: 'piano' }); W('bar', 'lounge', 's', 8.8, { id: 'bar' }); W('shelfwall', 'lounge', 'n', 9.0); W('wardrobe', 'lounge', 's', 11.9, HIDE); W('plant', 'lounge', 'w', 9.6); W('plant', 'lounge', 'n', 13.4);
+W('fireplace', 'lounge', 'w', 10.0, { id: 'fireplace' }); P('sofa', 4.7, 10.2, 3); P('coffee', 3.2, 10.0, 1, { id: 'coffee' }); P('piano', 5.7, 8.1, 0, { id: 'piano' }); W('shelfwall', 'lounge', 'n', 2.0); W('bar', 'lounge', 's', 5.4, { id: 'bar' }); W('wardrobe', 'lounge', 'w', 12.4, HIDE);
 
-P('statue', 22, 13.4, 0, { id: 'statue' }); for (const [x, z] of [[18.4, 11.4], [25.6, 11.4], [18.4, 15.6], [25.6, 15.6]]) P('planter', x, z); P('column', 16.3, 13.6); P('column', 27.7, 12.6); P('chandelier', 18.6, 13.4); P('chandelier', 25.4, 13.4); W('pouf', 'atrium', 's', 20.0); W('pouf', 'atrium', 'n', 21.6);
+P('statue', 14.5, 10, 0, { id: 'statue' }); for (const [x, z, r, pose] of [[8.75, 7.75, 0, 'bow'], [16.3, 7.75, 0, 'star'], [20.25, 7.75, 0, 'reach'], [8.75, 12.25, 2, 'glam'], [12.7, 12.25, 2, 'reach'], [20.25, 12.25, 2, 'bow']]) P('figure', x, z, r, { pose });
+P('planter', 11.5, 10, 1); P('planter', 17.5, 10, 1); P('chandelier', 11.5, 10); P('chandelier', 17.5, 10); W('pouf', 'hall', 'n', 14.5); W('pouf', 'hall', 's', 14.6);
 
-W('treadmill', 'gym', 'n', 31.6); W('treadmill', 'gym', 'n', 33.2); W('treadmill', 'gym', 'n', 34.8); W('weights', 'gym', 's', 32.0, { id: 'weights' }); P('benchpress', 38.2, 16.8, 0, { id: 'press' }); W('mirror', 'gym', 'n', 37.4); W('wardrobe', 'gym', 's', 41.4, HIDE); W('weights', 'gym', 's', 38.6);
-W('safe', 'vault', 'e', 16.5, { id: 'safe' }); W('bullion', 'vault', 'n', 46.4); W('bullion', 'vault', 's', 46.8); W('wardrobe', 'vault', 'n', 48.2, HIDE);
+W('treadmill', 'gym', 'n', 22.8); W('treadmill', 'gym', 'n', 23.9); W('weights', 'gym', 'e', 11.4, { id: 'weights' }); P('benchpress', 26.5, 9.1, 0, { id: 'press' }); W('wardrobe', 'gym', 'w', 12.3, HIDE); W('mirror', 'gym', 'e', 8.2); W('plant', 'gym', 's', 27.5);
 
-W('counter', 'kitchen', 'w', 21.0, { id: 'counter' }); W('counter', 'kitchen', 'w', 22.6, { hob: 1 }); W('counter', 'kitchen', 'w', 24.2); W('fridge', 'kitchen', 'n', 7.8); P('kisland', 6.2, 23.4, 1, { id: 'kisland' }); W('sealed', 'kitchen', 's', 7.6, { id: 'crate1' }); W('wardrobe', 'kitchen', 'e', 25.6, HIDE);
-P('dtable', 14.2, 23.6, 0, { id: 'dtable' }); W('sideboard', 'dining', 's', 14.6, { id: 'sideboard' }); W('wardrobe', 'dining', 's', 10.8, HIDE); W('plant', 'dining', 'n', 10.6); P('chandelier', 14.2, 23.6, 0, { low: 1 }); W('mirror', 'dining', 'n', 13.4);
+W('counter', 'kitchen', 'w', 15.2, { id: 'counter' }); W('counter', 'kitchen', 'w', 16.7, { hob: 1 }); W('counter', 'kitchen', 'w', 18.2); W('fridge', 'kitchen', 'n', 5.4); P('kisland', 4.5, 17.3, 1, { id: 'kisland' }); W('wardrobe', 'kitchen', 's', 5.9, HIDE);
 
-W('screen', 'cinema', 's', 26.4, { id: 'screen' }); P('seats', 26.4, 22.4); P('seats', 26.4, 24.0); W('popcorn', 'cinema', 'w', 21.4); W('sidetable', 'cinema', 'e', 25.4, { id: 'sidetable' }); W('wardrobe', 'cinema', 'n', 31.8, HIDE); W('plant', 'cinema', 'w', 26.4);
-P('hottub', 39.4, 23.4); W('massage', 'spa', 's', 35.2, { id: 'massage' }); W('basins', 'spa', 'e', 25.6, { id: 'basins' }); P('divider', 36.4, 24.8, 1); W('wardrobe', 'spa', 'n', 41.4, HIDE);
+P('dtable', 11.1, 17.7, 0, { id: 'dtable' }); W('sideboard', 'dining', 's', 11.1, { id: 'sideboard' }); W('wardrobe', 'dining', 'w', 18.6, HIDE); W('plant', 'dining', 'n', 8.6); P('chandelier', 11.1, 17.7, 0, { low: 1 }); P('figure', 13.35, 19.3, 3, { pose: 'glam' });
 
-P('bottles', 7.4, 35.4, 0); P('bottles', 5.6, 37.4, 0); W('barrel', 'cellar', 'e', 38.3); W('barrel', 'cellar', 'w', 33.6); W('wardrobe', 'cellar', 'n', 9.4, HIDE); W('sidetable', 'cellar', 's', 9.6, { id: 'cellarTable' });
-P('pipes', 15.0, 36.0, 0, { solid: false }); W('barrel', 'tunnel', 'n', 17.6);
-P('buggy', 24.0, 37.0, 0, { id: 'buggy' }); W('hoist', 'garage', 's', 27.0, { id: 'hoist' }); P('car', 29.8, 33.2, 0); P('car', 32.2, 37.2, 0, { alt: 1 }); W('bench', 'garage', 'n', 22.4, { id: 'garageBench' }); W('tyres', 'garage', 'w', 38.8); W('sealed', 'garage', 'w', 32.0, { id: 'crate2' }); W('wardrobe', 'garage', 'n', 25.6, HIDE);
-W('generator', 'service', 's', 37.6, { id: 'generator' }); W('wardrobe', 'service', 'e', 33.6, HIDE);
-P('desk', 45.5, 33.0, 2, { id: 'desk' }); W('stack', 'roof', 'n', 43.0); W('stack', 'roof', 'n', 48.0);
+W('screen', 'cinema', 's', 18.0, { id: 'screen' }); P('seats', 18.0, 17.3); W('popcorn', 'cinema', 'n', 15.7); W('sidetable', 'cinema', 'w', 18.3, { id: 'sidetable' }); W('wardrobe', 'cinema', 'n', 20.3, HIDE);
 
+P('buggy', 25.5, 18.4, 0, { id: 'buggy' }); W('hoist', 'garage', 's', 27.6, { id: 'hoist' }); P('car', 28.0, 17.4, 0); W('bench', 'garage', 'n', 27.6, { id: 'garageBench' }); W('tyres', 'garage', 'w', 20.8); W('wardrobe', 'garage', 'n', 22.7, HIDE); W('wardrobe', 'garage', 'e', 20.1, HIDE);
+
+/* Empty gold discs. He likes to stand on one, put his light out, and pass for a statue. */
+const DISCS = [[12.7, 7.75, 0, 'star'], [16.3, 12.25, 2, 'glam'], [20.3, 4.4, 3, 'bow'], [13.3, 14.7, 3, 'reach'], [15.7, 19.3, 1, 'star'], [24.3, 5.3, 2, 'glam'], [1.8, 8.5, 1, 'bow']].map(([x, z, r, pose]) => { P('disc', x, z, r); return { x: x * C, z: z * C, yaw: r * Math.PI / 2, pose }; });
+
+/* ---- things on the walls: [room, side, along] ---- */
+const onWall = ([room, side, a, extra], d) => { const [rx, rz, rw, rh] = roomById[room].r; return { room, side, extra, x: side === 'w' ? rx * C + d : side === 'e' ? (rx + rw) * C - d : a * C, z: side === 'n' ? rz * C + d : side === 's' ? (rz + rh) * C - d : a * C, nx: side === 'w' ? 1 : side === 'e' ? -1 : 0, nz: side === 'n' ? 1 : side === 's' ? -1 : 0 }; };
 /* Record players. Put on somebody else's song and he has to come and turn it off. */
-const LAMPS = [
-  ['studio', 'w', 2.6], ['closet', 'w', 5.8], ['awards', 'e', 2.4], ['bedroom', 'e', 3.6], ['lounge', 'e', 13.6], ['atrium', 'n', 19.6], ['atrium', 's', 27.0],
-  ['gym', 'w', 18.4], ['kitchen', 'e', 20.2], ['dining', 'e', 21.4], ['cinema', 'w', 22.6], ['spa', 'e', 22.4], ['garage', 'e', 32.0], ['cellar', 'w', 36.0]
-].map(([room, side, a], i) => {
-  const R = roomById[room], [rx, rz, rw, rh] = R.r, d = 0.24, L = { i, room, side };
-  L.x = side === 'w' ? rx * C + d : side === 'e' ? (rx + rw) * C - d : a * C;
-  L.z = side === 'n' ? rz * C + d : side === 's' ? (rz + rh) * C - d : a * C;
-  L.nx = side === 'w' ? 1 : side === 'e' ? -1 : 0; L.nz = side === 'n' ? 1 : side === 's' ? -1 : 0;
-  L.y = R.y + 1.12; return L;
-});
-
-/* Windows: x or z along the wall. The dusk is baked in from each. */
-const WINDOWS = [
-  ['lounge', 'w', 10.9], ['lounge', 'w', 16.4], ['kitchen', 'w', 19.8], ['kitchen', 's', 6.0], ['closet', 'n', 17.8], ['awards', 'n', 30.6], ['bedroom', 'n', 34.4], ['bedroom', 'n', 40.7],
-  ['dining', 's', 12.8], ['dining', 's', 16.6], ['spa', 'e', 24.0], ['studio', 'w', 3.9], ['lift', 'e', 5.4]
-];
+const LAMPS = [['bedroom', 'e', 4.9], ['studio', 'w', 1.8], ['kitchen', 'e', 18.4], ['cinema', 'e', 15.4], ['gym', 's', 23.6]].map((a, i) => Object.assign(onWall(a, 0.24), { i, y: 1.12 }));
+const WINDOWS = [['bedroom', 'w', 3.75], ['closet', 'n', 8.2], ['lounge', 'w', 8.2], ['kitchen', 's', 3.2], ['dining', 's', 9.2], ['awards', 'n', 18.0], ['studio', 'e', 1.6], ['gym', 'e', 9.8]].filter(w => w[0] !== 'closet').map(a => onWall(a, 0));
+const SCONCES = [['closet', 'e', 2.0], ['closet', 'w', 5.2], ['awards', 'w', 1.8], ['awards', 'e', 5.2], ['studio', 's', 23.6], ['lounge', 'e', 8.6], ['lounge', 's', 1.9], ['hall', 'n', 12.0], ['hall', 'n', 17.0], ['hall', 's', 12.0], ['hall', 's', 17.0], ['hall', 'w', 8.4], ['hall', 'e', 11.7], ['gym', 'w', 9.3], ['gym', 's', 26.6], ['kitchen', 'n', 2.0], ['dining', 'e', 18.2], ['dining', 'n', 12.4], ['cinema', 'w', 15.1], ['cinema', 'e', 18.6]].map(a => onWall(a, 0));
+const FUSE = onWall(['gym', 'n', 27.0], 0.1);              // the breakers
+const PICTURES = [['bedroom', 'e', 2.0, 0], ['awards', 'w', 4.8, 1], ['studio', 's', 27.0, 2], ['lounge', 'e', 12.0, 3], ['hall', 'w', 11.8, 0], ['hall', 'e', 8.3, 4], ['kitchen', 'e', 15.0, 5], ['dining', 'w', 14.8, 0], ['gym', 'w', 8.2, 0], ['garage', 'w', 15.0, 3]].map(a => onWall(a, 0));
 
 /* ---- sight, collision and routes ---------------------------------------- */
 const blocked = new Uint8Array(GW * GH);
@@ -231,7 +190,6 @@ function pushOut(pos, r, x, z, hx, hz) {
 }
 
 const cellIndex = (x, z) => clamp(Math.floor(z / C), 0, GH - 1) * GW + clamp(Math.floor(x / C), 0, GW - 1);
-const LINK_A = LINK.a[1] * GW + LINK.a[0], LINK_B = LINK.b[1] * GW + LINK.b[0];
 function nearestFree(c) {
   if (!blocked[c]) return c;
   const ci = c % GW, cj = (c / GW) | 0, home = grid[c]; let best = -1, bd = 1e9;
@@ -276,7 +234,6 @@ function flood(from) {
       if (dx && dz && (blocked[cj * GW + i] || blocked[j * GW + ci])) continue;
       relax(n, w);
     }
-    if (c === LINK_A) relax(LINK_B, 6); if (c === LINK_B) relax(LINK_A, 6);
   }
   return { dist, prev };
 }
@@ -284,6 +241,8 @@ function route(ax, az, bx, bz) {
   const a = nearestFree(cellIndex(ax, az)), b = nearestFree(cellIndex(bx, bz)), f = flood(b);
   if (f.dist[a] > 1e8) return null;
   const out = []; let c = a;
-  while (c !== b && out.length < 400) { const n = f.prev[c]; if (n < 0) break; out.push({ c: n, x: (n % GW + 0.5) * C, z: (((n / GW) | 0) + 0.5) * C, link: (c === LINK_A && n === LINK_B) || (c === LINK_B && n === LINK_A) }); c = n; }
+  while (c !== b && out.length < 400) { const n = f.prev[c]; if (n < 0) break; out.push({ c: n, x: (n % GW + 0.5) * C, z: (((n / GW) | 0) + 0.5) * C }); c = n; }
   return { pts: out, len: f.dist[a] * C };
 }
+/* pockets walled in by furniture are not places anyone can go */
+{ const f = flood(10 * GW + 10); for (let c = 0; c < GW * GH; c++) if (!blocked[c] && f.dist[c] > 1e8) blocked[c] = 1; }

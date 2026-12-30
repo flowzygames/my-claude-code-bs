@@ -1,8 +1,8 @@
 # No Encore
 
-An original first-person comedy stealth game for the browser. You tried to leave Magnus Vane's party early. Now he is coming to find you, because there are four sides to his new album and you have not heard any of them.
+An original first-person comedy horror game for the browser. The party is over and you are the last guest left in Magnus Vane's mansion. He wants you to hear his whole album. Get out before he finds you.
 
-![Magnus Vane crossing the atrium under his own follow-spot](docs/atrium.jpg)
+![Magnus Vane in his great hall, among gold statues of himself](docs/hall.jpg)
 
 Magnus Vane, his house and his music are made up for this game.
 
@@ -22,31 +22,31 @@ It plays with touch on a phone, or with keyboard and mouse. No build step and no
 | `Shift` / `C` | Run / crouch |
 | `E` or click | Use. Hold for long jobs |
 | `F` | Phone torch |
-| `Q` / `G` | Throw a bottle / a camera |
-| `Tab` / `Esc` or `P` | What is left to do / pause |
+| `G` | Throw a camera |
+| `Esc` or `P` | Pause |
 
 On a phone, drag with the left thumb to move (push past the ring to run) and with the right thumb to look.
 
 ## How it works
 
-- **He sees only what his follow-spot falls on.** The cone you see is the cone he uses. White is strolling, amber is curious, pink is chasing you.
-- **He hears further than he sees.** Running, doors, wading, broken glass and heavy jobs all carry. Carpet is quieter than marble.
-- **The drop covers everything.** The house system plays for 8 seconds in every 48, and the dial at the top counts down to it.
-- **He cannot bear anyone else's music.** Play a record and he has to come and take it off. Throw a camera and he has to stop and pose, even in the middle of a chase.
-- **Being caught means hearing one side of the album.** He opens more champagne each time, which floods the basement in stages, and what you carried goes on the island in his shoe closet. After side four, the run is over.
+- **One goal at a time.** It is at the top of the screen, and a gold marker points to the next doorway on the way there. There are eight, ending with the gold buggy.
+- **He sees only what his spotlight falls on.** White is strolling, amber is curious, pink is chasing you.
+- **He stands among his own statues.** With his light off he takes a pose on an empty plinth and waits. The statues are all gold. He is wearing a teal suit.
+- **You can get away.** He roars before he runs, a shut door slows him down, and he only pulls you out of a wardrobe if he was close enough to watch you climb in.
+- **He cannot bear anyone else's music.** Play a record and he has to come and stop it. Throw a camera and he has to stop and pose.
+- **Three catches and the run is over.** You keep your progress until then.
 
-There are two ways out: leak the master tape from the roof stage, or drive off in the gold buggy. Item positions and the lift code change every run.
-
-![The garage after side two](docs/garage.jpg)
+![With the power cut, the torch shows that one of the statues is not a statue](docs/statue.jpg)
 
 ## Code
 
 | File | |
 |---|---|
-| `js/map.js` | Rooms, doors, furniture, record players; sight lines, collision and routes |
-| `js/game.js` | Rules, items, the player, both endings, difficulty settings (`DIFFS`), his lines (`LINES`) |
+| `js/map.js` | Rooms, doors, furniture, statues; sight lines, collision and routes |
+| `js/game.js` | Rules, goals (`STEPS`), the opening, the player, difficulty settings (`DIFFS`), his lines (`LINES`) |
 | `js/hunter.js` | Vane's senses and behaviour |
-| `js/world.js` | Geometry, baked light, champagne, sky, the title scene |
+| `js/sculpt.js`, `js/vane.js` | His body, sculpted from solids; his poses, movement and skin |
+| `js/world.js` | Geometry, baked light, the escape scene |
 | `js/props.js`, `js/geo.js` | Models and the builder they use |
 | `js/textures.js`, `js/audio.js` | Painted surfaces and synthesised sound |
-| `js/ui.js`, `js/main.js` | Menus, HUD, input, the frame loop |
+| `js/ui.js`, `js/main.js` | Menus, HUD, input, the frame loop and the final picture pass |

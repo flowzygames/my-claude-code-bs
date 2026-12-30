@@ -23,7 +23,6 @@ const Snd = {
     /* dread: two low strings a hair apart, opened up by the chase */
     this.dread = c.createGain(); this.dread.gain.value = 0; this.dreadF = c.createBiquadFilter(); this.dreadF.type = 'lowpass'; this.dreadF.frequency.value = 140; this.dreadF.connect(this.dread); this.dread.connect(this.master);
     for (const [f, t] of [[55, 'sawtooth'], [58.4, 'sawtooth'], [82.7, 'triangle'], [116.9, 'sawtooth']]) { const o = c.createOscillator(); o.type = t; o.frequency.value = f; o.connect(this.dreadF); o.start(); }
-    this.gen = c.createGain(); this.gen.gain.value = 0; const gf = c.createBiquadFilter(); gf.type = 'lowpass'; gf.frequency.value = 210; gf.connect(this.gen); this.gen.connect(this.master); for (const f of [48, 96.6, 145]) { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = f; const g = c.createGain(); g.gain.value = 0.3; o.connect(g); g.connect(gf); o.start(); }
   },
   /* one enveloped tone or burst of filtered noise */
   tone(o) {
@@ -39,8 +38,6 @@ const Snd = {
   },
   /* platform shoes and the tap of the cane */
   hstep(kind) { if (!this.ctx) return; const w = kind === 'water', soft = kind === 'carpet' ? 0.6 : 1; this.tone({ noise: 1, d: w ? 0.4 : 0.09, g: (w ? 0.9 : 1.0) * soft, filter: w ? 'lowpass' : 'bandpass', ff: w ? 1100 : 900, ff2: 260, q: 1.4, to: this.hp }); this.tone({ f: 128, f2: 62, d: 0.13, g: 0.9 * soft, to: this.hp }); this.hn = (this.hn || 0) + 1; if (this.hn % 2) this.tone({ at: 0.11, type: 'triangle', f: 940, f2: 720, d: 0.06, g: 0.4 * soft, to: this.hp }); },
-  /* he hums while he looks for you: a little three-note figure, a different one each time */
-  snip(k = 1) { const root = 196 * Math.pow(2, [0, 2, 3, 5, 7][(Math.random() * 5) | 0] / 12), tune = [[0, 4, 2], [0, 3, 7], [7, 5, 0], [0, -1, 4]][(Math.random() * 4) | 0]; tune.forEach((n, i) => { const f = root * Math.pow(2, n / 12), d = i === 2 ? 0.5 : 0.24; this.tone({ at: i * 0.2, type: 'sawtooth', f, f2: f * 1.012, d, g: 0.42 * k, a: 0.05, filter: 'bandpass', ff: 640, ff2: 520, q: 1.6, to: this.hp }); this.tone({ at: i * 0.2, type: 'triangle', f, d, g: 0.3 * k, a: 0.05, to: this.hp }); }); },
   /* the arm dragged off a record */
   scratch() { this.tone({ noise: 1, d: 0.3, g: 1.0, filter: 'bandpass', ff: 700, ff2: 3600, q: 3, to: this.hp }); this.tone({ noise: 1, at: 0.2, d: 0.18, g: 0.8, filter: 'bandpass', ff: 3200, ff2: 500, q: 3, to: this.hp }); },
   /* somebody else's song: a cheerful bossa figure, quiet with distance */
@@ -48,7 +45,7 @@ const Snd = {
   shutter() { for (const at of [0, 0.05]) this.tone({ noise: 1, at, d: 0.03, g: 0.24, filter: 'bandpass', ff: 3000, q: 2 }); this.tone({ type: 'sine', at: 0.05, f: 2600, f2: 5200, d: 0.35, g: 0.012 }); },
   notice() { this.tone({ type: 'sawtooth', f: 196, f2: 208, d: 0.9, g: 0.1, a: 0.1, filter: 'lowpass', ff: 900 }); this.tone({ type: 'sine', f: 1244, d: 0.7, g: 0.035, a: 0.02 }); },
   sting() { for (const f of [233, 247, 349, 370, 523]) this.tone({ type: 'sawtooth', f, f2: f * 1.06, d: 1.5, g: 0.09, a: 0.01, filter: 'lowpass', ff: 2600, ff2: 500 }); this.tone({ f: 62, f2: 34, d: 1.1, g: 0.6 }); },
-  caught() { for (let i = 0; i < 5; i++) this.tone({ noise: 1, at: i * 0.09, d: 0.12, g: 0.6, filter: 'bandpass', ff: 3000 + i * 500, q: 3 }); for (const f of [311, 330, 466, 494, 698, 740]) this.tone({ type: 'sawtooth', f, f2: f * 0.7, d: 1.7, g: 0.1, filter: 'lowpass', ff: 4200, ff2: 300 }); this.tone({ f: 90, f2: 28, d: 1.8, g: 0.8 }); },
+  caught() { this.shriek(1.15); for (const f of [311, 330, 466, 494]) this.tone({ type: 'sawtooth', f, f2: f * 0.7, d: 1.7, g: 0.1, filter: 'lowpass', ff: 4200, ff2: 300 }); this.tone({ f: 90, f2: 28, d: 1.8, g: 0.8 }); },
   heart(v) { this.tone({ f: 62, f2: 40, d: 0.14, g: 0.5 * v, rev: false }); this.tone({ at: 0.17, f: 54, f2: 36, d: 0.15, g: 0.36 * v, rev: false }); },
   door(v, slow) { const d = slow ? 0.75 : 0.36; this.tone({ type: 'sawtooth', f: 130 + Math.random() * 40, f2: 210, d, g: 0.035 * v, a: 0.06, filter: 'bandpass', ff: 760, ff2: 1300, q: 9 }); this.tone({ noise: 1, at: d * 0.75, d: 0.13, g: 0.3 * v, filter: 'lowpass', ff: 480 }); },
   locked() { for (const at of [0, 0.11]) this.tone({ noise: 1, at, d: 0.06, g: 0.24, filter: 'bandpass', ff: 1500, q: 3 }); this.tone({ f: 140, d: 0.09, g: 0.16 }); },
@@ -64,21 +61,22 @@ const Snd = {
   needle() { this.tone({ noise: 1, d: 0.5, g: 0.1, filter: 'highpass', ff: 3000 }); this.tone({ f: 90, f2: 60, d: 0.12, g: 0.2 }); },
   light() { this.tone({ noise: 1, d: 0.3, g: 0.2, filter: 'bandpass', ff: 1300, ff2: 2600, q: 0.8 }); },
   flare() { this.shutter(); },
-  splash(v = 1) { this.tone({ noise: 1, d: 0.6, g: 0.34 * v, filter: 'lowpass', ff: 1400, ff2: 220 }); },
-  /* the riser before the drop */
-  hiss() { this.tone({ noise: 1, d: 3.05, g: 0.1, a: 2.8, filter: 'bandpass', ff: 500, ff2: 7000, q: 1.6 }); this.tone({ type: 'sawtooth', f: 110, f2: 880, d: 3.05, g: 0.05, a: 2.8, filter: 'lowpass', ff: 1800 }); },
-  /* the drop: eight seconds of a four-to-the-floor through every wall in the house */
-  horn(len, near) {
-    if (!this.ctx) return; const c = this.ctx, t0 = c.currentTime, bus = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = near ? 5200 : 1100; bus.gain.value = near ? 0.85 : 0.72; bus.gain.setValueAtTime(near ? 0.85 : 0.72, t0 + len - 0.4); bus.gain.linearRampToValueAtTime(0.0001, t0 + len); bus.connect(f); f.connect(this.master); this.hornG = bus; const b = 0.48, bass = [55, 55, 65.4, 55, 73.4, 65.4, 49, 49], stab = [[220, 261.6, 329.6], [196, 246.9, 293.7]];
-    for (let i = 0; i < Math.floor(len / b); i++) { const at = i * b; this.tone({ at, f: 150, f2: 42, d: 0.3, g: 0.95, to: bus }); this.tone({ at: at + b / 2, noise: 1, d: 0.06, g: 0.2, filter: 'highpass', ff: 7000, to: bus }); if (i % 2) this.tone({ at, noise: 1, d: 0.14, g: 0.36, filter: 'bandpass', ff: 1500, q: 0.8, to: bus }); for (const k of [0.25, 0.5, 0.75]) this.tone({ at: at + b * k, type: 'sawtooth', f: bass[i % 8], d: 0.13, g: 0.42, filter: 'lowpass', ff: 700, ff2: 160, to: bus }); if (i % 4 === 1 || i % 4 === 2) for (const q of stab[(i >> 2) % 2]) this.tone({ at: at + b * 0.5, type: 'square', f: q, d: 0.16, g: 0.09, filter: 'lowpass', ff: 2200, to: bus }); }
-  },
-  stopHorn() { if (this.hornG) { try { this.hornG.gain.cancelScheduledValues(0); this.hornG.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); } catch (e) { /* ended */ } this.hornG = null; } },
+  /* a voice made of buzz and three vowels' worth of filters */
+  voice(o) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime + (o.at || 0), g = c.createGain(), n = o.n || 1; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(o.g, t + (o.a || 0.02)); g.gain.setValueAtTime(o.g, t + o.d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + o.d); for (let k = 0; k < n; k++) { const s = c.createOscillator(); s.type = 'sawtooth'; const f = o.f * (1 + (k - (n - 1) / 2) * 0.031); s.frequency.setValueAtTime(f, t); s.frequency.linearRampToValueAtTime((o.f2 || o.f) * (f / o.f), t + o.d); if (o.vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = o.vib; lg.gain.value = o.f * 0.035; l.connect(lg); lg.connect(s.frequency); l.start(t); l.stop(t + o.d); } for (const [ff, q, a] of o.v) { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = ff; b.Q.value = q; const bg = c.createGain(); bg.gain.value = a / Math.sqrt(n); s.connect(b); b.connect(bg); bg.connect(g); } s.start(t); s.stop(t + o.d + 0.05); } g.connect(o.to || this.hp); },
+  hum(k = 1) { const root = 110 * Math.pow(2, [0, 2, 3, 5][(Math.random() * 4) | 0] / 12), M = [[320, 5, 1.4], [820, 7, 0.35], [2300, 9, 0.08]], tune = [[0, 3, 2, -2], [0, 7, 6, 3], [7, 3, 0, 1], [0, -1, 3, 2]][(Math.random() * 4) | 0]; tune.forEach((n, i) => this.voice({ at: i * 0.34, f: root * Math.pow(2, n / 12), d: i === 3 ? 0.95 : 0.38, g: 0.6 * k, a: 0.06, vib: 5.2, v: M })); },
+  laugh(k = 1) { const A = [[720, 6, 1], [1180, 8, 0.7], [2600, 9, 0.3]], n = 4 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) this.voice({ at: i * 0.15, f: 178 - i * 9 + Math.random() * 14, f2: 132 - i * 6, d: 0.13, g: 0.75 * k, a: 0.012, n: 2, v: A }); },
+  shriek(k = 1) { const A = [[900, 4, 1.1], [1500, 5, 1], [2900, 6, 0.8]], to = this.master; this.voice({ f: 410, f2: 640, d: 1.15, g: 0.42 * k, a: 0.012, n: 5, vib: 27, v: A, to }); this.voice({ f: 205, f2: 150, d: 1.2, g: 0.4 * k, a: 0.012, n: 4, vib: 19, v: A, to }); this.tone({ noise: 1, d: 0.9, g: 0.42 * k, filter: 'bandpass', ff: 2400, ff2: 900, q: 0.7 }); for (const f of [622, 659, 932, 988]) this.tone({ type: 'sawtooth', f, f2: f * 1.12, d: 1.0, g: 0.07 * k, filter: 'lowpass', ff: 5200, ff2: 900 }); this.tone({ f: 74, f2: 27, d: 1.4, g: 0.9 * k }); },
+  zap() { for (let i = 0; i < 6; i++) this.tone({ noise: 1, at: Math.random() * 0.8, d: 0.05, g: 0.16, filter: 'bandpass', ff: 4200, q: 1.4 }); this.tone({ type: 'sawtooth', f: 100, f2: 40, d: 1.1, g: 0.14, filter: 'lowpass', ff: 420 }); },
+  goal() { [440, 587, 740].forEach((f, i) => this.tone({ at: i * 0.08, type: 'triangle', f, d: 0.6, g: 0.08 })); },
+  engine() { for (let i = 0; i < 16; i++) this.tone({ at: i * 0.07, type: 'square', f: 52 + i * 3, d: 0.09, g: 0.18, filter: 'lowpass', ff: 420 }); },
+  /* the chase: a drum and a low string that tighten the closer he is */
+  beat(n, v, near) { this.tone({ f: 120, f2: 38, d: 0.2, g: 0.62 * v }); const b = [41.2, 41.2, 43.7, 41.2, 49, 43.7, 41.2, 38.9][n % 8]; this.tone({ at: 0.0, type: 'sawtooth', f: b * 2, d: 0.17, g: 0.2 * v, filter: 'lowpass', ff: 500 + near * 1400, ff2: 120 }); if (n % 2) this.tone({ noise: 1, d: 0.07, g: 0.13 * v, filter: 'highpass', ff: 5000 }); if (n % 8 === 6 || (near > 0.6 && n % 4 === 2)) for (const q of [622, 659]) this.tone({ type: 'sawtooth', f: q, d: 0.22, g: 0.055 * v, filter: 'lowpass', ff: 3000 }); },
   win() { [262, 330, 392, 523, 659, 784].forEach((f, i) => this.tone({ at: i * 0.22, type: 'triangle', f, d: 2.4, g: 0.1, a: 0.04 })); },
   lose() { [196, 185, 147, 98].forEach((f, i) => this.tone({ at: i * 0.5, type: 'sawtooth', f, d: 1.7, g: 0.1, a: 0.05, filter: 'lowpass', ff: 700 })); },
   update(cam, dir, hx, hy, hz, o) {
     if (!this.ctx) return; const c = this.ctx, l = c.listener, t = c.currentTime;
     if (l.positionX) { l.positionX.value = cam.x; l.positionY.value = cam.y; l.positionZ.value = cam.z; l.forwardX.value = dir.x; l.forwardY.value = dir.y; l.forwardZ.value = dir.z; l.upY.value = 1; l.upX.value = 0; l.upZ.value = 0; } else { l.setPosition(cam.x, cam.y, cam.z); l.setOrientation(dir.x, dir.y, dir.z, 0, 1, 0); }
     if (this.hp.positionX) { this.hp.positionX.value = hx; this.hp.positionY.value = hy; this.hp.positionZ.value = hz; } else this.hp.setPosition(hx, hy, hz);
-    this.dread.gain.setTargetAtTime(o.dread * 0.17, t, 0.5); this.dreadF.frequency.setTargetAtTime(120 + o.dread * 700, t, 0.4); this.rain.g.gain.setTargetAtTime(o.outside ? 0.05 : 0.004, t, 0.3); this.sea.f.frequency.setTargetAtTime(o.under ? 90 : o.outside ? 520 : 240, t, 0.2); this.gen.gain.setTargetAtTime(o.gen, t, 0.3);
+    this.dread.gain.setTargetAtTime(o.dread * 0.17, t, 0.5); this.dreadF.frequency.setTargetAtTime(120 + o.dread * 700, t, 0.4); this.sea.f.frequency.setTargetAtTime(o.shut ? 110 : 220, t, 0.2); 
   }
 };

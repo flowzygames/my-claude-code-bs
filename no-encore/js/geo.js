@@ -70,7 +70,7 @@ class Geo {
   /* A group with one mesh per material. */
   group(bake, shadow = true) {
     const G = new THREE.Group();
-    for (const k of Object.keys(this.b)) { const m = new THREE.Mesh(this.build(k, bake), MAT[k]); m.castShadow = shadow && k !== 'glow' && k !== 'glass'; m.receiveShadow = k !== 'glow'; m.matKey = k; G.add(m); }
+    for (const k of Object.keys(this.b)) { const m = new THREE.Mesh(this.build(k, bake), MAT[k]); m.castShadow = shadow && k !== 'glow' && k !== 'glass' && k !== 'moon'; m.receiveShadow = k !== 'glow' && k !== 'moon'; m.matKey = k; G.add(m); }
     return G;
   }
 }
@@ -81,9 +81,9 @@ const uAmb = { value: new THREE.Color(0, 0, 0) };          // flat light for thi
 /* Adds the baked per-vertex light, shaped by the normal map so walls keep their relief in the dark. */
 function withBake(m) {
   m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 bake; varying vec3 vBake;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBake = bake;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBake;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat bk = clamp(1.0 + dot(normal - geometryNormal, normalize(vec3(0.5, 0.8, 0.2))) * 1.1, 0.25, 1.9);\ntotalEmissiveRadiance += diffuseColor.rgb * vBake * bk;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 bake; varying vec3 vBake; varying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBake = bake; vAt = (modelMatrix * vec4(position, 1.)).xz;'); Object.assign(s.uniforms, { uHouse, uNear });
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBake; varying vec2 vAt; uniform float uHouse; uniform vec4 uNear;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat bk = clamp(1.0 + dot(normal - geometryNormal, normalize(vec3(0.5, 0.8, 0.2))) * 1.1, 0.25, 1.9);\ntotalEmissiveRadiance += diffuseColor.rgb * vBake * bk * uHouse * mix(1. - uNear.z, 1., smoothstep(1.5, 7., distance(vAt, uNear.xy)));');
   };
   m.customProgramCacheKey = () => 'bake';
   return m;
@@ -97,26 +97,36 @@ function makeMaterials(renderer) {
   MAT.plaster = std('plaster', 0.8, 0); MAT.marble = std('marble', 0.28, 0.05); MAT.brick = std('brick', 0.9, 0); MAT.concrete = std('concrete', 0.75, 0); MAT.mosaic = std('mosaic', 0.25, 0.05);
   MAT.checker = std('checker', 0.2, 0.08); MAT.parquet = std('parquet', 0.45, 0); MAT.carpet = std('carpet', 0.98, 0); MAT.rubber = std('rubber', 0.85, 0);
   MAT.wood = std('wood', 0.5, 0); MAT.metal = std('metal', 0.38, 0.25); MAT.brass = std('metal', 0.24, 0.8); MAT.cloth = std('cloth', 0.9, 0, { side: THREE.DoubleSide });
-  MAT.glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-  for (const k of ['brass', 'metal']) { MAT[k].envMap = env; MAT[k].envMapIntensity = k === 'brass' ? 0.55 : 0.16; }
-  MAT.glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, envMap: env, envMapIntensity: 0.5 });
+  MAT.moon = new THREE.MeshBasicMaterial({ vertexColors: true }); MAT.glow = new THREE.MeshBasicMaterial({ vertexColors: true });
+  MAT.glow.onBeforeCompile = s => { Object.assign(s.uniforms, { uHouse, uNear }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt; uniform float uHouse; uniform vec4 uNear;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.7 * uHouse * mix(1. - uNear.z, 1., smoothstep(1.5, 7., distance(vAt, uNear.xy)));'); };
+  /* pictures of him, taken once he exists */
+  const rt = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter }); MAT.shots = { portrait: rt(300, 348), film: rt(580, 250) }; MAT.portrait = withBake(new THREE.MeshStandardMaterial({ map: MAT.shots.portrait.texture, vertexColors: true, roughness: 0.6 })); MAT.film = new THREE.MeshBasicMaterial({ map: MAT.shots.film.texture, vertexColors: true });
+  MAT.env = env; MAT.gilt = vaneMaterial(env); MAT.gilt.userData.uAmb.value.setRGB(0.004, 0.003, 0.003);
+  for (const k of ['brass', 'metal']) { MAT[k].envMap = env; MAT[k].envMapIntensity = k === 'brass' ? 0.4 : 0.12; }
+  MAT.glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, envMap: env, envMapIntensity: 0.5 });
 }
 
 /* ---- baked light --------------------------------------------------------- */
 const STATIC_LIGHTS = [];
 const addStatic = (x, y, z, col, k, r, sight = true) => STATIC_LIGHTS.push({ x, y, z, c: _c(col), k, r, sight });
-function bakeAt(R, propAO) {
-  const a = R.amb.map(v => v * 1.55), near = STATIC_LIGHTS.filter(l => { const [rx, rz, rw, rh] = R.r; return l.x > rx * C - l.r && l.x < (rx + rw) * C + l.r && l.z > rz * C - l.r && l.z < (rz + rh) * C + l.r; });
+/* does a piece of furniture stand between a light and a point? */
+function propShade(near, l, x, y, z) {
+  for (const p of near) {
+    const dx = p.x - x, dz = p.z - z, lx = l.x - x, lz = l.z - z, L = Math.hypot(lx, lz); if (L < 0.2 || (Math.abs(dx) < p.hx + 0.02 && Math.abs(dz) < p.hz + 0.02) || (Math.abs(p.x - l.x) < p.hx + 0.02 && Math.abs(p.z - l.z) < p.hz + 0.02)) continue;
+    if (!segBox(x, z, l.x, l.z, p)) continue; const t = clamp((dx * lx + dz * lz) / (L * L) - Math.min(p.hx, p.hz) / L, 0, 1), h = lerp(y, l.y, t); if (h < p.h) return 0.22;
+  }
+  return 1;
+}
+function bakeAt(R, propAO, solid) {
+  const a = R.amb, [rx, rz, rw, rh] = R.r, near = STATIC_LIGHTS.filter(l => l.x > rx * C - l.r && l.x < (rx + rw) * C + l.r && l.z > rz * C - l.r && l.z < (rz + rh) * C + l.r), props = solid ? PROPS.filter(p => p.solid && p.h > 0.4 && p.region === R) : [];
   return (x, y, z, nx, ny, nz, o) => {
-    let ao = 1;
-    if (propAO) ao = 1.35 * lerp(0.5, 1, clamp((y - floorIn(R, x, z)) / 0.6, 0, 1));
-    const h = (0.78 + 0.32 * ny) * ao; o[0] = a[0] * h; o[1] = a[1] * h; o[2] = a[2] * h;
-    const px = x + nx * 0.08, pz = z + nz * 0.08;
+    let ao = 1; if (propAO) ao = 1.25 * lerp(0.42, 1, clamp(y / 0.7, 0, 1));
+    const h = (0.72 + 0.38 * ny) * ao; o[0] = a[0] * h; o[1] = a[1] * h; o[2] = a[2] * h; const px = x + nx * 0.08, pz = z + nz * 0.08;
     for (const l of near) {
       const dx = l.x - x, dy = l.y - y, dz = l.z - z, d = Math.hypot(dx, dy, dz); if (d > l.r) continue;
-      const nl = (dx * nx + dy * ny + dz * nz) / (d + 0.01) * 0.75 + 0.25; if (nl <= 0) continue;
+      const nl = (dx * nx + dy * ny + dz * nz) / (d + 0.01) * 0.82 + 0.18; if (nl <= 0) continue;
       const LL = Math.hypot(l.x - px, l.z - pz); if (l.sight && LL > 0.1 && castGrid(l.x, l.z, px, pz, null) < LL - 0.05) continue;
-      const f = 1.35 * l.k * nl * (1 - d / l.r) ** 2 * ao; o[0] += l.c.r * f; o[1] += l.c.g * f; o[2] += l.c.b * f;
+      const f = 1.75 * l.k * nl * (1 - d / l.r) ** 1.8 * ao / (0.75 + d * 0.22) * (props.length ? propShade(props, l, px, y, pz) : 1); o[0] += l.c.r * f; o[1] += l.c.g * f; o[2] += l.c.b * f;
     }
   };
 }

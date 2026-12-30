@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>No Encore</title>
-<meta name="claude:search" content="No Encore is an original first-person 3D comedy stealth escape game played in the browser. You are trapped in the enormous mansion of Magnus Vane, a made-up gilded pop star who hunts you by sound and follow-spot because he wants you to hear his whole four-sided album. Hide in wardrobes, lure him with other people's records, then leak the tape or steal the gold buggy. It plays with touch or keyboard and mouse, in plum, coral and gold.">
+<meta name="claude:search" content="No Encore is an original first-person 3D comedy stealth escape game played in the browser. You are trapped in the mansion of Magnus Vane, a made-up gilded pop star who hunts you by sound and spotlight and hides among his own gold statues. Hide in wardrobes, lure him with other people's records, and steal the gold buggy. It plays with touch or keyboard and mouse, in plum, coral and gold.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#23101f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,32 +12,27 @@
 </head>
 <body>
 <canvas id="c" aria-label="Game view"></canvas>
-<div id="vig" aria-hidden="true"></div><div id="wet" aria-hidden="true"></div>
-<div id="slats" aria-hidden="true"></div><div id="flash" aria-hidden="true"></div><div id="fade" aria-hidden="true"></div>
+<div id="vig" aria-hidden="true"></div>
+<div id="slats" aria-hidden="true"></div><div id="fade" aria-hidden="true"></div>
 
 <div id="hud" hidden>
   <div id="topl">
     <button id="bPause" class="ib" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
-    <div id="sides" role="img" aria-label="Sides heard"><b></b><b></b><b></b><b></b></div>
+    <div id="sides" role="img" aria-label="Times caught"><b></b><b></b><b></b></div>
   </div>
   <div id="topc">
-    <div id="horn"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="t" cx="32" cy="32" r="27"/><circle class="w" cx="32" cy="32" r="27"/><circle class="f" id="hornF" cx="32" cy="32" r="27"/></svg><em id="hornT">34</em></div>
+    <div id="goal" role="status"><span id="goalN"></span><b id="goalT"></b><span id="goalW"></span></div>
     <div id="cue" role="status"></div>
   </div>
-  <button id="bSlate" class="ib" aria-label="Ways out"><svg viewBox="0 0 24 24"><path d="M6 4h12v16H6zM9 9h6M9 13h6M9 17h3"/></svg></button>
+  <div id="mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 35 7 20a15.500 15.500 0 1 1 26 0z"/><circle cx="20" cy="14" r="4.500"/></svg><span></span></div>
   <svg id="arc" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M-30 -78 A84 84 0 0 1 30 -78"/></svg>
   <div id="dot" aria-hidden="true"></div>
   <div id="prompt"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="t" cx="20" cy="20" r="17"/><circle class="f" id="holdF" cx="20" cy="20" r="17"/></svg><kbd>E</kbd><span id="promptT"></span></div>
   <div id="toast" role="status"></div><div id="cap"></div>
-  <div id="low">
-    <div id="bars"><div id="stam"><i></i></div><div id="breath"><i></i></div></div>
-    <div id="inv"></div>
-  </div>
-  <div id="noise" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><span>Noise</span></div>
+  <div id="low"><div id="bars"><div id="stam"><i></i></div></div><div id="inv"></div></div>
   <div id="stick" aria-hidden="true"><i></i></div>
   <div id="pad">
     <button id="tFlare" class="tb s"><svg viewBox="0 0 24 24"><path d="M4 8h4l1.500-2.500h5L16 8h4v11H4zM12 10a3.200 3.200 0 1 0 .01 0z"/></svg><b>0</b><span>Camera</span></button>
-    <button id="tBottle" class="tb s"><svg viewBox="0 0 24 24"><path d="M10 3h4v5l2 3v10H8V11l2-3z"/></svg><b>0</b><span>Bottle</span></button>
     <button id="tTorch" class="tb s"><svg viewBox="0 0 24 24"><path d="M4 10h9v4H4zM13 8l4-2v12l-4-2zM20 9v6"/></svg><span>Torch</span></button>
     <button id="tCrouch" class="tb"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Crouch</span></button>
     <button id="tUse" class="tb u"><svg viewBox="0 0 24 24"><path d="M8 12V6a1.5 1.5 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8a6 6 0 0 1-6 6c-3 0-4-1.500-7-6.500a1.500 1.500 0 0 1 2.500-1.500z"/></svg><span>Use</span></button>
@@ -47,7 +42,7 @@
 <main id="title" class="scr">
   <div class="poster">
     <h1>No <br>Encore</h1>
-    <p id="blurb">You tried to leave Magnus Vane’s party early. Now he is coming to find you, because there are four sides to his new album and you have not heard any of them.</p>
+    <p id="blurb">The party is over and you are the last guest left. Magnus Vane wants you to hear his whole album. Get out before he finds you.</p>
     <p id="loadT" role="status">Polishing the statue</p><div id="loadB"><i></i></div>
     <div id="menu" hidden>
       <div class="seg" role="radiogroup" aria-label="Difficulty" id="diff"></div>
@@ -64,17 +59,16 @@
   <div class="row"><button id="bResume" class="pri">Resume</button><button id="bHow2">How to play</button><button id="bSet2">Settings</button><button id="bQuit">Quit to title</button></div>
 </div></section>
 
-<section id="slate" class="scr dim" hidden><div class="card"><h2>Two ways out</h2><div class="goals"></div><div class="row"><button class="pri x">Back to it</button></div></div></section>
-
 <section id="how" class="scr dim" hidden><div class="card wide">
   <h2>How to play</h2>
   <div class="beams"><div><i style="--b:#fff4e4"></i><b>White</b><span>Strolling. Stay out of the beam.</span></div><div><i style="--b:#ffbe3d"></i><b>Amber</b><span>Heard or glimpsed something and is coming to look.</span></div><div><i style="--b:#ff4f86"></i><b>Pink</b><span>Has seen you. Break his line of sight and hide.</span></div></div>
   <ul>
-    <li>Magnus Vane sees only what his own follow-spot falls on. Crouch behind low things, or put a wall between you.</li>
-    <li>He hears running from across the house. Carpet is quieter than marble. Crouch to move almost silently.</li>
-    <li>The dial at the top counts to the drop. While the bass is on, nothing you do can be heard.</li>
-    <li>He cannot bear anyone else’s music. Play a record to pull him across the house. Throw a camera and he has to stop and pose. A bottle makes a noise wherever it lands.</li>
-    <li>Each time you are caught you hear one side of the album and he opens more champagne, which floods the basement. After side four, you work for him.</li>
+    <li>Follow the gold marker. There is one goal at a time, and it is always at the top of the screen.</li>
+    <li>He sees what his spotlight falls on. Crouch behind low things, or hide in a wardrobe while he is not looking.</li>
+    <li>He hears you run. Crouch to move almost silently. In a chase, a door shut behind you slows him down.</li>
+    <li>His statues are all gold. If one is wearing a teal suit, it is not a statue.</li>
+    <li>Play a record and he has to come and stop it. Throw a camera and he has to stop and pose.</li>
+    <li>If he catches you three times, you work for him. You keep your progress until then.</li>
   </ul>
   <table class="keys"><tbody id="keys"></tbody></table>
   <div class="row"><button class="pri x">Close</button></div>
@@ -88,16 +82,13 @@
   <label for="sQua">Detail<select id="sQua"><option value="auto">Automatic</option><option value="low">Low</option><option value="high">High</option></select></label>
   <label class="ck" for="sInv"><input id="sInv" type="checkbox">Invert vertical look</label>
   <label class="ck" for="sCap"><input id="sCap" type="checkbox">Captions for sounds</label>
+  <label class="ck" for="sMark"><input id="sMark" type="checkbox">Gold marker on the next goal</label>
   <label class="ck" for="sCalm"><input id="sCalm" type="checkbox">Less camera shake and flashing</label>
   <p class="fine">A change of detail takes effect the next time the page loads.</p>
   <div class="row"><button class="pri x">Done</button></div>
 </div></section>
 
-<section id="note" class="scr dim" hidden><div class="paper"><h2></h2><div></div><button class="x">Put it down</button></div></section>
-
-<section id="latch" class="scr dim" hidden><div class="card"><h2>Lift code</h2><p>Three slots, each with six records. The covers over the atrium show the code, left to right.</p><div id="dials"></div><p id="latchT" role="status"></p><div class="row"><button id="bTry" class="pri">Call the lift</button><button class="x">Leave it</button></div></div></section>
-
-<section id="veil" class="scr" hidden><div><div class="album"><div class="disc"></div><div class="disc"></div><div class="disc"></div><div class="disc"></div></div><div><h2></h2><p id="veilT"></p><p id="veilS"></p><button class="pri">Sneak out again</button></div></div></section>
+<section id="veil" class="scr" hidden><div><div class="album"><div class="disc"></div><div class="disc"></div><div class="disc"></div></div><div><h2></h2><p id="veilT"></p><p id="veilS"></p><button class="pri">Sneak out again</button></div></div></section>
 
 <section id="end" class="scr" hidden><div class="poster"><h2 id="endH"></h2><p id="endT"></p><dl id="endS"></dl><div class="row"><button id="bAgain" class="pri">Play again</button><button id="bTitle">Title</button></div></div></section>
 
@@ -107,6 +98,8 @@
 <script src="js/map.js"></script>
 <script src="js/geo.js"></script>
 <script src="js/props.js"></script>
+<script src="js/sculpt.js"></script>
+<script src="js/vane.js"></script>
 <script src="js/world.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/hunter.js"></script>
